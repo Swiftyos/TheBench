@@ -1,0 +1,6 @@
+id,X_mm,Y_mm,Z_mm,volume_mm3,step_reopen
+P01,132.0,84.0,9.0,96793.03,PASS
+P02,120.0,4.0,140.0,65776.39,PASS
+P03,90.0,2.0,55.0,9156.75,PASS
+REF_servo,23.0,30.0,11.0,6016.92,PASS
+REF_horn,28.0,2.0,6.0,336.0,PASS

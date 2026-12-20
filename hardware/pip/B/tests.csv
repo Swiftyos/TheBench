@@ -1,0 +1,9 @@
+test_id,requirement_id,hazard_id,serial,revision,method,conditions,sample,limit,uncertainty,abort,raw_path,actual,result,reviewer
+T1,R1,,virtual,B,STEP reopen,FreeCAD,1,nominal within 0.001 mm,numeric only,assert,dimensions.csv,matches,PASS,pending
+T2,R2,,virtual,B,bounding rectangle,0.25 deg,1,positive gaps,nominal,assert,sweep.csv,1.7902 mm top,PASS,pending
+T3,R3,,virtual,B,C++ trajectory,20 ms ticks,1,zero at 2200 ms,logic only,assert,motion.txt,passed,PASS,pending
+T4,R4,H3,TBD,B,scope,reset and lock,1,no pulses,TBD,any pulse,,,NOT RUN,pending
+T5,R5,H1 H4,TBD,B,physical,10 cycles,1,no contact or loosening,TBD,any slip or pinch,,,NOT RUN,pending
+T6,R6,H2,TBD,B,power isolation,qualified bench,1,no drive after cutoff,TBD,any abnormality,,,NOT RUN,pending
+T7,R2,H1,TBD,B,measure actual angles,both limits,1,15 nominal and positive gaps,TBD,binding,,,NOT RUN,pending
+T8,R3,H3,TBD,B,scope,calibrated build,1,2200 ms nominal,TBD,overtravel,,,NOT RUN,pending

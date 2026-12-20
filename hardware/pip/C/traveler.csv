@@ -1,0 +1,9 @@
+serial,step,part_lot,revision,tool_id,expected,actual,operator,date,deviation,status
+TBD,inspect P01,TBD,C,TBD,per drawing,,,,,NOT RUN
+TBD,inspect P02,TBD,C,TBD,per drawing,,,,,NOT RUN
+TBD,inspect P03,TBD,C,TBD,per drawing,,,,,NOT RUN
+TBD,isolation,TBD,C,TBD,both sources absent,,,,,NOT RUN
+TBD,J1 alignment,TBD,C,TBD,44 mm nominal pending tolerance,,,,,NOT RUN
+TBD,G1 and F2,TBD,C,TBD,guard and retention reviewed,,,,,NOT RUN
+TBD,mass,TBD,C,TBD,20 g maximum,,,,,NOT RUN
+TBD,firmware,TBD,C,TBD,record build ID and lock,,,,,NOT RUN

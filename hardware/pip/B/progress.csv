@@ -1,0 +1,17 @@
+phase,status,reviewer,date,evidence,notes
+robot-concept,REVIEW,,,,No signoff; digital study only
+robot-requirements,DRAFT,,,,No signoff; digital study only
+robot-standards,BLOCKED,,,,No signoff; digital study only
+robot-architecture,DRAFT,,,,No signoff; digital study only
+robot-sizing,DRAFT,,,,No signoff; digital study only
+robot-cad,DRAFT,,,,No signoff; digital study only
+robot-electronics,BLOCKED,,,,No signoff; digital study only
+robot-simulation,DRAFT,,,,No signoff; digital study only
+robot-drawings,DRAFT,,,,No signoff; digital study only
+robot-bom,DRAFT,,,,No signoff; digital study only
+robot-dfm,DRAFT,,,,No signoff; digital study only
+robot-cam,BLOCKED,,,,No signoff; digital study only
+robot-assembly,BLOCKED,,,,No signoff; digital study only
+robot-verification,DRAFT,,,,No signoff; digital study only
+robot-pilot,BLOCKED,,,,No signoff; digital study only
+robot-release,BLOCKED,,,,No signoff; digital study only

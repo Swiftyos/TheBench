@@ -1,0 +1,9 @@
+id,from_pin,to_pin,wire,length,tolerance,terminal,tool,label,test
+W1,USB host,E1 USB,data cable,bench,TBD,USB,none,logic,check board variant
+W2,E1 GPIO18,U1 1A,signal,short,TBD,header,TBD,PWM,scope at 50 Hz
+W3,U1 1Y,M1 signal,signal,short,TBD,servo header,TBD,servo PWM,verify pin order
+W4,PS1 positive,SW1 input,rated DC,short,TBD,terminal,TBD,5V,polarity check
+W5,SW1 output,M1 V+ and U1 VCC,rated DC,short,TBD,terminal,TBD,switched 5V,verify cutoff
+W6,PS1 negative,M1 GND / E1 GND / U1 GND and 1OE,rated return,short,TBD,star,TBD,common,continuity
+W7,R1 10k,1A to GND,pull down,local,TBD,lead,TBD,default low,resistance
+W8,C1 100nF,U1 VCC to GND,ceramic,local,TBD,lead,TBD,bypass,inspection

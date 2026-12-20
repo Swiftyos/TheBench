@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PALWARE — The future is a group project.</title>
+<meta name="description" content="Local AI, open hardware and robots that respect your privacy. Friends building things and sharing what works.">
+<link rel="stylesheet" href="style.css">
+<link rel="manifest" href="app.webmanifest">
+<link rel="apple-touch-icon" href="assets/pal-192.png">
+<meta name="theme-color" content="#141411">
+<script defer src="offline.js"></script>
+</head>
+<body id="top">
+<header>
+ <a class="logo" href="#top"><svg viewBox="0 0 52 42" aria-hidden="true"><path fill="currentColor" d="M0 7h10V0h32v7h10v28H42v7H10v-7H0Z"/><path stroke="#161612" stroke-width="4" fill="none" d="M10 11l10 10m0-10L10 21m22 0v-8h8v8M16 26v4h20v-4"/></svg>PALWARE</a>
+ <button aria-controls="nav" aria-expanded="false">MENU +</button>
+ <nav id="nav"><a href="#projects">PROJECTS</a><a href="#chat">CHAT</a><a href="#workshop">WORKSHOP</a><a href="#recipes">RIGS</a><a href="#manifesto">FIELD NOTES</a></nav>
+ <span class="status">OFFLINE BY DESIGN</span>
+</header>
+<main>
+ <section class="poster">
+  <div class="copy">
+   <div class="issue">A DIY TECH CLUB</div>
+   <h1>THE FUTURE<br>IS A GROUP<br><em>PROJECT.</em></h1>
+   <p>We’re friends building local AI, little robots and other things we wish existed. We share the plans so you and your mates can make them too.</p>
+   <a class="action" href="#projects">EXPLORE PROJECTS <span>↘</span></a>
+  </div>
+  <div class="art">
+   <button class="buddy" aria-label="Chat with Pal"><img src="assets/buddy.svg" alt="A grinning robot flashing a peace sign"></button>
+   <div class="speech" aria-live="polite">click me<br>to chat!</div>
+   <div class="stamp">BRING A<br>FRIEND</div>
+   <small>FIG 01 / PAL</small>
+  </div>
+ </section>
+ <div class="strip"><span>LOCAL FIRST</span><span>MADE WITH MATES</span><span>OPEN HARDWARE</span><span>FREE TO REMIX</span></div>
+ <section class="hub" id="projects">
+  <div class="issue">01 / PROJECTS</div><h2>BUILT BY <i>FRIENDS.</i></h2>
+  <div class="builds">
+   <a href="#recipes"><b>BENCH RIGS ↘</b><p>Local AI for building hardware. It reads the datasheet and drafts the firmware. You measure.</p></a>
+   <a href="pal.html"><b>PICK A PAL ↗</b><p>Try the Mini App prototype. Pick a robot and get a challenge for two.</p></a>
+   <a href="#stickers"><b>STICKER DROP 01 ↘</b><p>Meet the three Pals and grab the A4 proof sheet.</p></a>
+  </div>
+ </section>
+ <section id="chat" class="spread"><div><div class="issue">02 / CHAT</div><h2>CHAT WITH PAL.</h2></div>
+  <div><p>Find a rig, ask about the club or download Pal for offline AI chat.</p><button class="action" id="open-pal">CHAT WITH PAL ↗</button><br><b>TELEGRAM · INVITE COMING SOON</b></div>
+ </section>
+ <section id="workshop" class="hub">
+  <div class="issue">03 / ENGINEERING WORKSHOP</div>
+  <h2>FROM SKETCH <i>TO DESK.</i></h2>
+  <div class="workbench">
+   <div><p>Give your agent 37 engineering skills. Try them on Pip, a desk companion with two paper parts and one moving joint.</p>
+    <a class="action" download href="assets/engineering-skills.zip">GET THE SKILLS · ZIP <span>↓</span></a>
+    <p class="hint">20 general engineering &amp; media skills + 17 robotics skills</p>
+   </div>
+   <div class="lessons">
+    <a href="recipe.html?id=setup">01 &nbsp; Set up</a>
+    <a href="recipe.html?id=models">02 &nbsp; Pick a local model · Dec 2026</a>
+    <a href="recipe.html?id=process">03 &nbsp; Take a design from idea to build</a>
+    <a href="recipe.html?id=pip">04 &nbsp; Design Pip, a desktop robot</a>
+   </div>
+  </div>
+ </section>
+ <section id="recipes" class="hub">
+  <div class="issue">04 / BENCH RIGS</div><h2>AI ON THE <i>BENCH</i></h2>
+  <p class="hint">It’s good at datasheets, first-draft firmware and reading logs. It’s bad at pin numbers, layout and anything with mains. It drafts and you measure.</p>
+  <div class="savebar"><span data-cache role="status">Open on HTTPS or localhost to save offline.</span> <button data-install>Install app</button></div>
+  <p id="install-help" hidden>Open the browser menu and choose Install app or Add to Home Screen. On iPhone, use Share → Add to Home Screen in Safari.</p>
+  <div class="filters"><input type="search" aria-label="Search rigs and recipes" placeholder="Search rigs, models or tools…"><select aria-label="Filter"><option value="">Everything</option><option value="rig">Bench rigs</option><option value="8">Fits 8 GB RAM</option><option value="16">Fits 16 GB RAM</option><option value="32">Fits 32 GB RAM</option><option value="48">Fits 48 GB RAM</option></select></div>
+  <p class="hint" aria-live="polite" id="matches"></p>
+  <div class="catalogue"></div>
+ </section>
+ <section class="spread" id="about">
+  <div><div class="issue">05 / ABOUT US</div><h2>GOT A SPARE<br><i>CABLE?</i></h2></div>
+  <div><p>Sometimes you just need a mate who’s got the right cable.</p><p>PALWARE started with a simple idea: building things is more fun with friends. One of us knows how to solder. Someone else has an old laptop. And the person trying it for the first time spots the step we forgot to write down.</p><strong>pull up a chair.</strong></div>
+ </section>
+ <section class="spread" id="manifesto">
+  <div><div class="issue">06 / FIELD NOTES</div><h2>WHAT WORKS<br>FOR US.</h2><a href="manifesto.txt" class="action" download="palware-field-notes.txt">FIELD-NOTES.TXT <span>↓</span></a></div>
+  <div><details><summary><small>01</small>Keep it local.</summary><p>your AI runs on your own machine. ask it to read a page of your diary and that page stays in the room.</p></details>
+<details><summary><small>02</small>Give the robot a day job.</summary><p>we want a humanoid robot that does the laundry without livestreaming the flat. give it a physical switch that cuts power to the camera and mic.</p></details>
+<details><summary><small>03</small>Make the easy way private.</summary><p>you shouldn’t need a computer science degree to keep a conversation to yourself. privacy comes switched on.</p></details>
+<details><summary><small>04</small>Leave us more capable.</summary><p>sometimes you want the washing done. sometimes you want to learn how to fix the washing machine. you decide which kind of help you need.</p></details>
+<details><summary><small>05</small>Build for the second-hand PC.</summary><p>if only a few people can afford the kit, we’ve got more work to do. start with the hardware people already have.</p></details>
+<details><summary><small>06</small>Share the plans.</summary><p>publish the wiring, the code and the cost. if somebody finds a way to build it for half the price, put their version on the front page.</p></details></div>
+ </section>
+ <section id="stickers">
+  <div class="issue">07 / STICKER PACK</div><h2>PRINT. CUT. PASS IT ON.</h2>
+  <div class="sheet">
+   <div class="decal"><b>PALWARE</b><img class="pal" src="assets/buddy.svg" alt="Pal flashing a peace sign"><span>AI, NOT SPIES.</span><img class="qr" src="assets/pal-qr.svg" alt="PALWARE site QR code"></div>
+   <div class="decal"><b>PALWARE</b><img class="pal" src="assets/pal-heart.svg" alt="Heart-eyed Pal"><span>THE FUTURE IS CO-OP.</span><img class="qr" src="assets/pal-qr.svg" alt="PALWARE site QR code"></div>
+   <div class="decal"><b>PALWARE</b><img class="pal" src="assets/pal-happy.svg" alt="Happy Pal"><span>BOUGHT IT. OWN IT.</span><img class="qr" src="assets/pal-qr.svg" alt="PALWARE site QR code"></div>
+  </div>
+  <p class="proof">PROOF ONLY · palware.example is a placeholder. The QR codes aren’t live yet.</p>
+  <a class="action" download href="assets/palware-stickers.pdf">DOWNLOAD STICKER PDF <span>↓</span></a>
+ </section>
+</main>
+<footer><a href="#top">↑ PALWARE</a><span>NO TRACKERS. NO COOKIES.</span></footer>
+<script>
+const menu=document.querySelector('header button'),nav=document.querySelector('nav');
+function toggle(open){
+ nav.classList.toggle('open',open);
+ menu.setAttribute('aria-expanded',open);
+ menu.textContent=open?'CLOSE −':'MENU +';
+}
+menu.onclick=()=>toggle(!nav.classList.contains('open'));
+nav.onclick=()=>toggle(false);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')toggle(false)});
+</script>
+<script src="recipes.js"></script>
+<script src="catalogue.js"></script>
+<dialog id="pal-chat" aria-labelledby="pal-title">
+ <div class="pal-head"><img src="assets/buddy.svg" alt=""><b id="pal-title">CHAT WITH PAL</b><button id="exit-pal" aria-label="Close chat">×</button></div>
+ <div class="pal-tools"><button id="new-chat">+ New chat</button><button id="past">History</button><button id="models">Local AI ↓</button></div>
+ <div id="threads" hidden></div>
+ <section id="model-panel" hidden>
+  <label>Liquid AI <select id="model"><option value="0">LFM2.5 350M · text · 485 MB</option><option value="2">LFM3 Omni 2B · text, photos, sound · WebGPU · 2.1 GB</option></select></label>
+  <p>Optional download from Hugging Face. Chats, photos and sound stay on this device. Small models can make mistakes. <a href="runtime/LFM-LICENSE.txt" target="_blank">Licence ↗</a></p>
+  <button id="download">Download Pal</button> <button id="stop-model" hidden>Stop</button>
+  <fieldset><legend>Your machine</legend>
+   <label>Type <select id="machine-type"><option value="apple">Apple Silicon Mac</option><option value="nvidia">NVIDIA GPU</option><option value="other">Other</option></select></label>
+   <label>Memory or VRAM in GB <input id="machine-size" type="number" min="1" max="1024" inputmode="numeric"></label>
+  </fieldset>
+ </section>
+ <div id="pal-state" role="status">Offline guide · No model required</div>
+ <div id="log" role="log" aria-label="Messages"></div>
+ <div id="suggest"><button>What is PALWARE?</button><button>Rigs for 8 GB?</button><button>What can my machine run?</button></div>
+ <div id="attachments" hidden></div>
+ <form id="ask"><button type="button" id="attach" aria-label="Attach a photo or sound file">+ ADD</button><input type="file" id="attach-file" accept="image/*,audio/*" hidden><button type="button" id="record" aria-pressed="false" aria-label="Record a voice note">● REC</button><input id="message" aria-label="Message Pal" placeholder="Ask Pal…" maxlength="1400" autocomplete="off"><button>Send ↗</button></form>
+ <small id="storage-note">History saved only in this browser. Photos and sound are never saved.</small>
+</dialog>
+<script src="md.js"></script>
+<script src="specs.js"></script>
+<script src="chat.js"></script>
+</body></html>

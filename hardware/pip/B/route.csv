@@ -1,0 +1,4 @@
+part_id,revision,op,process,setup,fixture,capability,cycle_time,owner,status
+P01,B,10,FFF,flat STL,bed,coupon needed,TBD,shop,DRAFT
+P02,B,20,FFF,flat STL,bed,coupon needed,TBD,shop,DRAFT
+P03,B,30,FFF,flat STL,bed,coupon needed,TBD,shop,DRAFT

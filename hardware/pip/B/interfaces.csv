@@ -1,0 +1,5 @@
+id,side_a,side_b,type,limits,frame_or_pinout,safe_state,owner,revision,status
+I1,P01,P02,bonded slot,121x4.6x4 nominal,plate centred Z5,retain upright,mechanical,B,REVIEW
+I2,P02,M1,servo aperture,25x13,x -9 to 16 Z98.5 to 111.5,retained,mechanical,B,BLOCKED
+I3,M1,P03,horn and spacer,10 nominal plate gap,positive Y clockwise,support when unpowered,mechanical,B,BLOCKED
+I4,E1,M1,PWM via buffer,50 Hz provisional,GPIO18,low and separate cutout,electrical,B,BLOCKED

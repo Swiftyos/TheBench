@@ -1,0 +1,4 @@
+part_id,revision,process,machine,material,setup_sheet,source_job,post_or_profile,output,simulation,operator_review,proveout,first_article,status
+P01,B,FFF,TBD,PLA,assembly.md,model.py,TBD,cad/P01-flat.stl,NOT RUN,pending,pending,pending,HOLD
+P02,B,FFF,TBD,PLA,assembly.md,model.py,TBD,cad/P02-flat.stl,NOT RUN,pending,pending,pending,HOLD
+P03,B,FFF,TBD,PLA,assembly.md,model.py,TBD,cad/P03-flat.stl,NOT RUN,pending,pending,pending,HOLD

@@ -1,0 +1,4 @@
+part_id,revision,op,process,setup,fixture,capability,cycle_time,owner,status
+P01,C,10,FFF,flat STL,bed,slot coupon and first layer check,TBD,shop,DRAFT
+P02,C,20,FFF,flat STL,bed,warp and aperture coupon,TBD,shop,DRAFT
+P03,C,30,FFF,flat STL,bed,thin face flatness and cutout coupon,TBD,shop,DRAFT

@@ -1,0 +1,15 @@
+part_id,revision,mpn,alternate,supplier,quote_date,currency,unit_cost,required,stock,allowance,moq,pack,order_qty,extended_cost,lead_time,status
+M1,B,TowerPro SG92R with horn and hardware,none,Adafruit #169,TBD,USD,TBD,1,TBD,TBD,TBD,TBD,TBD,TBD,TBD,UNQUOTED
+E1,B,ESP32 DevKitC V4 WROOM-32E,none,TBD,TBD,USD,TBD,1,TBD,TBD,TBD,TBD,TBD,TBD,TBD,UNQUOTED
+U1,B,SN74AHCT125N quad buffer,none,TBD,TBD,USD,TBD,1,TBD,TBD,TBD,TBD,TBD,TBD,TBD,UNQUOTED
+R1,B,10 kOhm pull-down,none,TBD,TBD,USD,TBD,1,TBD,TBD,TBD,TBD,TBD,TBD,TBD,UNQUOTED
+C1,B,100 nF ceramic,none,TBD,TBD,USD,TBD,1,TBD,TBD,TBD,TBD,TBD,TBD,TBD,UNQUOTED
+SW1,B,rated DC disconnect TBD,none,TBD,TBD,USD,TBD,1,TBD,TBD,TBD,TBD,TBD,TBD,TBD,UNQUOTED
+PS1,B,isolated limited 5 V bench source,none,TBD,TBD,USD,TBD,1,TBD,TBD,TBD,TBD,TBD,TBD,TBD,UNQUOTED
+H1,B,signal harness and termination set,none,TBD,TBD,USD,TBD,1,TBD,TBD,TBD,TBD,TBD,TBD,TBD,UNQUOTED
+F1,B,black 0.2 mm film and approved bond system,none,TBD,TBD,USD,TBD,1,TBD,TBD,TBD,TBD,TBD,TBD,TBD,UNQUOTED
+F2,B,servo retention and 0.8 mm interface kit TBD,none,TBD,TBD,USD,TBD,1,TBD,TBD,TBD,TBD,TBD,TBD,TBD,UNQUOTED
+F3,B,base bond and non-slip pad set,none,TBD,TBD,USD,TBD,1,TBD,TBD,TBD,TBD,TBD,TBD,TBD,UNQUOTED
+E2,B,USB data cable,none,TBD,TBD,USD,TBD,1,TBD,TBD,TBD,TBD,TBD,TBD,TBD,UNQUOTED
+E3,B,buffer carrier and rated distribution terminals,none,TBD,TBD,USD,TBD,1,TBD,TBD,TBD,TBD,TBD,TBD,TBD,UNQUOTED
+RAW,B,PLA three colours,none,TBD,TBD,USD,TBD,TBD,TBD,TBD,TBD,TBD,TBD,TBD,TBD,UNQUOTED

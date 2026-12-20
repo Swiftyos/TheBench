@@ -1,0 +1,4 @@
+feature_id,part_id,op,source_limit,method,gauge,frequency,reaction,owner
+C1,P01,10,slot per drawing,fit coupon,caliper,each,hold on loose or tight fit,mechanical
+C2,P02,20,axis 40 below top,compare purchased part,caliper,each,rework CAD before drilling,mechanical
+C3,P03,30,positive edge clearance,sweep,feeler and angle gauge,each,stop on contact,mechanical

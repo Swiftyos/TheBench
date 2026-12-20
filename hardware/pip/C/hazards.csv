@@ -1,0 +1,6 @@
+id,mode,person,hazard,initial_risk,control,requirement_id,test_id,residual_risk,reviewer,status
+H1,tilt,operator,pinch and ejection,injury possible; frequency unknown without bench data,guard and retention test,R5,T5,unknown,TBD,OPEN
+H2,power,operator,stall heat or short,injury possible; frequency unknown without bench data,limited isolated supply and accessible cutoff,R6,T6,unknown,TBD,OPEN
+H3,reset,operator,unexpected movement,injury possible; frequency unknown without bench data,default lock and power isolation,R4,T4,unknown,TBD,OPEN
+H4,desk,bystander,tip or cable pull,injury possible; frequency unknown without bench data,cable strain relief and stability check,R5,T5,unknown,TBD,OPEN
+H5,service or disposal,technician,unexpected torque from residual supply,pinch possible; likelihood unknown,disconnect both sources and verify isolation,R6,T6,unknown,TBD,OPEN

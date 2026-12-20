@@ -1,0 +1,19 @@
+parent,item,part_id,revision,description,variant,make_buy,qty_per,unit,refs,drawing_or_spec
+PIP-C,1,P01,C,graphite PLA base,bench,make,1,ea,P01,drawings.pdf
+PIP-C,2,P02,C,cream PLA upright,bench,make,1,ea,P02,drawings.pdf
+PIP-C,3,P03,C,lime PLA face,bench,make,1,ea,P03,drawings.pdf
+PIP-C,4,M1,C,TowerPro SG92R with horn and hardware,bench,buy,1,ea,M1,TowerPro SG92R with horn and hardware
+PIP-C,5,E1,C,ESP32 DevKitC V4 WROOM-32E,bench,buy,1,ea,E1,ESP32 DevKitC V4 WROOM-32E
+PIP-C,6,U1,C,SN74AHCT125N quad buffer,bench,buy,1,ea,U1,SN74AHCT125N quad buffer
+PIP-C,7,R1,C,10 kOhm pull-down,bench,buy,1,ea,R1,10 kOhm pull-down
+PIP-C,8,C1,C,100 nF ceramic,bench,buy,1,ea,C1,100 nF ceramic
+PIP-C,9,SW1,C,rated DC disconnect TBD,bench,buy,1,ea,SW1,rated DC disconnect TBD
+PIP-C,10,PS1,C,isolated limited 5 V bench source,bench,buy,1,ea,PS1,isolated limited 5 V bench source
+PIP-C,11,H1,C,signal harness and termination set,bench,buy,1,ea,H1,signal harness and termination set
+PIP-C,12,F1,C,black 0.2 mm film and candidate bond system,bench,buy,1,ea,F1,black 0.2 mm film and candidate bond system
+PIP-C,13,F2,C,servo retention and 0.8 mm interface kit TBD,bench,buy,1,ea,F2,servo retention and 0.8 mm interface kit TBD
+PIP-C,14,F3,C,base bond and non-slip pad set,bench,buy,1,ea,F3,base bond and non-slip pad set
+PIP-C,15,E2,C,USB data cable,bench,buy,1,ea,E2,USB data cable
+PIP-C,16,E3,C,buffer carrier and rated distribution terminals,bench,buy,1,ea,E3,buffer carrier and rated distribution terminals
+PIP-C,17,G1,C,guard and stops TBD,bench,buy,1,ea,G1,H1 mitigation
+PIP-C,18,J1,C,dummy pivot fixture TBD,bench,buy,1,ea,J1,assembly.md

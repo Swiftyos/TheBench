@@ -1,0 +1,4 @@
+feature_id,part_id,op,source_limit,method,gauge,frequency,reaction,owner
+C1,P01,10,slot 4.6 nominal; tolerance TBD,fit coupon,caliper,each,hold on loose or tight fit,mechanical
+C2,P02,20,axis 44 below top nominal; tolerance TBD,compare purchased part,caliper,each,hold until tolerance and tab pattern reviewed,mechanical
+C3,P03,30,positive edge clearance,sweep,feeler and angle gauge,each,stop on contact,mechanical

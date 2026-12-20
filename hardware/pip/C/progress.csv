@@ -1,0 +1,17 @@
+phase,status,reviewer,date,evidence,notes
+robot-concept,REVIEW,,,,Lower pivot 4 mm; owner review pending
+robot-requirements,DRAFT,,,,R7 clearance and R8 moving mass proposed; life and cost TBD
+robot-standards,BLOCKED,,,,Market and safety reviewer unknown; no physical work
+robot-architecture,DRAFT,,,,I2 centre Z101 mm; no feedback or watchdog
+robot-sizing,BLOCKED,,,,R8 allocation leaves 8.65 g; continuous ratings missing
+robot-cad,DRAFT,,,,Five solids; simplified motor and omitted cables
+robot-electronics,BLOCKED,,,,ESP32 compile only; rail sequencing and isolation blocked
+robot-simulation,DRAFT,,,,R7 adverse clearance 3.7902 mm; tracking untested
+robot-drawings,DRAFT,,,,44 mm from top; reference sheet only
+robot-bom,DRAFT,,,,Three made parts and 15 bought items plus stock; costs unknown
+robot-dfm,DRAFT,,,,Coupon and shop capability needed for all three operations
+robot-cam,BLOCKED,,,,Three flat meshes checked; no printer profile or job
+robot-assembly,BLOCKED,,,,No built serial; guard and positive retention unresolved
+robot-verification,DRAFT,,,,Four virtual checks; six physical tests NOT RUN
+robot-pilot,BLOCKED,,,,Zero units entered; yield undefined
+robot-release,BLOCKED,,,,Review package only; no release authorization

@@ -1,0 +1,2 @@
+# BLOCKED · design review bundle only
+B is a candidate based on A's paper envelope, not a validated build. No manufacturing approval, physical evidence, calibrated firmware or compliance determination. No signed reviews. Require closure of issues.csv, independent electrical and mechanical review, user and market classification, tests and pilot before production. No shipping. Preserve B; assign C for changes with affected IDs and repeat tests. Hashes in manifest.csv establish file identity only.

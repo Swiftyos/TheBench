@@ -1,0 +1,17 @@
+parent,item,part_id,revision,description,variant,make_buy,qty_per,unit,refs,drawing_or_spec
+PIP-B,1,P01,B,graphite PLA base,bench,make,1,ea,P01,drawings.pdf
+PIP-B,2,P02,B,cream PLA upright,bench,make,1,ea,P02,drawings.pdf
+PIP-B,3,P03,B,lime PLA face,bench,make,1,ea,P03,drawings.pdf
+PIP-B,4,M1,B,TowerPro SG92R with horn and hardware,bench,buy,1,ea,M1,TowerPro SG92R with horn and hardware
+PIP-B,5,E1,B,ESP32 DevKitC V4 WROOM-32E,bench,buy,1,ea,E1,ESP32 DevKitC V4 WROOM-32E
+PIP-B,6,U1,B,SN74AHCT125N quad buffer,bench,buy,1,ea,U1,SN74AHCT125N quad buffer
+PIP-B,7,R1,B,10 kOhm pull-down,bench,buy,1,ea,R1,10 kOhm pull-down
+PIP-B,8,C1,B,100 nF ceramic,bench,buy,1,ea,C1,100 nF ceramic
+PIP-B,9,SW1,B,rated DC disconnect TBD,bench,buy,1,ea,SW1,rated DC disconnect TBD
+PIP-B,10,PS1,B,isolated limited 5 V bench source,bench,buy,1,ea,PS1,isolated limited 5 V bench source
+PIP-B,11,H1,B,signal harness and termination set,bench,buy,1,ea,H1,signal harness and termination set
+PIP-B,12,F1,B,black 0.2 mm film and approved bond system,bench,buy,1,ea,F1,black 0.2 mm film and approved bond system
+PIP-B,13,F2,B,servo retention and 0.8 mm interface kit TBD,bench,buy,1,ea,F2,servo retention and 0.8 mm interface kit TBD
+PIP-B,14,F3,B,base bond and non-slip pad set,bench,buy,1,ea,F3,base bond and non-slip pad set
+PIP-B,15,E2,B,USB data cable,bench,buy,1,ea,E2,USB data cable
+PIP-B,16,E3,B,buffer carrier and rated distribution terminals,bench,buy,1,ea,E3,buffer carrier and rated distribution terminals

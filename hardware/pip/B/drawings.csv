@@ -1,0 +1,4 @@
+drawing_id,part_id,revision,sheet,convention,native_path,pdf_path,model_path,critical_features,inspection_method,reviewer,status
+D-P01,P01,B,1,front or plan mm,model.py,drawings.pdf,cad/P01.step,fit and axis,caliper,pending,DRAFT
+D-P02,P02,B,1,front or plan mm,model.py,drawings.pdf,cad/P02.step,fit and axis,caliper,pending,DRAFT
+D-P03,P03,B,1,front or plan mm,model.py,drawings.pdf,cad/P03.step,fit and axis,caliper,pending,DRAFT

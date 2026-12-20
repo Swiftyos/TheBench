@@ -1,0 +1,4 @@
+serial,step,part_lot,revision,tool_id,expected,actual,operator,date,deviation,status
+TBD,inspect P01,TBD,B,TBD,per drawing,,,,,NOT RUN
+TBD,inspect P02,TBD,B,TBD,per drawing,,,,,NOT RUN
+TBD,inspect P03,TBD,B,TBD,per drawing,,,,,NOT RUN

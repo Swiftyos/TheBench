@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PALWARE / Pick a Pal</title><link rel="stylesheet" href="style.css">
+<style>
+main{max-width:500px;margin:auto;padding:20px 22px 40px}header{height:56px;font:24px heavy}header small{font:11px type;color:var(--acid)}
+.artboard{background:var(--fire);text-align:center;padding:12px;border:3px solid;box-shadow:5px 5px;border-radius:20px;margin:18px 0;position:relative}
+.artboard img{width:74%;max-width:245px;display:block;margin:auto}.artboard b{display:inline-block;transform:rotate(-3deg);color:white;background:var(--black);font:clamp(24px,7vw,34px) heavy;padding:0 9px 4px}
+nav{display:flex;justify-content:space-between;gap:8px}nav button{border:2px solid var(--black);flex:1;padding:10px 0;font-size:12px}button[aria-pressed=true]{background:var(--black);color:var(--acid)}
+h2{font-size:34px;line-height:1.1;margin:20px 0 0}p{font-size:14px;margin:6px 0 14px}.action{width:100%;justify-content:space-between}.action:disabled{cursor:default;box-shadow:none;color:#fff;background:#555}#notice{font-size:12px;margin-top:12px}
+</style><link rel="manifest" href="app.webmanifest">
+<link rel="apple-touch-icon" href="assets/pal-192.png">
+<meta name="theme-color" content="#141411">
+<script defer src="offline.js"></script>
+</head><body>
+<header><a href="index.html">PALWARE</a><small>DIY CLUB / 01</small></header>
+<main><div class="issue">PICK A PAL + TRY A PROJECT</div>
+<div class="artboard"><img alt="Pal the robot"><b></b></div>
+<nav aria-label="Choose a Pal"><button>Incognito</button><button>Multiplayer</button><button>Unlocked</button></nav>
+<section aria-live="polite"><h2></h2><p></p></section>
+<button class="action" disabled>INVITE A FRIEND <span>↗</span></button><p id="notice">Preview only. Invites open when the Telegram bot is connected.</p>
+</main>
+<script>
+// Set this to the public bot username (without @) after enabling the Main Mini App.
+const bot = '';
+const pals = [
+ ['buddy','#ff501d','AI, NOT SPIES.','TRY THE WI-FI TEST','Got a local AI model downloaded? Switch off Wi-Fi and ask it to write a poem about your friend. Trade poems. See what still works offline.'],
+ ['pal-heart','#ceff35','THE FUTURE IS CO-OP.','START A TOOL LIBRARY','Make a shared list with two friends. Add one tool you can lend and one skill you can teach. Pick a night to build something together.'],
+ ['pal-happy','#b7a6ff','BOUGHT IT. OWN IT.','REVIVE AN OLD LAPTOP','Find a spare laptop and try a free offline drawing app like Krita. Make a sticker together and save the original file on your own machine.']
+];
+const pick = s => document.querySelector(s);
+const buttons = [...document.querySelectorAll('nav button')];
+const invite = pick('.action');
+function select(i){
+ const [art,color,slogan,title,task] = pals[i];
+ pick('.artboard').style.background=color;
+ pick('.artboard img').src='assets/'+art+'.svg';
+ pick('.artboard b').textContent=slogan;
+ pick('h2').textContent=title;
+ pick('section p').textContent=task;
+ buttons.forEach((button,n)=>button.setAttribute('aria-pressed',n===i));
+ if(!bot)return;
+ invite.disabled=false;
+ pick('#notice').textContent='You choose the chat and confirm before sending.';
+ invite.onclick=()=>{
+  const params = new URLSearchParams({url:'https://t.me/'+bot+'?startapp='+i,text:slogan+' — '+task+' Want to try this with me?'});
+  location.href='https://t.me/share/url?'+params;
+ };
+}
+buttons.forEach((button,i)=>button.onclick=()=>select(i));
+const start = new URLSearchParams(location.search).get('tgWebAppStartParam');
+select(['1','2'].includes(start)?Number(start):0);
+</script></body></html>

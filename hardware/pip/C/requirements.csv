@@ -1,0 +1,9 @@
+id,source,shall,conditions,limit,unit,method,owner,status
+R1,Pip A,Retain head and backing footprint,nominal,90x55 / 120x140,mm,CAD and caliper,mechanical,PROPOSED
+R2,Pip A,Tilt both ways without clipping,each direction,15 ±1 each way; no clipping,deg,sweep and physical measurement,mechanical,PROPOSED
+R3,design,Stop issuing PWM after one gesture,enabled no faults,2200 ±20,ms,logic trace and scope,firmware,PROPOSED
+R4,design,No motor drive on startup or unauthorised command,reset or lock,0 pulses,count,scope,electronics,PROPOSED
+R5,design,Retain face and base without fouling,10 cycles on level desk,0 failures,count,inspection,safety,PROPOSED
+R6,design,Interrupt actuator power independently,fault or manual stop,no powered motion,state,bench review,safety,PROPOSED
+R7,C study,Maintain top clearance,±15 deg with 2 mm upward error,>=3,mm,rectangle sweep T9,mechanical,PROPOSED
+R8,C study,Limit moving assembly incl horn,54 mm maximum radius,<=20,g,CAD estimate then scale T10,mechanical,PROPOSED

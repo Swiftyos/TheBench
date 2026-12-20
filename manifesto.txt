@@ -1,0 +1,23 @@
+PALWARE / FIELD NOTES
+
+a few things we’ve picked up around the workbench.
+
+01 / Keep it local.
+your AI runs on your own machine. ask it to read a page of your diary and that page stays in the room.
+
+02 / Give the robot a day job.
+we want a humanoid robot that does the laundry without livestreaming the flat. give it a physical switch that cuts power to the camera and mic.
+
+03 / Make the easy way private.
+you shouldn’t need a computer science degree to keep a conversation to yourself. privacy comes switched on.
+
+04 / Leave us more capable.
+sometimes you want the washing done. sometimes you want to learn how to fix the washing machine. you decide which kind of help you need.
+
+05 / Build for the second-hand PC.
+if only a few people can afford the kit, we’ve got more work to do. start with the hardware people already have.
+
+06 / Share the plans.
+publish the wiring, the code and the cost. if somebody finds a way to build it for half the price, put their version on the front page.
+
+pass these on to a friend.

@@ -1,0 +1,4 @@
+id,market,kind,document,edition,source_url,access_date,scope,clause,requirement_id,evidence,owner,status
+S1,TBD,supplier,SG92R product 169,online,https://www.adafruit.com/product/169,2026-12-20,component,Specifications,R2,sizing.md,engineering,PARTIAL
+S2,TBD,guidance,ISO 12100 screening only,not reviewed,https://www.iso.org/,,risk process,TBD,R5,hazards.csv,safety,BLOCKED
+S3,TBD,legal,consumer machinery EMC and radio scope,TBD,,,market and intended use,TBD,R6,none,compliance,BLOCKED

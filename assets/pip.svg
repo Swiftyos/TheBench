@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm" viewBox="0 0 210 297">
+ <rect width="210" height="297" fill="white"/>
+ <g font-family="monospace" fill="#141411" font-size="4">
+ <text x="15" y="18" font-size="7" font-weight="bold">PALWARE / PIP 01</text>
+ <text x="15" y="27">A4 · print at 100% · cut the two solid outlines</text>
+ <g stroke="#141411" stroke-width=".35">
+ <rect x="60" y="42" width="90" height="55" rx="9" fill="#ceff35"/>
+ <rect x="45" y="120" width="120" height="140" rx="6" fill="#f3efde"/>
+ <g fill="white"><circle cx="105" cy="69.5" r="1.5"/><circle cx="105" cy="160" r="1.5"/></g>
+ <path d="M105 123V132 M95.42 124.26L97.75 132.95 M114.58 124.26L112.25 132.95"/>
+ <path d="M15 277v5m0-2.5h50m0-2.5v5"/>
+ </g>
+ <path d="M102 42h6l-3 6z"/><rect x="77" y="57" width="9" height="18" rx="4.5"/><rect x="124" y="57" width="9" height="18" rx="4.5"/>
+ <path d="M96 82q9 8 18 0" fill="none" stroke="#141411" stroke-width="2"/>
+ <text x="60" y="105">HEAD · 90 × 55 mm · pivot at centre</text>
+ <text x="105" y="204" text-anchor="middle">−15°  0  +15°</text>
+ <text x="105" y="215" text-anchor="middle" font-size="12" font-weight="bold">PIP / 01</text>
+ <text x="105" y="244" text-anchor="middle">BACK · 120 × 140 mm</text>
+ <text x="105" y="251" text-anchor="middle">pivot 40 mm down · Ø3 mm</text>
+ <text x="72" y="281">50 mm check · do not fit to page</text>
+ </g></svg>
