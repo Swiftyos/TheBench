@@ -1,2 +1,0 @@
-import { it } from "vitest"; import { writeFileSync } from "node:fs"; import { READY } from "../src/bench/ready"; import { type Plan } from "../src/bench/studio/plan";
-it.skipIf(!process.env.OUT)("stores", () => { const dog = READY.find((r) => r.id === "ready:robot-dog")!.plan as Plan; writeFileSync(process.env.OUT!, JSON.stringify([{ id: "hobbydog", at: Date.now(), plan: { ...dog, name: "Hobby Pip", tune: { ...dog.tune, "legs.servo": "hobby" } } }])); });

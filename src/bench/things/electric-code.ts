@@ -120,9 +120,11 @@ def clicks():  # how far it has been turned, right is more
     return clicked
 def pushed():
     return knock_in.value() == 0` },
-  pot: { code: (p) => r`pot = analog(${p("SIG")})
+  pot: { code: (p, _, all) => (all.length < 2 ? r`pot = analog(${p("SIG")})
 def dial():  # 0 to 1. Its resistor keeps it under 2.5 V, where the chip reads straight
-    return min(1, pot() / 0.75)` },
+    return min(1, pot() / 0.75)` : r`pots = [analog(n) for n in (${all.map((q) => q("SIG")).join(", ")})]
+def dial(i=0):  # 0 to 1. Its resistor keeps it under 2.5 V, where the chip reads straight
+    return min(1, pots[i]() / 0.75)`) },
   stick: { code: (p) => r`vrx, vry, vrb = analog(${p("VRX")}), analog(${p("VRY")}), Pin(${p("SW")}, Pin.IN, Pin.PULL_UP)
 def stick():  # across and up, -1 to 1, with a dead spot in the middle
     x, y = vrx() * 2 - 1, vry() * 2 - 1

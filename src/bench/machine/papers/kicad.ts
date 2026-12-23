@@ -56,7 +56,7 @@ export function kicad(h: Harness, info: { name: string; code: string; date: stri
   (symbol "PWR_FLAG_0_0" (pin power_out line (at 0 0 90) (length 0) (name "pwr" ${FONT}) (number "1" ${FONT})))
   (symbol "PWR_FLAG_0_1" ${line(0, 0, 0, 1.27, -1.016, 1.905, 0, 2.54, 1.016, 1.905, 0, 1.27)}))`);
   real.forEach((n, i) => { const x = grid(20 + i * 30), y = grid(paper[2] - 32); put("power:PWR_FLAG", `#FLG${String(i + 1).padStart(2, "0")}`, "PWR_FLAG", x, y, { h: 2 * P, legs: [{ no: "1" }] }, "", true); label(n.name, x, y, true, `flag${i}`); });
-  return `(kicad_sch (version 20231120) (generator "palware_bench") (generator_version "1") (uuid ${q(root)}) (paper ${q(paper[0])})
+  return `(kicad_sch (version 20231120) (generator "protoran_bench") (generator_version "1") (uuid ${q(root)}) (paper ${q(paper[0])})
 (title_block (title ${q(info.name)}) (date ${q(info.date)}) (rev "A") (company "") (comment 1 "DRAFT. Not checked by a person") (comment 2 ${q(`${info.code}. Pins with the same label are the same wire`)}))
 (lib_symbols
 ${[...lib.values()].join("\n")})

@@ -29,7 +29,7 @@ Then judge with `--against my-name`.
 | Types | there's a new type error outside the scratch tests |
 | Tests | a test newly fails, twice, and passes without your change; or a passing test is skipped or gone |
 | Designs | a design comes out different, can't be built, or fails more of its own checks |
-| Cost | a design takes over 5% more processor instructions, or over 5% and 10 MB more memory |
+| Cost | a design takes over 5% more processor instructions, or over 5% and 10 MB more memory, and still does when measured four more times |
 | Download | a page's compressed code grows over 5%, or the app doesn't build |
 | File sizes | a file newly goes over 100 KB |
 | Engine | an engine test newly fails, or `engine.wasm` wasn't rebuilt. Only runs when `engine/` changed |

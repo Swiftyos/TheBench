@@ -14,8 +14,8 @@ export function asked(note = ""): Asked {
 
 /** One line of a 0.4 mm nozzle. */
 export const LINE = 0.4;
-/** Legs a bit longer are still legs, so sizes aren't part of the name a kind of part goes by. */
-export const stem = (type: string) => type.replace(/[-_]?\d.*$/, "") || type;
+/** Legs a bit longer are still legs, so sizes aren't part of the name a kind of part goes by. A design made from scratch numbers its pieces, p1, p2, and there every number is a piece of its own. */
+export const stem = (type: string) => /^p\d+(?=-|$)/.exec(type)?.[0] ?? (type.replace(/[-_]?\d.*$/, "") || type);
 /** The same for a left one and a right one, which are drawn as mirror images and work just as hard. */
 export const pairOf = (type: string) => stem(type).replace(/-[a-dlr]$/, "");
 /** How strongly each kind of printed part is made: how many walls, and how full the middle is, 0 to 1. It overrules what the part's own note says. */

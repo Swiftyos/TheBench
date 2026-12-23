@@ -1,4 +1,0 @@
-allowBuilds:
-  protobufjs: set this to true or false
-minimumReleaseAgeExclude:
-  - '@types/three@0.188.0'

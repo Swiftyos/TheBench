@@ -6,7 +6,9 @@ import type { Prints } from "../machine/inside";
 import { COLORS } from "../spec";
 import { CHIPS, settle as settleChip } from "../chip";
 import type { ChipPlan } from "./chips";
+import { cleanAnt, cleanTx, type RadioPlan } from "../radio/plan";
 import { cleanGrown, grownIn, withGrown } from "./grown";
+import { cleanIdea, SCRATCH } from "../things/any/family";
 import { knobs, known, type Entry, type Goal, type Must, type Plan } from "./plan";
 
 const text = (v: unknown, most: number) => (typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g, " ").trim().slice(0, most) : ""), hex = (v: unknown, or: string) => (typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : or), list = (v: unknown, most: number): any[] => (Array.isArray(v) ? v.slice(0, most) : []);
@@ -19,7 +21,7 @@ export function sanitizePlan(raw: unknown): Plan | null {
   const r = raw as Record<string, any> | null; if (!r || typeof r !== "object" || r.v !== 1 || !Object.hasOwn(SORTS, String(r.sort))) return null; const sort = r.sort as SortId, S = SORTS[sort] as Sort, way = text(r.way, 40) || Object.keys(S.ways)[0];
   const extras = [...new Set(list(r.extras, 40).filter((x): x is Extra => typeof x === "string" && Object.hasOwn(EXTRAS, x) && S.extras.includes(x as Extra)))], num = (v: unknown) => typeof v === "number" && Number.isFinite(v);
   const musts = list(r.brief?.musts, 20).filter((m) => m && num(m.value) && [">=", "<=", "~"].includes(m.op)).map((m): Must => ({ id: text(m.id, 40), label: text(m.label, 60), op: m.op, value: m.value, unit: text(m.unit, 24), words: text(m.words, 60), ...(m.size === true ? { size: true as const } : {}) })), goals = list(r.brief?.goals, 6).filter((g) => g && ["less", "more"].includes(g.better)).map((g): Goal => ({ id: text(g.id, 40), label: text(g.label, 60), better: g.better, because: text(g.because, 160) }));
-  const plan: Plan = { v: 1, ask: text(r.ask, 1000), name: text(r.name, 40) || "Project", blurb: text(r.blurb, 160), sort, way, extras, works: text(r.works, 240), tune: {}, locked: [], look: { color: hex(r.look?.color, COLORS.bone), accent: hex(r.look?.accent, COLORS.orange), label: text(r.look?.label, 18), ...paints(r.look?.parts) }, brief: { musts, goals, loose: list(r.brief?.loose, 12).map((x) => text(x, 60)).filter(Boolean) }, log: list(r.log, 120).filter((e) => e && WHO.includes(e.who)).map((e): Entry => ({ who: e.who, what: text(e.what, 120), pick: text(e.pick, 240), because: text(e.because, 300) })), ...stiffer(r.prints), ...(text(r.like, 20) ? { like: text(r.like, 20) } : {}), ...(text(r.by, 60) ? { by: text(r.by, 60) } : {}) };
+  const plan: Plan = { v: 1, ask: text(r.ask, 1000), name: text(r.name, 40) || "Project", blurb: text(r.blurb, 160), sort, way, extras, works: text(r.works, 240), tune: {}, locked: [], look: { color: hex(r.look?.color, COLORS.bone), accent: hex(r.look?.accent, COLORS.orange), label: text(r.look?.label, 18), ...paints(r.look?.parts) }, brief: { musts, goals, loose: list(r.brief?.loose, 12).map((x) => text(x, 60)).filter(Boolean) }, log: list(r.log, 120).filter((e) => e && WHO.includes(e.who)).map((e): Entry => ({ who: e.who, what: text(e.what, 120), pick: text(e.pick, 240), because: text(e.because, 300) })), ...stiffer(r.prints), ...(sort === "thing" && way === SCRATCH ? { made: cleanIdea(r.made) } : {}), ...(text(r.like, 20) ? { like: text(r.like, 20) } : {}), ...(text(r.by, 60) ? { by: text(r.by, 60) } : {}) };
   // A way of building it that only a newer Bench knows stays as it came, so nothing's lost and it opens properly there. Here it says so and builds nothing.
   if (!known(plan)) { plan.tune = Object.fromEntries((r.tune && typeof r.tune === "object" ? Object.entries(r.tune as Record<string, unknown>) : []).slice(0, 200).filter((e): e is [string, Value] => /^[a-z][\w.-]{0,59}$/i.test(e[0]) && (typeof e[1] === "boolean" || num(e[1]) || (typeof e[1] === "string" && e[1].length <= 60)))); plan.locked = list(r.locked, 60).filter((x) => typeof x === "string" && Object.hasOwn(plan.tune, x)); return withGrown(plan, cleanGrown(r.grown)); }
   // Only knobs this design really has, and only values they allow.
@@ -35,10 +37,10 @@ export function decodePlan(code: string): Plan | null {
 }
 /** Settings come back from a link in another order than they were made in, which doesn't make it another design. */
 const flat = (x: unknown) => JSON.stringify(x, (_, v) => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([p], [q]) => (p < q ? -1 : 1))) : v)), alike = <T>(a: T, b: T, l: (x: T) => unknown[]) => a === b || flat(l(a)) === flat(l(b));
-export const samePlan = (a: Plan, b: Plan) => alike(a, b, (p) => [p.name, p.sort, p.way, p.extras, p.tune, p.look, p.locked, p.brief, p.prints ?? null, grownIn(p)]);
+export const samePlan = (a: Plan, b: Plan) => alike(a, b, (p) => [p.name, p.sort, p.way, p.extras, p.tune, p.look, p.locked, p.brief, p.prints ?? null, p.made ?? null, grownIn(p)]);
 
 /** The same design but for its colours, so nothing about it has to be built or checked again. */
-export const sameBuild = (a: Plan, b: Plan) => alike(a, b, (p) => [p.name, p.sort, p.way, p.extras, p.tune, { ...p.look, parts: null }, p.locked, p.brief, p.prints ?? null, grownIn(p)]);
+export const sameBuild = (a: Plan, b: Plan) => alike(a, b, (p) => [p.name, p.sort, p.way, p.extras, p.tune, { ...p.look, parts: null }, p.locked, p.brief, p.prints ?? null, p.made ?? null, grownIn(p)]);
 
 // ---- chips, the same way ----
 export function sanitizeChip(raw: unknown): ChipPlan | null {
@@ -49,3 +51,12 @@ const packed = (x: unknown) => btoa(String.fromCharCode(...deflateSync(strToU8(J
 export const encodeChip = (p: ChipPlan) => packed(p);
 export function decodeChip(code: string): ChipPlan | null { if (!code || code.length > MOST * 2 || !/^[\w-]+$/.test(code)) return null; try { return sanitizeChip(JSON.parse(strFromU8(inflateSync(Uint8Array.from(atob(code.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0)), { out: new Uint8Array(INSIDE) })).replace(/\0+$/, ""))); } catch { return null; } }
 export const sameChip = (a: ChipPlan, b: ChipPlan) => alike(a, b, (c) => [c.name, c.chip, c.set, c.locked, c.look, c.code]);
+// ---- antennas and transmitters, the same way ----
+export function sanitizeRadio(raw: unknown): RadioPlan | null {
+  const r = raw as Record<string, any> | null; if (!r || typeof r !== "object" || r.v !== 1 || (r.radio !== "antenna" && r.radio !== "transmitter")) return null; const ant = r.radio === "antenna" ? cleanAnt(r.ant) : null; if (r.radio === "antenna" && !ant) return null;
+  const base = { v: 1 as const, ask: text(r.ask, 1000), name: text(r.name, 40) || (ant ? "Antenna" : "Transmitter"), blurb: text(r.blurb, 240), locked: [...new Set(list(r.locked, 40).filter((x): x is string => typeof x === "string" && /^[a-z_]\w{0,23}$/i.test(x)))], look: { color: hex(r.look?.color, COLORS.black), accent: hex(r.look?.accent, COLORS.lime), label: text(r.look?.label, 18) }, log: list(r.log, 120).filter((e) => e && WHO.includes(e.who)).map((e): Entry => ({ who: e.who, what: text(e.what, 120), pick: text(e.pick, 240), because: text(e.because, 300) })), ...(text(r.by, 60) ? { by: text(r.by, 60) } : {}) };
+  return ant ? { ...base, radio: "antenna", ant } : { ...base, radio: "transmitter", tx: cleanTx(r.tx) };
+}
+export const encodeRadio = (p: RadioPlan) => packed(p);
+export function decodeRadio(code: string): RadioPlan | null { if (!code || code.length > MOST * 2 || !/^[\w-]+$/.test(code)) return null; try { return sanitizeRadio(JSON.parse(strFromU8(inflateSync(Uint8Array.from(atob(code.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0)), { out: new Uint8Array(INSIDE) })).replace(/\0+$/, ""))); } catch { return null; } }
+export const sameRadio = (a: RadioPlan, b: RadioPlan) => alike(a, b, (c) => [c.name, c.radio, c.ant ?? c.tx, c.locked, c.look]);

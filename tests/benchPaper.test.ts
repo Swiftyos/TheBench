@@ -1,5 +1,6 @@
 // Paper, optics and instruments: the shared sums against known answers, then every kind of every recipe crossed with every other choice.
 // ONLY=regex picks recipes and KIND=regex kinds, NAME=regex the crossed versions, OUT=file keeps what went wrong, PICS=folder saves pictures (WAYS=1 for all of them), CROSS=1 runs the crossing.
+import { STUFF } from "../src/bench/machine/stuff";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
 import { loadKernel, type Kernel } from "../src/bench/geometry";
@@ -84,7 +85,7 @@ describe("paper sums", () => {
   it("cuts pipes and bars to published lengths", () => {
     // Lee Hite's chime tables: half-inch steel conduit, 0.706 and 0.622 inches across, and half-inch aluminium tube. A glockenspiel bar from Tony Koop's design packet.
     for (const [od, id, long, m, want] of [[17.93, 15.8, 456.8, "steel", 523.3], [17.93, 15.8, 372.8, "steel", 784], [17.93, 15.8, 323.6, "steel", 1046.5], [12.7, 9.398, 368, "al", 523.3]] as const) expect(Math.abs(cents(pipeNote(od, id, long, m), want))).toBeLessThan(20); expect(Math.abs(cents(barNote(6.35, 177.5, "al"), 1046.5))).toBeLessThan(10);
-    /* The numbers in the sums come from the beam equation: 4.730 and 1.875, squared. */ const k = 2 * Math.PI * Math.sqrt(12), v = Math.sqrt(205e9 / 7850); expect(tineNote(1, 100)).toBeCloseTo((((1.875104 ** 2) / k) * 0.001 * v) / 0.01, 1); expect(pipeNote(20, 16, 400, "steel")).toBeCloseTo((((4.730041 ** 2) / (2 * Math.PI)) * v * (Math.hypot(20, 16) / 4000)) / 0.16, 0); expect(STILL).toBeCloseTo(0.2242, 4);
+    /* The numbers in the sums come from the beam equation: 4.730 and 1.875, squared. */ const k = 2 * Math.PI * Math.sqrt(12), v = Math.sqrt(STUFF.steel.e / STUFF.steel.rho); expect(tineNote(1, 100)).toBeCloseTo((((1.875104 ** 2) / k) * 0.001 * v) / 0.01, 1); expect(pipeNote(20, 16, 400, "steel")).toBeCloseTo((((4.730041 ** 2) / (2 * Math.PI)) * v * (Math.hypot(20, 16) / 4000)) / 0.16, 0); expect(STILL).toBeCloseTo(0.2242, 4);
     /* A 60 mm bullroarer swung at 90 turns a minute was recorded at about 70 Hz. */ expect(roars(1.5, 60)).toBeCloseTo(70, 9);
   });
 });

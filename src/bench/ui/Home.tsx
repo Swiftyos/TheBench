@@ -2,8 +2,9 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { ago, nameOf, READY, type Project } from "../projects";
 import { sanitize, type Spec } from "../spec";
+import type { RadioPlan } from "../radio/plan";
 import type { ChipPlan } from "../studio/chips";
-import { sanitizeChip, sanitizePlan } from "../studio/keep";
+import { sanitizeChip, sanitizePlan, sanitizeRadio } from "../studio/keep";
 import type { Plan } from "../studio/plan";
 import { Naming, Notice, Prompt, type Note } from "./bits";
 
@@ -16,7 +17,7 @@ export const baked = (id: string): string | undefined => PICS[`./ready/${id.repl
 /** The machines and chips that come with the Bench, fetched once the front page is up. */
 export async function readyMade(): Promise<ReadyPlan[]> { const files = import.meta.glob<{ READY?: ReadyPlan[]; READY_PLANS?: ReadyPlan[] }>("../ready.ts"), get = files["../ready.ts"], got = get && (await get()); /* A name of its own, so it's never taken for one of the person's. */ return (got?.READY ?? got?.READY_PLANS ?? []).map((r) => { const id = r.id.replace(/^(ready:)?/, "ready:"), pic = r.pic ?? baked(id); return { ...r, id, ...(pic ? { pic } : {}) }; }); }
 const TRY = ["A robot duck that waddles about and looks at people", "A flask that keeps tea hot until the evening", "A lamp that turns red when my room gets too stuffy"];
-type Props = { projects: Project[]; ready: ReadyPlan[]; pics: Record<string, string>; note: Note | null; say: (n: Note | null) => void; busy: { says: string; stop: () => void } | null; /** Typed before, and came to nothing. */ words: string; open: (id: string) => void; make: (ask: string) => void; create: (p: Spec | Plan | ChipPlan) => void; remove: (id: string) => void; rename: (id: string, to: string) => void; copy: (id: string) => void; /** The material library. */ stuff: (id: string | null) => void };
+type Props = { projects: Project[]; ready: ReadyPlan[]; pics: Record<string, string>; note: Note | null; say: (n: Note | null) => void; busy: { says: string; stop: () => void } | null; /** Typed before, and came to nothing. */ words: string; open: (id: string) => void; make: (ask: string) => void; create: (p: Spec | Plan | ChipPlan | RadioPlan) => void; remove: (id: string) => void; rename: (id: string, to: string) => void; copy: (id: string) => void; /** The material library. */ stuff: (id: string | null) => void };
 export function Home({ projects, ready, pics, note, say, busy, words, open, make, create, remove, rename, copy, stuff }: Props) {
   const [menu, setMenu] = useState<string | null>(null), [naming, setNaming] = useState<string | null>(null), /** The library is a lot of numbers, so it waits until the page itself is up. */ [late, setLate] = useState(false); useEffect(() => { const t = setTimeout(() => setLate(true), 700); return () => clearTimeout(t); }, []);
   useEffect(() => { if (!menu) return; const shut = (x: Event) => { if (x instanceof KeyboardEvent ? x.key === "Escape" : !(x.target as HTMLElement).closest?.(".u-more")) setMenu(null); }; addEventListener("pointerdown", shut); addEventListener("keydown", shut); return () => { removeEventListener("pointerdown", shut); removeEventListener("keydown", shut); }; }, [menu]);
@@ -33,7 +34,7 @@ export function Home({ projects, ready, pics, note, say, busy, words, open, make
     {note?.toast && <div className="u-toast"><Notice note={note} close={() => say(null)} /></div>}
   </main>;
 }
-function OpenFile({ onOpen }: { onOpen: (s: Spec | Plan | ChipPlan) => void }) {
+function OpenFile({ onOpen }: { onOpen: (s: Spec | Plan | ChipPlan | RadioPlan) => void }) {
   const [bad, setBad] = useState(false);
-  return <p className="u-file"><label className="u-quiet">Open a project file<input type="file" accept=".json" onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; try { const raw = f.size < 300_000 ? JSON.parse(await f.text()) : null, plan = raw?.chip ? sanitizeChip(raw) : raw?.sort ? sanitizePlan(raw) : null; if (!plan && (raw?.v !== 1 || raw.sort || raw.chip)) throw 0; setBad(false); onOpen(plan ?? sanitize(raw)); } catch { setBad(true); } }} /></label>{bad && <span role="status">That isn't a project file from the Bench.</span>}</p>;
+  return <p className="u-file"><label className="u-quiet">Open a project file<input type="file" accept=".json" onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; try { const raw = f.size < 300_000 ? JSON.parse(await f.text()) : null, plan = raw?.radio ? sanitizeRadio(raw) : raw?.chip ? sanitizeChip(raw) : raw?.sort ? sanitizePlan(raw) : null; if (!plan && (raw?.v !== 1 || raw.sort || raw.chip || raw.radio)) throw 0; setBad(false); onOpen(plan ?? sanitize(raw)); } catch { setBad(true); } }} /></label>{bad && <span role="status">That isn't a project file from the Bench.</span>}</p>;
 }

@@ -29,10 +29,10 @@ export const rows = (m: Material, p: Prop): readonly Num[] => { const first = (M
 /** Title and link of a page, or nothing for a number we set ourselves. */
 export const source = (id: SourceId | ""): { title: string; url: string } | undefined => (id ? { title: SOURCES[id][0], url: SOURCES[id][1] } : undefined);
 /** What we wrote about it in our own words. {key} in any of it stands for a page. */
-export const own = (m: Material): string[] => [m.small ?? "", ...m.joins, ...m.wont, ...m.finish, ...m.never, ...m.danger, m.outdoors[1], m.food[1]];
+export const own = (m: Material): string[] => [m.small ?? "", ...m.joins, ...m.wont, ...m.finish, ...m.never, ...m.danger, m.outdoors[1], m.food[1], m.frays?.[1] ?? ""];
 /** Every page an entry leans on, once each: the main numbers first, then the rest, the shops, the ways to work it, its dangers and our own words. */
 export function sourcesOf(m: Material): SourceId[] {
-  const all: (SourceId | "")[] = [...(["rho", "e", "nu", "gives", "pulled", "bent", "squeezed", "day", "long", "heated", "hot", "cost"] as const).flatMap((k) => (m[k] ? [m[k][2]] : [])), ...RULES[m.rule].from, ...Object.values(m.num).flatMap((l) => l.map((r) => r[2])), ...m.facts, ...m.sizes.map((s) => s.from), ...m.ways.flatMap((w) => [w.from, ...(w.also ?? [])]), ...(m.urgent ?? []).map((u) => u[1]), ...m.hazards.flatMap((h) => HAZARDS[h].from), ...[...own(m).join(" ").matchAll(/\{(\w+)\}/g)].map((x) => x[1] as SourceId)];
+  const all: (SourceId | "")[] = [...(["rho", "e", "nu", "gives", "pulled", "bent", "squeezed", "day", "long", "heated", "hot", "cost"] as const).flatMap((k) => (m[k] ? [m[k][2]] : [])), ...RULES[m.rule].from, ...Object.values(m.num).flatMap((l) => l.map((r) => r[2])), ...m.facts, ...(m.frays ? [m.frays[2]] : []), ...m.sizes.map((s) => s.from), ...m.ways.flatMap((w) => [w.from, ...(w.also ?? [])]), ...(m.urgent ?? []).map((u) => u[1]), ...m.hazards.flatMap((h) => HAZARDS[h].from), ...[...own(m).join(" ").matchAll(/\{(\w+)\}/g)].map((x) => x[1] as SourceId)];
   return [...new Set(all.filter((x): x is SourceId => !!x))];
 }
 /** How sure we are of its strength, in a few words. */

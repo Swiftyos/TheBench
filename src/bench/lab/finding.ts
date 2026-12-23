@@ -2,7 +2,7 @@
 import type { Built } from "../machine/model";
 
 export type Finding = {
-  id: string; /** What was looked at: "Shoulder bracket, fatigue". */ name: string;
+  id: string; /** What was looked at: "Shoulder bracket, fatigue". */ name: string; /** The piece of a from-scratch design it's about, `Item.piece`, when it's about one, so the page can show it there. */ piece?: string;
   value: number; limit: number; unit: string; /** Is more of it good or bad? */ better: "less" | "more";
   ok: boolean; /** How many times better than it has to be. Under 1 fails. */ margin: number;
   /** One plain sentence with the answer in it. */ says: string;

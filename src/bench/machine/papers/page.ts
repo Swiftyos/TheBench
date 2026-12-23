@@ -18,9 +18,12 @@ export const HEAVY = 0.7;
 export const mm = (v: number) => String(Math.round(v * 10) / 10 + 0);
 /** A number and its unit: 20%, 45°, 25 °C, 3 kg. */
 export const amount = (v: string, unit: string) => (unit === "$" ? `$${/\.\d$/.test(v) ? `${v}0` : v}` : /^(%|°(?![CF]))/.test(unit) ? v + unit : `${v} ${v === "1" ? unit.replace(/^(?!times)([a-z]{3,})s\b/, "$1") : unit}`.trim());
+/** A figure to read, not one to compare: 76 kg and not 75811 g, 28 days and not 677 h. */
+export const figure = (v: number, unit: string, num: (v: number) => string | number) => { const [x, u] = unit === "g" && Math.abs(v) >= 2000 ? [v / 1000, "kg"] : unit === "h" && v >= 96 ? [Math.round(v / 24), "days"] : [v, unit]; return amount(String(num(x)), u); };
 /** What a result is called, without a comma left hanging on the end. */
-export const stop = (t: string) => { const q = t.trim(); return /[?!]$/.test(q) ? q : q.replace(/[.:;,]*$/, "."); };
 export const label = (t: string) => t.trim().replace(/[\s,;:]+$/, "");
+/** A sentence ends in a full stop, unless it's a question. */
+export const stop = (t: string) => { const q = t.trim(); return /[?!]$/.test(q) ? q : q.replace(/[.:;,]*$/, "."); };
 const n2 = (v: number) => String(Math.round(v * 100) / 100 + 0);
 /** What may follow a number and mustn't be left alone on the next line. */
 const UNIT = /^(?:[VAWNsgh]|[mk]?Ah|[mckµ]?m[²³]?|m[lsA]|kg|k?Ω|µF|k?Hz|N·m|kPa|min|rpm|°C|%|AWG|USD|×)[.,;:)]*$/;

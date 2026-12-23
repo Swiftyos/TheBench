@@ -1,32 +1,34 @@
 // How whole things are put together. A small model names the parts of something and says which of these ways it goes together. The way knows what a foot, a post or a door is for, works out sizes from what each has to do, and puts them exactly where they go. Nothing here knows a single product.
+import type { Drawing } from "../../draw/idea";
 import type { Vec } from "../../sim/engine";
 import { STUFF } from "../../machine/stuff";
 import { STOCK } from "../parts";
 import { OF, type Given, type Held, type Load, type Motion, type Of, type Piece, type Seat, type Setting, type Shape, type Side } from "../pieces";
 import type { Named } from "../words";
+import type { Rule } from "../electric-rules";
 
 /** The ways there are, and the line a model picks each by. */
 export const WAYS = {
-  stand: "a foot, a post and something at the top: a lamp, a stool, a coat stand, a trophy, a tripod",
-  case: "a box or cabinet, with things in it or on it: a birdhouse, a clock, a chest, a speaker, an aquarium, a case for electronics",
-  table: "legs holding up a flat top: a table, a bench, a bed, a workbench",
-  panel: "one flat board with things on its face: a sign, a picture, a key rack, a board game, a shelf on a wall",
-  holder: "shaped round something else to hold it: a phone stand, a bottle rack, a bookend, a tool holder",
-  vessel: "a round container: a bottle, a cup, a bowl, a vase, a barrel, a jar with plants in it",
-  tool: "a handle with a working end: a hammer, a spoon, a sword, a brush, a wand",
-  vehicle: "rolls, floats or slides along: a cart, a skateboard, a toy car, a boat, a sledge",
-  spinner: "something that turns on an axle: a windmill, a fan, a spinning wheel, a turntable, a zoetrope",
-  lever: "an arm that swings or tips on a pivot: a catapult, a seesaw, a crane, scales, a pendulum",
-  tube: "tubes in a line: a telescope, a flute, a blowpipe, a rocket, a water gun",
-  hanging: "hangs from a cord or a hook: a wind chime, a mobile, an ornament, a bird feeder, a lantern",
-  worn: "worn on the body: a mask, a helmet, armour, a bracelet, a costume, shoes, a bag",
-  figure: "a person, animal, monster or robot to look at or play with: a doll, a puppet, a statue, a soft toy",
-  shelter: "posts and a roof, big enough to stand in or under: a shed, a tent, a greenhouse, a booth",
-  net: "many rings, loops or threads joined together: chainmail, a wreath, a web, a rug, lace",
-  track: "something runs along it: a marble run, a slide, a toy railway, a zip line",
-  scene: "a small landscape or model building: a nativity, a model town, a fortress, a diorama",
-  jig: "holds work still while it is cut, glued, drilled or heated: a clamp, a saw guide, a kiln, a press",
-  sheet: "cut or folded from one sheet: a stencil, a card, a paper flower, a coaster, a badge",
+  stand: "a foot, a post and something at the top: a lamp, a stool, a coat stand, a trophy, a tripod, a traffic light",
+  case: "a box with things in it: a chest, a birdhouse, a clock, a speaker, a camera, an alarm, a cabinet, a case for electronics",
+  table: "legs under a flat top, or a frame that carries something heavy: a table, a bench, a bed, a workbench, a chair",
+  panel: "one flat board with things on its face: a sign, a picture, a rack of hooks, a board game, a wall shelf, a worktop",
+  holder: "keeps one other thing in its place when you put it down: a phone stand, a bottle rack, a bookend, a tool holder",
+  vessel: "a round container: a bottle, a cup, a bowl, a vase, a barrel, a jar with something in it, a plant pot",
+  tool: "held in the hand, with an end that does the work: a hammer, a spoon, a sword, a brush, a clipper",
+  vehicle: "goes along on wheels, water or air: a car, a cart, a boat, a sledge, a plane, a robot on wheels",
+  spinner: "its main part turns on an axle: a windmill, a fan, gears, a lathe, a turntable, a coil winder",
+  lever: "an arm that swings or tips on a pivot: a catapult, a seesaw, a crane, a robot arm, scales, a pendulum",
+  tube: "long and round, or pipes and hoses: a telescope, a flute, a blowpipe, a rocket, a cannon, a water gun",
+  hanging: "hangs in the air from a cord or a hook: a wind chime, a mobile, a string of flags, a bird feeder, a lantern",
+  worn: "goes on a person: a mask, a hat, a dress, a costume of anything, armour, a bracelet, a buckle, shoes, a bag",
+  figure: "looks like a person, an animal or a monster: a doll, a puppet, a statue, a soft toy, a robot that walks or stands",
+  shelter: "big enough to get into or under: a shed, a tent, a greenhouse, a booth, a play house",
+  net: "threads, loops or rings joined together: knitting, a rug, a knot, lace, chainmail, a wreath, a web",
+  track: "something else runs along it or down it: a marble run, a slide, a toy railway, a launcher for toy cars",
+  scene: "a small place to look at: a model town, a fortress, a landscape, a nativity, a diorama",
+  jig: "for the workshop, holds or guides work while it is cut, glued, drilled or heated: a clamp, a saw guide, a kiln, a press",
+  sheet: "cut or folded from something flat and thin: a card, a stencil, a paper or tape flower, a paper circuit, a flag, a coaster, a badge",
 } as const;
 export type WayId = keyof typeof WAYS;
 export type Where = "desk" | "floor" | "wall" | "hung" | "outside" | "hand" | "body" | "water";
@@ -34,8 +36,9 @@ export type Where = "desk" | "floor" | "wall" | "hung" | "outside" | "hand" | "b
 export type Holds = { name: string; size: Vec; kg: number; n: number; round?: boolean };
 /** A design made from scratch, as it's kept: only what somebody has said. Everything else is worked out from this, every time. `W` is the size of the whole thing: front to back, left to right, up, in millimetres. */
 export type Idea = {
-  name: string; ask: string; thing: string; works: string; way: WayId; of: Of; W: Vec; where: Where; parts: Named[]; holds?: Holds; /** Who or what weighs on it. */ bears?: { kg: number; says: string; /** Never comes off. */ always?: boolean; /** Nobody has said, so it's the usual. */ guess?: boolean };
-  /** The hottest thing in it or on it, °C. */ hot?: number; /** Stays out in the rain. */ out?: boolean; /** Holds water, or stands in it. */ wet?: boolean; /** Food or drink touches it. */ food?: boolean; /** For small children. */ child?: boolean; /** The next number nobody has had yet. */ next?: number;
+  name: string; ask: string; thing: string; works: string; /** What it's in the shape of, or has a picture of: a snowflake, a claw. */ shows?: string; way: WayId; of: Of; W: Vec; where: Where; parts: Named[]; holds?: Holds; /** Who or what weighs on it. */ bears?: { kg: number; says: string; /** Never comes off. */ always?: boolean; /** Nobody has said, so it's the usual. */ guess?: boolean };
+  /** It was drawn: the drawing says what it's made of and where everything goes, and `parts` stays empty. */ draw?: Drawing;
+  /** The hottest thing in it or on it, °C. */ hot?: number; /** Stays out in the rain. */ out?: boolean; /** Holds water, or stands in it. */ wet?: boolean; /** Food or drink touches it. */ food?: boolean; /** For small children. */ child?: boolean; /** The next number nobody has had yet. */ next?: number; /** What it notices, and what it does about it. */ rules?: Rule[];
 };
 /** One job in a way of putting things together. `says` finishes "Is the stitch band …?" for parts whose name nobody knows. */
 export type Role = { id: string; says: string; words: RegExp; /** These have it wrong. */ not?: RegExp };
@@ -69,6 +72,7 @@ export function natural(shape: Shape, wide: number, of: Of): Vec {
 const UNDER = new Set<Side>(["underneath", "hanging below"]), bulk = (p: Piece) => p.size[0] * p.size[1] * p.size[2];
 /** The table everything is laid out on. A way asks it for the pieces by the job they do, and puts them where they go. */
 export class Table {
+  /** Pieces that `add` has handed out already. */ private readonly taken = new Set<Piece>();
   readonly seats = new Map<number, Seat[]>(); readonly motions: Motion[] = []; readonly said: string[] = []; load?: Load; held?: Held;
   constructor(readonly idea: Idea, readonly pieces: Piece[], private readonly again: Map<number, Vec> = new Map()) {}
   /** Front to back, left to right, up: the whole thing. */
@@ -84,18 +88,25 @@ export class Table {
   /** What it's on, and what's on it. The model is right about this nearly every time. */
   host(p: Piece): Piece | undefined { return p.on >= 0 ? this.pieces[p.on] : undefined; }
   on(p: Piece): Piece[] { const i = this.pieces.indexOf(p); return this.pieces.filter((q) => q.n > 0 && q.on === i); }
-  /** Straight above it, biggest first, and straight below it. "Legs under the seat" and "a seat on the legs" come to the same. */
-  above(p: Piece): Piece[] { const h = this.host(p); return [...(h && UNDER.has(p.side) ? [h] : []), ...this.on(p).filter((q) => q.side === "top")].filter((q) => q.shape !== "hole" && q.shape !== "slot" && q.shape !== "cord").sort((a, b) => bulk(b) - bulk(a)); }
+  /** What was said about it, word for word. The dictionary may have moved it since. */
+  word(p: Piece): Named | undefined { return this.idea.parts.find((n, i) => (n.id ?? `p${i + 1}`) === p.id); }
+  /** Straight above it, and straight below it. What has a job comes first, then what most stands on, then the biggest. "Legs under the seat" and "a seat on the legs" come to the same. */
+  above(p: Piece): Piece[] { const h = this.host(p); return [...(h && UNDER.has(p.side) ? [h] : []), ...this.on(p).filter((q) => q.side === "top")].filter((q) => q.shape !== "hole" && q.shape !== "slot" && q.shape !== "cord").sort((a, b) => Number(!!b.role) - Number(!!a.role) || this.tower(b) - this.tower(a) || bulk(b) - bulk(a)); }
+  /** How many things stand one on another from this one up. */
+  private tower(p: Piece, seen = new Set<Piece>()): number { if (seen.has(p)) return 0; seen.add(p); return 1 + Math.max(0, ...this.on(p).filter((q) => q.side === "top").map((q) => this.tower(q, seen))); }
   below(p: Piece): Piece[] { const h = this.host(p); return [...(h && (p.side === "top" || p.side === "inside") ? [h] : []), ...this.on(p).filter((q) => UNDER.has(q.side))]; }
-  /** Everything that stands one on another, from the floor up. Of two on the same thing the bigger one counts. */
+  /** Everything that stands one on another, from the floor up. Of two on the same thing the first in `above` counts. */
   pile(): Piece[] { let p: Piece | undefined = this.pieces.find((q) => q.n > 0); const seen = new Set<Piece>(); while (p && !seen.has(p) && this.below(p).length) { seen.add(p); p = this.below(p)[0]; } const list: Piece[] = []; while (p && !list.includes(p)) { list.push(p); p = this.above(p).find((q) => !list.includes(q)); } return list; }
   /** The first with this job. If nobody named one and it can't do without, it's put in, and says why. */
   one(role: string): Piece | undefined; one(role: string, make: Omit<Extra, "role">): Piece;
   one(role: string, make?: Omit<Extra, "role">): Piece | undefined { return this.all(role)[0] ?? (make ? this.add({ ...make, role }) : undefined); }
   /** Puts in a piece nobody named. Its number comes from its name, so it's the same one next time. */
   add(x: Extra): Piece {
+    // Somebody named it, or changed one the bench had put in: that one's used, with whatever they settled about it.
+    const had = this.pieces.find((p) => p.n > 0 && !this.taken.has(p) && !this.placed(p) && p.name.toLowerCase() === x.name.toLowerCase());
+    if (had) { const w = this.word(had); this.taken.add(had); if (!w?.shape) had.shape = x.shape; if (!w?.of) had.of = x.of ?? this.of; had.n = w?.count ?? x.n ?? 1; had.does ||= x.does; had.on = x.on ? this.pieces.indexOf(x.on) : had.on; had.side = x.side ?? had.side; for (const k of ["role", "form", "held", "kg", "own"] as const) if (x[k] !== undefined) Object.assign(had, { [k]: x[k] }); had.color ??= x.color; return had; }
     let name = x.name; for (let i = 2; this.pieces.some((p) => p.name.toLowerCase() === name.toLowerCase()); i++) name = `${x.name} ${i}`;
-    const p: Piece = { id: name.toLowerCase().replace(/[^a-z0-9]+/g, "-"), name, does: x.does, n: x.n ?? 1, shape: x.shape, of: x.of ?? this.of, size: x.size ?? natural(x.shape, 20, x.of ?? this.of), on: x.on ? this.pieces.indexOf(x.on) : 0, side: x.side ?? "top", spot: "middle", moves: x.moves ?? "fixed", added: x.why, guess: true, ...(x.role ? { role: x.role } : {}), ...(x.form ? { form: x.form } : {}), ...(x.held ? { held: x.held } : {}), ...(x.kg === undefined ? {} : { kg: x.kg }), ...(x.color ? { color: x.color } : {}), ...(x.own ? { own: true } : {}) }; this.pieces.push(p); this.say(`${name}: put in, ${x.why}`); return p;
+    const p: Piece = { id: name.toLowerCase().replace(/[^a-z0-9]+/g, "-"), name, does: x.does, n: x.n ?? 1, shape: x.shape, of: x.of ?? this.of, size: x.size ?? natural(x.shape, 20, x.of ?? this.of), on: x.on ? this.pieces.indexOf(x.on) : 0, side: x.side ?? "top", spot: "middle", moves: x.moves ?? "fixed", added: x.why, guess: true, ...(x.role ? { role: x.role } : {}), ...(x.form ? { form: x.form } : {}), ...(x.held ? { held: x.held } : {}), ...(x.kg === undefined ? {} : { kg: x.kg }), ...(x.color ? { color: x.color } : {}), ...(x.own ? { own: true } : {}) }; this.taken.add(p); this.pieces.push(p); this.say(`${name}: put in, ${x.why}`); return p;
   }
   /** Leaves one out. Whatever was on it goes on what it was on. */
   drop(p: Piece, why: string) { const i = this.pieces.indexOf(p), to = p.on >= 0 ? p.on : this.pieces.findIndex((q) => q !== p && q.n > 0); for (const q of this.pieces) if (q.on === i) q.on = to; p.n = 0; this.seats.delete(i); this.say(`${p.name}: left out, ${why}`); }
@@ -120,9 +131,9 @@ export class Table {
   bar(p: Piece, a: Vec, b: Vec, thick: number | [number, number], o: Partial<Seat> = {}): Seat[] {
     const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], L = Math.hypot(...d), [x, y] = Array.isArray(thick) ? thick : [thick, thick], tip = Math.acos(clamp(d[2] / L, -1, 1)) * DEG, turn = Math.hypot(d[0], d[1]) < 1e-6 ? 0 : Math.atan2(d[1], d[0]) * DEG; return this.put(p, { at: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], size: [x, y, L], ...(tip > 0.01 ? { tip, turn } : {}), ...o });
   }
-  /** Spread evenly round an upright middle, each facing out: hooks on a post, petals, spokes. `r` is out to the inside of each. */
+  /** Spread evenly round an upright middle, each facing out: hooks on a post, petals, spokes. `r` is out to the inside of each, `z` the height of its middle. With a `tip` each stands with its foot at `r` and `z` and leans out by that many degrees: petals, leaves, branches. */
   round(p: Piece, r: number, z: number, o: { n?: number; from?: number; at?: Vec } & Partial<Omit<Seat, "at">> = {}): Seat[] {
-    const { n = p.n, from = 0, at: c = [0, 0, 0], ...more } = o, s = more.size ?? this.size(p); return this.put(p, ...Array.from({ length: n }, (_, i): Seat => { const a = from + (360 * i) / n, R = r + s[0] / 2, q = a / DEG; return { at: [c[0] + R * Math.cos(q), c[1] + R * Math.sin(q), z], turn: a, way: [Math.cos(q), Math.sin(q), 0], ...more, size: s }; }));
+    const { n = p.n, from = 0, at: c = [0, 0, 0], ...more } = o, s = more.size ?? this.size(p); return this.put(p, ...Array.from({ length: n }, (_, i): Seat => { const a = from + (360 * i) / n, lean = (more.tip ?? 0) / DEG, R = r + (more.tip ? (s[2] / 2) * Math.sin(lean) : s[0] / 2), up = more.tip ? (s[2] / 2) * Math.cos(lean) : 0, q = a / DEG; return { at: [c[0] + R * Math.cos(q), c[1] + R * Math.sin(q), z + up], turn: a, way: [1, 0, 0], ...more, size: s }; }));
   }
 
   // ---- what it does ----

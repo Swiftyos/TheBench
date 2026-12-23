@@ -14,7 +14,7 @@ export const CLOTHS: Record<string, More> = {
       thick: [[0.318, "p", "srce", "Plain-weave cotton, 150.34 g/m², measured to ISO 5084"], [0.39, "p", "srce2", "Plain-weave cotton, 151 g/m², measured to ISO 5084"]],
       strip: [[557.75, "p", "referenceGlobal", "Lengthways (warp), poplin 136.1 g/m², 50 mm strip, no test standard named", 50], [238.46, "p", "referenceGlobal", "Crossways (weft), poplin 136.1 g/m², 50 mm strip, no test standard named", 50], [416.35, "p", "referenceGlobal", "Lengthways (warp), ordinary plain cloth 120.8 g/m², 50 mm strip, no test standard named", 50], [354.42, "p", "referenceGlobal", "Crossways (weft), ordinary plain cloth 120.8 g/m², 50 mm strip, no test standard named", 50], [576, "p", "mdpi12", "Lengthways (warp), combed cotton 124.4 g/m², EN ISO 13934-1", 50], [615, "p", "mdpi12", "Crossways (weft), combed cotton 124.4 g/m², EN ISO 13934-1", 50]],
     },
-    outdoors: ["short", "A year outdoors took 4 to 21% off its strength in one test {referenceGlobal}. Sun fades and yellows it, and rain goes straight through"], food: ["care", "Undyed and well washed it does for bread bags and straining. Dyes and finishes aren't made for food"], facts: ["referenceGlobal", "coats"],
+    outdoors: ["short", "A year outdoors took 4 to 21% off its strength in one test {referenceGlobal}. Sun fades and yellows it, and rain goes straight through"], food: ["care", "Undyed and well washed it does for bread bags and straining. Dyes and finishes aren't made for food"], frays: ["yes", "Zigzag or overlock the cut edges, or turn them in", "heatherhandmade"], facts: ["referenceGlobal", "coats"],
     sizes: [
       { form: "cloth off the roll", size: "150 cm wide, sold by the metre", price: 4.6, cur: "GBP", buys: "one metre of medium-weight calico, 150 cm wide", shop: "Empress Mills", from: "empressmills", month: "2026-12", mm: [1000, 1500, 0] },
     ],
@@ -37,6 +37,7 @@ export const CLOTHS: Record<string, More> = {
     seen: { rho: "Cotton duck sheets, 12 oz/yd², duck number 12, weight and thickness", e: "Woven cotton, in-plane Young's modulus, E1 = E2", pulled: "Technical data TenCate Cotton, KD-24, tensile strength, warp (5 cm)", hot: "Class Y, unimpregnated paper" },
     num: {
       rho: [[411, "s", "mcmaster5", "Bulk density of the cloth: weight over thickness, 8 oz duck, 271 g/m² over 0.66 mm"], [1540, "b", "cottonworks", "The cotton fibre itself, not the cloth"]],
+      slant: [[0.00278, "w", "indexcopernicus", "Linen and cotton in a tight plain weave, 355 g/m², at a small pull. Along its threads it was 4 times as stiff one way and 17 times the other"], [0.0111, "w", "indexcopernicus", "The same cloth on another machine, so take it as a rough guide"]],
       hot: [[200, "b", "ginetex", "Hottest iron: the symbol with three dots"], [218, "m", "coats", "Safe ironing temperature"]],
       turns: [[255, "b", "woolmark", "Where cotton catches fire. It never melts", "burns"]],
       drinks: [[7, "b", "cottonworks", "Moisture it holds from ordinary air, not a soaking"]],
@@ -44,7 +45,7 @@ export const CLOTHS: Record<string, More> = {
       thick: [[0.66, "s", "mcmaster5", "Number 12 duck, 407 g/m² (12 oz)"], [0.66, "s", "mcmaster5", "Lighter duck, 271 g/m² (8 oz). 10 oz isn't listed, but the cloths on either side of it are the same thickness"]],
       strip: [[800, "m", "jurtenland", "Lengthways (warp), TenCate KD-24, 340 g/m², ISO 13934-1", 50], [800, "m", "jurtenland", "Crossways (weft), TenCate KD-24, 340 g/m², ISO 13934-1", 50], [930, "l", "resource2", "Lengthways and crossways alike, IS 1422:1983, 50 mm ravelled strip, 200 mm between the jaws", 50], [645, "p", "nist5", "Lengthways (warp), a ravelled 1 inch strip of number 12 duck, 380 g/m². The weakest of eight such cloths took 556 N", 25.4], [472, "p", "nist5", "Crossways (weft), a ravelled 1 inch strip of the same 380 g/m² cloth, the weakest of the eight this way", 25.4], [867, "l", "nist5", "Grab test, not a cut strip: 1 inch jaws, lengthways, number 12 duck, 388 g/m²", 25], [534, "l", "nist5", "Grab test, not a cut strip: 1 inch jaws, crossways, number 12 duck, 388 g/m²", 25], [222, "l", "trivantage", "Grab test, not a cut strip: ASTM D5034, 1 inch jaws, either way. All that one US seller promises for its number 12 duck", 25]],
     },
-    outdoors: ["treated", "Proofed against water and mildew it makes tents and covers. Bare canvas soaks up rain and rots if it's kept damp"], food: ["care", "Undyed and washed it does for bread and dry goods. Proofed or primed canvas must not touch food"], facts: ["jurtenland", "coats"],
+    outdoors: ["treated", "Proofed against water and mildew it makes tents and covers. Bare canvas soaks up rain and rots if it's kept damp"], food: ["care", "Undyed and washed it does for bread and dry goods. Proofed or primed canvas must not touch food"], frays: ["yes", "Turn a hem, or zigzag the edge", "heatherhandmade"], facts: ["jurtenland", "coats"],
     sizes: [
       { form: "cloth off the roll", size: "157 cm wide, 290 g/m², sold by the metre", price: 10.5, cur: "GBP", buys: "one metre of artists' canvas, 157 cm wide, 290 g/m²", shop: "Empress Mills", from: "empressmills2", month: "2026-12", mm: [1000, 1570, 0] },
       { form: "cloth off the roll", size: "160 cm wide, 340 g/m², proofed, sold by the metre", price: 26.9, cur: "EUR", buys: "one metre of TenCate KD-24 tent canvas, 160 cm wide, 340 g/m²", shop: "Extremtextil", from: "extremtextil", month: "2026-12", mm: [1000, 1600, 0] },
@@ -75,7 +76,7 @@ export const CLOTHS: Record<string, More> = {
       thick: [[0.56, "p", "mdpi13", "New jeans, 402.6 g/m²"], [0.54, "p", "mdpi13", "New jeans, 381.4 g/m²"]],
       strip: [[1190, "p", "scirp", "Grab test, not a cut strip: ASTM D5034, 1 inch jaws, lengthways (warp), 420 g/m²", 25], [557, "p", "scirp", "Grab test, not a cut strip: ASTM D5034, 1 inch jaws, crossways (weft), 420 g/m²", 25], [1098, "p", "scirp", "Grab test, not a cut strip: ASTM D5034, 1 inch jaws, lengthways (warp), 375 g/m². Crossways is 547 N", 25]],
     },
-    outdoors: ["short", "Tough to wear, but it soaks up rain, dries slowly and fades in the sun"], food: ["no", "Indigo rubs off"], facts: ["coats", "fabricuk"],
+    outdoors: ["short", "Tough to wear, but it soaks up rain, dries slowly and fades in the sun"], food: ["no", "Indigo rubs off"], frays: ["yes", "Zigzag or overlock the edge, or turn it under twice", "heatherhandmade"], facts: ["coats", "fabricuk"],
     sizes: [
       { form: "cloth off the roll", size: "161 cm wide, 12 oz, sold by the metre", price: 8.99, cur: "GBP", buys: "one metre of 12 oz denim, 100% cotton, 161 cm wide", shop: "Fabric UK", from: "fabricuk", month: "2026-12", mm: [1000, 1610, 0] },
     ],
@@ -99,6 +100,7 @@ export const CLOTHS: Record<string, More> = {
     num: {
       rho: [[1500, "b", "cottonworks", "The flax fibre itself, not the cloth"]],
       eAcross: [[1.5, "p", "mdpi14", "Crossways (weft), average from nothing to breaking at 3.5% stretch. Worked out from the strip force, the 0.51 mm thickness and the stretch"]],
+      slant: [[0.000182, "w", "indexcopernicus", "Linen and cotton in a loose satin weave, 334 g/m², at a small pull. Along its threads it was 25 times as stiff one way and 56 times the other. A plain weave is about ten times stiffer on the slant"], [0.000604, "w", "indexcopernicus", "The same cloth on another machine, so take it as a rough guide"]],
       stretch: [[24.3, "p", "mdpi14", "At greatest force, lengthways (warp), where the threads are wavy. Read off a bar chart"], [3.5, "p", "mdpi14", "At greatest force, crossways (weft), where the threads lie straight. Read off a bar chart"]],
       hot: [[200, "b", "ginetex", "Hottest iron: the symbol with three dots"], [232, "m", "coats", "Safe ironing temperature"]],
       drinks: [[8.75, "b", "cottonworks", "Moisture it holds from ordinary air, not a soaking"], [12, "m", "coats", "Moisture it holds from air at 21 °C and 65% humidity"]],
@@ -106,7 +108,7 @@ export const CLOTHS: Record<string, More> = {
       thick: [[0.51, "p", "mdpi14", "Plain weave, 199.7 g/m², ISO 5084 at 1 kPa"]],
       strip: [[840, "p", "mdpi14", "Lengthways (warp), plain weave 199.7 g/m², ISO 13934-1:2013. Read off a bar chart, so good to about 10 N", 50], [1370, "p", "mdpi14", "Crossways (weft), plain weave 199.7 g/m², ISO 13934-1:2013. Read off a bar chart, so good to about 10 N", 50]],
     },
-    outdoors: ["short", "It stands sun better than cotton but still weakens slowly, and it soaks up rain"], food: ["care", "Undyed and washed it does for tea towels, bread and straining. Dyes and finishes aren't made for food"], facts: ["coats", "sartorbohemia"],
+    outdoors: ["short", "It stands sun better than cotton but still weakens slowly, and it soaks up rain"], food: ["care", "Undyed and washed it does for tea towels, bread and straining. Dyes and finishes aren't made for food"], frays: ["yes", "Finish the edges before you do anything else", "heatherhandmade"], facts: ["coats", "sartorbohemia"],
     sizes: [
       { form: "cloth off the roll", size: "143 cm wide, 195 g/m², sold by the metre", price: 19.9, cur: "EUR", buys: "one metre of white linen, 143 cm wide, 195 g/m²", shop: "Sartor Bohemia", from: "sartorbohemia", month: "2026-12", mm: [1000, 1430, 0] },
     ],
@@ -138,7 +140,7 @@ export const CLOTHS: Record<string, More> = {
       thick: [[0.41, "p", "srce4", "Worked out from the weight and density of the 140 g/m² cloth"], [0.467, "p", "iosrjournals", "A lighter jersey, 120 g/m², 100% cotton, ASTM D1777"]],
       strip: [[190, "p", "srce4", "Lengthways (along the wales), 140 g/m² plain knit, 200 mm between the jaws", 50], [137, "p", "srce4", "Crossways (along the courses), 140 g/m² plain knit, 200 mm between the jaws", 50]],
     },
-    outdoors: ["short", "Soaks through, sags when wet and fades. Fine to wear, no good left out"], food: ["care", "Undyed and well washed it does for straining. Dyes and finishes aren't made for food"], facts: ["coats"],
+    outdoors: ["short", "Soaks through, sags when wet and fades. Fine to wear, no good left out"], food: ["care", "Undyed and well washed it does for straining. Dyes and finishes aren't made for food"], frays: ["no", "Its threads are looped round each other, so it can stay raw. A cut stitch can run", "heatherhandmade"], facts: ["coats"],
     sizes: [
       { form: "cloth off the roll", size: "155 cm wide, 156 g/m², sold by the metre", price: 9.5, cur: "GBP", buys: "one metre of cotton jersey, 155 cm wide, 156 g/m²", shop: "Empress Mills", from: "empressmills3", month: "2026-12", mm: [1000, 1550, 0] },
     ],
@@ -168,7 +170,7 @@ export const CLOTHS: Record<string, More> = {
       weight: [[270, "s", "extremtextil2", "Polartec 200 series"], [278, "p", "backpackinglight", "Polartec 200, style 7614, both faces brushed"]],
       thick: [[5, "s", "extremtextil2", "Polartec 200 series, 270 g/m²"], [5.79, "p", "backpackinglight", "Polartec 200, style 7614, 278 g/m²"]],
     },
-    outdoors: ["short", "Good to wear outdoors and dries fast, but wind and rain go through it. Don't leave it out as a cover"], food: ["no", "It sheds fibres"], facts: ["extremtextil2", "empressmills4"],
+    outdoors: ["short", "Good to wear outdoors and dries fast, but wind and rain go through it. Don't leave it out as a cover"], food: ["no", "It sheds fibres"], frays: ["no", "The edge can stay raw", "simplicity"], facts: ["extremtextil2", "empressmills4"],
     sizes: [
       { form: "cloth off the roll", size: "150 cm wide, 280 g/m², sold by the metre", price: 6.6, cur: "GBP", buys: "one metre of anti-pill fleece, 150 cm wide, 280 g/m², on offer from £8.50", shop: "Empress Mills", from: "empressmills4", month: "2026-12", mm: [1000, 1500, 0] },
       { form: "cloth off the roll", size: "160 cm wide, 270 g/m², sold by the metre", price: 14.9, cur: "EUR", buys: "one metre of Polartec 200, 160 cm wide", shop: "Extremtextil", from: "extremtextil2", month: "2026-12", mm: [1000, 1600, 0] },
@@ -188,9 +190,11 @@ export const CLOTHS: Record<string, More> = {
   },
   yarn: {
     what: "Double-knitting wool, and the cloth it knits into. The stretch depends on the stitch more than the yarn.", grade: "Wool yarn, double knitting (DK), about 350 to 500 tex, and the cloth it knits into", standard: "Craft Yarn Council category 3, light. Yarn strength is tested to ISO 2062", uk: "double knitting, DK, 8-ply", eu: "Wolle, DK-Garn (German), laine DK (French)", us: "DK or light worsted, category 3", words: "wool, yarn, knitting wool, DK, double knitting, merino, knitted fabric, knitting, crochet",
-    seen: { rho: "Figures 21 and 23, sample SW_KML, mass per unit area and thickness", e: "Table 2, point T1, wale direction", pulled: "Figures 15 and 17 and section 3.2, sample W_MRA, linear density and tenacity", hot: "Temperaturbereich" },
+    seen: { rho: "Figures 21 and 23, sample SW_KML, mass per unit area and thickness", e: "Table 31, p.157, fabric 2 at 10%, and Table 15, p.87, its thickness", pulled: "Figures 15 and 17 and section 3.2, sample W_MRA, linear density and tenacity", hot: "Temperaturbereich" },
     num: {
       rho: [[1300, "b", "cottonworks", "The wool fibre itself, not the yarn or the cloth"]],
+      e: [[0.0000337, "w", "strath", "The same, stretched half as long again: 214 g"], [0.0000255, "w", "strath", "A tighter knit of the same yarn, for the first tenth of its stretch: 30 g"]],
+      eAcross: [[0.00000945, "w", "strath", "Knitted, pulled across the columns for the first tenth of its stretch: 12 g"], [0.0000137, "w", "strath", "The same, stretched half as long again: 87 g"]],
       stretch: [[31, "p", "kirj", "The yarn at break, semi-worsted, 346 tex, ISO 2062"]],
       hot: [[150, "b", "ginetex", "Hottest iron: the symbol with two dots"], [149, "m", "coats", "Safe ironing temperature"]],
       turns: [[204, "m", "coats", "Where wool scorches. It never melts", "chars"], [570, "b", "woolmark", "Where wool catches fire: 570 to 600 °C", "burns"]],
@@ -199,7 +203,7 @@ export const CLOTHS: Record<string, More> = {
       thick: [[2.85, "p", "kirj", "The same plain knit, 400 g/m²"]],
       breaks: [[10.6, "p", "kirj", "One strand of 460 tex merino, DK thickness, spun soft (woollen), the weakest of eight yarns: worked out from 2.3 cN for each tex, ISO 2062", 2], [22, "p", "kirj", "One strand of 346 tex native wool, a little thinner than DK, combed smooth (semi-worsted), the strongest of the eight: worked out from 6.4 cN for each tex. The 2 mm is DK's thickness, from 11 to 15 wraps to the inch", 2]],
     },
-    outdoors: ["short", "Fine to wear out, but damp wool is weaker and stretches, sun weakens it and moths eat it"], food: ["no", "It sheds fibres"], facts: ["kirj", "coats"],
+    outdoors: ["short", "Fine to wear out, but damp wool is weaker and stretches, sun weakens it and moths eat it"], food: ["no", "It sheds fibres"], frays: ["yes", "A cut stitch runs. Knit it to shape, or sew two rows of small stitches before you cut between them", "heatherhandmade"], facts: ["kirj", "coats"],
     sizes: [
       { form: "ball", size: "50 g, 104 m", price: 3.19, cur: "GBP", buys: "one 50 g ball, 100% wool, machine washable", shop: "Wool Warehouse", from: "woolwarehouse", month: "2026-12", kg: 0.05 },
     ],
@@ -230,7 +234,7 @@ export const CLOTHS: Record<string, More> = {
       thick: [[0.1, "s", "shelbyoutdoor", "Polyurethane coated, 70 g/m², printed to one figure only"], [0.076, "p", "nasa2", "Lighter uncoated ripstop, F-111 parachute nylon, 41 g/m²"]],
       strip: [[630, "s", "extremtextil3", "Lengthways (warp), uncoated ripstop 66 g/m², 5 cm strip, no test standard given", 50], [410, "s", "extremtextil3", "Crossways (weft), uncoated ripstop 66 g/m², 5 cm strip, no test standard given", 50], [660, "s", "shelbyoutdoor", "Grab test, not a cut strip: ISO 13934-2, 25 mm jaws, lengthways, polyurethane coated 70 g/m²", 25], [480, "s", "shelbyoutdoor", "Grab test, not a cut strip: ISO 13934-2, 25 mm jaws, crossways, polyurethane coated 70 g/m²", 25], [392, "s", "extremtextil4", "Lengthways (warp), silicone-coated 55 g/m², ISO 13934-1. Crossways is 397 N", 50], [222, "l", "everyspec2", "Either way, parachute ripstop of at most 54 g/m², for each inch of width", 25.4]],
     },
-    outdoors: ["short", "Rain doesn't hurt it, but it sags when it's wet and sun weakens it sooner than polyester. Put it away in the dark"], food: ["no", "The coatings aren't made for food"], facts: ["everyspec2", "extremtextil4", "extremtextil5"],
+    outdoors: ["short", "Rain doesn't hurt it, but it sags when it's wet and sun weakens it sooner than polyester. Put it away in the dark"], food: ["no", "The coatings aren't made for food"], frays: ["little", "The coating holds the threads. With no coating it frays badly, so melt the edge or turn it under", "ripstopbytheroll"], facts: ["everyspec2", "extremtextil4", "extremtextil5"],
     sizes: [
       { form: "cloth off the roll", size: "150 cm wide, 70 g/m², polyurethane coated, sold by the metre", price: 5.9, cur: "EUR", buys: "one metre, 150 cm wide, 70 g/m² coated", shop: "Shelby Outdoor", from: "shelbyoutdoor", month: "2026-12", mm: [1000, 1500, 0] },
       { form: "cloth off the roll", size: "150 cm wide, 66 g/m² ripstop, uncoated, sold by the metre", price: 8.4, cur: "EUR", buys: "one metre, 150 cm wide, 66 g/m² uncoated ripstop", shop: "Extremtextil", from: "extremtextil3", month: "2026-12", mm: [1000, 1500, 0] },
@@ -262,7 +266,7 @@ export const CLOTHS: Record<string, More> = {
       thick: [[0.45, "s", "shelbyoutdoor2", "Lighter 1000 denier nylon, not the Cordura brand, 315 g/m²"]],
       strip: [[3000, "s", "shelbyoutdoor3", "At least this, lengthways and crossways alike, Cordura 375 g/m², EN ISO 13934-1", 50], [2000, "s", "shelbyoutdoor2", "At least this, lengthways (warp), lighter unbranded cloth 315 g/m², ISO 13934-1", 50], [1500, "s", "shelbyoutdoor2", "At least this, crossways (weft), lighter unbranded cloth 315 g/m², ISO 13934-1", 50], [2224, "l", "everyspec3", "Grab test, not a cut strip: ASTM D5034, 1 inch jaws, lengthways (warp), 373 to 407 g/m²", 25], [1334, "l", "everyspec3", "Grab test, not a cut strip: ASTM D5034, 1 inch jaws, crossways (weft), 373 to 407 g/m²", 25]],
     },
-    outdoors: ["yes", "Made for packs and covers. Sun weakens nylon slowly, so don't leave it out for years"], food: ["no", "The coating isn't made for food"], facts: ["shelbyoutdoor3", "extremtextil6"],
+    outdoors: ["yes", "Made for packs and covers. Sun weakens nylon slowly, so don't leave it out for years"], food: ["no", "The coating isn't made for food"], frays: ["little", "The coating holds the threads. With no coating it frays badly, so melt the edge or bind it", "ripstopbytheroll"], facts: ["shelbyoutdoor3", "extremtextil6"],
     sizes: [
       { form: "cloth off the roll", size: "147 cm wide, 375 g/m², sold by the metre", price: 29.9, cur: "EUR", buys: "one metre of Cordura 1000D, 147 cm wide, 375 g/m²", shop: "Shelby Outdoor", from: "shelbyoutdoor3", month: "2026-12", mm: [1000, 1470, 0] },
       { form: "cloth off the roll", size: "150 cm wide, 350 g/m², sold by the metre", price: 26.9, cur: "EUR", buys: "one metre of Cordura 1000den, 150 cm wide, 350 g/m²", shop: "Extremtextil", from: "extremtextil7", month: "2026-12", mm: [1000, 1500, 0] },
@@ -293,7 +297,7 @@ export const CLOTHS: Record<string, More> = {
       thick: [[0.2, "s", "shelbyoutdoor4", "Lighter cloth, 250 denier, 160 g/m², polyurethane coated, printed to one figure only"]],
       strip: [[1635, "s", "extremtextil8", "Lengthways (warp), 500 denier bag cloth 240 g/m², ISO 5081", 50], [1211, "s", "extremtextil8", "Crossways (weft), 500 denier bag cloth 240 g/m², ISO 5081", 50], [2000, "m", "mtender", "Lengthways (warp), polyester Oxford 250 g/m², ISO 13934-1:2013. The sheet calls its figures indicative", 50], [1800, "m", "mtender", "Crossways (weft), polyester Oxford 250 g/m², ISO 13934-1:2013. The sheet calls its figures indicative", 50], [540, "s", "extremtextil5", "Lengthways (warp), light ripstop 70 g/m², 5 cm strip, no test standard given", 50], [350, "s", "extremtextil5", "Crossways (weft), light ripstop 70 g/m², 5 cm strip, no test standard given", 50], [1500, "s", "shelbyoutdoor5", "Lengthways and crossways alike, polyethylene-coated cover cloth 260 to 280 g/m², ISO 13934-1", 50]],
     },
-    outdoors: ["yes", "Sun hurts it less than nylon and rain doesn't bother it"], food: ["no", "The coating isn't made for food"], facts: ["extremtextil5", "extremtextil8"],
+    outdoors: ["yes", "Sun hurts it less than nylon and rain doesn't bother it"], food: ["no", "The coating isn't made for food"], frays: ["little", "The coating holds the threads. With no coating it frays badly, so melt the edge or bind it", "ripstopbytheroll"], facts: ["extremtextil5", "extremtextil8"],
     sizes: [
       { form: "cloth off the roll", size: "150 cm wide, 240 g/m², sold by the metre", price: 15.9, cur: "EUR", buys: "one metre of 500 denier coated polyester, 150 cm wide, flame retardant", shop: "Extremtextil", from: "extremtextil8", month: "2026-12", mm: [1000, 1500, 0] },
       { form: "cloth off the roll", size: "150 cm wide, 70 g/m² ripstop, sold by the metre", price: 10.9, cur: "EUR", buys: "one metre of 70 g/m² coated ripstop polyester, 150 cm wide", shop: "Extremtextil", from: "extremtextil5", month: "2026-12", mm: [1000, 1500, 0] },

@@ -210,6 +210,11 @@ function rowsOf(list: Feature[]): Feature[] {
   return out;
 }
 
+/** A wire bent along a path is drawn as one ring after another, all the same size and round. */
+export function wired(rings: Vec[][]): { r: number; long: number; pts: Vec[]; shut: boolean } | null {
+  if (rings.length < 2) return null; const mid = rings.map((l) => l.reduce((a, p) => add(a, p.map((v) => v / l.length) as Vec), [0, 0, 0] as Vec)), far = (a: Vec, b: Vec) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), r = far(rings[0][0], mid[0]); if (!(r > 0.05) || rings.some((l, i) => l.length < 6 || l.some((p) => Math.abs(far(p, mid[i]) - r) > r * 0.03))) return null;
+  const long = mid.slice(1).reduce((a, p, i) => a + far(p, mid[i]), 0); return long > r * 8 ? { r, long, pts: mid, shut: far(mid[0], mid.at(-1)!) < r } : null;
+}
 /** A length of tube or wire: straight pieces end to end, and how it's bent between them. */
 export type Path = { pts: Vec[]; r: number; /** Wall, if it's hollow. */ wall?: number; long: number; by?: Leaf[] };
 /** Frames welded from tube and things bent from wire are rods between points. Returns nothing if the part is something else. */

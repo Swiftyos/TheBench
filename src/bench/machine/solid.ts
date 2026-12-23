@@ -12,7 +12,7 @@ export type Solid = Where & (
   | { k: "spin"; line: V2[]; n?: number }
   | { k: "loft"; rings: Vec[][] }
   | { /** Any closed skin, for what no plainer shape can hold: something stuffed, or cloth that has fallen. */ k: "mesh"; /** x, y, z one after another, mm. */ p: number[]; /** Three places in that list to a triangle, anticlockwise seen from outside. */ t: number[] }
-  | { k: "hull" | "join" | "cut" | "both"; of: Solid[] });
+  | { k: "hull" | "join" | "cut" | "both"; of: Solid[]; /** Keeps only the main lump, and any other worth having. */ main?: true; /** Stretched by this much along x, y and z, before it's turned. Less than nought mirrors it. */ by?: Vec });
 export type Axis = "x" | "y" | "z";
 const LAY: Record<Axis, Vec | undefined> = { x: [0, 90, 0], y: [-90, 0, 0], z: undefined };
 const O: Vec = [0, 0, 0];
@@ -31,6 +31,8 @@ export const spin = (line: V2[], at: Vec = O, axis: Axis = "z", n?: number): Sol
 export const hull = (...of: Solid[]): Solid => ({ k: "hull", of });
 export const join = (...of: Solid[]): Solid => (of.length === 1 ? of[0] : { k: "join", of });
 export const cut = (from: Solid, ...away: Solid[]): Solid => (away.length ? { k: "cut", of: [from, ...away] } : from);
+/** The same, but crumbs the cutting leaves beside the main lump are swept up. */
+export const trimmed = (from: Solid, ...away: Solid[]): Solid => (away.length ? { k: "cut", of: [from, ...away], main: true } : from);
 export const both = (...of: Solid[]): Solid => ({ k: "both", of });
 export const put = (s: Solid, at: Vec, turn?: Vec): Solid => ({ k: "join", of: [s], at, ...(turn ? { turn } : {}) });
 export const tube = (R: number, r: number, len: number, axis: Axis = "z", at: Vec = O, n?: number): Solid => put(cut(rod(R, len, "z", O, n), rod(r, len + 2, "z", O, n)), at, LAY[axis]);
@@ -84,11 +86,22 @@ let whose: unknown; const lately = new Map<string, { m: Man; tris: number }>(), 
 export const patience = { until: Infinity, out: false };
 /** Every shape asked for since somebody began to listen, to hand to another thread, and how it's taken in there. */
 export const heard: { by: Map<string, Shape> | null } = { by: null }, learn = (l: Iterable<[string, Shape]>) => { for (const [k, s] of l) cache.set(k, s); };
-/** Works a shape out as triangles. The same shape is only ever worked out once. */
+/** Anything else that took long to work out from shapes, kept the way they're kept, so a worker can hand it to the page as well. It has to be plain: no functions in it. */
+export function once<T>(key: string, how: () => T): T { const had = cache.get(key) as (Shape & { more?: T }) | undefined; if (had) { heard.by?.set(key, had); return had.more as T; } const kept = { positions: new Float32Array(0), triangles: new Uint32Array(0), more: how() }; cache.set(key, kept); heard.by?.set(key, kept); return kept.more; }
 /** Could this turn out to be nothing at all? */
 const mayBeNothing = (s: Solid): boolean => s.k === "both" || s.k === "cut" || (s.k === "join" && s.of.some(mayBeNothing));
+/** Works a shape out as triangles. The same shape is only ever worked out once. */
 export function shapeOf(kernel: Kernel, s: Solid): Shape {
   const key = JSON.stringify(s), had = cache.get(key); if (had) { heard.by?.set(key, had); return had; }
+  return worked(kernel, s, (m) => {
+    const mesh = m.getMesh(), n = mesh.numProp, count = mesh.vertProperties.length / n, positions = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) for (let k = 0; k < 3; k++) positions[i * 3 + k] = mesh.vertProperties[i * n + k];
+    const out: Shape = { positions, triangles: new Uint32Array(mesh.triVerts) }; if (cache.size > 6000) cache.clear(); cache.set(key, out); heard.by?.set(key, out); return out;
+  });
+}
+/** The same, still in the modeller's own form, to measure or to cut further. Whoever asks for it has to `delete()` it. */
+export const solidOf = (kernel: Kernel, s: Solid): Man => worked(kernel, s, (m) => m.translate([0, 0, 0]));
+function worked<T>(kernel: Kernel, s: Solid, then: (m: Man) => T): T {
   if (patience.until < Infinity && performance.now() > patience.until) { patience.out = true; throw new Error("This takes longer than a page should stand still."); }
   const { Manifold, Mesh } = kernel.m as any, bin: Man[] = [], keep = (m: Man): Man => { bin.push(m); return m; };
   const segs = (r: number) => Math.max(12, Math.min(48, Math.round(6 * Math.sqrt(r + 1) / 2) * 4));
@@ -112,14 +125,11 @@ export function shapeOf(kernel: Kernel, s: Solid): Shape {
       m = keep(new Manifold(new Mesh({ numProp: 3, vertProperties: new Float32Array(v), triVerts: new Uint32Array(t) })));
       if (m.volume() < 0) { for (let i = 0; i < t.length; i += 3) [t[i], t[i + 1]] = [t[i + 1], t[i]]; m = keep(new Manifold(new Mesh({ numProp: 3, vertProperties: new Float32Array(v), triVerts: new Uint32Array(t) }))); }
     } else if (s.k === "mesh") m = keep(new Manifold(new Mesh({ numProp: 3, vertProperties: Float32Array.from(s.p), triVerts: Uint32Array.from(s.t) })));
-    else { /* An empty piece in a join can crash the library, so those are left out. */ let list = s.of.map(go).filter((x, i) => s.k === "hull" || s.k === "both" || (s.k === "cut" && !i) || !mayBeNothing(s.of[i]) || !x.isEmpty()); if (s.k === "cut" && list.length > 2) { /* What doesn't reach it can't cut it. */ const q = list[0].boundingBox(); list = list.filter((x, i) => { if (!i) return true; const o = x.boundingBox(); return [0, 1, 2].every((k) => o.min[k] <= q.max[k] && o.max[k] >= q.min[k]); }); } m = list.length === 1 ? list[0] : keep(s.k === "hull" ? Manifold.hull(list) : s.k === "join" ? Manifold.union(list) : s.k === "cut" ? Manifold.difference(list) : Manifold.intersection(list)); }
-    if (s.turn) m = keep(m.rotate(s.turn)); if (s.at && (s.at[0] || s.at[1] || s.at[2])) m = keep(m.translate(s.at)); went.set(s, m); if (name) names.set(name, m); return m;
+    else { /* An empty piece in a join can crash the library, so those are left out. */ let list = s.of.map(go).filter((x, i) => s.k === "hull" || s.k === "both" || (s.k === "cut" && !i) || !mayBeNothing(s.of[i]) || !x.isEmpty()); if (s.k === "cut" && list.length > 2) { /* What doesn't reach it can't cut it. */ const q = list[0].boundingBox(); list = list.filter((x, i) => { if (!i) return true; const o = x.boundingBox(); return [0, 1, 2].every((k) => o.min[k] <= q.max[k] && o.max[k] >= q.min[k]); }); } m = list.length === 1 ? list[0] : keep(s.k === "hull" ? Manifold.hull(list) : s.k === "join" ? Manifold.union(list) : s.k === "cut" ? Manifold.difference(list) : Manifold.intersection(list)); if (s.main && list.length > 1 && !m.isEmpty()) { const l: Man[] = m.decompose().map(keep); if (l.length > 1) { const v = l.map((x) => x.volume() as number), most = Math.max(...v), big = l.filter((_, i) => v[i] > 0.12 * most); m = big.length === 1 ? big[0] : keep(Manifold.union(big)); } } }
+    if ("by" in s && s.by) m = keep(m.scale(s.by)); if (s.turn) m = keep(m.rotate(s.turn)); if (s.at && (s.at[0] || s.at[1] || s.at[2])) m = keep(m.translate(s.at)); went.set(s, m); if (name) names.set(name, m); return m;
   };
   try {
-    const m = go(s); if (m.status() !== "NoError") throw new Error(`Shape: ${m.status()}`); if (m.isEmpty()) throw new Error("Shape came out empty.");
-    const mesh = m.getMesh(), n = mesh.numProp, count = mesh.vertProperties.length / n, positions = new Float32Array(count * 3);
-    for (let i = 0; i < count; i++) for (let k = 0; k < 3; k++) positions[i * 3 + k] = mesh.vertProperties[i * n + k];
-    const out: Shape = { positions, triangles: new Uint32Array(mesh.triVerts) }; if (cache.size > 6000) cache.clear(); cache.set(key, out); heard.by?.set(key, out); return out;
+    const m = go(s); if (m.status() !== "NoError") throw new Error(`Shape: ${m.status()}`); if (m.isEmpty()) throw new Error("Shape came out empty."); return then(m);
   } finally {
     // The oldest go first. A piece in a plain wrapper is one and the same object under two names, so it's only let go when neither is left.
     for (const [n, m] of names) lately.set(n, { m, tris: m.numTri() }); let tris = 0; for (const x of lately.values()) tris += x.tris; for (const [n, x] of lately) { if (lately.size <= 120 && tris < 250000) break; lately.delete(n); tris -= x.tris; bin.push(x.m); }

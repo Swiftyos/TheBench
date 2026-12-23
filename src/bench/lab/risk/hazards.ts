@@ -1,4 +1,5 @@
 // Who gets hurt, and the three steps.
+import { dangers, scratch } from "../any/safe";
 import type { Built, Item } from "../../machine/model";
 import { finding, type Finding } from "../finding";
 import { oneIn } from "../stack";
@@ -20,6 +21,10 @@ const OUTINGS = 250, HARMS = ["", "could kill", "could maim", "could mean time o
 /** The risk table from MIL-STD-882E, from how bad it is and the chance of it in the machine's life. */
 export function riskLevel(harm: Harm, chance: number): Level { if (chance <= 0) return "none"; const row = chance >= 0.1 ? 0 : chance >= 0.01 ? 1 : chance >= 0.001 ? 2 : chance >= 1e-6 ? 3 : 4; return LEVEL[Number(["4432", "4432", "4321", "3221", "2221"][row][harm - 1])]; }
 const weigh = (harm: Harm, each: number): Risk => { const chance = -Math.expm1(OUTINGS * Math.log1p(-Math.min(0.999999, each))); return { harm, chance, often: chance >= 0.5 ? "more likely than not" : oneIn(chance), level: riskLevel(harm, chance) }; };
+/** One danger as another file found it. */
+export type Row = { id: string; what: string; who: string; harm: Harm; why: string; near: number; happens: number; caught: number; steps: Step[] };
+/** Weighs it like the rest: with none of the steps, with the ones that are done, and with all of them. */
+export function rowFor({ id, what, who, harm, why, near, happens, caught, steps }: Row, items: string[] = []): Hazard { const by = (l: Step[]) => weigh(Math.max(harm, ...l.map((x) => x.harm ?? 1)) as Harm, l.reduce((a, x) => a * x.leaves, near * happens * caught)); return { id, what, who, why, near, happens, caught, steps, bare: by([]), now: by(steps.filter((x) => x.done)), after: by(steps), items }; }
 /** What could hurt somebody, with the risk as drawn and after the three steps. Worst first. */
 export function hazards(b: Built): (Finding & { hazard: Hazard })[] {
   const s = look(b), { m, kg } = b, { all, fact } = s, out: Hazard[] = [], low = b.lo[2]; if (!s.real) return [];
@@ -96,6 +101,7 @@ export function hazards(b: Built): (Finding & { hazard: Hazard })[] {
   if (all(/^hot-end/).length) put("print-fire", "It overheats and burns with nobody there", "everybody in the building", 1, "The heater can go on until something burns if its thermometer comes loose", [0.5, 1e-4, 0.3], [design("Firmware that gives up when the temperature doesn't follow the heater. Test it by pulling the thermometer out", 0.02), guard("Smoke alarm over it, and nothing that burns within half a metre", 0.1), warn("Don't print while everybody's asleep", 0.3)], all(/^hot-end/));
   if (all(/^spindle-\d/).length) put("cutter", "A broken cutter or a chip hits an eye", "whoever is watching", 2, "A small cutter breaks without warning", [1, 0.05, 0.02], [design("Shallow cuts, a tenth of what the motor could take", 0.3), guard("A clear box round it with a switch on the door that stops the spindle", 0.02), warn("Glasses on whenever it's running, and a mask for the dust", 0.1)], all(/^(spindle|cutter)/));
   if (s.plug) put("mains", "A shock from the mains", "whoever opens it", 1, "Anything that plugs into the wall could put the wall's voltage on its case", [0.2, 1e-3, 0.1], [design("A bought, sealed, approved supply, so nothing you build carries more than its low voltage", 0.001, true), guard("Plug it into a socket with a trip that cuts off at 30 mA", 0.1), warn("Unplug it before you open it", 0.2)]);
+  if (scratch(b)) out.push(...dangers(b)); // fire, candles, choking and the rest, from what it's for
   return out.map((h): Finding & { hazard: Hazard } => {
     const n = (r: Risk) => LEVEL.indexOf(r.level), left = h.steps.filter((x) => !x.done && x.leaves < 1), lines = (r: Risk) => `${cap(r.level)}. It ${HARMS[r.harm]}, ${r.often} in five years`;
     return { ...finding({ advice: true, id: `hazard-${h.id}`, name: h.what, value: n(h.now), limit: 2, unit: "of 4 for risk", better: "less", says: `${cap(h.now.level)} risk as drawn${h.after.level === h.now.level ? ", and no lower with the rest of the steps" : `, ${h.after.level} with all the steps done`}. ${h.why}.`, how: "The three steps of ISO 12100, and the risk table from MIL-STD-882E", sums: [["Who", h.who], ["With nothing done", lines(h.bare)], ["As drawn", lines(h.now)], ["With every step", lines(h.after)], ...h.steps.map((x): [string, string] => [cap(x.kind), `${x.says}${x.done ? ". Done" : ""}`])],

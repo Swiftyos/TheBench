@@ -1,13 +1,13 @@
 //! The bridge to the browser: numbers in, numbers out. Big answers go to one shared list the page reads straight after the call.
 use crate::{aero::*, fluid::*, frame::*, math::*, mesh::*, motion::*, solid::*, walk::*};
-use std::cell::UnsafeCell;
+use crate::euler::{Disc as Fan, Euler, Hull as Skin, Sheet}; use std::cell::UnsafeCell;
 struct Shared<T>(UnsafeCell<T>); unsafe impl<T> Sync for Shared<T> {}
 static OUT: Shared<Vec<f64>> = Shared(UnsafeCell::new(Vec::new())); static BYTES: Shared<Vec<u8>> = Shared(UnsafeCell::new(Vec::new())); static OOPS: Shared<String> = Shared(UnsafeCell::new(String::new()));
-fn give(v: Vec<f64>) -> usize { let n = v.len(); unsafe { *OUT.0.get() = v; } n }
-fn list<'a>(p: *const f64, n: usize) -> &'a [f64] { if n == 0 { &[] } else { unsafe { std::slice::from_raw_parts(p, n) } } }
-fn raw<'a>(p: *const u8, n: usize) -> &'a [u8] { if n == 0 { &[] } else { unsafe { std::slice::from_raw_parts(p, n) } } }
-fn own<T>(x: T) -> *mut T { Box::into_raw(Box::new(x)) }
-fn oops(s: String) -> usize { unsafe { *OOPS.0.get() = s; } 0 }
+pub(crate) fn give(v: Vec<f64>) -> usize { let n = v.len(); unsafe { *OUT.0.get() = v; } n }
+pub(crate) fn list<'a>(p: *const f64, n: usize) -> &'a [f64] { if n == 0 { &[] } else { unsafe { std::slice::from_raw_parts(p, n) } } }
+pub(crate) fn raw<'a>(p: *const u8, n: usize) -> &'a [u8] { if n == 0 { &[] } else { unsafe { std::slice::from_raw_parts(p, n) } } }
+pub(crate) fn own<T>(x: T) -> *mut T { Box::into_raw(Box::new(x)) }
+pub(crate) fn oops(s: String) -> usize { unsafe { *OOPS.0.get() = s; } 0 }
 
 #[no_mangle] pub extern "C" fn begin() { std::panic::set_hook(Box::new(|i| { oops(i.to_string()); })); }
 #[no_mangle] pub extern "C" fn out() -> *const f64 { unsafe { (&*OUT.0.get()).as_ptr() } }
@@ -125,6 +125,31 @@ impl School { fn mark(&self, g: Gait) -> Marks { let mut s = self.start.sim.clon
 #[no_mangle] pub extern "C" fn tunnel_wind(t: &Tunnel, skip: usize) -> usize { let mut o = vec![]; let k = 1.0 / t.speed as f64; for z in (0..t.nz).step_by(skip) { for y in (0..t.ny).step_by(skip) { for x in (0..t.nx).step_by(skip) { let u = t.wind(x, y, z) * k; o.extend([u.x, u.y, u.z]); } } } give(o) }
 /// Pressure of the air touching the shape: cell x, y, z and pressure.
 #[no_mangle] pub extern "C" fn tunnel_skin(t: &Tunnel) -> usize { give(t.skin().into_iter().flat_map(|(x, y, z, p)| [x as f64, y as f64, z as f64, p]).collect()) }
+// ---- airflow round a whole aircraft ----
+/// Box edges (how many, then where) along x, y and z; Mach number, 1 for the left half only; sheets: front edge at root and tip, two chords, two twists, two thicknesses, camber, flap (1 if it has one, from, to, share, control, way), up, strips, 1 for a section shaped for speed;
+/// bodies: how far to the side, rings, then five numbers each; discs: place, axis, radius, push over the wind's pressure and the disc's area.
+#[no_mangle] pub extern "C" fn euler_new(p: *const f64, n: usize) -> *mut Euler {
+    let t = list(p, n); let mut i = 0; let mut nx = || { let v = t[i]; i += 1; v }; let faces: [Vec<f64>; 3] = std::array::from_fn(|_| { let k = nx() as usize; (0..k).map(|_| nx()).collect() }); let (mach, half) = (nx(), nx() != 0.0);
+    let k = nx() as usize; let sheets = (0..k).map(|_| { let a = v3(nx(), nx(), nx()); let b = v3(nx(), nx(), nx()); let (chord, twist, thick) = ([nx(), nx()], [nx(), nx()], [nx(), nx()]); let camber = nx(); let f = [nx(), nx(), nx(), nx(), nx(), nx()]; Sheet { a, b, chord, twist, thick, camber, flap: if f[0] != 0.0 { Some((f[1], f[2], f[3], f[4] as usize, f[5])) } else { None }, up: v3(nx(), nx(), nx()), bend: vec![0.0; nx() as usize], swift: nx() != 0.0 } }).collect();
+    let k = nx() as usize; let hulls = (0..k).map(|_| { let y = nx(); let r = nx() as usize; Skin { y, rings: (0..r).map(|_| [nx(), nx(), nx(), nx(), nx()]).collect() } }).collect(); let k = nx() as usize; let discs = (0..k).map(|_| Fan { at: v3(nx(), nx(), nx()), axis: v3(nx(), nx(), nx()), r: nx(), push: nx() }).collect(); own(Euler::new(faces, mach, half, sheets, hulls, discs))
+}
+#[no_mangle] pub extern "C" fn euler_free(e: *mut Euler) { unsafe { drop(Box::from_raw(e)) } }
+/// Nose up, nose to the side, turning rates for each metre flown, the point it turns about, four controls, then the extra nose up of every strip of every sheet in turn. The air carries on from where it was.
+#[no_mangle] pub extern "C" fn euler_set(e: &mut Euler, p: *const f64, n: usize) { let t = list(p, n); e.alpha = t[0]; e.beta = t[1]; e.spin = v3(t[2], t[3], t[4]); e.about = v3(t[5], t[6], t[7]); e.ctrl.copy_from_slice(&t[8..12]); let mut i = 12; for s in &mut e.sheets { for b in &mut s.bend { if i < n { *b = t[i]; i += 1; } } } e.lean(); }
+#[no_mangle] pub extern "C" fn euler_calm(e: &mut Euler) { e.calm() }
+#[no_mangle] pub extern "C" fn euler_from(e: &mut Euler, o: &Euler) { e.from(o) }
+/// Steps so far, how much is still changing, then push and twist on everything and on bodies alone, swirl drag and shock drag. All over the wind's pressure.
+#[no_mangle] pub extern "C" fn euler_run(e: &mut Euler, steps: usize) -> usize { e.run(steps); if !e.left.is_finite() { return oops("The airflow sums ran away.".into()); } let mut o = vec![e.steps as f64, e.left]; for v in e.force() { o.extend([v.x, v.y, v.z]); } o.extend(e.drags()); give(o) }
+/// Seven numbers for each strip: place, area, push square to it, push along it, nose-up twist about its quarter chord.
+#[no_mangle] pub extern "C" fn euler_strips(e: &Euler, id: usize) -> usize { give(e.strips(id).into_iter().flatten().collect()) }
+/// Nine numbers for each face the air touches: place, which way it faces, area, pressure, sheet.
+#[no_mangle] pub extern "C" fn euler_skin(e: &Euler) -> usize { give(e.skin().into_iter().flatten().collect()) }
+/// Share of the chord, pressure on top, pressure underneath.
+#[no_mangle] pub extern "C" fn euler_section(e: &Euler, id: usize, f: f64) -> usize { give(e.section(id, f).into_iter().flatten().collect()) }
+/// Speed over the speed of sound and pressure at every place asked for. Inside a body both are NaN.
+#[no_mangle] pub extern "C" fn euler_look(e: &Euler, p: *const f64, n: usize) -> usize { give(list(p, n).chunks_exact(3).flat_map(|q| { let (m, c) = e.look(V3::from(q)).unwrap_or((f64::NAN, f64::NAN)); [m, c] }).collect()) }
+/// Follows the air from each place asked for: how many points, then place and speed over the wind's, for each line in turn.
+#[no_mangle] pub extern "C" fn euler_lines(e: &Euler, p: *const f64, n: usize, step: f64, most: usize) -> usize { give(list(p, n).chunks_exact(3).flat_map(|q| { let l = e.line(V3::from(q), step, most); let mut o = vec![l.len() as f64]; o.extend(l.into_iter().flatten()); o }).collect()) }
 // ---- wings, propellers, jets ----
 /// Patches (13 numbers each), how many are wing, point to take moments about, then flights: alpha, beta, spin rates, three controls.
 #[no_mangle] pub extern "C" fn wing_run(p: *const f64, n: usize) -> usize {
@@ -201,6 +226,50 @@ fn floats<'a>(p: *const f32, n: usize) -> &'a [f32] { if n == 0 { &[] } else { u
     match p.walls(&j, rounds) { Ok((mut w, s)) => { w.extend(s); put(&w) } Err(e) => oops(e) }
 }
 }
+
+// ---- antennas ----
+/// What a transmitter sends, put through what's in its way and read back. `t` is [kind, bits a second, hertz either side, softness, spreading, LoRa's band, hertz it takes up, symbols, seed, samples to a symbol,
+/// oscillator 0 or 1, dBc in a hertz, hertz away, seed, amplifier 0 or 1, drive dB, sharpness, slip in radians, noise 0 or 1, dB for each bit, seed, read it back 0 or 1, most dots, spectrum size or 0].
+/// Back come [peak over average before anything touched it, samples a second, share wrong, of how many, how far out or -1, dots, (across, up) each, spectrum length, power each].
+#[no_mangle] pub extern "C" fn signal_run(t: *const f64, n: usize) -> usize {
+    use crate::signal::*; let t = list(t, n); if t.len() < 24 || t[0] as usize >= KINDS.len() { return oops("That isn't a signal it knows.".into()); }
+    let s = Sort { kind: KINDS[t[0] as usize], rate: t[1], dev: t[2], soft: t[3], sf: (t[4] as u32).clamp(5, 12), wide: t[5], room: t[6] }; let mut b = burst(s, (t[7] as usize).clamp(1, 200_000), t[8] as u32, (t[9] as usize).clamp(2, 64)); let mut o = vec![b.peaks(), b.fs];
+    if t[10] > 0.0 { b.wander(t[11], t[12], t[13] as u32); } if t[14] > 0.0 { b.bend(t[15], t[16], t[17]); } if t[18] > 0.0 { b.noisy(t[19], t[20] as u32); }
+    let h = if t[21] > 0.0 { b.hear() } else { Heard::default() }; let dots = &h.dots[..h.dots.len().min(t[22] as usize)]; o.extend([h.wrong, h.of as f64, h.evm.unwrap_or(-1.0), dots.len() as f64]); for d in dots { o.extend([d.re, d.im]); }
+    let p = if t[23] > 0.0 { b.spectrum((t[23] as usize).next_power_of_two()) } else { vec![] }; o.push(p.len() as f64); o.extend(p); give(o)
+}
+/// Wire antennas. `t` is [hertz, longest piece, ground 0 none 1 metal 2 soil, how much it holds a field, S/m, wires, (ax ay az bx by bz radius S/m) each, feeds, (wire, share along, volts re, im) each,
+/// parts, (wire, share along, ohms, henries, farads, side by side) each, steps down, steps round, spots, (x y z) each]. Back come [pieces, feeds, watts in, lost in wire, lost in parts], each feed's volts and amps,
+/// each piece's ends, radius, wire and currents, then if there are steps [watts out, strongest, down, round] and the far field, then volts and amps a metre at each spot.
+#[no_mangle] pub extern "C" fn wires_run(t: *const f64, n: usize) -> usize {
+    use crate::{cx::*, wires::*}; let t = list(t, n); let mut i = 0; let mut take = |k: usize| { i += k; &t[i - k..i] };
+    let h = take(6).to_vec(); let ground = match h[2] as i32 { 1 => Ground::Perfect, 2 => Ground::Soil(h[3], h[4]), _ => Ground::None }; let wires: Vec<Wire> = (0..h[5] as usize).map(|_| { let w = take(8); Wire { a: V3::from(&w[0..]), b: V3::from(&w[3..]), r: w[6], sigma: w[7] } }).collect();
+    let k = take(1)[0] as usize; let (feeds, volts): (Vec<Spot>, Vec<Cx>) = (0..k).map(|_| { let f = take(4); (Spot { wire: f[0] as usize, at: f[1] }, cx(f[2], f[3])) }).unzip(); let k = take(1)[0] as usize; let loads: Vec<Load> = (0..k).map(|_| { let l = take(6); Load { spot: Spot { wire: l[0] as usize, at: l[1] }, r: l[2], l: l[3], c: l[4], side: l[5] != 0.0 } }).collect(); let (nt, np) = { let s = take(2); (s[0] as usize, s[1] as usize) }; let k = take(1)[0] as usize; let spots: Vec<V3> = (0..k).map(|_| V3::from(take(3))).collect();
+    let net = match Net::new(&wires, &feeds, &loads, ground, h[1]) { Ok(n) => n, Err(e) => return oops(e) }; let l = match net.light(h[0], &volts) { Ok(l) => l, Err(e) => return oops(e) }; let mut o = vec![net.pieces() as f64, l.ports.len() as f64, l.put, l.wire, l.load]; for (v, i) in &l.ports { o.extend([v.re, v.im, i.re, i.im]); }
+    for (i, a) in l.amps.iter().enumerate() { let (p, q, r) = net.piece(i); o.extend([p.x, p.y, p.z, q.x, q.y, q.z, r, net.from[i] as f64, a[0].re, a[0].im, a[1].re, a[1].im]); }
+    if nt > 0 { round(&mut o, |t, p| net.far(&l, t, p), ground != Ground::None, nt, np); } for s in &spots { let (e, h) = net.near(&l, *s); o.extend([e, h]); } give(o)
+}
+/// The far field on a grid of angles, after how much goes out in all and where the most of it goes.
+fn round(o: &mut Vec<f64>, far: impl Fn(f64, f64) -> [crate::cx::Cx; 2], half: bool, nt: usize, np: usize) {
+    use std::f64::consts::PI; let top = if half { PI * 0.5 } else { PI }; let all: Vec<_> = (0..=nt).flat_map(|i| (0..np).map(move |j| (i, j))).map(|(i, j)| far(top * i as f64 / nt as f64, 2.0 * PI * j as f64 / np as f64)).collect(); let step = |v: f64, d: f64| (v / d).round() as usize;
+    let (sum, best, th, ph) = crate::wires::total(|t, p| all[step(t, top / nt as f64).min(nt) * np + step(p, 2.0 * PI / np as f64) % np], half, nt, np); o.extend([sum, best, th, ph]); for e in &all { o.extend([e[0].re, e[0].im, e[1].re, e[1].im]); }
+}
+/// Printed antennas. `t` is [from hertz, to, at, smallest box, boxes to a wave, air, S/m of metal, slabs, (lo hi, held, lost) each, pieces of metal, (0 lo hi | 1 height points x y…) each, feed lo hi, axis, ohms].
+#[no_mangle] pub extern "C" fn waves_new(t: *const f64, n: usize) -> *mut crate::waves::Waves {
+    use crate::waves::*; let t = list(t, n); let mut i = 0; let mut take = |k: usize| { i += k; &t[i - k..i] }; let h = take(8).to_vec(); let slabs = (0..h[7] as usize).map(|_| { let s = take(8); Slab { lo: V3::from(&s[0..]), hi: V3::from(&s[3..]), eps: s[6], tan: s[7] } }).collect();
+    let k = take(1)[0] as usize; let metal = (0..k).map(|_| if take(1)[0] == 0.0 { let m = take(6); Metal::Box(V3::from(&m[0..]), V3::from(&m[3..])) } else { let m = take(2).to_vec(); Metal::Flat(take(2 * m[1] as usize).chunks_exact(2).map(|p| [p[0], p[1]]).collect(), m[0]) }).collect(); let p = take(8);
+    match Waves::new(&Job { slabs, metal, port: Port { lo: V3::from(&p[0..]), hi: V3::from(&p[3..]), axis: p[6] as usize, ohms: p[7] }, from: h[0], to: h[1], at: h[2], fine: h[3], coarse: h[4], air: h[5], sigma: h[6] }) { Ok(w) => own(w), Err(e) => { oops(e); std::ptr::null_mut() } }
+}
+#[no_mangle] pub extern "C" fn waves_free(w: *mut crate::waves::Waves) { unsafe { drop(Box::from_raw(w)) } }
+/// How many boxes each way, the length of a step, then where the walls are.
+#[no_mangle] pub extern "C" fn waves_grid(w: &crate::waves::Waves) -> usize { let mut o = vec![w.n[0] as f64, w.n[1] as f64, w.n[2] as f64, w.dt]; for l in &w.x { o.extend(l); } give(o) }
+/// Steps so far, the share of the burst that's still in there, and whether it's over.
+#[no_mangle] pub extern "C" fn waves_run(w: &mut crate::waves::Waves, steps: usize) -> usize { let done = w.run(steps); if !w.share.is_finite() { return oops("The sums ran away.".into()); } give(vec![w.step as f64, w.share, done as u8 as f64]) }
+#[no_mangle] pub extern "C" fn waves_port(w: &crate::waves::Waves, hz: *const f64, n: usize) -> usize { give(list(hz, n).iter().flat_map(|&f| { let (v, i) = w.port(f); [v.re, v.im, i.re, i.im] }).collect()) }
+/// [watts in, lost in metal, watts out, strongest, down, round], then the far field.
+#[no_mangle] pub extern "C" fn waves_far(w: &crate::waves::Waves, nt: usize, np: usize) -> usize { let mut o = vec![w.put(), w.warm()]; round(&mut o, |t, p| w.far(t, p), false, nt, np); give(o) }
+/// For each sheet of metal its height and then amps a metre in every box across it, -1 where there's no metal.
+#[no_mangle] pub extern "C" fn waves_skins(w: &crate::waves::Waves) -> usize { let l = w.skins(); let mut o = vec![l.len() as f64]; for (z, a) in l { o.push(z); o.extend(a); } give(o) }
 
 #[cfg(test)]
 mod put_ {

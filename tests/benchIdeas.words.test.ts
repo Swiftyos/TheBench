@@ -1,6 +1,6 @@
 // The words that go under a design's name: never a job it has no part for, never a number that isn't its own.
 import { describe, expect, it } from "vitest";
-import { amounts, figures, fits, mustOf } from "../src/bench/studio/brief";
+import { amounts, cannot, figures, fits, match, mustOf } from "../src/bench/studio/brief";
 import { plainLine, untrue } from "../src/bench/studio/talk";
 import { build, knobs, wish, type Measure, type Plan } from "../src/bench/studio/plan";
 import { said } from "../src/bench/machine/blocks/interview";
@@ -44,4 +44,23 @@ describe("numbers said in words", () => {
   it.each(["feeds my cat at 7 in the morning", "opens at seven in the evening", "feeds the fish twice a day", "goes round once a week", "open 7 days a week", "runs 24 hours a day", "24/7", "the blue one", "a stand for my grand piano", "the third day", "a quarter turn valve", "a bird in the hand"])("isn't taken for a size or a time: %s", (w) => expect(amounts(w).filter((a) => a.dim !== "count")).toEqual([]));
   it("quotes people as they said it", () => { expect(amounts("It should run for Two and a Half Hours on a charge")[0].raw).toBe("Two and a Half Hours"); expect(amounts("a robot under £1,200, please")[0].raw).toBe("£1,200"); expect(amounts("with twenty-four LEDs")[0].raw).toBe("twenty-four LEDs"); expect(figures("the blue one").t).toBe("the blue one"); });
   it("holds a range to its kinder end", () => { const one = (w: string, x: ReturnType<typeof m>) => { const a = amounts(w)[0]; return mustOf(a, fits(a, [x], [])[0]); }; expect(one("2 to 3 kg", { ...m("kg", "Weighs", 2, "kg"), better: "less" })).toMatchObject({ op: "<=", value: 3 }); expect(one("2 to 3 hours", { ...m("minutes", "Runs for", 60, "min"), better: "more" })).toMatchObject({ op: ">=", value: 120 }); });
+});
+describe("how far it goes isn't how big it is", () => {
+  const ROCKET = [{ ...m("height", "Goes up to", 159, "m"), better: "more" as const }, { ...m("drift", "Comes down this far off, in a light breeze", 126, "m"), better: "less" as const }, m("field", "Smallest field, side to side", 170, "m"), m("long", "Length", 570, "mm"), m("wide", "Width", 127, "mm"), m("tall", "Height", 581, "mm")], HELI = [m("span", "Rotor", 710, "mm"), m("long", "Length", 702, "mm"), m("wide", "Width", 710, "mm"), m("tall", "Height", 167, "mm")], CAR = [{ ...m("range", "Range on a hilly ride", 20, "km"), better: "more" as const }, m("long", "Length", 1200, "mm")];
+  const could = (w: string, ms: Measure[]) => fits(amounts(w).find((a) => a.dim === "length")!, ms, []).map((x) => x.id);
+  it.each(["a hobby rocket that can fly 10km and then land vertically", "a rocket that climbs to 300 m", "a rocket that flies as high as 2,000 feet", "a rocket that goes up to 400 metres", "a rocket with an altitude of 10,000 m", "a rocket for 3 miles up"])("a rocket's height, never its length: %s", (w) => expect(could(w, ROCKET)).toEqual(["height"]));
+  it("holds the rocket to at least that high, in metres", () => { const a = amounts("a hobby rocket that can fly 10km")[0], f = match(a, fits(a, ROCKET, []))!; expect(mustOf(a, f)).toMatchObject({ id: "height", op: ">=", value: 10000, unit: "m", words: "10km" }); });
+  it.each(["a helicopter that flies 5 km", "a helicopter that climbs to 300 m", "a helicopter with a 2 mile range"])("matches nothing when nothing says how far it goes: %s", (w) => expect(could(w, HELI)).toEqual([]));
+  it("takes kilometres for a range", () => expect(could("an electric bike that does 30 km", CAR)).toEqual(["range"]));
+  it.each([["a rocket a metre long", ROCKET, "long"], ["a helicopter with a 1 m rotor", HELI, "span"], ["a rocket 60 cm tall", ROCKET, "tall"], ["a helicopter 40 cm wide", HELI, "wide"]] as [string, Measure[], string][])("still hears a size: %s", (w, ms, id) => expect(could(w, ms)).toContain(id));
+  it("still hears how far an arm or a desk goes, which is a size", () => { expect(could("an arm that reaches 800 mm", [m("reach", "Reach", 500, "mm"), m("tall", "Height", 700, "mm")])).toContain("reach"); expect(could("a desk that goes up to 1.2 m", [m("high", "Highest", 1100, "mm")])).toEqual(["high"]); });
+  it("never makes something a hundred times its size", () => { expect(could("a box with 2 mm holes", [m("long", "Length", 400, "mm")])).toEqual([]); expect(could("a rocket for 10,000 metres", [m("long", "Length", 570, "mm")])).toEqual([]); });
+});
+describe("asked for, and this one can't", () => {
+  const no = (ask: string, way = "rocket") => cannot({ ask, sort: "aircraft", way }).map((c) => c.what);
+  it.each(["a rocket that flies 10km and then lands vertically", "a rocket that can land on its tail", "a rocket that lands itself", "a hobby rocket with powered landing", "a rocket that lands upright like a Falcon"])("says it can't land under power: %s", (w) => expect(no(w)).toEqual(["land upright on its motor"]));
+  it("says it can't pick where it comes down", () => expect(no("A hobby rocket that can fly 10km and land on a specific point")).toEqual(["land on a chosen spot"]));
+  it.each(["a rocket that lands softly", "a rocket that lands on a parachute", "a rocket that doesn't need to land vertically", "a slim rocket that records how high it went", "a rocket with a landing light"])("leaves the rest alone: %s", (w) => expect(no(w)).toEqual([]));
+  it("catches a line that promises it", () => expect(no("Rockets up and lands on a marked point.")).toEqual(["land on a chosen spot"]));
+  it("is only about the kind that can't", () => expect(no("a drone that lands vertically on a marked spot", "drone")).toEqual([]));
 });

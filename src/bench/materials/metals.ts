@@ -31,6 +31,7 @@ export const METALS: Record<string, More> = {
       { way: "plasma", with: "Air plasma cutter, 45 A", need: [], away: true, set: { speed: "4850 mm a minute at 3 mm, 2060 at 6 mm, 860 at 10 mm, 620 at 12 mm" }, exact: "Slot 1.5 mm wide at 3 mm, 1.6 at 6 mm, 1.9 at 10 mm", wrong: "Never cut aluminium over a water table: hydrogen gathers under it and can explode. The edge is rough and needs filing", from: "weldersupply" },
       { way: "order", with: "20 W fibre laser engraver", need: [], away: true, set: { depth: "0.2 mm aluminium at most, by many fast passes" }, wrong: "A hobby laser marks aluminium, it doesn't cut sheet. Order laser-cut parts instead", from: "xtool" },
       { way: "weld", with: "TIG on alternating current, or MIG with a spool gun: a job for a fabricator", need: [], away: true, set: { wire: "4043, or 5356 for a stronger weld", gas: "pure argon" }, wrong: "The strip beside the weld goes soft and loses half its strength for good. Bolt it if you can", from: "lincolnelectric" },
+      { way: "turn", with: "A metal lathe with a high speed steel or carbide tool", need: [["lathe"]], wrong: "It sticks to a blunt tool. Use a sharp one and a drop of cutting oil, and clear the swarf with a hook, never with your hand", from: "" },
     ],
     joins: ["Bolts and tapped threads", "MIG or TIG with 4043, 5356 or 5183 wire, but the metal beside the weld keeps only about half its yield strength {weldedAluminium}", "Rivets", "Epoxy on abraded, degreased metal"],
     wont: ["Ordinary soft solder"],
@@ -205,6 +206,10 @@ export const METALS: Record<string, More> = {
     sizes: [
       { form: "flat bar", size: "20, 25, 30, 40, 50 mm wide × 1.5 m", t: [3], price: 4.5, cur: "GBP", buys: "one bar 25 × 3 mm, 1.5 m long", shop: "The Metal Store", from: "themetalstore3", month: "2026-12", mm: [1500, 25, 3] },
       { form: "sheet (cold-reduced CR4, which is softer than S235)", size: "500 × 500 mm up to 2500 × 1250 mm", t: [1], price: 6, cur: "GBP", buys: "one piece 500 × 500 × 1 mm", shop: "The Metal Store", from: "themetalstore4", month: "2026-12", mm: [500, 500, 1] },
+      { form: "round tube, 3 mm wall", size: "48.3 mm across × 1.5, 3 or 6 m", price: 39.6, cur: "GBP", buys: "one length 48.3 mm × 3 m", shop: "The Metal Store", from: "themetalstore5", month: "2026-12", mm: [3000, 48.3, 48.3, 3] },
+      { form: "round tube, 3 mm wall", size: "21.3, 26.9, 33.7, 42.4, 48.3, 60.3, 76.1 or 88.9 mm across × 6 m", price: 50.4, cur: "GBP", buys: "one length 33.7 mm × 6 m", shop: "The Metal Store", from: "themetalstore6", month: "2026-12", mm: [6000, 33.7, 33.7, 3] },
+      { form: "round tube, 3 mm wall", size: "60.3 mm across × 6 m", price: 115.2, cur: "GBP", buys: "one length 60.3 mm × 6 m", shop: "The Metal Store", from: "themetalstore6", month: "2026-12", mm: [6000, 60.3, 60.3, 3] },
+      { form: "round bar, black", size: "6 to 40 mm across × 3 or 6 m", t: [6, 8, 10, 12, 16, 20, 25, 30, 40], shop: "The Metal Store", from: "themetalstore7" },
     ],
     ways: [
       { way: "drill", with: "HSS twist drill, with cutting oil", need: [["drill", "drillpress"]], set: { speed: "about 1325 rpm for 6 mm, 795 rpm for 10 mm (20 to 30 m a minute)", feed: "0.05 to 0.10 mm a turn for 3 to 6 mm drills" }, from: "aimsindustrial" },
@@ -213,6 +218,7 @@ export const METALS: Record<string, More> = {
       { way: "bend", with: "Sheet metal brake or vice, cold", need: [["vice", "clamps"], ["hammer"]], bend: "Tightest inside radius to 90°, bent across the rolling (bent along it): 1.6 mm for 1 to 1.5 mm, 2.5 for 1.5 to 2.5, 3 for 2.5 to 3, 5 (6) for 3 to 4, 6 (8) for 4 to 5, 8 (10) for 5 to 6 mm", wrong: "These are for the bending quality S235JRC; plain S235JR isn't promised to bend that tight", from: "thyssenkrupp6" },
       { way: "plasma", name: "Plasma (45 A)", with: "Air plasma cutter, 45 A", need: [], away: true, set: { speed: "5560 mm a minute at 2 mm, 3960 at 3 mm, 1430 at 6 mm, 780 at 10 mm, 540 at 12 mm" }, exact: "Slot 1.4 mm wide at 2 mm, 1.5 at 6 mm, 1.8 at 10 mm", from: "weldersupply" },
       { way: "weld", with: "MIG welder with 0.8 mm mild steel wire", need: [["welder"]], set: { wire: "ER70S-6, 0.8 mm", gas: "argon with 10 to 25% CO₂, or gasless wire and no gas", thickness: "0.8 to 5 mm with a 120 A machine" }, wrong: "The joint pulls out of square as it cools. Tack every corner first, check it's square, then weld a bit at a time on opposite sides", from: "lincolnelectric2" },
+      { way: "turn", with: "A metal lathe with a high speed steel or carbide tool", need: [["lathe"]], wrong: "The swarf comes off in long strings that cut like a razor. Stop the lathe and clear them with a hook, never with your hand", from: "" },
     ],
     joins: ["Any arc welding: MIG, stick, TIG", "Brazing", "Bolts and tapped threads", "Rivets", "Epoxy on abraded, degreased metal"],
     wont: [],
@@ -239,7 +245,7 @@ export const METALS: Record<string, More> = {
     },
     outdoors: ["treated", "It rusts, and it rusts from the inside too where nobody sees. Paint or galvanise it, and cap the ends or leave drain holes"], food: ["care", "Bare steel rusts and taints food. Keep it to the frame"], conducts: true, magnetic: true, facts: ["thyssenkrupp10", "tatasteelnederland"],
     sizes: [
-      { form: "square tube, 2 mm wall", size: "20 × 20, 25 × 25, 30 × 30, 40 × 40, 50 × 50 mm × 1.5 m", t: [2], price: 9, cur: "GBP", buys: "one length 25 × 25 × 2 mm, 1.5 m long", shop: "The Metal Store", from: "themetalstore5", month: "2026-12", mm: [1500, 25, 25, 2] },
+      { form: "square tube, 2 mm wall", size: "20 × 20, 25 × 25, 30 × 30, 40 × 40, 50 × 50 mm × 1.5 m", t: [2], price: 9, cur: "GBP", buys: "one length 25 × 25 × 2 mm, 1.5 m long", shop: "The Metal Store", from: "themetalstore8", month: "2026-12", mm: [1500, 25, 25, 2] },
     ],
     ways: [
       { way: "saw", with: "Metal band saw, fine bi-metal blade", need: [["hacksaw", "bandsaw", "grinder"], ["vice", "clamps"]], set: { speed: "60 to 90 m a minute", teeth: "14 to 18 teeth an inch for tube" }, wrong: "A coarse blade catches on the thin wall and strips its teeth", from: "aimsindustrial2" },
@@ -273,7 +279,7 @@ export const METALS: Record<string, More> = {
     },
     outdoors: ["yes", "The zinc lasts many years in town and country air and protects small scratches and cut edges. By the sea or in wet farm buildings it goes much faster, so paint it there"], food: ["care", "Fine for dry goods and drawers. Sour or salty food dissolves zinc, so don't cook or keep food in it"], conducts: true, magnetic: true, facts: ["arcelormittal", "thyssenkruppSteel", "galvanizing", "hse3"],
     sizes: [
-      { form: "sheet", size: "2000 × 1000 and 2500 × 1250 mm", t: [1], price: 72, cur: "GBP", buys: "one sheet 2000 × 1000 × 1 mm", shop: "The Metal Store (no grade stated)", from: "themetalstore6", month: "2026-12", mm: [2000, 1000, 1] },
+      { form: "sheet", size: "2000 × 1000 and 2500 × 1250 mm", t: [1], price: 72, cur: "GBP", buys: "one sheet 2000 × 1000 × 1 mm", shop: "The Metal Store (no grade stated)", from: "themetalstore9", month: "2026-12", mm: [2000, 1000, 1] },
     ],
     ways: [
       { way: "drill", with: "HSS twist drill or step drill, wood backing", need: [["drill", "drillpress"]], set: { speed: "about 1590 rpm for 5 mm, 1325 for 6 mm (20 to 30 m a minute)", feed: "0.03 to 0.05 mm a turn under 3 mm drills, 0.05 to 0.10 for 3 to 6 mm" }, wrong: "Thin sheet climbs the drill and spins: clamp it", from: "aimsindustrial" },
@@ -309,7 +315,7 @@ export const METALS: Record<string, More> = {
     },
     outdoors: ["yes", "Lasts outside in town and country. By the sea, and round pools, salt pits it: use 316 there"], food: ["yes", "The usual metal for kitchens and food. Clean off the coloured heat marks after welding"], conducts: true, facts: ["thyssenkruppSchulte"],
     sizes: [
-      { form: "flat bar", size: "20, 25, 30, 40, 50, 60, 75, 100 mm wide × 1 m", t: [5], price: 12, cur: "GBP", buys: "one bar 25 × 5 mm, 1 m long", shop: "The Metal Store", from: "themetalstore7", month: "2026-12", mm: [1000, 25, 5] },
+      { form: "flat bar", size: "20, 25, 30, 40, 50, 60, 75, 100 mm wide × 1 m", t: [5], price: 12, cur: "GBP", buys: "one bar 25 × 5 mm, 1 m long", shop: "The Metal Store", from: "themetalstore10", month: "2026-12", mm: [1000, 25, 5] },
     ],
     ways: [
       { way: "drill", with: "HSS or cobalt twist drill, slow, steady push, cutting oil", need: [["drill", "drillpress"]], set: { speed: "about 635 rpm for 6 mm, 380 rpm for 10 mm (8 to 15 m a minute)", feed: "0.04 to 0.08 mm a turn for 3 to 6 mm drills" }, wrong: "If the drill rubs, the metal goes hard and the drill burns out", from: "aimsindustrial" },
@@ -318,6 +324,7 @@ export const METALS: Record<string, More> = {
       { way: "saw", with: "Hacksaw or thin sheet band saw", need: [["hacksaw", "bandsaw", "grinder"], ["vice", "clamps"]], set: { teeth: "32 teeth an inch up to 1.6 mm thick, 24 from 1.6 to 6 mm" }, wrong: "Let up on the back stroke: a blade that rubs makes the metal hard", from: "ssina" },
       { way: "plasma", with: "Air plasma cutter, 45 A", need: [], away: true, set: { speed: "5620 mm a minute at 2 mm, 3285 at 3 mm, 1145 at 6 mm, 605 at 10 mm" }, exact: "Slot 0.6 mm wide at 2 mm, 0.9 at 3 mm, 1.6 at 10 mm", wrong: "The fume is poisonous: cut with extraction or outdoors", from: "weldersupply" },
       { way: "weld", with: "MIG or TIG welder with stainless wire", need: [["welder"]], set: { wire: "ER308L", "gas, MIG": "argon with 0.5 to 5% CO₂", "gas, TIG": "pure argon" }, wrong: "The gas for mild steel spoils the surface and lets it rust. Use brushes and discs that have never touched ordinary steel", from: "lincolnelectric3" },
+      { way: "turn", with: "A metal lathe with a high speed steel or carbide tool", need: [["lathe"]], wrong: "The swarf comes off in long strings that cut like a razor. Stop the lathe and clear them with a hook, never with your hand. It hardens as it rubs, so keep the tool cutting", from: "" },
     ],
     joins: ["TIG, MIG or stick with 308L rod {swisssteelGroup}", "Bolts (A2 or A4 stainless; grease them or they seize)", "Silver solder with a stainless flux", "Epoxy on abraded, degreased metal"],
     wont: [],
@@ -346,7 +353,7 @@ export const METALS: Record<string, More> = {
     },
     outdoors: ["yes", "The one for the seaside and boats. Rinse the salt off: under dirt and in tight gaps it still pits"], food: ["yes", "Used for food, wine and medicine. Clean off the coloured heat marks after welding"], conducts: true, facts: ["thyssenkrupp11", "aalco"],
     sizes: [
-      { form: "round bar", size: "3, 4, 5, 6, 8, 10, 12, 16, 25, 30, 40, 50 mm × 1 m", t: [3, 4, 5, 6, 8, 10, 12, 16, 25, 30, 40, 50], price: 13.2, cur: "GBP", buys: "one bar 10 mm across, 1 m long", shop: "The Metal Store", from: "themetalstore8", month: "2026-12", mm: [1000, 10, 10] },
+      { form: "round bar", size: "3, 4, 5, 6, 8, 10, 12, 16, 25, 30, 40, 50 mm × 1 m", t: [3, 4, 5, 6, 8, 10, 12, 16, 25, 30, 40, 50], price: 13.2, cur: "GBP", buys: "one bar 10 mm across, 1 m long", shop: "The Metal Store", from: "themetalstore11", month: "2026-12", mm: [1000, 10, 10] },
     ],
     ways: [
       { way: "drill", with: "HSS or cobalt twist drill, slow, steady push, cutting oil", need: [["drill", "drillpress"]], set: { speed: "about 635 rpm for 6 mm, 380 rpm for 10 mm (8 to 15 m a minute)", feed: "0.04 to 0.08 mm a turn for 3 to 6 mm drills" }, wrong: "If the drill rubs, the metal goes hard and the drill burns out", from: "aimsindustrial" },
@@ -405,7 +412,7 @@ export const METALS: Record<string, More> = {
     },
     outdoors: ["no", "Bare wire rusts quickly, and a rust pit is where it snaps. Oil it or use stainless spring wire"], food: ["no", "It's oiled or phosphate-coated and it rusts. Use stainless wire for food"], conducts: true, magnetic: true, facts: ["springsandthings", "norenspring", "rapidonline"],
     sizes: [
-      { form: "coil", size: "1 mm × 12.3 m", t: [1], price: 3.27, cur: "GBP", buys: "one coil 1 mm across, 12.3 m long", shop: "B&Q (Diall)", from: "diy2", month: "2026-12", mm: [12300, 1, 1] },
+      { form: "coil", size: "1 mm × 12.3 m", t: [1], price: 3.27, cur: "GBP", buys: "one coil 1 mm across, 12.3 m long", shop: "B&Q (Diall)", from: "diy8", month: "2026-12", mm: [12300, 1, 1] },
       { form: "straight lengths", size: "0.4 to 7 mm × 1 m or 36 inches", t: [0.4, 0.5, 0.6, 0.8, 1, 1.2, 1.4, 1.6, 2, 2.4, 2.5, 3.2, 4, 4.8, 5.6, 6.35, 7.1], price: 2.1, cur: "GBP", buys: "2.5 mm across, 1 m long (the shop doesn't say how many: it looks like one)", shop: "Al's Hobbies (K&S)", from: "alshobbies", month: "2026-12", mm: [1000, 2.5, 2.5] },
     ],
     ways: [

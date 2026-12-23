@@ -26,7 +26,7 @@ import { inTwo, piecesSheet, sheetFor } from "./made";
 import { plan } from "./nest";
 import type { Drawing, Head, Setup } from "./page";
 import { fileOf, jobOf, stencilOf } from "./part";
-import { layCuts, laySheet, layTitle, patternOf, pieceCuts, pieceSheet, times, toBuy } from "./pattern";
+import { layCuts, layOf, laySheet, layTitle, patternOf, pieceCuts, pieceSheet, times, toBuy } from "./pattern";
 import { onPlate, prints as printing, stl, threeMF } from "./prints";
 import { stages } from "./order";
 import { lower, sceneOf } from "./scene";
@@ -54,8 +54,8 @@ const once = <T,>(f: () => T) => { let v: { is: T } | undefined; return () => (v
 const PLACE: Record<string, string> = { wiring: "circuit/wires.csv", nets: "circuit/netlist.csv", pins: "circuit/pins.csv", cuts: "cut/cut-list.csv", prints: "print/prints.csv", materials: "materials.csv" };
 type Bare = Omit<Head, "id" | "title" | "type" | "about">;
 
-/** As many whole words as go in 14 letters, for drawing numbers. */
-const short = (t: string) => t.split("-").reduce((a, w) => (a.length + w.length < 14 && !a.endsWith("~") ? `${a}-${w}` : a.endsWith("~") ? a : `${a}~`)).replace("~", "").slice(0, 14);
+/** As many whole words as go in 16 letters, for drawing numbers. If some had to be left off it doesn't stop at a small one, as in DESK-LAMP-WITH. */
+const SMALL = /^(WITH|WITHOUT|AND|OR|OF|FOR|THE|A|AN|IN|ON|TO|FROM|AT|BY|THAT|ONE|TWO|THREE|FOUR|FIVE|SIX|\d+)$/, short = (t: string) => { const l = t.split("-"), out = [l.shift()!.slice(0, 16)]; while (l.length && [...out, l[0]].join("-").length <= 16) out.push(l.shift()!); while (l.length && out.length > 1 && SMALL.test(out.at(-1)!)) out.pop(); return out.join("-"); };
 export function papersOf(built: Built & { kit?: { why?: Decision[] } }, info: Info): Papers {
   const { b, says } = lettered(tidied(built)), { m } = b, { kernel, engine } = info, date = info.date ?? today(), name = plain(m.name), code = short((info.code ?? slug(m.name)).toUpperCase().replace(/[^A-Z0-9]+/g, "-").replace(/^-+|-+$/g, "")), history = info.history ?? [{ rev: info.rev ?? "A", on: date, what: "First draft" }], rev = info.rev ?? history.at(-1)!.rev, set: Setup = { code, name: m.name, date, history }, why = info.why ?? b.kit?.why ?? [], items = m.items.map((i) => i.name);
   // Food and mixtures get a card and nothing else. Parts cut from cloth or card are drawn as pieces, so they have no solid part to draw, print or cut.
@@ -69,7 +69,7 @@ export function papersOf(built: Built & { kit?: { why?: Decision[] } }, info: In
     return numbered("", "drawings", [
       ...(bare ? [] : [{ id: "arrangement", title: "General arrangement", about: "All of it from three sides, with its main sizes and a number for each part.", draw: (q: Bare) => arrangement(s(), set, q) }, { id: "exploded", ...pulled(s()), draw: (q: Bare) => exploded(s(), set, q, where) }]),
       ...Array.from({ length: lists }, (_, i) => ({ id: `list-${i + 1}`, title: pages(i), about: "Every part, how many, what it's made of and how to come by it.", draw: (q: Bare) => partsList(s(), set, Array.from({ length: lists }, () => q), where)[i] })),
-      ...pieces.map((q) => ({ id: `piece-${q.no}`, title: `Piece ${q.no}, ${lower(q.f.name)}`, about: `${times(q)} from ${lower(pat!.lays.find((l) => l.mat === q.f.mat)!.name)}.`, ...(q.part ? { part: q.part.type } : {}), draw: (x: Bare) => pieceSheet(q, pat!, s(), set, x, whereIs(q, full())) })),
+      ...pieces.map((q) => ({ id: `piece-${q.no}`, title: `Piece ${q.no}, ${lower(q.f.name)}`, about: `${times(q)} from ${lower(layOf(pat!, q).name)}.`, ...(q.part ? { part: q.part.type } : {}), draw: (x: Bare) => pieceSheet(q, pat!, s(), set, x, whereIs(q, full())) })),
       ...jobs().flatMap((j) => { const id = `part-${fileOf(j.q)}`, n = where(j.q.no)!; return [{ id, title: j.q.name, part: j.q.type, about: `Make ${j.q.qty}. ${howOf(j.item.how, j.mat.name)}, ${j.mat.name}.`, draw: (q: Bare) => sheetFor(j, set, q, two.has(j) ? numberOf(n + 1) : undefined) }, ...(two.has(j) ? [{ id: `${id}-pieces`, title: `${j.q.name}, pieces`, about: "Every piece of it: what it's cut from, how long, and where it goes.", draw: (q: Bare) => piecesSheet(j, set, q, numberOf(n)) }] : [])]; }), ...tasks(stages(s())).map((t) => ({ id: `step-${t.stage.no}`, title: stepTitle(t.stage), about: t.stage.step.text, draw: (q: Bare) => stepSheet(s(), t, set, q, sheet) })), ...recipe]);
   });
   const cutting = once((): Due[] => { const c = cut(), bars = barPages(c), title = c.sticks.length ? "Cutting plan, bars and tube" : "What the rest is cut from"; return numbered("C", "drawings", [...(pattern()?.lays ?? []).map((l, i) => ({ id: `layout-${i + 1}`, title: layTitle(l), about: l.sheets.length ? `How the pieces lie on ${toBuy(l)}.` : "Nothing fits on what the shop sells.", draw: (x: Bare) => laySheet(l, i, set, x) })), ...boardPages(c).map((q, i) => ({ id: `boards-${i + 1}`, title: q.title, about: "How the parts lie on the boards you buy, with room for the cut.", draw: (x: Bare) => boardSheet(q, i, set, x) })), ...Array.from({ length: bars }, (_, i) => ({ id: `bars-${i + 1}`, title: bars > 1 ? `${title}, ${i + 1} of ${bars}` : title, about: "How each length comes out of the bars and tubes you buy.", draw: (x: Bare) => barSheet(c, i, set, x) }))]); });

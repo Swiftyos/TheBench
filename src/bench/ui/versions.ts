@@ -11,7 +11,7 @@ export function useVersions<P extends { log: Entry[] }, C>(first: P | null, /** 
   /** What a check found out about one of them, whichever is showing by now. */
   const found = useCallback((plan: P, checked: C) => set((h) => ({ ...h, l: h.l.map((v) => (v.plan === plan || same(v.plan, plan) ? { ...v, checked } : v)) })), [same]);
   /** Swaps the one that's showing for one with another name or a setting let go. It isn't a version of its own. */
-  const amend = useCallback((plan: P) => set((h) => ({ ...h, l: h.l.map((v, i) => (i === h.n ? { ...v, plan } : v)) })), []), to = useCallback((n: number) => set((h) => ({ ...h, n })), []);
+  const amend = useCallback((plan: P, /** What was found out about it doesn't hold any more. */ unchecked?: true) => set((h) => ({ ...h, l: h.l.map((v, i) => (i === h.n ? { ...v, plan, ...(unchecked ? { checked: null } : {}) } : v)) })), []), to = useCallback((n: number) => set((h) => ({ ...h, n })), []);
   return { l: h.l, n: h.n, now: h.l[h.n] ?? null, add, found, amend, to };
 }
 /** Puts them by for another day, a moment after anything changes and at the latest when it's closed. */

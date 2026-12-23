@@ -229,7 +229,7 @@ export const CLAYS: Record<string, More> = {
     },
     outdoors: ["yes", "Made for it. Keep frost off it for the first two days, and slope the top so water runs away"], food: ["care", "Bare concrete is alkaline and drinks stains. Seal it with a sealer sold for food first"], facts: ["quikrete", "hse8"],
     sizes: [
-      { form: "dry mix", size: "20 kg bag, makes about 10 litres", price: 11.2, cur: "GBP", buys: "one 20 kg bag of Blue Circle multipurpose concrete", shop: "B&Q", from: "diy3", month: "2026-12", kg: 20 },
+      { form: "dry mix", size: "20 kg bag, makes about 10 litres", price: 11.2, cur: "GBP", buys: "one 20 kg bag of Blue Circle multipurpose concrete", shop: "B&Q", from: "diy9", month: "2026-12", kg: 20 },
       { form: "dry mix", size: "20 kg bag", price: 7.86, cur: "GBP", buys: "one 20 kg bag of Blue Circle high strength concrete", shop: "Building Materials", from: "buildingmaterials", month: "2026-12", kg: 20 },
       { form: "dry mix", size: "10 kg tub", from: "" },
     ],
@@ -262,8 +262,8 @@ export const CLAYS: Record<string, More> = {
     },
     outdoors: ["yes", "Made for it. Keep rain and frost off new work until it's hard"], food: ["no", "It's alkaline and sheds grit"], facts: ["holcim", "camden3", "hse8"],
     sizes: [
-      { form: "dry mix", size: "20 kg bag", price: 12.9, cur: "GBP", buys: "one 20 kg bag of Blue Circle ready-mixed mortar", shop: "B&Q", from: "diy4", month: "2026-12", kg: 20 },
-      { form: "dry mix", size: "20 kg bag", price: 19.85, cur: "GBP", buys: "one 20 kg bag of Hanson sand and cement mortar, M6, from another seller on the B&Q site", shop: "B&Q marketplace", from: "diy5", month: "2026-12", kg: 20 },
+      { form: "dry mix", size: "20 kg bag", price: 12.9, cur: "GBP", buys: "one 20 kg bag of Blue Circle ready-mixed mortar", shop: "B&Q", from: "diy10", month: "2026-12", kg: 20 },
+      { form: "dry mix", size: "20 kg bag", price: 19.85, cur: "GBP", buys: "one 20 kg bag of Hanson sand and cement mortar, M6, from another seller on the B&Q site", shop: "B&Q marketplace", from: "diy11", month: "2026-12", kg: 20 },
     ],
     ways: [
       { way: "lay", name: "Lay bricks or blocks", with: "Trowel, line and level", need: [], set: { water: "about 2.8 litres to a 20 kg bag", "use within": "30 minutes", weather: "5 to 35 °C", "one 20 kg bag": "about 19 bricks" }, wrong: "Too much water weakens it. Keep it damp while it hardens.", from: "camden3" },
@@ -294,7 +294,7 @@ export const CLAYS: Record<string, More> = {
     },
     outdoors: ["treated", "It soaks up water, so keep rain and frost off with a roof, a render or a cover"], food: ["care", "Used as pizza oven floors. Brush it clean, and don't soak it or wash it with soap"], facts: ["vitcas", "alsey"],
     sizes: [
-      { form: "brick", size: "230 × 114 mm", t: [64, 76], price: 2.4, cur: "GBP", buys: "one brick 230 × 114 × 64 mm, on offer (usually £4.79)", shop: "Vitcas", from: "vitcas", month: "2026-12", mm: [230, 114, 64] },
+      { form: "brick", size: "230 × 114 mm", t: [64, 76], price: 2.4, cur: "GBP", buys: "one brick 230 × 114 × 64 mm, on offer (usually £4.79)", shop: "Vitcas", from: "vitcas", month: "2026-12" },
       { form: "brick", size: "230 × 114 mm", t: [76], price: 3.54, cur: "GBP", buys: "one 42% alumina brick 230 × 114 × 76 mm", shop: "Bath Potters", from: "bathpotters2", month: "2026-12", mm: [230, 114, 76] },
     ],
     ways: [

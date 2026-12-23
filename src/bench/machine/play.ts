@@ -1,4 +1,5 @@
 // A machine running in a place. The brain turns "go forward a bit" into motor commands; skills string those together into jobs.
+import { eyesOf, type Eye } from "./eyes";
 import { add, clamp, dot, rollOf, pitchOf, sub, Tape, turned, unturned, wrapAngle, World, yawOf, type Engine, type Mat, type Vec } from "../sim/engine";
 import { record, type Built } from "./model";
 import { PLACES, recordPlace, type Place, type Thing } from "./place";
@@ -31,7 +32,7 @@ const poise = (b: Built) => b.links.reduce((a, l, i) => a + l.kg * (b.rest[i].at
 export class Sim {
   /** Where it turns about when it turns on the spot, metres ahead of its middle. */ readonly hub: number;
   readonly w: World; readonly place: Place; readonly things: Record<string, number>; readonly brain: Brain; readonly want: Want = { x: 0, y: 0, z: 0, r: 0, extra: {} };
-  lamps: Record<string, string> = {}; specks: Specks[] = []; trail: Vec[] = []; marks: { at: Vec; c: string; r?: number }[] = []; moved: Record<string, { at: Vec; yaw: number }> = {}; doing = ""; said = ""; broke = ""; clock = 9 * 3600;
+  lamps: Record<string, string> = {}; specks: Specks[] = []; trail: Vec[] = []; marks: { at: Vec; c: string; r?: number }[] = []; moved: Record<string, { at: Vec; yaw: number }> = {}; doing = ""; said = ""; broke = ""; clock = 9 * 3600; /** What it sees with. */ readonly eyes: Eye[];
   /** What a gauge bolted to it would feel: ahead, left, up, in m/s². Standing still reads 9.8 up. */ feels: Vec = [0, 0, 9.80665];
   private due = 0; private queue: { task: Task; job?: Job }[] = []; private links: Record<string, number>; private motors: Record<string, number>; auto = false; steps = 0; private welds: Record<string, Record<string, number>> = {}; private holds: Record<string, string> = {};
   constructor(readonly e: Engine, readonly b: Built, place?: string | Place, readonly o: { seed?: number } = {}) {
@@ -40,13 +41,14 @@ export class Sim {
     for (const h of b.m.hands) { this.welds[h.name] = {}; for (const [id, body] of Object.entries(this.things)) if (this.place.things.find((x) => x.id === id)?.kg) this.welds[h.name][id] = t.weld(h.link, body, [h.at[0] / 1000, h.at[1] / 1000, h.at[2] / 1000], [0, 0, 0]); }
     this.hub = b.m.wheels.length ? pivot(b, poise(b)) : 0; this.w = new World(e, t); if (o.seed) this.w.seed(o.seed);
     this.links = Object.fromEntries(b.m.links.map((l, i) => [l.name, i])); this.motors = Object.fromEntries(b.m.drives.map((d, i) => [d.name, i]));
-    p.ready?.(this); this.brain = p.brain(this);
+    this.eyes = eyesOf(b.m.items); p.ready?.(this); this.brain = p.brain(this);
   }
   link(name: string): number { const i = this.links[name]; if (i === undefined) throw new Error(`No link called ${name}`); return i; }
   motor(name: string): number { const i = this.motors[name]; if (i === undefined) throw new Error(`No motor called ${name}`); return i; }
   /** Sets a motor's target: radians, metres or speed, whichever that motor works in. */
   drive(name: string, v: number) { this.w.motor(this.motor(name), v); }
   joint(name: string) { return this.w.joint(this.motor(name)); }
+  /** The time to draw it at. The clock goes in steps, and this runs on smoothly between them. */ get now() { return this.w.t + this.due; }
   get at(): Vec { return this.w.place(0); } get turn(): Mat { return this.w.turn(0); } get yaw() { return yawOf(this.turn); } get roll() { return rollOf(this.turn); } get pitch() { return pitchOf(this.turn); }
   /** Speed and spin as the machine feels them: ahead, left, up. */
   get going(): Vec { return unturned(this.turn, this.w.speed(0)); } get spin(): Vec { return unturned(this.turn, this.w.spin(0)); }
@@ -82,7 +84,7 @@ export class Sim {
   /** Runs for some seconds of its own time. */
   go(seconds: number) {
     if (this.broke) return; const { dt, every } = this.b.m.play, step = dt * every; this.due = Math.min(this.due + seconds, 0.25 + seconds);
-    try { while (this.due >= step) { this.due -= step; this.clock += step; if (this.auto) this.think(); this.brain.tick(step, this.want); const was = this.w.speed(0); this.w.step(dt, every); const now = this.w.speed(0); this.feels = unturned(this.turn, [(now[0] - was[0]) / step, (now[1] - was[1]) / step, (now[2] - was[2]) / step + 9.80665]); this.steps++; if (!Number.isFinite(this.at[0])) throw new Error("The simulation fell over."); } } catch (e) { this.broke = e instanceof Error ? e.message : "The simulation stopped."; }
+    try { while (this.due >= step) { this.due -= step; this.clock += step; if (this.auto) this.think(); this.brain.tick(step, this.want); const was = this.w.speed(0); this.w.step(dt, every); const now = this.w.speed(0); this.feels = unturned(this.turn, [(now[0] - was[0]) / step, (now[1] - was[1]) / step, (now[2] - was[2]) / step + 9.80665]); this.steps++; for (const x of this.eyes) x.step(this, step); if (!Number.isFinite(this.at[0])) throw new Error("The simulation fell over."); } } catch (e) { this.broke = e instanceof Error ? e.message : "The simulation stopped."; }
   }
   free() { this.w.free(); }
 }

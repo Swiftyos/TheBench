@@ -1,4 +1,5 @@
 // The studies a design can be put through: one list, whatever the machine. Each says in plain words what it tells you.
+import { safe, scratch, stand } from "../lab/any";
 import { boxed, type Sheet } from "../lab/heat";
 import { checkBoard } from "../lab/board";
 import { jointsOf, loopsOf } from "../lab/control";
@@ -11,6 +12,7 @@ import { faultTree, fmea, hazards, outing, trees } from "../lab/risk";
 import { fits } from "../lab/stack";
 import { whole } from "../lab/whole";
 import { blow } from "../lab/wind";
+import { asked } from "../machine/inside";
 import { BED, cutUp, printed } from "../machine/papers/bed";
 import { read } from "../machine/papers/read";
 import { Sim } from "../machine/play";
@@ -34,6 +36,8 @@ export function studies(b: Built): Study[] {
   if (b.m.tests.some(wears)) out.push({ id: "wear", group: "life", name: "Wearing out", says: "Does its own job while its loads are recorded, then adds up the harm each one does over five years", takes: 5 });
   if (b.m.comps.length) out.push({ id: "wiring", group: "power", name: "The wiring", says: "Works out every supply, wire and signal with the whole machine flat out, then jammed", takes: 0.2 });
   if (jointsOf(b).length) out.push({ id: "steady", group: "control", name: "Holding steady", says: "Plays every motor and its control program through a sudden move, to see if it overshoots, hums or runs short of push", takes: 0.2 });
+  if (scratch(b) && stand(b).length) out.push({ id: "stand", group: "strength", name: "Standing up", says: "Tilts it every way until it tips: empty, with what goes on it, with everything open, and in the wind if it lives outside", takes: 0.2 });
+  if (scratch(b) && safe(b).length) out.push({ id: "safe", group: "risk", name: "Safe for what it's for", says: "Looks at what it's for and what each piece is made of: fire and hot things, food, small children, people's weight, the mains", takes: 0.1 });
   // With nothing in it to break down, only what really can go wrong or hurt somebody is worth a look.
   if (!b.m.only) { if (!idle || fmea(b).length) out.push({ id: "wrong", group: "risk", name: "What could go wrong", says: "Goes through what each part can do to let you down, how bad it would be, how often, and whether you'd notice in time", takes: 0.5, advice: true }); if (!idle || hazards(b).length) out.push({ id: "harm", group: "risk", name: "What could hurt somebody", says: "The ways it could hurt a person, how likely each one is, and what makes it safer", takes: 0.2, advice: true }); if (!idle) out.push({ id: "lasts", group: "risk", name: "How often it breaks down", says: "Adds up how often parts like these fail, for the chance of getting through a day out", takes: 0.2, advice: true }); } return out;
 }
@@ -42,6 +46,7 @@ export function study(e: Engine, b: Built, id: string, tell: Tell = () => {}, ke
   if (id === "making") return { findings: printing(e, b, tell, kernel) }; if (id === "wear") return { findings: wear(e, b, tell) };
   if (id === "wiring") return { findings: checkBoard(b.m.comps as never, { awg: b.m.wiring?.awg }) }; if (id === "steady") return { findings: loopsOf(b) };
   if (id === "fit") { tell(0.1, "Looking for parts in the same place, loose bits and parts held by nothing"); const w = whole(b, kernel); tell(0.6, "Trying every joint"); return { findings: [...w.filter((f) => !f.ok), ...gathered(fits(b), "Everything else goes together", (n) => `${n === 1 ? "The one kind of joint in it goes" : `All ${n} kinds of joint in it go`} together`), ...w.filter((f) => f.ok)] }; } if (id === "room") { if (!kernel) return { findings: [] }; tell(0.1, "Doing its job, with every part followed"); const poses = recorded(e, b); tell(0.6, "Swinging every joint"); return { findings: clashes(kernel, b, poses) }; }
+  if (id === "safe") return { findings: safe(b) }; if (id === "stand") return { findings: stand(b) };
   if (id === "wrong") return { findings: gathered(fmea(b), "The rest could wait", () => "Nothing in it is likely to let you down badly without you noticing") }; if (id === "harm") return { findings: gathered(hazards(b), "The rest is as safe as it needs to be", () => "Nothing in it is likely to hurt anybody") }; if (id === "lasts") return { findings: [outing(b), ...trees(b).map((t) => faultTree(t.tree, t))] };
   const t = b.m.tests.find((x) => x.id === id); if (!t) return { findings: [] };
   if (t.kind === "frame") return { findings: [frameTest(e, t)] }; if (t.kind === "block") { const { block, pa: _, layers: __, ...f } = part(e, b, t); return { findings: [f], block }; } if (t.kind === "warm") { const { finding: f, sheet } = boxed(e, t); return { findings: [f], sheet }; } return air(e, b, t, tell);
@@ -67,12 +72,12 @@ function wear(e: Engine, b: Built, tell: Tell): Finding[] {
 }
 
 // ---- printing ----
-/** Turns every printed part the way it prints best, and cuts up the ones that are too big, exactly as the drawings and files do. */
+/** Turns every printed part the way its drawing asks, or the way it prints best, and cuts up the ones that are too big, exactly as the drawings and files do. */
 function printing(e: Engine, b: Built, tell: Tell, kernel?: Kernel): Finding[] {
   const seen = new Set<string>(), all = b.m.items.map((x, i) => ({ x, i })).filter(({ x }) => x.how === "print" && !seen.has(x.type) && seen.add(x.type)), out: Finding[] = [], split: [string, string][] = [], misfit: string[] = [], bare: string[] = []; let thin = { mm: 1e9, name: "" }, prop = { cm3: 0, name: "" };
   all.forEach(({ x, i }, n) => { tell(n / all.length, x.name); const shape = b.shapes[i][0]; if (shape.triangles.length > 240000) return;
-    try { const t = e.thinnest(shape, 40); if (t.mm > 0.05 && t.mm < thin.mm) thin = { mm: t.mm, name: x.name }; const w = printed(e, shape); if (w.prop / 1000 > prop.cm3) prop = { cm3: w.prop / 1000, name: x.name }; if (!w.big || !kernel) return;
-      const cut = cutUp(kernel, shape, read(x.bits[0].s, shape).list, w.up); if (cut.shapes.length < 2 || cut.shapes.some((s) => printed(e, s).big)) misfit.push(x.name); else { split.push([x.name, `${cut.shapes.length} pieces, ${cut.pins} pins`]); if (cut.bare) bare.push(x.name); } } catch { /* a shape too odd to slice is left out */ } });
+    try { const t = e.thinnest(shape, 40); if (t.mm > 0.05 && t.mm < thin.mm) thin = { mm: t.mm, name: x.name }; const ask = asked(x.note), w = printed(e, shape, ask); if (w.prop / 1000 > prop.cm3) prop = { cm3: w.prop / 1000, name: x.name }; if (!w.big || !kernel) return;
+      const cut = cutUp(kernel, shape, read(x.bits[0].s, shape).list, w.up); if (cut.shapes.length < 2 || cut.shapes.some((s) => printed(e, s, ask, shape).big)) misfit.push(x.name); else { split.push([x.name, `${cut.shapes.length} pieces, ${cut.pins} pins`]); if (cut.bare) bare.push(x.name); } } catch { /* a shape too odd to slice is left out */ } });
   if (thin.mm < 1e8) out.push(finding({ id: "thin", name: "Thinnest wall", value: thin.mm, limit: 0.8, unit: "mm", better: "more", says: thin.mm < 0.8 ? `${thin.name} has a wall ${thin.mm.toFixed(1)} mm thick. A 0.4 mm nozzle needs two passes, 0.8 mm, or it comes out weak.` : `The thinnest wall is ${thin.mm.toFixed(1)} mm, on the ${thin.name.toLowerCase()}. Two passes of a 0.4 mm nozzle need 0.8.`, how: "Rays through every face of every printed part" }));
   const bed = `${BED.w} × ${BED.w} mm bed`, n = split.length; out.push(finding({ id: "bed", name: "Fits a usual printer", value: all.length - misfit.length, limit: Math.max(1, all.length), unit: "parts", better: "more", says: misfit.length ? `${misfit.slice(0, 3).join(", ")} can't be cut into pieces that fit a ${bed}. Make ${misfit.length > 1 ? "them" : "it"} smaller, or use a bigger printer.` : n ? `${n === 1 ? `${split[0][0]} is` : `${n} of the ${all.length} printed parts are`} bigger than a ${bed}, so the files come in pieces that do fit, with holes for pins of filament where they join. Glue them.${bare.length ? ` ${bare[0]} is too thin for a pin at one joint: glue a strip across the inside.` : ""}` : `${all.length === 1 ? "The one printed part fits" : all.length === 2 ? "Both printed parts fit" : `All ${all.length} printed parts fit`} a ${bed}.`, how: "Each part turned the way it prints best, and cut up only if it's still too big", ...(n ? { sums: split } : {}), ...(prop.cm3 > 1 ? { limits: `The ${prop.name.toLowerCase()} needs the most support, about ${Math.round(prop.cm3)} cm³ of it.` } : {}) }));
   return out;

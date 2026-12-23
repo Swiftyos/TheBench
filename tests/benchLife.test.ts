@@ -1,7 +1,7 @@
 // Fatigue, creep, cracks, drops and the everyday hand sums, each held to a worked example somebody else published. Set LIFE_TABLE to a path to have the comparison written out.
 import { writeFileSync } from "node:fs";
 import { afterAll, expect, it } from "vitest";
-import { crack, creep, drop, fatigue, feel, growth, holdsFor, ktCorner, ktHole, ktStep, life, okOf, plaBreaks, rainflow, safeties, span, steadyOf, tally, tiredness, warm, WEAR } from "../src/bench/lab/life";
+import { crack, creep, drop, fatigue, feel, growth, holdsFor, ktCorner, ktHole, ktStep, life, okOf, plaBreaks, rainflow, rowOf, safeties, span, standIn, steadyOf, tally, tiredness, warm, WEAR } from "../src/bench/lab/life";
 import { BALL, beam, bearing, belt, bent, bolt, boltGroup, clampStiff, column, gear, hertz, key, lapPeak, leadScrew, METHODS, pipe, pressFit, section, shaft, snapFit, spring, squeeze, thread, twistSpring, vessel, weld, whip, work } from "../src/bench/lab/hand";
 import { STUFF, type Mat } from "../src/bench/machine/stuff";
 const IN = 25.4, LBF = 4.4482216, KPSI = 6.894757, LBIN = 0.1129848, KG = 0.45359237, PSI = KPSI / 1000;
@@ -116,7 +116,7 @@ it("bends beams like the book", () => {
   const both = bent({ ei: 207000 * 16384, long: 1100, holds: [{ at: 300 }, { at: 800 }], loads: [[0, 400], [1100, 400]] }); held(`${SH}4-13`, ["loaded overhangs, mm at the ends", 3.72, both.sag], ["mm up in the middle", 1.11, both.rise]);
   const t = section({ shape: "tee", wide: 100, tall: 100, wall: 20 }); held(`${HU}3`, ["tee, mm⁴", 3.142e6, t.i], ["MPa from 4 kN·m", 86.31, (4e6 * t.low) / t.i], ["MPa of shear from 4 kN", 2.93, (4000 * t.q) / (t.i * t.thick)]);
   const on = (clamp: boolean, clamp2: boolean, w: number, f: number) => bent({ ei: 1e9, long: 1000, holds: [{ at: 0, clamp }, { at: 1000, clamp: clamp2 }], loads: f ? [[500, f]] : [], spread: w }); held("Standard beam formulas", ["clamped at both ends, FL³/192EI", 1e11 / 192 / 1e9, on(true, true, 0, 100).sag], ["and FL/8", 12500, on(true, true, 0, 100).moment], ["one end clamped, wL⁴/184.6EI", 1000 / 184.6, on(true, false, 1, 0).sag], ["shelf, 5wL⁴/384EI", 5000 / 384, on(false, false, 1, 0).sag], ["shear area of a bar, 5/6", (200 * 5) / 6, section({ shape: "bar", wide: 10, tall: 20 }).shear]);
-  const s = { mat: "pine" as Mat, shape: "bar" as const, wide: 200, tall: 18, how: "shelf" as const, length: 800, load: 100 }, plain = beam({ ...s, own: false }).n; expect(plain.bendOnly).toBeCloseTo((100 * 800 ** 3) / (48 * 9000 * ((200 * 18 ** 3) / 12)), 3); expect(beam(s).n.sag).toBeGreaterThan(plain.sag); expect(beam({ ...s, middle: true }).n.sag).toBeLessThan(0.05);
+  const s = { mat: "pine" as Mat, shape: "bar" as const, wide: 200, tall: 18, how: "shelf" as const, length: 800, load: 100 }, plain = beam({ ...s, own: false }).n; expect(plain.bendOnly).toBeCloseTo((100 * 800 ** 3) / (48 * (STUFF.pine.e / 1e6) * ((200 * 18 ** 3) / 12)), 3); expect(beam(s).n.sag).toBeGreaterThan(plain.sag); expect(beam({ ...s, middle: true }).n.sag).toBeLessThan(0.05);
   const full = section({ shape: "bar", wide: 20, tall: 20 }), part = section({ shape: "bar", wide: 20, tall: 20, skin: 1.2, fill: 0.2 }); expect(part.i / full.i).toBeGreaterThan(0.35); expect(part.i / full.i).toBeLessThan(0.55); expect(section({ shape: "rod", wide: 10 }).i).toBeCloseTo((Math.PI * 1e4) / 64, 6);
 });
 it("sizes shafts like the book", () => {
@@ -126,7 +126,7 @@ it("sizes shafts like the book", () => {
 });
 it("bolts like the book", () => {
   held(`${SH}8-47`, ["squash stiffness, MN/m", 4236, clampStiff(20, [{ e: 207000, mm: 48 }]) / 1000]); expect(clampStiff(20, [{ e: 207000, mm: 10 }, { e: 207000, mm: 38 }])).toBeCloseTo(clampStiff(20, [{ e: 207000, mm: 48 }]), 0);
-  const b = bolt({ size: 20, mat: "steel", grip: 48, long: 80, pull: 20000, torque: 476, dry: 0.18 }).n; held(`${SH}8-47`, ["squeeze from 476 N·m, kN", 132.3, b.preload / 1000], ["bolt stiffness, MN/m", 1251.9, b.kb / 1000], ["share the bolt feels", 0.228, b.share], ["safety on proof", 1.07, b.proof], ["on overload", 3.22, b.load], ["on opening", 8.57, b.opens]); held(`${SH}8-12`, ["M14 stiffness, MN/m", 808.2, bolt({ size: 14, mat: "steel", grip: 33.5, long: 50 }).n.kb / 1000]);
+  const b = bolt({ size: 20, mat: "steel", grip: 48, long: 80, pull: 20000, torque: 476, dry: 0.18 }).n; held(`${SH}8-47`, ["squeeze from 476 N·m, kN", 132.3, b.preload / 1000], ["bolt stiffness, MN/m", 1251.9, b.kb / 1000], ["share the bolt feels", 0.228, 1 / (1 + (1 / b.share - 1) * (207e9 / STUFF.steel.e))], ["safety on proof", 1.07, b.proof], ["on overload", 3.22, b.load], ["on opening", 8.57, b.opens]); held(`${SH}8-12`, ["M14 stiffness, MN/m", 808.2, bolt({ size: 14, mat: "steel", grip: 33.5, long: 50 }).n.kb / 1000]);
   const c = bolt({ size: 10, grade: "10.9", mat: "steel", grip: 40 }).n.share, f = bolt({ size: 10, grade: "10.9", mat: "steel", grip: 40, torque: 72.2, repeats: true, pull: (0.228 * 7679) / c }).n; held(`${SH}8-53`, ["swing in an M10, MPa", 15.09, f.swing], ["Goodman", 3.73, f.goodman], ["Gerber", 5.74, f.gerber]);
   const g = boltGroup({ size: 16, at: [[-75, -60], [75, -60], [-75, 60], [75, 60]], load: 16000, arm: 425, mat: "steel", thick: 10 }).n; held("Shigley, example 8-7", ["hardest-working bolt, kN", 21, g.worst / 1000], ["least, kN", 14.8, g.least / 1000], ["shear, MPa", 146, g.shear]);
   const h = boltGroup({ size: 20, grade: "5.8", at: [[-60, 0], [0, 0], [60, 0]], load: 90000, mat: "steel", thick: 15, smooth: true }).n; held(`${SH}8-69`, ["safety in shear", 2.54, h.safe], ["safety on the hole", 3.2, 320 / h.dent]);
@@ -154,7 +154,7 @@ it("winds springs like the book", () => {
 });
 it("turns screws and belts like the book", () => {
   const a = leadScrew({ d: 32, pitch: 4, starts: 2, load: 6400, friction: 0.08, rests: 0.08, collar: 40, square: true }).n; held("Shigley, example 8-1", ["N·m up", 26.18, a.raise], ["N·m down", 9.77, a.lower], ["useful share", 0.311, a.efficiency], ["shear in the core, MPa", 6.07, a.twist], ["push in the core, MPa", 10.39, a.axial], ["press on the first thread, MPa", 12.9, a.press], ["bending at its root, MPa", 41.5, a.root], ["all together, MPa", 48.7, a.hook]);
-  const b = leadScrew({ d: 25, pitch: 5, load: 5000, friction: 0.09, rests: 0.06, collar: 45, square: true }).n; held(`${SH}8-4`, ["N·m up", 15.85, b.raise], ["N·m down", 7.83, b.lower], ["useful share", 0.251, b.efficiency]); held("Rockford Ball Screw, how to size", ["rpm it may turn", 4080, 0.8 * leadScrew({ d: 0.84 * IN + 5, pitch: 5, load: 1, ball: true, length: 28 * IN }).n.whips], ["lb it may push", 7128, (0.8 * leadScrew({ d: 0.84 * IN + 5, pitch: 5, load: 1, ball: true, length: 28 * IN }).n.buckle) / LBF, 3, "theirs works back to 14.03 million d⁴/L², where Euler's is 14.40 for this steel"]);
+  const b = leadScrew({ d: 25, pitch: 5, load: 5000, friction: 0.09, rests: 0.06, collar: 45, square: true }).n; held(`${SH}8-4`, ["N·m up", 15.85, b.raise], ["N·m down", 7.83, b.lower], ["useful share", 0.251, b.efficiency]); held("Rockford Ball Screw, how to size", ["rpm it may turn", 4080, 0.8 * leadScrew({ d: 0.84 * IN + 5, pitch: 5, load: 1, ball: true, length: 28 * IN }).n.whips], ["lb it may push", 7128, (0.8 * leadScrew({ d: 0.84 * IN + 5, pitch: 5, load: 1, ball: true, length: 28 * IN }).n.buckle * (205e9 / STUFF.steel.e)) / LBF, 3, "theirs works back to 14.03 million d⁴/L², where Euler's is 14.40 for this steel"]);
   const c = belt({ kind: "flat", width: 152, small: 2 * IN, big: 4 * IN, centres: 108 * IN, watts: 2 * 745.7 * 1.25, rpm: 1750, friction: 0.5, tension: 101.1 * LBF, heavy: (0.035 * 0.3 * 12 * KG) / 0.3048 }).n; held(`${SH}17-2`, ["tight side, lbf", 147, c.tight / LBF], ["slack side, lbf", 57, c.slack / LBF], ["length round, in", 225.4, c.long / IN], ["wrap, radians", 3.123, c.wrap], ["friction it needs", 0.307, c.needs], ["least stretch, lbf", 68.9, c.least / LBF], ["tight side as it slips, lbf", 114.8, c.slipTight / LBF]);
   const s = { d: 8, pitch: 2, load: 100, length: 300 }; expect(leadScrew(s).n.holds).toBe(1); expect(leadScrew({ ...s, starts: 4 }).n.holds).toBe(0); expect(leadScrew({ ...s, ball: true }).n.holds).toBe(0); const gt = belt({ kind: "gt2-2", width: 25.4, small: 20, big: 20, centres: 100, torque: 0.1, rpm: 60 }).n; expect(gt.may).toBeCloseTo(111, 6); expect(gt.teeth).toBeCloseTo(120, 6);
 });
@@ -195,7 +195,7 @@ it("keeps every promise it makes about what would help", () => {
   for (const m of METHODS) { const r = work(m.id, m.usual); if (r.ok) expect(r.fixes, m.id).toBeUndefined(); }
 });
 it("knows how every material in the shop lasts, or says it doesn't", () => {
-  for (const mat of Object.keys(STUFF) as Mat[]) { const w = WEAR[mat]; if (!w) { expect(EATEN).toContain(mat); expect(() => fatigue({ mat, top: 1, perDay: 1 })).toThrow(/has no strength worth working out/); continue; } expect(w.sy).toBeLessThanOrEqual(w.uts); expect(okOf(mat), mat).toBeLessThan(w.uts); expect(w.from.tiring, mat).toBeTruthy(); const r = fatigue({ mat, top: okOf(mat) / 4, perDay: 10 }); expect(r.says.length).toBeGreaterThan(20); expect(creep({ mat, stress: okOf(mat) / 10 }).n.growth).toBeGreaterThanOrEqual(1); }
+  for (const mat of Object.keys(STUFF) as Mat[]) { const w = rowOf(mat); if (!w) { expect(EATEN).toContain(mat); expect(() => fatigue({ mat, top: 1, perDay: 1 })).toThrow(/has no strength worth working out/); continue; } expect(w.sy).toBeLessThanOrEqual(w.uts); expect(okOf(mat), mat).toBeLessThan(w.uts); expect(w.from.tiring, mat).toBeTruthy(); const r = fatigue({ mat, top: okOf(mat) / 4, perDay: 10 }); expect(r.says.length).toBeGreaterThan(20); expect(creep({ mat, stress: okOf(mat) / 10 }).n.growth).toBeGreaterThanOrEqual(1); }
   expect(span(5)).toBe("5 years"); expect(span(1 / 365.25)).toBe("24 hours"); expect(span(0.02)).toBe("7.5 days"); expect(span(1e9)).toBe("more than 1,000 years");
 });
 
@@ -207,7 +207,7 @@ it("puts every material through every sum, and never crashes", () => {
 }, 60000);
 it("has figures for each that hang together", () => {
   for (const mat of ALL.filter((m) => !EATEN.includes(m))) {
-    const w = WEAR[mat]!, ok = STUFF[mat].ok / 1e6; expect(w, mat).toBeDefined(); expect(ok, `${mat}: what it may carry is under what breaks it`).toBeLessThan(w.uts * 0.75); expect(w.sy, mat).toBeLessThanOrEqual(w.uts); if (w.crush) expect(w.crush, mat).toBeGreaterThan(w.uts * 3);
+    const w = rowOf(mat)!, ok = STUFF[mat].ok / 1e6; expect(w, mat).toBeDefined(); expect(ok, `${mat}: what it may carry is under what breaks it`).toBeLessThan(w.uts * 0.75); expect(w.sy, mat).toBeLessThanOrEqual(w.uts); if (w.crush) expect(w.crush, mat).toBeGreaterThan(w.uts * 3);
     const t = tiredness({ mat }), line = [1e2, 1e4, 1e6, 1e8].map((n) => t.stress(n)); for (let i = 1; i < 4; i++) expect(line[i], `${mat} tires`).toBeLessThanOrEqual(line[i - 1]); for (const x of [1e3, 1e6]) expect(t.stress(x), `${mat}, cautious under middle`).toBeLessThanOrEqual(t.stress(x, { mid: true }) * 1.0001);
     if (w.holds) for (const [a, b] of [[1, 1e3], [1e3, 87660]]) expect(w.holds(b), `${mat} holds less for longer`).toBeLessThanOrEqual(w.holds(a)); for (const p of ["strength", "tiring"] as const) expect(w.from[p] ?? (w.crack ? "metal" : undefined), `${mat}: where ${p} comes from`).toBeDefined();
   }
@@ -223,4 +223,11 @@ it("knows what each kind is good for", () => {
   for (const mat of ["copper", "brass"] as Mat[]) { expect(crack({ mat, swing: 20, start: 1, perDay: 10 }).says).not.toMatch(/This sum is for metals/); expect(fatigue({ mat, top: 20, perDay: 100 }).limits).toMatch(/Rust, scratches and welds/); } expect(creep({ mat: "glass", stress: 5 }).source).not.toMatch(/Metals/);
   // C16 and D30 timber at their weakest twentieth, and wood left outside sags more while concrete doesn't.
   expect([WEAR.softwood!.uts, WEAR.oak!.uts]).toEqual([16, 30]); expect(growth("softwood", 87660, 1, 22, "outside")).toBeGreaterThan(growth("softwood", 87660, 1, 22)); expect(growth("concrete", 438300, 1, 22, "outside")).toBe(growth("concrete", 438300)); expect(growth("concrete", 438300)).toBeCloseTo(3, 0);
+});
+
+// ---- materials with no row of their own ----
+it("never trusts a stand-in further than the row it stands in for", () => {
+  // Every material that has a row is asked as if it hadn't. What it may carry day to day, and for ten thousand, a million and a hundred million loads, may not come out higher.
+  const kinder: string[] = []; let n = 0; for (const mat of Object.keys(WEAR) as Mat[]) { const had = WEAR[mat]!, ask = () => { const t = tiredness({ mat }); return [steadyOf(mat), t.stress(1e4), t.stress(1e6), t.stress(1e8)]; }, real = ask(); let guess: number[]; if (!standIn(mat)) continue; try { delete WEAR[mat]; guess = ask(); } finally { WEAR[mat] = had; } n++; guess.forEach((v, i) => { if (v > real[i] * 1.02) kinder.push(`${mat}, ${["every day", "10⁴", "10⁶", "10⁸"][i]}: ${v.toFixed(2)} MPa where its own row gives ${real[i].toFixed(2)}`); }); }
+  expect(n).toBeGreaterThan(30); expect(kinder).toEqual([]);
 });

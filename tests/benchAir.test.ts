@@ -15,7 +15,8 @@ import { VTOL } from "../src/bench/machine/families/vtol";
 import { shape, sparFor, spot, TUBES, wallOf, type Surface } from "../src/bench/machine/families/wings";
 import type { Family, Set } from "../src/bench/machine/family";
 import { assemble, cost, Maker, type Built, type Item } from "../src/bench/machine/model";
-import type { Play } from "../src/bench/machine/play";
+import { PLACES } from "../src/bench/machine/place";
+import { Sim, type Play } from "../src/bench/machine/play";
 import { bit, part } from "../src/bench/machine/shelf";
 import { box, hull, pod, put, rod, shapeOf, wing, type Solid } from "../src/bench/machine/solid";
 import type { Vec } from "../src/bench/sim/engine";
@@ -53,6 +54,14 @@ describe("drones that ask for a lot", () => {
 describe("hovering", () => {
   // Cutting the lift to come down, but not the push sideways, once tipped them to 64 degrees. The tall figure on a small battery never caught it again.
   it("leans no further than it's allowed to, even as it starts to come down", () => { for (const [f, set, most] of [[DRONE, {}, 34], [JETPACK, { height: 320, minutes: 2 }, 26], [JETPACK, { height: 180, minutes: 6 }, 26]] as [Family, Set, number][]) { const g = flown(make(f, { ...f.ready[0].set, ...set })); landed(g); expect(g.tip, `${f.name} ${JSON.stringify(set)}, steepest lean, degrees`).toBeLessThan(most + 3); } }, LONG);
+});
+
+describe("a VTOL landing in the wind", () => {
+  // It used to wait for the air going past it to drop before it hovered. Nose into a wind of 3.4 m/s or more, that never happens: it hung over the pad, slowing down, until its battery went flat.
+  for (const [name, wind] of [["no wind", [0, 0, 0]], ["a headwind it used to hang in", [-4, 0, 0]], ["a stiff headwind", [-8, 0, 0]], ["a tailwind", [6, 0, 0]], ["a crosswind", [0, 6, 0]]] as [string, Vec][]) it(`comes home and lands on its pad in ${name}`, () => {
+    const s = new Sim(e, make(VTOL, VTOL.ready[0].set), { ...PLACES.field(), wind }), [x, y, z] = s.at; let slowing = 0; s.run([{ do: "takeoff" }, { do: "wing" }, { do: "home" }]); while (s.left && !s.broke && s.w.t < 150) { s.go(0.05); if (s.doing === "Slowing to a hover") slowing += 0.05; }
+    expect({ left: s.left, broke: s.broke ?? "" }).toEqual({ left: 0, broke: "" }); expect(slowing, "seconds spent slowing to a hover").toBeLessThan(20); s.go(3); expect(Math.abs(s.at[2] - z), "height it ended at, m").toBeLessThan(0.05); expect(Math.hypot(s.at[0] - x, s.at[1] - y), "metres from its pad").toBeLessThan(1); expect(Math.max(Math.abs(s.roll), Math.abs(s.pitch)) * DEG, "lean, degrees").toBeLessThan(3); s.free();
+  }, LONG);
 });
 
 describe("cutting foam", () => {

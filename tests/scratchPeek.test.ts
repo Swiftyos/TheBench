@@ -1,5 +1,0 @@
-import { readFileSync, writeFileSync } from "node:fs";
-import { it } from "vitest";
-import { lay } from "/Users/swifty/dev/auralab/src/bench/things/lay";
-import { wholeOf } from "/Users/swifty/dev/auralab/src/bench/things/any";
-it("peek", () => { const out: string[] = []; const list = JSON.parse(readFileSync(process.env.FROM!, "utf8")); for (const i of (process.env.N ?? "2").split(",").map(Number)) { const x = list[i], w = wholeOf({ name: x.thing, ask: x.ask ?? x.thing, thing: x.thing, works: x.works, way: x.way, of: x.of, W: [x.deep, x.wide, x.tall], where: x.where ?? "desk", parts: x.parts }), l = lay(w); out.push(`== ${x.thing} ${x.way}`); for (const p of l.pieces) out.push(`${p.id} ${p.name}×${p.n} ${p.shape} ${p.of} role=${p.role ?? "-"} side=${p.side} spot=${p.spot} on=${p.on ?? "-"} size=${p.size.map((v) => Math.round(v * 10) / 10)}${p.guess ? " guess" : ""}`); for (const c of l.copies) out.push(`   ${l.pieces[c.p].name}#${c.k} ${c.lo.map((v) => Math.round(v))} → ${c.hi.map((v) => Math.round(v))}${c.tip ? ` tip ${Math.round(c.tip)}` : ""}${c.turn ? ` turn ${Math.round(c.turn)}` : ""}`); } writeFileSync(process.env.OUT!, out.join("\n")); });

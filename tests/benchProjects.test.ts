@@ -59,13 +59,13 @@ describe("machines and chips in the list", () => {
   });
 });
 
-/** Designs get better, so the example is the first of these that still has something to put right. The first is the dog on hobby servos: its forks rattle, and better servos cure that. */
-const PUP = (): [Plan, string] => [turn(MADE.map((r) => r.plan).find((p): p is Plan => !isChip(p) && p.way === "four legs")!, { "legs.servo": "hobby" }), "fit"];
+/** Designs get better, so the example is the first of these that still has something to put right. First come three that take seconds: a table whose drawers are too long for their runners, a bench so low that its rails run into each other, and a desk too wide for its wings. */
+const QUICK: Partial<Plan>[] = [{ sort: "furniture", way: "table", tune: { "body.drawers": 3 } }, { sort: "furniture", way: "bench", tune: { "body.tall": 250 } }, { sort: "furniture", way: "lifting desk", tune: { "box.wide": 1200 } }];
 const FAULTY: Partial<Plan>[] = [{ sort: "bedmachine", way: "printer", extras: ["lights", "camera", "screen"] }, { sort: "device", way: "handheld", extras: ["screen", "gamepad"] }, { sort: "boat", way: "boat", extras: ["camera"] }, { sort: "robot", way: "two wheels", extras: ["camera", "lights"] }];
 describe("putting a finding right", () => {
   it("finds a nearby change that really does, judged by the study that found it, and never changes what the thing is for", async () => {
     const { k, e } = await tools(), looked: string[] = [];
-    for (const [plan, only] of [PUP(), ...[...FAULTY.map(planOf), ...MADE.flatMap((r) => (isChip(r.plan) ? [] : [r.plan]))].map((p): [Plan, string?] => [p])]) {
+    for (const [plan, only] of [...QUICK.map((p): [Plan, string] => [planOf(p), "fit"]), ...[...FAULTY.map(planOf), ...MADE.flatMap((r) => (isChip(r.plan) ? [] : [r.plan]))].map((p): [Plan, string?] => [p])]) {
       const made = build(k, e, plan); for (const s of studies(made).filter((x) => (only ? x.id === only : !x.advice && x.takes <= 3))) {
         const bad = study(e, made, s.id, () => {}, k).findings.find((f) => !f.ok); if (!bad) continue; const said: number[] = [], l = await mend({ kernel: k, e }, plan, made, s.id, bad.id, (share) => said.push(share), { wall: 40000, most: 1 }); looked.push(`${plan.name} ${bad.id}: ${l[0]?.cures ? "cured" : "not"}`); if (!l[0]?.cures) continue;
         expect(l).toHaveLength(1); expect(l[0].key).not.toMatch(/shows|job|tint|sockets|melts|look/); expect(l[0].plan.tune[l[0].key]).toBe(l[0].to); expect(said.every((v, i) => v >= (said[i - 1] ?? 0))).toBe(true);
@@ -92,8 +92,8 @@ describe("designs from a newer Bench", () => {
 
 describe("what the box suggests", () => {
   it("is something a person would say, for every everyday thing", () => {
-    const all = Object.keys(SORTS.thing.ways).map((way): [string, string] => [way, hintOf(knobs(planOf({ sort: "thing", way })), true)]), odd = all.filter(([, h]) => !/^Make (?:[^,]|,(?=\d))+, or (make|give|have) it [^,]+$/.test(h) || /\b(how many|kind|what|undefined|NaN)\b|\ba [aeiou]|\ba (stands|hangs|sits)\b|\bhow$|^Make 1,|^Make the how/i.test(h) || h.length > 96); expect(all.length).toBeGreaterThan(20); expect(odd).toEqual([]);
+    const all = Object.keys(SORTS.thing.ways).map((way): [string, string] => [way, hintOf(knobs(planOf({ sort: "thing", way })), true)]), odd = all.filter(([, h]) => !/^Make (?:[^,]|,(?=\d))+, or (make|give|have) it [^,]+$/.test(h) || /\b(how many|kind|what|undefined|NaN)\b|\ba (?!uk|uni|us[ei]|eu)[aeiou]|\ba (stands|hangs|sits)\b|\bhow$|^Make 1,|^Make the how/i.test(h) || h.length > 96); expect(all.length).toBeGreaterThan(20); expect(odd).toEqual([]);
     expect(Object.fromEntries(all)).toMatchObject({ bottle: "Make it hold 1,000 ml, or give it double walls", bag: "Make it hold 20 l, or make it a messenger bag", origami: "Make the paper size 200 mm, or make it a paper boat that floats", meter: "Make it read how stale the air is, or make it blue", shade: "Make the shade width 500 mm, or make it one that stands on a table" });
-    const rest = Object.entries(SORTS).flatMap(([sort, S]) => (sort === "thing" ? [] : Object.keys(S.ways).map((way) => `${way}: ${hintOf(knobs(planOf({ sort: sort as Plan["sort"], way })), false)}`))); expect(rest.filter((h) => !/: Make [^,]+, or make it blue$/.test(h) || /\b(undefined|NaN)\b|Make the how/.test(h))).toEqual([]);
+    const rest = Object.entries(SORTS).flatMap(([sort, S]) => (sort === "thing" ? [] : Object.keys(S.ways).map((way) => `${way}: ${hintOf(knobs(planOf({ sort: sort as Plan["sort"], way })), false)}`))); expect(rest.filter((h) => !/: Make (?:[^,]|,(?=\d))+, or make it blue$/.test(h) || /\b(undefined|NaN)\b|Make the how/.test(h))).toEqual([]);
   });
 });

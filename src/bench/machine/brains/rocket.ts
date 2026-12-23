@@ -55,7 +55,7 @@ export function rocketBrain(s: Sim, p: RocketPlan): Brain & { log: FlightLog; re
       if (burning) { w.set("body", fuel, 0, Math.max(1e-6, p.fuel * (1 - p.gone(t)))); if (t >= p.burn) { mode = "coast"; s.marks.push({ at: s.at, c: "#ff501d", r: 0.05 }); } }
       if (onRail) { // The buttons are in the slot: it can only slide up.
         const vz = Math.max(0, w.speed(0)[2]), sit = mode === "pad" || mode === "count" || (z <= home[2] + 1e-6 && push < full * 9.81); w.put_(0, [home[0], home[1], sit ? home[2] : Math.max(z, home[2]), ...quat([0, 0, 1], yaw)], true); if (!sit) w.launch(0, [0, 0, vz, 0, 0, 0]); if (z + p.button > RAIL.top) onRail = false; }
-      if (mode === "up" || mode === "coast") air(rho, burning && push > 0); if (mode === "coast" && t >= p.burn + p.delay) eject(); if (mode === "chute" || mode === "down") pull(rho);
+      if (mode === "up" || mode === "coast") air(rho, burning && push > 0); if (mode === "coast" && t >= p.burn + p.delay) eject(); if (mode === "chute" || mode === "down") pull(rho); else { thing("canopy", AWAY); thing("bundle", AWAY); } // Packed away until it's wanted: it has no shape, so nothing else would stop it falling.
       if (mode === "coast" && t > p.burn + 0.5 && Math.min(z, s.point(0, [0, 0, p.tall * 1000])[2]) < 0.1) eject();
       if (mode === "chute") { still = len(w.speed(0)) < 0.7 && s.at[2] < p.tall + 0.2 ? still + dt : 0; if (still > 0.4) mode = "down"; }
       if (h > best) best = h; const f = burning && push > 0.2 ? 1 : 0, noz = s.point(0, [0, 0, p.nozzle * 1000]); thing("flame", f ? noz : AWAY, turned(s.turn, [0, 0, 1]), w.t * 40, w.speed(0));

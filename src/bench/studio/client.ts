@@ -5,13 +5,15 @@ import { renew } from "../newer";
 import type { Mind } from "./studio";
 import type { Cut, FromWorker, ToWorker } from "./worker";
 import type { ChipEvent } from "./chips";
+import type { RadioEvent } from "./radios";
 import { grownIn, shelf } from "./grown";
 import { sameBuild } from "./keep";
+import { oddsOf } from "./odds";
 import type { Plan } from "./plan";
-import type { Answer, Bare, ChipWork, Early, Paper, PaperWork, Work } from "./work";
+import type { Answer, Bare, ChipWork, Early, Paper, PaperWork, RadioWork, Tried, Work } from "./work";
 
 type Job = { id: number; ok: (a: Answer) => void; no: (x: Error) => void; on?: (e: any) => void; tell?: (share: number, says: string) => void; mind?: Mind; signal?: AbortSignal };
-type On<W extends Work> = W extends ChipWork ? ChipEvent : W extends PaperWork ? Paper : W extends { do: "check" } ? Early : Bare;
+type On<W extends Work> = W extends ChipWork ? ChipEvent : W extends RadioWork ? RadioEvent : W extends PaperWork ? Paper : W extends { do: "check" } ? Early : W extends { do: "stuffs" } ? Tried : Bare;
 const stopped = () => new DOMException("Stopped", "AbortError");
 /** There's no worker to be had, which is another matter than one that has looked and says no. */
 const gone = (says: string) => Object.assign(new Error(says), { name: "Lost" });
@@ -21,16 +23,16 @@ class Hand { private w = new Worker(new URL("./worker.ts", import.meta.url), { t
   private async hear(d: FromWorker) {
     if (d.cut) { learn(d.cut); for (const [k] of d.cut) this.has.add(k); }
     const j = this.job; if (!j || d.id !== j.id) return; if ("done" in d) { this.job = null; j.ok(d.done); this.free(); } else if ("failed" in d) this.end(new Error(d.failed)); else if (j.signal?.aborted && !("n" in d)) return; else if ("event" in d) j.on?.(d.event); else if ("tell" in d) j.tell?.(...d.tell);
-    else { const say = (x: Partial<{ answer: Record<string, unknown>; error: string }>) => this.w.postMessage({ id: d.id, n: d.n, ...x } as ToWorker); try { if (!j.mind) throw new Error("No model is connected."); say({ answer: await j.mind.ask(d.question, j.signal) }); } catch (x) { say({ error: x instanceof Error ? x.message : String(x) }); } }
+    else { const say = (x: Partial<{ answer: Record<string, unknown>; error: string }>) => this.w.postMessage({ id: d.id, n: d.n, ...x } as ToWorker); try { if (!j.mind) throw new Error("No model is connected."); say({ answer: "odds" in d ? await oddsOf(j.mind)(d.odds, j.signal) : await j.mind.ask(d.question, j.signal) }); } catch (x) { say({ error: x instanceof Error ? x.message : String(x) }); } }
   }
   /** Shapes that have been cut and parts that have been shaped to their loads go along with the job, so no worker has to do that again. */
-  start(j: Job, work: Work, known: Cut = []) { this.job = j; const cut = /chip/.test(work.do) ? [] : known.filter(([k]) => !this.has.has(k) && !!this.has.add(k)), kinds = "plan" in work ? Object.keys(grownIn(work.plan as Plan)) : [], grown = kinds.length ? [...shelf.values()].filter((g) => kinds.includes(g.kind) && !this.has.has(g.key)) : []; for (const g of grown) this.has.add(g.key); this.w.postMessage({ id: j.id, work, by: j.mind?.name ?? "", ...(grown.length ? { grown } : {}), ...(cut.length ? { cut } : {}) } as ToWorker); }
+  start(j: Job, work: Work, known: Cut = []) { this.job = j; const cut = /chip|radio/.test(work.do) ? [] : known.filter(([k]) => !this.has.has(k) && !!this.has.add(k)), kinds = "plan" in work && !/chip|radio/.test(work.do) ? Object.keys(grownIn(work.plan as Plan)) : [], grown = kinds.length ? [...shelf.values()].filter((g) => kinds.includes(g.kind) && !this.has.has(g.key)) : []; for (const g of grown) this.has.add(g.key); this.w.postMessage({ id: j.id, work, by: j.mind?.name ?? "", ...(grown.length ? { grown } : {}), ...(cut.length ? { cut } : {}) } as ToWorker); }
   say(word: string) { if (this.job) this.w.postMessage({ id: this.job.id, word } as ToWorker); }
   end(x: Error) { const j = this.job; this.job = null; j?.no(x); this.free(); }
   quit() { this.w.terminate(); }
 }
 /** Work that's soon over, so nobody has to throw a worker away to be rid of it. */
-const SHORT = new Set<Work["do"]>(["check", "fixes", "checkchip", "papers", "picture"]);
+const SHORT = new Set<Work["do"]>(["check", "fixes", "cure", "checkchip", "papers", "picture"]);
 export class Studio {
   private hands: Hand[] = []; private n = 0; private queue: (() => void)[] = [];
   constructor(private most = Math.min(4, Math.max(2, Math.floor((navigator.hardwareConcurrency || 4) / 2) - 1))) {}

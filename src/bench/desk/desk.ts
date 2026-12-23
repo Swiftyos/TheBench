@@ -1,16 +1,17 @@
 // What the Mac app can do that a page in a browser can't. `desk()` gives it, or null in an ordinary browser, and a page that asks should work the same without it.
 // Only the app's own two pages can reach any of this. The app answers these addresses itself, for its own views, so they aren't on the network. desktop/src/desk.rs is the other side.
 import { sanitize, type Spec } from "../spec";
+import type { RadioPlan } from "../radio/plan";
 import type { ChipPlan } from "../studio/chips";
-import { sanitizeChip, sanitizePlan } from "../studio/keep";
+import { sanitizeChip, sanitizePlan, sanitizeRadio } from "../studio/keep";
 import type { Plan } from "../studio/plan";
 import { ask } from "./ask";
 import type { Mind } from "./news";
 
-/** A machine, a chip or a gadget, put the way the page's own list puts it. */
-export type Design = { plan: Plan; chip?: undefined; spec?: undefined } | { chip: ChipPlan; plan?: undefined; spec?: undefined } | { spec: Spec; plan?: undefined; chip?: undefined };
-/** What was designed, whichever of the three it is. */
-export const inside = (d: Design): Plan | ChipPlan | Spec => (d.plan ?? d.chip ?? d.spec)!;
+/** A machine, a chip, a radio or a gadget, put the way the page's own list puts it. */
+export type Design = { plan: Plan; chip?: undefined; spec?: undefined; radio?: undefined } | { chip: ChipPlan; plan?: undefined; spec?: undefined; radio?: undefined } | { radio: RadioPlan; plan?: undefined; spec?: undefined; chip?: undefined } | { spec: Spec; plan?: undefined; chip?: undefined; radio?: undefined };
+/** What was designed, whichever of the four it is. */
+export const inside = (d: Design): Plan | ChipPlan | RadioPlan | Spec => (d.plan ?? d.chip ?? d.radio ?? d.spec)!;
 /** A design in the person's own folder. Machines and chips are the same files the AI tools use. */
 export type Filed = { id: string; /** When it last changed, in milliseconds. */ at: number; /** A small picture, as a data: address. */ pic?: string } & Design;
 /** What goes in a folder, by name. Names may have folders in them. */
@@ -32,8 +33,8 @@ export type Desk = {
 const said = async (r: Promise<Response>) => (await r).text(), done = async (r: Promise<Response>) => void (await r);
 export const watching = new Set<(ids: string[]) => void>(), minding = new Set<() => void>();
 const mind = async (verb: string, body = {}): Promise<Mind> => { const r = await (await ask(`panel/mind/${verb}`, {}, JSON.stringify(body))).json(); if (r.error) throw new Error(r.error); return r; };
-/** Reads one file. The tools keep a chip where a machine's plan goes. */
-export function read(text: string): Design | null { const o = JSON.parse(text), plan = o?.plan?.chip ? null : sanitizePlan(o?.plan), chip = o?.plan?.chip ? sanitizeChip(o.plan) : null; return plan ? { plan } : chip ? { chip } : o?.spec?.v === 1 ? { spec: sanitize(o.spec) } : null; }
+/** Reads one file. The tools keep a chip or a radio where a machine's plan goes. */
+export function read(text: string): Design | null { const o = JSON.parse(text); if (o?.plan?.radio) { const radio = sanitizeRadio(o.plan); return radio && { radio }; } const plan = o?.plan?.chip ? null : sanitizePlan(o?.plan), chip = o?.plan?.chip ? sanitizeChip(o.plan) : null; return plan ? { plan } : chip ? { chip } : o?.spec?.v === 1 ? { spec: sanitize(o.spec) } : null; }
 /** A name for a new design's file: short, plain, and not taken. The tools name theirs the same way. */
 export function fresh(name: string, taken: (id: string) => boolean): string { const base = name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 30).replace(/-+$/, "") || "design"; let id = base; for (let n = 2; taken(id); n++) id = `${base}-${n}`; return id; }
 const bridge: Desk = {

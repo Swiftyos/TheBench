@@ -3,6 +3,7 @@
 #   sh scripts/release.sh             makes all three in dist-desktop/new and touches nothing that's in use, so they can be tried first
 #   sh scripts/release.sh --swap      puts what was made in place: closes the Bench that's open on this Mac, opens the new one, and restarts the page on port 5198
 #   sh scripts/release.sh --restart   both, one after the other
+#   FROM=<folder>                     makes it from a copy taken earlier, the one that was tested, instead of the files as they are now
 # The app it takes the place of goes to dist-desktop/old/, so a bad release can be put back by hand.
 set -e
 cd "$(dirname "$0")/.."; here="$PWD"; new="$here/dist-desktop/new"
@@ -10,11 +11,11 @@ of() { sed -n 's/^ *{ v: "\([0-9.]*\)".*/\1/p' "$1/src/bench/version.ts" | head 
 old="$(plutil -extract CFBundleShortVersionString raw dist-desktop/Bench.app/Contents/Info.plist 2>/dev/null || echo none)"
 
 if [ "$1" != --swap ]; then
-  v="$(of "$here")"; [ -n "$v" ] || { echo "src/bench/version.ts has no version in it."; exit 1; }
+  src="${FROM:-$here}"; v="$(of "$src")"; [ -n "$v" ] || { echo "src/bench/version.ts has no version in it."; exit 1; }
   [ "$old" != "$v" ] || [ -n "$AGAIN" ] || { echo "The app is already $v. Add a new version at the top of src/bench/version.ts first."; exit 1; }
   # Everything is made from a copy taken now, so the files can go on being changed meanwhile, and what's checked is what's published.
   from="$here/desktop/target/from"; rm -rf "$from" "$new"; mkdir -p "$from" "$new" dist-desktop/old
-  rsync -a --exclude target --exclude .DS_Store .agents src engine desktop scripts public package.json tsconfig.json vite.config.ts ./*.html "$from/"; ln -s "$here/node_modules" "$from/node_modules"
+  cd "$src"; rsync -a --exclude target --exclude .DS_Store .agents src engine desktop scripts public package.json tsconfig.json vite.config.ts ./*.html "$from/"; ln -s "$here/node_modules" "$from/node_modules"
   cd "$from"; wrong="$(node_modules/.bin/tsc --noEmit -p . 2>&1 | grep '^src/' || true)"; [ -z "$wrong" ] || { echo "It doesn't type-check:"; echo "$wrong" | head -20; exit 1; }
   echo "Making $v (the one in use is $old)"
   (node_modules/.bin/vite build --outDir "$new/page" --emptyOutDir > "$new/page.log" 2>&1) & page=$!

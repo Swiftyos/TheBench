@@ -44,7 +44,7 @@ vec3 airlight(vec3 d) {
   return c + uSunHue * (.07 * pow(m, 5.) + .22 * pow(m, 40.) + .5 * pow(m, 420.)) * (1. + low);
 }
 /* Down in the water it gets darker and greener the deeper you look. */
-vec3 murk(vec3 d) { float deep = max(0., uPool.x - cameraPosition.z); return mix(vec3(.02, .11, .115), vec3(.11, .44, .44), smoothstep(-.7, .9, d.z)) * exp(-deep * .1); }
+vec3 murk(vec3 d) { float deep = max(0., uPool.x - cameraPosition.z), sea = step(1.5, uPool.w); return mix(mix(vec3(.02, .11, .115), vec3(.012, .085, .16), sea), mix(vec3(.11, .44, .44), vec3(.09, .42, .62), sea), smoothstep(-.7, .9, d.z)) * exp(-deep * mix(.1, .045, sea)); }
 /* Light bent by the waves, in a net of bright lines on whatever's below. */
 float net(vec2 p) { vec2 a = grain(p * 2.1 + uTime * .32).xy, b = grain(p.yx * 2.7 - uTime * .27).zw; return pow(1. - min(1., abs(a.x - b.x) * 2.4), 5.) + .5 * pow(1. - min(1., abs(a.y - b.y) * 2.4), 7.); }
 /* What's between the eye and something: haze, or water. */
@@ -52,7 +52,7 @@ vec3 hazed(vec3 c, vec3 at) {
   vec3 v = at - cameraPosition; float far = max(length(v), 1e-5); vec3 d = v / far;
   if (uPool.w > .5) {
     bool in_ = cameraPosition.z < uPool.x - .002; float down = uPool.x - at.z;
-    if (down > 0.) c *= exp(-down * vec3(.22, .055, .06)) * (.95 + 1.9 * net(at.xy + at.z * .3) * exp(-down * .18));
+    if (down > 0.) c *= exp(-down * (uPool.w > 1.5 ? vec3(.15, .036, .026) : vec3(.22, .055, .06))) * (.95 + 1.9 * net(at.xy + at.z * .3) * exp(-down * .18));
     if (in_) return mix(murk(d), c, exp(-(down > 0. ? far : min(far, (uPool.x - cameraPosition.z) / max(d.z, 1e-3))) / uPool.y));
   }
   if (uAir.x > 0.) { float t = clamp(d.z * far / uAir.y, -40., 40.), thick = uAir.x * far * exp(-max(cameraPosition.z, 0.) / uAir.y) * (abs(t) > 1e-3 ? (1. - exp(-t)) / t : 1.); c = mix(airlight(vec3(d.xy, max(d.z, 0.))), c, exp(-thick)); }

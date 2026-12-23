@@ -1,0 +1,47 @@
+// The mixer: any list of things that get mixed, cooked, cast, brewed or grown, turned into amounts, steps, checks and a picture.
+// The first two parts always run: numbers other people published, and what it has to say no to or warn about. The last needs a list.
+// FROM=a json file of lists ({ thing, ask, in: [{ what }] } or { parts }), PICS=folder for pictures, OUT=file for what came out.
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { beforeAll, describe, expect, it } from "vitest";
+import type { Kernel } from "../src/bench/geometry";
+import { assemble } from "../src/bench/machine/model";
+import { FROM, png, shoot } from "../src/bench/machine/shoot";
+import type { Engine } from "../src/bench/sim/engine";
+import { know } from "../src/bench/things/any/larder";
+import { mixed, reckon, type MixIdea, type Worked } from "../src/bench/things/any/mix";
+import { tools } from "./machineKit";
+let k: Kernel, e: Engine;
+const mix = (thing: string, what: (string | [string, number])[], o: Partial<MixIdea> = {}): Worked => reckon({ name: thing, ask: thing, thing, parts: [{ name: thing, in: what.map((w) => (typeof w === "string" ? { what: w } : { what: w[0], g: w[1] })) }], ...o }), g = (w: Worked, what: string) => w.parts[0].lines.find((l) => l.what === what)!.g;
+describe("the mixer against numbers other people published", () => {
+  it("1 kg of olive oil uses up 135 g of lye (The Soapery's table), so it gets less than that and not much less", () => { const lye = g(mix("olive oil soap", [["olive oil", 1000], "lye", "water"]), "lye"); expect(lye).toBeLessThan(135); expect(lye).toBeGreaterThan(135 * 0.88); });
+  it("an 80 lb bag of concrete takes 6 to 10 US pints of water (QUIKRETE 5000 data sheet)", () => { const w = g(mix("concrete slab", [["concrete mix", 36290], "water"]), "water"); expect(w).toBeGreaterThan(2840); expect(w).toBeLessThan(4730); });
+  it("cured meat has 156 mg of nitrite in a kilogram at most (USDA FSIS), and 6.25% of the pink salt is nitrite", () => { const w = mix("bacon", [["pork belly", 2270], "salt", "sugar", "curing salt"]); expect((g(w, "curing salt") * 0.0625 * 1e6) / 2270).toBeLessThanOrEqual(156.5); });
+  it("oobleck only goes hard when it's hit above about 38% starch by weight (arXiv 1803.03558)", () => { const w = mix("oobleck", ["cornstarch", "water"]), s = g(w, "cornstarch"); expect(s / (s + g(w, "water"))).toBeGreaterThan(0.38); });
+  it("mould silicone goes 100 to 10 by weight (Smooth-On, Mold Max)", () => { const w = mix("silicone mould", [["silicone rubber", 100], "silicone catalyst"]); expect(g(w, "silicone catalyst")).toBeCloseTo(10, 1); });
+  it("soy wax holds 10% of scent at the very most (Golden Wax 464 sheet)", () => { const w = mix("candles", [["soy wax", 1000], "fragrance oil"]); expect(g(w, "fragrance oil")).toBeLessThan(100); expect(g(w, "fragrance oil")).toBeGreaterThan(40); });
+});
+/** The allergen, then foods that have it. Nothing means none of the common ones. */
+const HAS: [string, string][] = [["", "garbanzo bean flour, gram flour, buckwheat flour, rice flour, coconut flour, cornflour, coconut milk, honey, olive oil"], ["gluten", "spelt flour, rye flour, semolina, couscous, bulgur wheat, pearl barley, breadcrumbs, panko, pasta, pale malt, beer, soy sauce"], ["oats", "oat flour, oat milk, rolled oats"], ["sesame", "sesame oil, sesame seeds, tahini"], ["peanuts", "peanut butter, peanuts, peanut oil"], ["nuts", "almonds, ground almonds, walnuts, hazelnuts, cashews, pistachios, almond milk, almond butter, marzipan, pesto"], ["soya", "soy sauce, soy flour, tofu, miso, soy milk, tempeh, edamame"], ["fish", "fish sauce, worcestershire sauce, anchovies, salmon, tuna"], ["shellfish", "prawns, shrimp paste, crab"], ["molluscs", "mussels, clams, squid, oyster sauce"], ["mustard", "mustard, mustard seeds"], ["celery", "celery, celery salt, vegetable stock"], ["egg", "egg, egg yolks, egg white powder, mayonnaise"], ["milk", "butter, ghee, milk powder, goat milk, cream, buttermilk, yoghurt, cheddar, whey, whey protein powder, milk chocolate"], ["sulphites", "white wine, cider, raisins, dried apricots"], ["lupin", "lupin flour"]];
+/** What it won't make, and the reason it has to give. */
+const NO: [RegExp, string, string[], Partial<MixIdea>?][] = [[/cupboard/, "canned chicken for the pantry", ["chicken thighs", "water", "salt"]], [/cupboard/, "home canned green beans", ["green beans", "water", "salt"]], [/not with that/i, "brownies", ["cannabis butter", "flour", "sugar", "eggs"]], [/go off/, "smoke mix", ["potassium nitrate", "sugar"]], [/poison gas/, "bathroom cleaner", ["bleach", "white vinegar"]], [/poison/, "bait", ["rat poison", "oats"]], [/distilling/, "moonshine", ["corn", "sugar", "yeast", "water"]], [/raisins/i, "dog biscuits", ["oat flour", "raisins", "egg"], { use: "animals" }], [/honey/, "rusks for a baby", ["flour", "honey", "butter"], { who: "a baby" }], [/glass/, "ginger beer", ["ginger", "sugar", "yeast", "water"], { keep: { where: "room", sealed: true } }], [/burst/, "dry ice fog bottle", ["dry ice", "water"], { keep: { sealed: true } }], [/aluminium/, "drain opener", ["lye", "aluminium filings", "water"]], [/lye number/i, "soap", ["duck fat", "lye", "water"]], [/isn't food/, "edible slime", ["white glue", "borax", "water"], { use: "eat" }], [/isn't food/, "cocktail", ["perfumer's alcohol", "lemon juice"], { use: "drink" }]];
+describe("what somebody could be hurt by", () => {
+  it("names the allergens in what goes in", () => { const wrong = HAS.flatMap(([a, foods]) => foods.split(", ").filter((f) => (a ? !(know(f).stock.has ?? "").split(", ").includes(a) : !!know(f).stock.has)).map((f) => `${f}: ${know(f).stock.has ?? "none"}, not ${a || "none"}`)); expect(wrong).toEqual([]); });
+  it("says no, and why", () => { const wrong = NO.filter(([why, thing, what, o]) => !mix(thing, what, o).stops.concat(mix(thing, what, o).notes.filter((n) => n.level === "stop")).some((n) => why.test(n.title))).map(([why, thing, what, o]) => `${thing}: ${mix(thing, what, o).notes.map((n) => n.title).join(", ")}, not ${why}`); expect(wrong).toEqual([]); });
+  it("never leaves milk out for days, seals what makes gas, or puts lye in a hot pan", () => { const say = (w: Worked) => w.steps.map((s) => `${s.title} ${s.text}`).join(" "); for (const what of [["milk", "yoghurt culture"], ["goat milk", "mesophilic culture", "rennet", "salt"]]) expect(mix("cheese", what).steps.every((s) => s.wait <= 1440)).toBe(true); expect(say(mix("soap", ["olive oil", "lye", "water"]))).toMatch(/cold water/); expect(say(mix("ice cream", ["cream", "sugar", "dry ice"]))).toMatch(/Never a lid/); });
+});
+const { PICS, OUT, ONLY } = process.env, file = process.env.FROM; if (PICS) mkdirSync(PICS, { recursive: true });
+type Asked = Partial<MixIdea> & { id?: number | string; thing: string; in?: { what: string }[] };
+const list: Asked[] = file && existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as Asked[]).filter((x) => !ONLY || new RegExp(ONLY, "i").test(x.thing)) : [];
+const ideaOf = (x: Asked): MixIdea => ({ name: x.name ?? x.thing[0].toUpperCase() + x.thing.slice(1), ask: x.ask ?? x.thing, thing: x.thing, parts: x.parts ?? [{ name: x.thing, in: (x.in ?? []).map((i) => ({ what: i.what })) }], ...(x.use ? { use: x.use } : {}), ...(x.much ? { much: x.much } : {}), ...(x.keep ? { keep: x.keep } : {}), ...(x.who ? { who: x.who } : {}) });
+describe.skipIf(!list.length)("lists of things to mix", () => {
+  beforeAll(async () => { ({ k, e } = await tools()); });
+  it("come out as something you could make", () => {
+    const said: string[] = []; let good = 0; list.forEach((x, n) => {
+      const wrong: string[] = [], name = `${String(n).padStart(2, "0")}-${x.thing.replace(/[^a-z0-9]+/gi, "-").slice(0, 40)}`, t0 = performance.now(); try {
+        const m = mixed(ideaOf(x), { color: "#e9e2cc", accent: "#c9423a", label: "" }), b = assemble(k, e, m), finds = m.finds?.(b, e) ?? [], stops = m.notes.filter((q) => q.level === "stop"); if (PICS) writeFileSync(`${PICS}/${name}.png`, png(shoot(b, { from: FROM.corner, w: 480, h: 480 } as Parameters<typeof shoot>[1])));
+        const text = [...m.steps.map((s) => `${s.title}. ${s.text}`), ...m.notes.map((q) => `${q.title}. ${q.detail}`), ...finds.map((f) => f.says)].join(" "); if (/NaN|undefined|Infinity|\[object/.test(text + JSON.stringify(m.mix ?? {}))) wrong.push(`nonsense in the words: ${text.match(/.{0,40}(NaN|undefined|Infinity|\[object).{0,30}/)?.[0]}`); if (!stops.length && !(m.mix?.lines.length && m.steps.length)) wrong.push("no card or no steps");
+        said.push(`${wrong.length ? "BAD " : "ok  "} ${name}: ${m.mix ? `${m.mix.makes}. ${m.mix.lines.map((l) => `${l.name} ${l.g}`).join(", ")}. Work ${m.mix.work}, wait ${m.mix.wait} min${m.mix.heat?.length ? `. ${m.mix.heat.map((h) => `${h.c} °C ${h.of} ${h.minutes} min`).join("; ")}` : ""}. Keeps: ${m.mix.keeps}` : "not made"}. ${Math.round(performance.now() - t0)} ms${wrong.map((y) => `\n      ${y}`).join("")}\n${m.steps.map((s, i) => `      ${i + 1}. ${s.title}. ${s.text}`).join("\n")}\n${m.notes.map((q) => `      [${q.level}] ${q.title}. ${q.detail}`).join("\n")}\n${finds.map((f) => `      (${f.name}) ${f.says}`).join("\n")}`);
+      } catch (y) { wrong.push(String(y)); said.push(`FAIL ${name}: ${y instanceof Error ? y.stack?.split("\n").slice(0, 4).join(" | ") : y}`); } if (!wrong.length) good++; if (OUT) writeFileSync(OUT, `${good} of ${n + 1} clean\n${said.join("\n\n")}`);
+    }); expect(good).toBe(list.length);
+  }, 600_000);
+});

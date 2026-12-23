@@ -23,6 +23,7 @@ export const STONES: Record<string, More> = {
       { form: "sheet", size: "915 × 610 mm", t: [2], price: 5.66, cur: "GBP", buys: "one sheet 915 × 610 × 2 mm", shop: "Mainline Mouldings", from: "mainlinemouldings", month: "2026-12", mm: [915, 610, 2] },
       { form: "sheet cut to size", size: "your size", t: [2], price: 10.75, cur: "GBP", buys: "one square metre of 2 mm, cut to size", shop: "Mainline Mouldings", from: "mainlinemouldings2", month: "2026-12", mm: [1000, 1000, 2] },
       { form: "sheet", size: "300 × 300 mm and 300 × 600 mm", t: [4], shop: "Creative Glass Shop", from: "creativeglassshop" },
+      { form: "sheet cut to size", size: "your size", t: [4, 6, 8, 10, 12, 15, 19], shop: "UK Glass Centre", from: "ukglasscentre" },
     ],
     ways: [
       { way: "knife", name: "Cut straight", with: "Wheel glass cutter, cutting oil, straightedge held down with tape", need: [["glasscutter"], ["rule"]], set: { wheel: "120° for glass about 2 mm, 135° up to about 10 mm, 160° above that", oil: "light cutting oil on the wheel", passes: "one score, edge to edge, then snap it over the bench edge" }, wrong: "A second run over the score spoils it and the break wanders. A clamp on the straightedge can crack the pane", from: "bullseyeglass", also: ["thisoldhouse"] },
@@ -83,8 +84,9 @@ export const STONES: Record<string, More> = {
     },
     outdoors: ["no", "The maker says indoors only: damp creeps in at the edges and turns the silver black"], food: ["no", "The back is silver and paint. Use plain or toughened glass for food"], facts: ["agcYourglass3", "pilkington3"],
     sizes: [
-      { form: "wall mirror, polished edges, 4 holes and fixings", size: "800 × 600 mm", t: [4], price: 94.99, cur: "GBP", buys: "one mirror 800 × 600 × 4 mm with its fixing kit", shop: "B&Q (MirrorOutlet)", from: "diy6", month: "2026-12", mm: [800, 600, 4] },
+      { form: "wall mirror, polished edges, 4 holes and fixings", size: "800 × 600 mm", t: [4], price: 94.99, cur: "GBP", buys: "one mirror 800 × 600 × 4 mm with its fixing kit", shop: "B&Q (MirrorOutlet)", from: "diy12", month: "2026-12", mm: [800, 600, 4] },
       { form: "mirror sheet, cut by a glazier", size: "your size", t: [2, 3, 4, 5, 6, 8], shop: "AGC Mirox (maker's thicknesses)", from: "agcYourglass3" },
+      { form: "mirror cut to size, not toughened", size: "up to 3000 × 1500 mm", t: [6], shop: "Express Toughening", from: "expresstoughening2" },
     ],
     ways: [
       { way: "knife", with: "Wheel glass cutter with cutting oil, on a flat bench with a felt mat", need: [["glasscutter"], ["rule"]], set: { wheel: "100° for 3 to 4 mm, 110° for 4 to 5 mm, 115° for 5 to 6 mm", start: "slow, adding pressure until it scores cleanly", holes: "round pipes and sockets, cut 10 mm bigger than you measured" }, wrong: "Scratch the painted back and black or brown marks show through later", from: "agcYourglass2" },
@@ -232,7 +234,7 @@ export const STONES: Record<string, More> = {
   },
   brick: {
     what: "Fired clay brick for walls and barbecues. Strong squeezed. Never ask a wall to bend.", grade: "clay facing brick, 215 × 102.5 × 65 mm, with a frog or holes", standard: "EN 771-1, clay masonry units", uk: "facing brick, house brick, stock brick, 65 mm brick", eu: "Vormauerziegel, Klinker, brique de parement, baksteen", us: "face brick, clay brick", words: "brick, bricks, house brick, facing brick, clay brick, red brick",
-    seen: { rho: "p.1, gross dry density", e: "p.38, Table 16, elastic modulus of masonry unit", nu: "Table 1, brick, Poisson's ratio", bent: "Table 1, brick, flexural strength", squeezed: "p.1, compressive strength" },
+    seen: { rho: "p.1, gross dry density", e: "p.38, Table 16, elastic modulus of masonry unit", nu: "Table 1, brick, Poisson's ratio", bent: "Table 1, brick, flexural strength", squeezed: "p.1, compressive strength", day: "p.9, Table 6", long: "p.9, Table 6", hot: "Section 6.3 and the conclusions" },
     num: {
       rho: [[1380, "m", "mkm3", "the whole brick, dry, with holes through it (27 to 32% empty)"], [1708, "p", "tudelft", "a wall of solid bricks, mortar and all, average of 19"]],
       e: [[11.85, "p", "mdpi22", "one solid brick, class 40", "far"]],
@@ -246,7 +248,7 @@ export const STONES: Record<string, More> = {
     },
     outdoors: ["yes", "If it's marked F2, which stands being soaked and frozen again and again. F1 is for sheltered walls only, and F0 is for indoors {brickhunter}"], food: ["no", "Its pores hold fat and dirt. For an oven floor buy firebricks sold for food ovens"], facts: ["brickhunter", "mkm2"],
     sizes: [
-      { form: "facing brick, Ibstock Leicester Red Stock (20 N/mm², F2)", size: "215 × 102 × 65 mm", price: 0.78, cur: "GBP", buys: "one brick (0.74 each from 2,000)", shop: "Builder Depot", from: "builderdepot5", month: "2026-12" },
+      { form: "facing brick, Ibstock Leicester Red Stock (20 N/mm², F2)", size: "215 × 102 × 65 mm", price: 0.78, cur: "GBP", buys: "one brick (£0.74 each from 2,000)", shop: "Builder Depot", from: "builderdepot5", month: "2026-12", mm: [215, 102, 65] },
       { form: "facing brick, Wienerberger Winchester Multi (13 N/mm², F2), 2.35 kg", size: "215 × 102.5 × 65 mm, pack of 500", shop: "MKM (maker's sheet, no price on it)", from: "mkm2" },
     ],
     ways: [
@@ -259,7 +261,7 @@ export const STONES: Record<string, More> = {
     finish: ["Leave it bare", "Breathable masonry cream", "Limewash or masonry paint"],
     danger: ["Silica: HSE names brick as one of the big sources, and the dust scars lungs for good. Cut wet, with a mask", "Chips fly when it splits: goggles and gloves", "500 bricks weigh over a tonne: check what they stand on"],
     never: ["Never use F1 or F0 bricks for a garden wall, a coping, a step or below the damp course {brickhunter}", "Never count on a brick wall to bend: its joints open at a tiny part of the brick's strength", "Never build a wall that holds back soil, holds up a floor or stands taller than you from these numbers alone: ask an engineer"],
-    hazards: ["silica"], gaps: ["pulled", "gives", "stretch", "tires", "tough", "hard", "hot", "turns"],
+    hazards: ["silica"], gaps: ["pulled", "gives", "stretch", "tires", "tough", "hard", "turns"],
     small: "The joints fail long before the bricks. Squeezed, a wall holds about half of what its bricks do: 23.1 MPa bricks made a wall of 10.3 {gobrick2}. For a wall built at home count on no bending strength at all. For frost, F0 bricks are for indoors, F1 for sheltered walls and F2 for anything that gets soaked. Weight depends on the holes, so weigh one.",
   },
 };

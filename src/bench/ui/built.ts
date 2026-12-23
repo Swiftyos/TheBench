@@ -12,16 +12,17 @@ import { build, fromStock, type Made, type Measure, type Plan } from "../studio/
 
 export type Built = { plan: Plan; b: Made; d: Dressed };
 /** What the workers have said designs cost in the shop. The page can't work that out itself, since every piece has to be laid out on a board first. */
-const PAID: { plan: Plan; price: number }[] = [], paid = (p: Plan) => PAID.find((x) => sameBuild(x.plan, p))?.price;
+const PAID: { plan: Plan; price: number; /** What each built part answers for. */ each?: number[] }[] = [], told = (p: Plan) => PAID.find((x) => sameBuild(x.plan, p)), paid = (p: Plan) => told(p)?.price;
 /** Takes the price out of numbers a worker has sent. Says whether it's news. */
-export function hearPrice(plan: Plan, ms: Measure[]): boolean { const price = ms.find((m) => m.id === "price")?.value; if (price === undefined || paid(plan) === price) return false; const i = PAID.findIndex((x) => sameBuild(x.plan, plan)); if (i >= 0) PAID.splice(i, 1); PAID.unshift({ plan, price }); PAID.length = Math.min(PAID.length, 24); return true; }
+export function hearPrice(plan: Plan, ms: Measure[], each?: number[]): boolean { const price = ms.find((m) => m.id === "price")?.value, had = told(plan); if (price === undefined || (had?.price === price && (had.each || !each))) return false; if (had) PAID.splice(PAID.indexOf(had), 1); PAID.unshift({ plan, price, each }); PAID.length = Math.min(PAID.length, 24); return true; }
 /** Everything but what's cut from boards and lengths, which can be counted as it stands. */
 const rest = (b: Made) => cost(b) - rows(b).reduce((a, r) => a + (/^(buy|knit|print|cook)$/.test(r.how) ? 0 : r.price), 0);
 /** What it costs in the shop, or nothing until that's known. After a change its boards cost what they did before, and the rest is counted afresh, until a worker has looked. */
-export function usePrice(made: Built | null, checked: { ms: Measure[] } | null, plan: Plan | null): { price?: number; hear: (p: Plan, ms: Measure[]) => void } {
-  const [, tick] = useState(0), boards = useRef<number | undefined>(undefined), hear = useCallback((p: Plan, ms: Measure[]) => { if (hearPrice(p, ms)) tick((n) => n + 1); }, []); if (checked && plan) hearPrice(plan, checked.ms);
+export function usePrice(made: Built | null, checked: { ms: Measure[]; each?: number[] } | null, plan: Plan | null): { price?: number; /** What these built parts come to together. Not a number while that's still being worked out. */ worth: (parts: number[]) => number; hear: (p: Plan, ms: Measure[], each?: number[]) => void } {
+  const [, tick] = useState(0), boards = useRef<number | undefined>(undefined), hear = useCallback((p: Plan, ms: Measure[], each?: number[]) => { if (hearPrice(p, ms, each)) tick((n) => n + 1); }, []); if (checked && plan) hearPrice(plan, checked.ms, checked.each);
   const sure = made ? (fromStock(made.b) ? paid(made.plan) : cost(made.b)) : undefined, others = useMemo(() => (made ? rest(made.b) : 0), [made]); if (made && sure !== undefined) boards.current = fromStock(made.b) ? sure - others : undefined;
-  return { price: sure ?? (made && boards.current !== undefined ? others + boards.current : undefined), hear };
+  const worth = (parts: number[]) => { if (!made) return NaN; const { b } = made, each = fromStock(b) ? told(made.plan)?.each : undefined; if (fromStock(b) && !each) return NaN; const l = each ? [] : rows(b); return parts.reduce((a, n) => a + (each ? each[n] ?? 0 : (l.find((r) => r.type === b.m.items[n].type)?.each ?? 0) * (b.m.items[n].count ?? 1)), 0); };
+  return { price: sure ?? (made && boards.current !== undefined ? others + boards.current : undefined), worth, hear };
 }
 /** As long as a page can stand still without anybody noticing, in milliseconds. */
 const MOMENT = 50;

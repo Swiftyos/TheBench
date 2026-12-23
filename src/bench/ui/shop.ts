@@ -7,10 +7,11 @@ export type Line = { no: string; n: string; what: string; notes: string[]; price
 export type List = { /** Boards, lengths, cloth and filament for the parts made at home. */ stuff: Line[]; buy: Line[]; /** On top of the total, because it isn't needed for it to work. */ paint: Line[]; /** What it comes to, paint left out. */ sum: number; /** Months the shops' prices were seen in, as 2026-12. */ seen: string[] };
 const num = (v: unknown) => Number(v) || 0, text = (v: unknown) => String(v ?? ""), stop = (t: string) => t.replace(/\.?$/, "."), and = (l: string[]) => (l.length < 2 ? l.join("") : `${l.slice(0, -1).join(", ")} and ${l.at(-1)}`), low = (t: string) => (/^[A-Z][a-z]/.test(t) ? t[0].toLowerCase() + t.slice(1) : t);
 const WHY: Record<string, string> = { "worked out": "Worked out from another size", "by weight": "Reckoned by weight" };
+const weight = (g: number) => (g >= 1000 ? say(g / 1000, "kg") : `${Math.max(1, Math.round(g))} g`);
 /** "2" and "boards of 2440 × 1220" as "2 boards", with the size to go in the small print. */
 function amount(n: unknown, unit: string): { n: string; size: string; more: string } {
   const whole = /^(boards?|sheets?|lengths?) of (.+)$/.exec(unit), roll = /^m, (.+) wide$/.exec(unit); if (whole) return { n: `${n} ${whole[1]}`, size: `${whole[2]} mm`, more: "" }; if (roll) return { n: `${n} m`, size: `${roll[1]} mm wide`, more: "" };
-  if (unit === "g") return { n: num(n) >= 1000 ? say(num(n) / 1000, "kg") : `${n} g`, size: "", more: "" }; if (unit === "m²") return { n: `${n} m²`, size: "", more: "" }; return { n: text(n), size: "", more: unit === "whole" ? "" : `, ${unit}` };
+  if (unit === "g") return { n: weight(num(n)), size: "", more: "" }; if (unit === "m²") return { n: `${n} m²`, size: "", more: "" }; return { n: text(n), size: "", more: unit === "whole" ? "" : `, ${unit}` };
 }
 /** `parts` and `mats` are the kit's parts.csv and materials.csv. */
 export function shopping(parts: Row[], mats: Row[]): List {
@@ -22,11 +23,11 @@ export function shopping(parts: Row[], mats: Row[]): List {
   // Carved out of a block, bent up or sewn from an offcut: it has a price, by weight, but nothing on the papers' list to buy it as.
   const loose = new Map<string, { kg: number; price: number; l: string[] }>(); for (const r of parts) if (r.how !== "Buy" && num(r.usd_total_nominal) > 0 && !had.has(num(r.item))) { const k = text(r.material) || text(r.part), g = loose.get(k) ?? { kg: 0, price: 0, l: [] }; loose.set(k, g); g.kg += (num(r.grams_each) * num(r.qty)) / 1000; g.price += num(r.usd_total_nominal); g.l.push(text(r.part)); }
   // One of the papers' own lines may ask for a whole one of something and not know what it costs. What the parts cut from it are reckoned at is already in the lines above.
-  const stuff = [...rest.map(line), ...[...loose].map(([what, g]): Line => ({ no: "", n: say(g.kg, "kg"), what, notes: [`${each(g.l)}, with nothing over for waste.`], price: g.price, from: { says: WHY["by weight"] } }))].sort((p, q) => q.price - p.price);
+  const stuff = [...rest.map(line), ...[...loose].map(([what, g]): Line => ({ no: "", n: weight(g.kg * 1000), what, notes: [`${each(g.l)}, with nothing over for waste.`], price: g.price, from: { says: WHY["by weight"] } }))].sort((p, q) => q.price - p.price);
   const buy = parts.filter((r) => r.how === "Buy").map((r): Line => ({ no: text(r.item), n: text(r.qty), what: text(r.part), notes: [r.search_for && r.search_for !== r.part ? `Search for ${text(r.search_for)}` : "", text(r.note).replace(/^./, (c) => c.toUpperCase())].filter(Boolean), price: num(r.usd_total_nominal) })).sort((p, q) => q.price - p.price);
   return { stuff, buy, paint: paints.map((r) => ({ ...line(r), notes: [stop(text(r.note).replace(/^./, (c) => c.toUpperCase()))] })), sum: [...stuff, ...buy].reduce((a, r) => a + r.price, 0), seen: [...new Set(rest.map((r) => text(r.seen)).filter(Boolean))].sort() };
 }
 /** "December 2026", or the first and the last of several. */
 export const months = (l: string[]) => { const say1 = (t: string) => { const [y, m] = t.split("-").map(Number); return new Date(Date.UTC(y, (m || 1) - 1, 1)).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }); }; return l.length < 2 ? l.map(say1).join("") : `${say1(l[0])} to ${say1(l.at(-1)!)}`; };
 /** The list as plain words, to paste into a message or take to the shop. */
-export const listed = ({ stuff, buy, paint }: List) => [...stuff, ...buy, ...paint].map((r) => `${/^\d+$/.test(r.n) ? `${r.n} ×` : r.n.replace(/ (boards?|sheets?|lengths?)$/, " $1 of")} ${r.what}${r.notes[0] ? ` (${r.notes[0].replace(/^Search for /, "").replace(/\.$/, "")})` : ""}`).join("\n");
+export const listed = ({ stuff, buy, paint }: List) => [...stuff, ...buy, ...paint].map((r) => `${/^\d+$/.test(r.n) ? `${r.n} ×` : `${r.n} of`} ${r.what}${r.notes[0] ? ` (${r.notes[0].replace(/^Search for /, "").replace(/\.$/, "")})` : ""}`).join("\n");

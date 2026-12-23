@@ -2,6 +2,10 @@
 import { off, quick, strong, trial, worst, type Check, type State } from "./checks";
 import { change } from "./change";
 import { changeChip, chipChecks, designChip, layout, settleChip, type ChipEvent, type ChipPlan } from "./chips";
+import { betterRadio, changeRadio, designRadio, fitRadio, radioFiles, settleRadio, type Beats, type RadioEvent, type RadioPlan } from "./radios";
+import { reportOf, type Report } from "../radio/report";
+import type { Place } from "../radio/link";
+import { sendOver, sweep, type Sweep, type Trial as Sent } from "../radio/whatif";
 import { changeSays, fixes, near, sideEffects, spent, type Fix, type Tally } from "./fixes";
 import { alters, drawn, may } from "./style";
 import type { Row } from "../docs";
@@ -14,16 +18,23 @@ import { craftFor } from "../machine/xplane";
 import { cost } from "../machine/model";
 import { alone, base64, png, shoot, type Picture } from "../machine/shoot";
 import type { Value } from "../machine/family";
+import { sizeSays } from "../things/any/edit";
+import type { Of } from "../things/pieces";
 import { dressed, grownChecks, grownIn, growAll, growPart, loadStudy, type Dressed, type Grew } from "./grown";
-import "./pay";
-import { build, knobs, measures, say, turn, WAY, type Knob, type Made, type Measure, type Plan } from "./plan";
+import { shopShares } from "./pay";
+import { build, fromStock, knobs, measures, say, turn, WAY, type Knob, type Made, type Measure, type Plan } from "./plan";
+import { safe, scratch } from "../lab/any/safe";
+import { toTry, type Try } from "./cures";
+import { othersFor, piecesOf, stuffPiece } from "./pieces";
 import { design, settleDown, type Bench, type Event } from "./studio";
 import { studies, study, type Result } from "./study";
 
-export type Work = { do: "design"; ask: string } | { /** Only puts it together, so that everything it's made of gets cut. */ do: "shapes"; plan: Plan; /** Hand over all of it, whatever was handed over before. */ all?: true } | { do: "change"; plan: Plan; words: string } | { do: "settle"; plan: Plan } | { do: "check"; plan: Plan; run?: boolean } | { do: "fixes"; plan: Plan; checks: Check[]; from?: number } | { do: "mend"; plan: Plan; study: string; /** The finding's id. */ find: string; /** How many changes an earlier search got through. */ from?: number } | { /** A folder X-Plane 11 can fly, as a zip. */ do: "xplane"; plan: Plan } | { /** Looks for better versions of a design that already works. */ do: "better"; plan: Plan } | { /** Shapes these kinds of parts to their loads, looking for the lightest. Without any, it makes whatever the plan has grown already. */ do: "grow"; plan: Plan; kinds?: string[]; how?: Grown } | { do: "study"; plan: Plan; study: string } | { /** A small picture for the list, drawn by sums alone. */ do: "picture"; plan: Plan; /** Only this part, by its key, sawn in half along its length. */ part?: string } | { do: "run"; plan: Plan; tasks: Task[]; place?: string; seconds?: number } | PaperWork | { do: "kit"; plan: Plan; info: PaperInfo } | ChipWork;
+export type Work = { do: "design"; ask: string } | { /** Only puts it together, so that everything it's made of gets cut. */ do: "shapes"; plan: Plan; /** Hand over all of it, whatever was handed over before. */ all?: true } | { do: "change"; plan: Plan; words: string } | { do: "settle"; plan: Plan } | { do: "check"; plan: Plan; run?: boolean } | { do: "fixes"; plan: Plan; checks: Check[]; from?: number } | { /** Looks for one change that puts right what a check found in a design made from scratch. */ do: "cure"; plan: Plan; checks: Check[]; /** The check's id. */ id: string } | { do: "mend"; plan: Plan; study: string; /** The finding's id. */ find: string; /** How many changes an earlier search got through. */ from?: number } | { /** A folder X-Plane 11 can fly, as a zip. */ do: "xplane"; plan: Plan } | { /** Looks for better versions of a design that already works. */ do: "better"; plan: Plan } | { /** Shapes these kinds of parts to their loads, looking for the lightest. Without any, it makes whatever the plan has grown already. */ do: "grow"; plan: Plan; kinds?: string[]; how?: Grown } | { do: "study"; plan: Plan; study: string } | { /** What a design would come to with one of its pieces in everything else it could be made of. */ do: "stuffs"; plan: Plan; piece: string } | { /** A small picture for the list, drawn by sums alone. */ do: "picture"; plan: Plan; /** Only this part, by its key, sawn in half along its length. */ part?: string } | { do: "run"; plan: Plan; tasks: Task[]; place?: string; seconds?: number } | PaperWork | { do: "kit"; plan: Plan; info: PaperInfo } | ChipWork | RadioWork;
 /** The same for chips, which need neither the solid modeller nor the engine. */
 export type ChipWork = { do: "chip"; ask: string } | { do: "rechip"; plan: ChipPlan; words: string } | { do: "setchip"; plan: ChipPlan } | { do: "checkchip"; plan: ChipPlan };
-export type MachineWork = Exclude<Work, ChipWork>;
+/** And for antennas and transmitters, which need the engine and not the solid modeller. */
+export type RadioWork = { do: "radio"; ask: string } | { do: "reradio"; plan: RadioPlan; words: string } | { /** A setting was turned. `again` tunes every size that isn't held. */ do: "setradio"; plan: RadioPlan; again?: true } | { do: "checkradio"; plan: RadioPlan } | { do: "betterradio"; plan: RadioPlan; /** The measure to beat, or nothing to put right what fails. */ measure?: string; way?: "less" | "more" } | { do: "radiofiles"; plan: RadioPlan; link: string } | { /** One setting swept from end to end, with all else left alone. */ do: "sweepradio"; plan: RadioPlan; key: string } | { /** A message sent that far. */ do: "tryradio"; plan: RadioPlan; far: number; place: Place };
+export type MachineWork = Exclude<Work, ChipWork | RadioWork>;
 /** The drawings, the written half and the build guide, one at a time as they're ready. */
 export type PaperWork = { do: "papers"; plan: Plan; info: PaperInfo; /** What the person is looking at, to have ready first. */ first?: string };
 export type PaperInfo = { /** A PNG data address. */ picture?: string; link?: string; findings?: Finding[]; /** Other files for the kit. */ also?: Record<string, string> };
@@ -31,22 +42,37 @@ export type PaperInfo = { /** A PNG data address. */ picture?: string; link?: st
 export type Part = { title: string; html: string; parts?: Part[] };
 export type SheetOf = { id: string; number: string; title: string; about: string; path: string; /** The kind of part it shows, if it's a part's own sheet. */ part?: string; set: "drawings" | "cutting" | "circuit" };
 export type Paper = { kind: "list"; code: string; /** Why there's nothing to make, for a machine that's only simulated. */ only?: string; sheets: SheetOf[] } | { kind: "sheet"; number: string; svg?: string; failed?: string } | { kind: "docs"; decision: string; brief: Part[]; checks: Part[]; tables: Record<string, Row[]> } | { kind: "guide"; parts: Part[] } | { kind: "failed"; what: string; says: string };
-type Strip<T> = T extends { made: unknown } ? Omit<T, "made"> & { ms: Measure[] } : T;
+/** What each built part comes to in the shop, by its place in the list. Only for what's cut from boards and lengths: the page can count the rest itself. */
+export type Shares = { each?: number[]; /** What to take care of while making or using it, for a design made from scratch. Nothing is wrong with it. */ care?: Finding[] };
+type Strip<T> = T extends { made: unknown } ? Omit<T, "made"> & { ms: Measure[] } & Shares : T;
 /** An event without the built machine, which can't leave the worker. The page builds its own to show. */
 export type Bare = Strip<Event>;
 /** What a check knows before it has tested anything: the design's own numbers, the price among them. */
-export type Early = { kind: "numbers"; ms: Measure[] };
+export type Early = { kind: "numbers"; ms: Measure[] } & Shares;
+/** One piece in another material, really built, with everything round it sized to suit. Weight and price are for the whole design, against what it comes to now. */
+export type Stuffed = { of: Of; kg: number; price: number; /** What the piece measures then, if that's something else. */ size?: string };
+export type Tried = { kind: "stuffed"; it: Stuffed };
+/** A change that puts a fault right: built, checked, and with what to tell the person once it's in. */
+export type Cure = Pick<Try, "says" | "did" | "log" | "plan"> & { costs: Fix["costs"] };
 export type ChipChecked = { checks: Check[]; state: State };
-export type Checked = { checks: Check[]; ms: Measure[]; state: State; off: number };
+export type RadioChecked = { report: Report; state: State };
+export type Checked = { checks: Check[]; ms: Measure[]; state: State; off: number } & Shares;
 /** One version the search came up with: its own numbers, to set beside today's, and what was changed to get there. */
 export type Found = { id: string; name: string; says: string; plan: Plan; ms: Measure[]; changed: string[] };
 export type Better = { list: Found[]; tried: number; worked: number; /** What the numbers turn on most. */ matters: string[]; /** Today's numbers with every part as it's drawn, if some have been shaped to their loads. The others are worked out that way too. */ was?: Measure[] };
-export type Answer = { parts: number } | { plan: Plan | null } | { chip: ChipPlan | null } | ChipChecked | Checked | { fixes: Fix[]; tally: Tally } | { better: Better } | { grown: Grew[] } | { picture: string } | { zip: Uint8Array } | { papers: number } | Result | { went: number; seconds: number; end: string; check: Check };
+export type Answer = { parts: number } | { plan: Plan | null } | { chip: ChipPlan | null } | ChipChecked | { radio: RadioPlan | null } | RadioChecked | { beats: Beats[] } | { sweep: Sweep } | { sent: Sent } | { files: Record<string, Uint8Array> } | Checked | { fixes: Fix[]; tally: Tally } | { better: Better } | { grown: Grew[] } | { stuffs: Stuffed[] } | { cures: Cure[] } | { picture: string } | { zip: Uint8Array } | { papers: number } | Result | { went: number; seconds: number; end: string; check: Check };
 export const bare = (x: Event): Bare => { if (!("made" in x)) return x as Bare; const { made, ...rest } = x; return { ...rest, ms: plainly(measures(made)) } as Bare; };
+const share = (b: Pick<Bench, "kernel" | "e">, made: Made): Shares => (fromStock(made) ? { each: shopShares(b.kernel, b.e, made) } : {}), careful = (made: Made): Pick<Shares, "care"> => { const l = scratch(made) ? safe(made).filter((f) => f.advice) : []; return l.length ? { care: l } : {}; };
 /** Hints are patterns, which don't need to travel. */
 const plainly = (ms: Measure[]): Measure[] => ms.map(({ hint: _, ...m }) => m);
 
 export const isChipWork = (w: Work): w is ChipWork => w.do === "chip" || w.do === "rechip" || w.do === "setchip" || w.do === "checkchip";
+const RADIO = ["radio", "reradio", "setradio", "checkradio", "betterradio", "radiofiles", "sweepradio", "tryradio"];
+export const isRadioWork = (w: Work): w is RadioWork => RADIO.includes(w.do);
+export async function answerRadio(b: Pick<Bench, "mind" | "signal" | "e">, w: RadioWork, on: (e: RadioEvent) => void): Promise<Answer> {
+  const through = async <T>(g: AsyncGenerator<RadioEvent, T>): Promise<T> => { for (;;) { const r = await g.next(); if (r.done) return r.value; on(r.value); } }, slowly = async <T>(g: Generator<number, T>, says: string): Promise<T> => { let last = 0; for (;;) { const r = g.next(); if (r.done) return r.value; if (performance.now() - last > 200) { last = performance.now(); on({ kind: "busy", says, share: r.value }); await new Promise((go) => setTimeout(go)); b.signal?.throwIfAborted(); } } }, report = (p: RadioPlan) => slowly(reportOf(b.e, p), "Simulating it");
+  switch (w.do) { case "radio": return { radio: await through(designRadio(b, w.ask)) }; case "reradio": return { radio: await through(changeRadio(b, w.plan, w.words)) }; case "setradio": return { radio: await through(settleRadio(b, w.plan, w.again)) }; case "checkradio": { const r = await report(w.plan); return { report: r, state: worst(r.checks) }; } case "betterradio": return { beats: await through(w.measure ? betterRadio(b, w.plan, w.measure, w.way ?? "more") : fitRadio(b, w.plan)) }; case "sweepradio": return { sweep: await slowly(sweep(b.e, w.plan, w.key), "Trying each one") }; case "tryradio": { const r = await report(w.plan); if (r.radio !== "transmitter") throw new Error("Only a transmitter sends messages."); return { sent: sendOver(r.tx, w.far, w.place) }; } case "radiofiles": return { files: radioFiles(w.plan, await report(w.plan), w.link) }; }
+}
 export async function answerChip(b: Pick<Bench, "mind" | "signal">, w: ChipWork, on: (e: ChipEvent) => void): Promise<Answer> {
   if (w.do === "checkchip") { const checks = chipChecks(layout(w.plan)); return { checks, state: worst(checks) }; }
   const run = w.do === "chip" ? designChip(b, w.ask) : w.do === "rechip" ? changeChip(b, w.plan, w.words) : settleChip(b, w.plan); for (;;) { const r = await run.next(); if (r.done) return { chip: r.value }; on(r.value); }
@@ -97,9 +123,23 @@ export async function mend(b: Pick<Bench, "kernel" | "e">, plan: Plan, made: Mad
   // One that puts it right beats any that only help, and between equals the one that changes least else.
   const about = (f: Fix) => rows.find((r) => r.k.key === f.key)!.n, all = [...best.values()].sort((p, q) => Number(q.cures) - Number(p.cures) || Number(!!p.looks) - Number(!!q.looks) || about(q) - about(p) || p.costs.length - q.costs.length || p.left - q.left), full = all.filter((f) => f.cures); return (full.length ? full : all).slice(0, most);
 }
-export async function answerJob(b: Bench, w: MachineWork, on: (e: Bare | Paper | Early) => void, tell: (share: number, says: string) => void, heard: () => string | undefined = () => undefined): Promise<Answer> {
-  if (w.do === "design" || w.do === "change" || w.do === "settle") { const run = w.do === "design" ? design(b, w.ask) : w.do === "change" ? change(b, w.plan, w.words) : settleDown({ ...b, improve: false }, w.plan); let plan: Plan | null = null; for (;;) { const r = await run.next(); if (r.done) { plan = r.value; break; } if (r.value.kind === "done" && !r.value.made.trim && !Object.keys(grownIn(r.value.plan)).length) remember(r.value.plan, { made: r.value.made, plain: r.value.made, grown: [] }); on(bare(r.value)); } return { plan }; }
+/** Half as dear again, or half as heavy, isn't a small change any more. */
+const dear = (was: Measure[], now: Measure[]) => ([["price", 10], ["kg", 1]] as const).some(([id, least]) => { const a = was.find((m) => m.id === id)?.value, b = now.find((m) => m.id === id)?.value; return a !== undefined && b !== undefined && b - a > Math.max(least, a / 2); });
+/** The first change that really cures it and breaks nothing else. A piece in somebody's hand shouldn't keep them waiting, so it looks for one and not for the best of all. */
+export async function cure(b: Pick<Bench, "kernel" | "e">, plan: Plan, made: Made, checks: Check[], id: string, o: { most?: number; wall?: number; stop?: () => boolean } = {}): Promise<Cure[]> {
+  const t0 = Date.now(), c = checks.find((x) => x.id === id), fails = (x: Check) => x.state === "stop" || (x.state === "warn" && x.over > 0), had = new Set(checks.filter(fails).map((x) => x.id)), was = measures(made), out: Cure[] = []; if (!c) return out; let goes = 0;
+  for (const t of toTry(plan, c)) { await breath(); if (o.stop?.() || out.length >= (o.most ?? 1) || spent(t0, o.wall ?? 9000, goes)) break; goes++; try { const m = build(b.kernel, b.e, t.plan), ms = measures(m); if (!t.told && dear(was, ms)) continue; if ([...quick(t.plan, m, ms), ...strong(b.e, m)].some((x) => fails(x) && (x.id === id ? /* The same line about another piece is the next thing to put right, not this one. */ x.finding?.piece === c.finding?.piece : !had.has(x.id)))) continue; out.push({ says: t.says, did: t.did, log: t.log, plan: t.plan, costs: sideEffects(was, ms) }); } catch { /* It can't be built like that. */ } }
+  return out;
+}
+export async function answerJob(b: Bench, w: MachineWork, on: (e: Bare | Paper | Early | Tried) => void, tell: (share: number, says: string) => void, heard: () => string | undefined = () => undefined): Promise<Answer> {
+  if (w.do === "design" || w.do === "change" || w.do === "settle") { const run = w.do === "design" ? design(b, w.ask) : w.do === "change" ? change(b, w.plan, w.words) : settleDown({ ...b, improve: false }, w.plan); let plan: Plan | null = null; for (;;) { const r = await run.next(); if (r.done) { plan = r.value; break; } if (r.value.kind === "done" && !r.value.made.trim && !Object.keys(grownIn(r.value.plan)).length) remember(r.value.plan, { made: r.value.made, plain: r.value.made, grown: [] }); on(r.value.kind === "done" ? { ...bare(r.value), ...share(b, r.value.made), ...careful(r.value.made) } as Bare : bare(r.value)); } return { plan }; }
   if (w.do === "shapes") { const plain = build(b.kernel, b.e, w.plan); if (!Object.keys(grownIn(w.plan)).length) remember(w.plan, { made: plain, plain, grown: [] }); return { parts: plain.m.items.length }; }
+  if (w.do === "stuffs") {
+    const now = kept(b, w.plan, tell).plain, num = (m: Made, id: string) => measures(m).find((x) => x.id === id)?.value ?? NaN, price = num(now, "price"), was = piecesOf(w.plan).get(w.piece), out: Stuffed[] = []; if (!was) return { stuffs: [] };
+    for (const of of othersFor(w.plan, w.piece)) { await breath(); if (heard() === "stop") break; const t = stuffPiece(w.plan, w.piece, of); if (t.plan === w.plan) continue; try { const m = build(b.kernel, b.e, t.plan), s = piecesOf(t.plan).get(w.piece)!, [a, z] = [sizeSays(was.shape, was.size), sizeSays(s.shape, s.size)], it: Stuffed = { of, kg: m.kg - now.kg, price: num(m, "price") - price, ...(a === z ? {} : { size: z }) }; out.push(it); on({ kind: "stuffed", it }); } catch { /* It can't be built like that, so it isn't offered. */ } }
+    return { stuffs: out };
+  }
+  if (w.do === "cure") return { cures: await cure(b, w.plan, kept(b, w.plan, tell).plain, w.checks, w.id, { stop: () => heard() === "stop" }) };
   if (w.do === "papers") return { papers: await drawAll(b, w, on, heard) };
   if (w.do === "kit") { const g = kitting(papersFor(b, w.plan, w.info)); for (;;) { const r = g.next(); if (r.done) return { zip: r.value }; tell(r.value.of ? r.value.done / r.value.of : 0, r.value.what); } }
   if (w.do === "xplane") { tell(0.2, "Shaping it for X-Plane"); await breath(); const { folder, files } = craftFor(kept(b, w.plan, tell).made, b.e), all = Object.entries(files), out: Record<string, Uint8Array> = {}; for (const [i, [path, make]] of all.entries()) { tell(0.2 + (0.7 * i) / all.length, path); await breath(); out[`${folder}/${path}`] = make(); } return { zip: zipped(out) }; }
@@ -109,7 +149,7 @@ export async function answerJob(b: Bench, w: MachineWork, on: (e: Bare | Paper |
   }
   if (w.do === "grow" && w.kinds) return { grown: growAll(b.kernel, b.e, build(b.kernel, b.e, w.plan), w.kinds, w.how ?? { how: "lighten" }, tell) };
   const { made, plain, grown } = kept(b, w.plan, tell), ms = measures(made); if (w.do === "grow") return { grown };
-  if (w.do === "check") { on({ kind: "numbers", ms: plainly(ms) }); const checks = [...quick(w.plan, made, ms), ...strong(b.e, made), ...grownChecks(grown)]; if (w.run !== false && worst(checks) !== "stop") { tell(0.5, "Running it in the simulator"); checks.push(trial(b.e, made).check); } return { checks, ms: plainly(ms), state: worst(checks), off: off(checks) }; }
+  if (w.do === "check") { const each = share(b, made); on({ kind: "numbers", ms: plainly(ms), ...each }); const checks = [...quick(w.plan, made, ms), ...strong(b.e, made), ...grownChecks(grown)]; if (w.run !== false && worst(checks) !== "stop") { tell(0.5, "Running it in the simulator"); checks.push(trial(b.e, made).check); } return { checks, ms: plainly(ms), state: worst(checks), off: off(checks), ...each, ...careful(made) }; }
   const tally: Tally = { tried: 0, of: 0 }; if (w.do === "mend") return { fixes: await mend(b, w.plan, plain, w.study, w.find, tell, { from: w.from, tally }), tally };
   if (w.do === "better") { const run = improving(b.kernel, b.e, w.plan, { made: plain }, { wall: 20000, tries: 260 }), had = knobs(w.plan); let last = 0; for (;;) { const r = run.next(); if (!r.done) { if (Date.now() - last > 120) { last = Date.now(); tell(r.value.share, r.value.says); await breath(); } continue; } const f = r.value; return { better: { ...(grown.length ? { was: plainly(measures(plain)) } : {}), tried: f.tried, worked: f.worked, matters: f.matters.slice(0, 2).map((m) => m.name), list: f.list.map(({ id, name, says, plan, ms: own }) => ({ id, name, says, plan, ms: plainly(own), changed: had.filter((k) => plan.tune[k.key] !== undefined && plan.tune[k.key] !== k.now).map((k) => went(k, plan.tune[k.key])) })) } }; } }
   if (w.do === "fixes") return { fixes: fixes(b.kernel, b.e, w.plan, { made: plain, checks: w.checks }, { from: w.from, tally }), tally };

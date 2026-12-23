@@ -27,9 +27,9 @@ const grommet = (): Bought => part("seal-grommet", "Rubber grommet, 5 mm hole", 
 type Spot = { x: number; y: number }; type Rect = Spot & { w: number; h: number };
 const meets = (a: Rect, b: Rect, m = 0) => abs(a.x - b.x) < (a.w + b.w) / 2 + m && abs(a.y - b.y) < (a.h + b.h) / 2 + m;
 /** How far the highest thing on a board stands above its middle. */
-const topOf = (b: Bought): number => max(...b.bits.map(({ s }) => { const at = s.at?.[2] ?? 0; return s.k === "box" ? at + s.size[2] / 2 : s.k === "rod" ? at + max(s.len / 2, s.r) : at + 3; }));
+export const topOf = (b: Bought): number => max(...b.bits.map(({ s }) => { const at = s.at?.[2] ?? 0; return s.k === "box" ? at + s.size[2] / 2 : s.k === "rod" ? at + max(s.len / 2, s.r) : at + 3; }));
 /** The hole for a USB plug, wide enough to take the plug's own body: the socket sits a wall's thickness in, and the metal part is only 6.5 mm long. */
-const PLUG: Solid = plate(rect(13, 7.6, 3.6), 12, [], [0, 0, -9]);
+export const PLUG: Solid = plate(rect(13, 7.6, 3.6), 12, [], [0, 0, -9]);
 /** Where a separate supply plugs in. */
 export const inlet = (): Bought => part("dc-socket", "Power socket, 5.5 × 2.1 mm, panel mount", 0.008, 1.5, [bit(join(rod(7, 1.8, "z", [0, 0, 0.9]), rod(5.4, 15, "z", [0, 0, -7.5])), K), metal(rod(3, 0.4, "z", [0, 0, 1.75]), "#3a3b3e"), metal(cut(rod(7.4, 2.4, "z", [0, 0, -WALL - 1.2], 6), rod(5.4, 9)))], { size: "11 mm hole", search: "DC-022 5.5x2.1 panel mount socket", fix: "its own nut" });
 const tape = (w: number, h: number, t: number): Bought => part("foam-tape", "Foam tape pad", 0.0004, 0.1, [bit(box(w, h, t, [0, 0, t / 2]), "#f2f0e6", "rubber")], { search: "double-sided foam tape 1.5 mm" });

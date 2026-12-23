@@ -70,9 +70,9 @@ export function sit(m: Maker, link: number, b: Bought, x: number, y: number, top
   const s = b.bits[0].s, [l, w, h] = s.k === "box" ? s.size : [25, 25, 9], u = x + l / 2 - 5, i = m.buy(link, b, [x, y, top + h / 2]); for (const d of [1, -1]) slots.push(rect(3.4, 1.8, 0, u, y + d * (w / 2 + 1.1)));
   const long = (w + h + t) * 2 > 130 ? 200 : 150; m.buy(link, part(long > 150 ? "cable-tie-200" : "cable-tie", `Cable tie, 2.5 × ${long} mm`, 0.0004, 0.03, [bit(cut(box(2.5, w + 3.1, h + t + 2.4), box(5, w + 1.1, h + t + 0.4)), "#23221f")], { size: `2.5 × ${long} mm` }), [u, y, top + (h - t) / 2]); return i;
 }
-/** Ties a board under a tube that runs along x, with a cable tie at each end. */
+/** Ties a board under a tube that runs along x, with a cable tie at each end. Its flat back goes against the tube and its chips face down into the air. */
 export function lash(m: Maker, link: number, b: Bought, x: number, y: number, z: number, r: number): Item {
-  const s = b.bits[0].s, [l, w, h] = s.k === "box" ? s.size : [25, 25, 9], low = -r - h / 2; for (const d of [1, -1]) m.buy(link, part("cable-tie-200", "Cable tie, 2.5 × 200 mm", 0.0004, 0.03, [bit(cut(hull(rod(r + 1.1, 2.5, "x"), box(2.5, w + 2.4, h + 2.2, [0, 0, low])), hull(rod(r, 5, "x"), box(5, w + 0.2, h + 0.1, [0, 0, low]))), "#23221f")], { size: "2.5 × 200 mm" }), [x + d * (l / 2 - 6), y, z]); return m.buy(link, b, [x, y, z + low]);
+  const s = b.bits[0].s, [l, w, h] = s.k === "box" ? s.size : [25, 25, 9], low = -r - h / 2; for (const d of [1, -1]) m.buy(link, part("cable-tie-200", "Cable tie, 2.5 × 200 mm", 0.0004, 0.03, [bit(cut(hull(rod(r + 1.1, 2.5, "x"), box(2.5, w + 2.4, h + 2.2, [0, 0, low])), hull(rod(r, 5, "x"), box(5, w + 0.2, h + 0.1, [0, 0, low]))), "#23221f")], { size: "2.5 × 200 mm" }), [x + d * (l / 2 - 6), y, z]); return m.buy(link, b, [x, y, z + low], [180, 0, 0]);
 }
 /** A wire bent through these points. */
 export const bent = (l: Vec[], r: number): Solid => join(...l.slice(1).map((p, i) => strut(l[i], p, r)));

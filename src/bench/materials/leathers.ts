@@ -15,7 +15,7 @@ export const LEATHERS: Record<string, More> = {
       drinks: [[45, "b", "unido", "after 24 hours in water: the most UNIDO's guideline allows vegetable-tanned upper leather (35% after 2 hours)"]],
       thick: [[2, "s", "buyleatheronline", "split to order, give or take 0.2 mm; thinner from the same skin down to 0.7"]],
     },
-    outdoors: ["treated", "Rain stains it, stiffens it and can shrink it, and mould grows above 65% humidity {canada}. Wax it, and dry it slowly away from heat"], food: ["no", "Not for food: it soaks up liquid and can't be scrubbed. US inspectors stopped a distillery that aged a drink on tanned leather"], facts: ["canada", "cocktailsafe"],
+    outdoors: ["treated", "Rain stains it, stiffens it and can shrink it, and mould grows above 65% humidity {canada}. Wax it, and dry it slowly away from heat"], food: ["no", "Not for food: it soaks up liquid and can't be scrubbed. US inspectors stopped a distillery that aged a drink on tanned leather"], frays: ["no", "It has no threads to come out. Rub the edge smooth, or leave it", ""], facts: ["canada", "cocktailsafe"],
     sizes: [
       { form: "half shoulder", size: "about 0.75 m²", t: [2], price: 75.63, cur: "EUR", buys: "one half shoulder, 0.75 m², 2 mm, natural, first grade", shop: "BuyLeatherOnline, Tuscany", from: "buyleatheronline", month: "2026-12", m2: 0.75 },
     ],
@@ -50,7 +50,7 @@ export const LEATHERS: Record<string, More> = {
       drinks: [[85, "b", "unido", "after 24 hours in water: the most UNIDO's guideline allows chrome-tanned shoe leather (60% after 2 hours)"]],
       thick: [[1, "m", "edtanner", "give or take 0.1 mm"], [1.2, "s", "buyleatheronline2", "from a hide 1 to 2 mm thick; split thinner to order, give or take 0.2"]],
     },
-    outdoors: ["treated", "Hot water doesn't shrink it, but sun fades it, solvents strip the finish and mould grows above 65% humidity {canada}. Wax or proof it, and let it dry slowly"], food: ["no", "Not for food: it soaks up liquid, and it holds chromium salts and dye"], facts: ["canada", "crestleather", "satra"],
+    outdoors: ["treated", "Hot water doesn't shrink it, but sun fades it, solvents strip the finish and mould grows above 65% humidity {canada}. Wax or proof it, and let it dry slowly"], food: ["no", "Not for food: it soaks up liquid, and it holds chromium salts and dye"], frays: ["no", "It has no threads to come out, so the edge can stay raw", ""], facts: ["canada", "crestleather", "satra"],
     sizes: [
       { form: "half hide", size: "2, 2.4 or 2.5 m²; whole hides 4 to 5 m²", t: [1.2], price: 97.9, cur: "EUR", buys: "one half hide, 2 m², 1.2 mm, first grade", shop: "BuyLeatherOnline, Tuscany", from: "buyleatheronline2", month: "2026-12", m2: 2 },
       { form: "calf side", size: "about 130 × 130 cm", t: [1, 1.2, 1.4, 1.8], price: 42, cur: "GBP", buys: "one side, about 130 × 130 cm, 1.2 to 1.4 mm", shop: "Lyon Leathers", from: "lyonleathers", month: "2026-12" },
@@ -87,7 +87,7 @@ export const LEATHERS: Record<string, More> = {
       weight: [[1088, "m", "swiftsupplies", "3.2 mm, 0.34 g/cm³"]],
       thick: [[3, "m", "filzfabrik", "give or take 0.3 mm"]],
     },
-    outdoors: ["short", "It holds four times its own weight of water and rots in the end. Fine under a roof, not in the rain"], food: ["no", "It soaks up whatever touches it, and it can't be washed hot"], facts: ["auburnMfg", "spaeh", "filzfabrik"],
+    outdoors: ["short", "It holds four times its own weight of water and rots in the end. Fine under a roof, not in the rain"], food: ["no", "It soaks up whatever touches it, and it can't be washed hot"], frays: ["no", "It has no threads to come out, so the edge can stay raw", "britishfelt3"], facts: ["auburnMfg", "spaeh", "filzfabrik"],
     sizes: [
       { form: "roll, cut by the metre", size: "1.8 m wide", t: [3, 5, 6, 12], price: 71.44, cur: "GBP", buys: "one metre off the roll, 1.8 m wide, 3 mm black, BS 4060 A75/5D", noTax: true, shop: "British Felt", from: "britishfelt", month: "2026-12", mm: [1800, 1000, 3] },
       { form: "roll, cut by the metre", size: "1.8 m wide", t: [3], price: 62.1, cur: "GBP", buys: "one metre off the roll, 1.8 m wide, 3 mm grey firm, BS 4060 A97/4G", noTax: true, shop: "British Felt", from: "britishfelt2", month: "2026-12", mm: [1800, 1000, 3] },
@@ -114,12 +114,12 @@ export const LEATHERS: Record<string, More> = {
       rho: [[158, "s", "woolfeltcompany2", "40% wool, 60% viscose: its weight divided by the thickest it comes, 1.2 mm. At 1 mm it works out at 190", "far"]],
       turns: [[149, "b", "textileschool2", "acrylic fibre, low end of 149 to 176 °C", "softens"], [204, "b", "textileschool2", "acrylic fibre, low end of 204 to 254 °C", "melts"]],
       carries: [[0.04, "b", "engineeringtoolbox3", "felt insulation, fibre not given"]],
-      weight: [[139, "m", "britishfelt3", "wool and viscose, at least 35% wool"], [190, "s", "woolfeltcompany2", "40% wool, 60% viscose, give or take 5%"]],
-      thick: [[1, "m", "britishfelt3", "wool and viscose"], [1.2, "s", "woolfeltcompany2", "top of 1 to 1.2 mm, 40% wool"]],
+      weight: [[139, "m", "britishfelt4", "wool and viscose, at least 35% wool"], [190, "s", "woolfeltcompany2", "40% wool, 60% viscose, give or take 5%"]],
+      thick: [[1, "m", "britishfelt4", "wool and viscose"], [1.2, "s", "woolfeltcompany2", "top of 1 to 1.2 mm, 40% wool"]],
     },
-    outdoors: ["no", "The maker of the wool mix says dry-clean only, and never wash it, so rain spoils it"], food: ["no", "It soaks things up and can't be washed properly"], facts: ["britishfelt3", "poundfabrics"],
+    outdoors: ["no", "The maker of the wool mix says dry-clean only, and never wash it, so rain spoils it"], food: ["no", "It soaks things up and can't be washed properly"], frays: ["no", "It has no threads to come out, so the edge can stay raw", "britishfelt3"], facts: ["britishfelt4", "poundfabrics"],
     sizes: [
-      { form: "roll, cut by the metre", size: "0.9 m or 1.8 m wide", t: [1], price: 46.2, cur: "GBP", buys: "5 metres off the roll, 0.9 m wide, 1 mm, wool and viscose: the least they sell. From 20 metres it's about half the price", noTax: true, shop: "British Felt", from: "britishfelt4", month: "2026-12", mm: [5000, 900, 1] },
+      { form: "roll, cut by the metre", size: "0.9 m or 1.8 m wide", t: [1], price: 46.2, cur: "GBP", buys: "5 metres off the roll, 0.9 m wide, 1 mm, wool and viscose: the least they sell. From 20 metres it's about half the price", noTax: true, shop: "British Felt", from: "britishfelt5", month: "2026-12", mm: [5000, 900, 1] },
       { form: "acrylic, cut by the metre", size: "1.5 m wide", price: 6.2, cur: "GBP", buys: "one metre off the roll, 1.5 m wide, 100% acrylic (the page doesn't give the thickness)", shop: "Empress Mills", from: "empressmills5", month: "2026-12", mm: [1000, 1500, 0] },
       { form: "sheet", size: "20 × 30 cm", t: [1], shop: "The Wool Felt Company", from: "woolfeltcompany2" },
     ],
@@ -182,7 +182,7 @@ export const LEATHERS: Record<string, More> = {
       thick: [[1.5, "s", "kbt", "polypropylene"], [1.4, "s", "extremtextil10", "polyester, strong"]],
       strip: [[5394, "s", "kbt", "polypropylene, 1.5 mm thick, new and unsewn", 25], [5500, "s", "spannfixShop", "polypropylene, 2.1 to 2.7 mm thick, 30 g a metre", 25], [1177, "s", "webbingbucklesstraps", "polypropylene, soft standard weave, thickness not given: a fifth of the others", 25], [3000, "s", "extremtextil9", "nylon, 1 mm thick, 15.5 g a metre", 25], [11000, "s", "extremtextil11", "nylon, strong, 1.8 mm thick, 31 g a metre", 25], [4448, "l", "mmitextiles", "nylon, 1 inch, US A-A-55301 and MIL-W-17337, about 1.2 mm thick", 25.4], [7500, "s", "extremtextil10", "polyester, strong, 1.4 mm thick, 27 g a metre", 25], [5000, "s", "extremtextil12", "polyester, 1 mm thick, 18 g a metre", 25]],
     },
-    outdoors: ["short", "Rain doesn't hurt polypropylene or polyester, but nylon takes it up and gets longer. Sun hurts polypropylene most and polyester least, so use polyester for anything left outside"], food: ["no", "Dirt stays between the threads"], facts: ["nationalwebbing", "extremtextil10", "customwaterproofbags"],
+    outdoors: ["short", "Rain doesn't hurt polypropylene or polyester, but nylon takes it up and gets longer. Sun hurts polypropylene most and polyester least, so use polyester for anything left outside"], food: ["no", "Dirt stays between the threads"], frays: ["yes", "Melt the cut end to hold its threads", "kbt"], facts: ["nationalwebbing", "extremtextil10", "customwaterproofbags"],
     sizes: [
       { form: "polypropylene strap, by the metre", size: "25 mm wide", t: [1.5], price: 1.5, cur: "GBP", buys: "one metre, 25 × 1.5 mm, black", shop: "KBT", from: "kbt", month: "2026-12", mm: [1000, 25, 1.5] },
       { form: "polyester strap, by the metre", size: "25 mm wide", t: [1, 1.4], price: 1.8, cur: "EUR", buys: "one metre, 25 × 1.4 mm, black", shop: "Extremtextil", from: "extremtextil10", month: "2026-12", mm: [1000, 25, 1.4] },

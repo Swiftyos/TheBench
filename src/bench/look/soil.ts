@@ -34,6 +34,11 @@ Soil dirt(vec2 p, float px) {
   vec4 a = rough3(p * 2.3), b = rough3(p * 19.), c = grain(p * 150.); vec3 k = mix(vec3(.2, .15, .096), vec3(.092, .068, .044), smoothstep(.3, .72, a.x)) * (.6 + .55 * b.x) * (.68 + .64 * c.x); vec2 q = p + (b.xy - .5) * .012, e = vec2(.002, 0.), u = pebble(q, .055), v = pebble(q * mat2(.8, .6, -.6, .8) + 3., .024), s = u.x > 0. ? u : v; float size = u.x > 0. ? .055 : .024, on = smoothstep(.02, .22, s.x) * seen(size * .5, px);
   k *= 1. - .35 * smoothstep(0., .02, s.x) * (1. - on); k = mix(k, mix(vec3(.2, .185, .16), vec3(.31, .27, .215), s.y) * (.7 + .5 * c.y), on); vec2 bulge = u.x > 0. ? vec2(pebble(q + e, .055).x - u.x, pebble(q + e.yx, .055).x - u.x) : vec2(0.); return Soil(k, .95 - .2 * on, mix(slopeOf(p * 21., .5) * .5 * seen(.05, px) + slopeOf(p * 130., .5) * .7 * seen(.01, px), clamp(bulge * 3., -.8, .8), on));
 }
+/* Sand under the sea, combed into ripples by the waves, with bits of shell in it. */
+Soil ripples(vec2 p, float px) {
+  vec4 a = rough3(p * .31), b = rough3(p * 2.7), c = grain(p * 140.); vec2 q = p + (a.xy - .5) * 2.6 + (b.xy - .5) * .16; float w = sin(q.x * 27. + q.y * 5.), big = smoothstep(.3, .6, a.z) * seen(.1, px); vec3 k = mix(vec3(.5, .42, .29), vec3(.64, .57, .43), a.x) * (.78 + .3 * b.x) * (.82 + .34 * c.x); k *= 1. + .13 * w * big; vec2 s = pebble(p, .07); float on = smoothstep(.02, .3, s.x) * seen(.03, px) * step(.8, s.y); k = mix(k, vec3(.74, .7, .62), on);
+  return Soil(k, .95, vec2(cos(q.x * 27. + q.y * 5.) * .34, .05) * big + slopeOf(p * 60., .5) * .3 * seen(.03, px));
+}
 Soil tarmac(vec2 p, float px, float worn) {
   vec4 big = rough3(p * .11 + 2.), mid = rough3(p * 1.3), chip = grain(p * 210.), c2 = grain(p * 118. + 9.); float base = .078 + .034 * (big.x - .5) + .022 * (mid.x - .5); vec3 c = vec3(base, base * 1.005, base * 1.03); c *= .7 + .6 * chip.x; c += vec3(.2, .19, .175) * smoothstep(.72, .95, c2.y) * (.2 + .4 * chip.y);
   /* Where it has been dug up and filled in, darker and smoother, with a sealed edge. */ vec2 q = p / vec2(11., 7.3), i = floor(q); vec4 k = texelFetch(tNoise, ivec2(i) & 255, 0); vec2 f = (fract(q) - .5) * vec2(11., 7.3), half_ = vec2(.8 + k.x * 2.4, .5 + k.y * 1.3), e = abs(f - (k.zw - .5) * 3.) - half_ + (mid.xy - .5) * .05; float in_ = max(e.x, e.y), mend = k.x > .72 ? 1. - smoothstep(-px, px, in_) : 0., seam = k.x > .72 ? lineAt(abs(in_), .035, px) : 0.; c = mix(c, c * .8, mend); c = mix(c, vec3(.021), seam * .7);
@@ -67,6 +72,7 @@ vec3 farm(vec2 p, float px, float high) {
   float d = min(min(f.x, 240. - f.x), min(f.y, 170. - f.y)); c = mix(vec3(.022, .042, .013), c, smoothstep(1.2 + 2.4 * grain(p * .11).x, 4. + px, d)); return mix(c, vec3(.026, .05, .017) * (.6 + .8 * grain(p * .09).x), smoothstep(.45, .62, grain(p * .0042 + 8.).x * .72 + high * .5));
 }`;
 const LAY: Record<Ground, string> = {
+  earth: "dirt(p, px)", sand: "ripples(p, px)",
   grass: "lawn(p, px)", tarmac: "tarmac(p, px, ch.b)", concrete: "slabs(p, px)", carpet: "loops(p, px)", tiles: "paving(p, px)",
   boards: "planks(p, px, .135, 1.7, vec3(.5, .33, .185), vec3(.29, .165, .078), .36, .0028)", bench: "planks(p, px, .043, .52, vec3(.56, .39, .225), vec3(.37, .22, .11), .5, .0008)",
 };

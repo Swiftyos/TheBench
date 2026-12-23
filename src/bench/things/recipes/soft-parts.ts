@@ -148,16 +148,7 @@ export const widthAt = (s: Stuffed, z: number): number => { let w = 0; s.seam.fo
 export const topAt = (s: Stuffed, y: number): number => { let h = -Infinity; s.seam.forEach((p, i) => { const q = s.seam[(i + 1) % s.seam.length]; if ((p[1] - y) * (q[1] - y) <= 0 && p[1] !== q[1]) h = max(h, p[2] + ((q[2] - p[2]) * (y - p[1])) / (q[1] - p[1])); }); return h > -Infinity ? h : max(...s.seam.map((p) => p[2])); };
 
 // ---- yarn ----
-export type YarnId = "fine" | "light" | "medium" | "bulky" | "super"; export type Craft = "knit" | "crochet";
-/** Yarn by how thick it is. Stitches to 10 cm, needles and hooks sit inside the Craft Yarn Council's ranges for its sizes 1, 3, 4, 5 and 6. How far 100 g goes, how thick it is and what it costs are nominal. */
-export const YARN: Record<YarnId, { name: string; no: number; sts: number; needle: number; sc: number; hook: number; far: number; t: number; price: number; says: string }> = {
-  fine: { name: "Sock yarn", no: 1, sts: 29, needle: 2.75, sc: 26, hook: 2.75, far: 400, t: 1.3, price: 14, says: "thin sock yarn. Fine, light and slow" }, light: { name: "Light (DK) yarn", no: 3, sts: 22, needle: 4, sc: 15, hook: 4.5, far: 230, t: 2, price: 10, says: "light, sold as DK" }, medium: { name: "Medium (worsted) yarn", no: 4, sts: 18, needle: 5, sc: 13, hook: 5.5, far: 190, t: 2.6, price: 9, says: "medium, sold as worsted or aran" },
-  bulky: { name: "Chunky yarn", no: 5, sts: 13, needle: 7, sc: 10, hook: 8, far: 115, t: 4, price: 10, says: "chunky. Warm, and quick to make" }, super: { name: "Super chunky yarn", no: 6, sts: 9, needle: 10, sc: 8, hook: 10, far: 65, t: 5.5, price: 12, says: "very thick. Done in an evening or two" },
-};
-/** One stitch: how wide and tall, and how much yarn is in it, mm. Relaxed wool knits up with 1.3 rows to a stitch's width and a loop 4.2 times that width, which are Munden's constants. A single crochet takes 5.7 times its width: 46 mm in medium yarn. */
-export const gauge = (id: YarnId, craft: Craft) => { const y = YARN[id]; return craft === "knit" ? { wide: 100 / y.sts, tall: 100 / y.sts / 1.3, eats: 420 / y.sts, tool: `${y.needle} mm needles`, per: y.sts } : { wide: 100 / y.sc, tall: 85 / y.sc, eats: 570 / y.sc, tool: `${y.hook === 8 ? "an" : "a"} ${y.hook} mm hook`, per: y.sc }; };
-/** Puts yarn on the shopping list, with a tenth over for the tension square and the ends. */
-export function wool(k: Thing, id: YarnId, metres: number, why = "the main colour", kind?: string) { const y = YARN[id], needs = metres * 1.1, g = (needs / y.far) * 100, ball = g <= 25 ? 25 : g <= 150 ? 50 : 100, n = Math.ceil(g / ball); k.extra(`${kind ?? y.name}, ${ball} g ball`, n, round((n * y.price * ball) / 10) / 10, `${why}: ${round(needs)} m`); (k.m.paid ??= []).push("yarn"); return { kg: metres / y.far / 10, needs, buys: (n * ball * y.far) / 100, says: `${n} × ${ball} g` }; }
+import { gauge, wool, YARN, type Craft, type YarnId } from "../any/rounds"; export { gauge, wool, YARN, type Craft, type YarnId };
 export type Stitch = "stocking" | "rib" | "garter" | "crochet";
 /** How far the cloth stands out at a place, -1 to 1: x counted in stitches, y in rows. */
 const bump = (how: Stitch, x: number, y: number): number => {

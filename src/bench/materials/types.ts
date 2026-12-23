@@ -12,6 +12,7 @@ export const PROPS = {
   rho: ["Density", "kg/m³", "How heavy a cubic metre is. Water is 1000."],
   e: ["Stiffness", "GPa", "How hard it is to stretch or bend. Steel is 210, pine about 10, rubber 0.004."],
   eAcross: ["Stiffness across", "GPa", "The same, across the grain or the layers."],
+  slant: ["Stiffness on the slant", "GPa", "Woven cloth pulled at 45° to its threads, which is where it gives most."],
   nu: ["Sideways squeeze", "", "How much thinner it gets for each bit it's stretched. Poisson's ratio."],
   gives: ["Starts to give", "MPa", "Past this it stays bent when you let go."],
   pulled: ["Breaks when pulled", "MPa", "1 MPa is about 10 kg hanging on each square centimetre."],
@@ -51,12 +52,14 @@ export type Cur = "GBP" | "EUR" | "USD" | "CAD" | "DKK";
 export type Size = { form: string; size: string; t?: readonly number[]; price?: number; cur?: Cur; buys?: string; noTax?: true; shop?: string; from: SourceId | ""; month?: string; /** The very piece the price buys, in mm: long, wide, thick (0 where the page doesn't say), and a tube's wall. */ mm?: readonly number[]; /** How many pieces the price buys, if not one. */ n?: number; /** What the pack weighs, if it's sold by weight. */ kg?: number; /** A hide's size in square metres. */ m2?: number };
 export type Outdoors = "yes" | "treated" | "short" | "no";
 export type Food = "yes" | "care" | "no";
+/** Whether a cut edge comes apart. "little" is cloth whose coating holds it together. */
+export type Frays = "yes" | "little" | "no";
 /** Everything about a material but the main numbers, which are in main.ts. */
 export type More = {
   what: string; grade: string; standard: string; uk?: string; eu?: string; us?: string; words: string;
   /** Where on its page each main number is printed. */ seen: Readonly<Record<string, string>>;
   num: Readonly<Partial<Record<Prop, readonly Num[]>>>;
-  outdoors: readonly [Outdoors, string]; food: readonly [Food, string]; conducts?: true; clear?: true; magnetic?: true; facts: readonly SourceId[];
+  outdoors: readonly [Outdoors, string]; food: readonly [Food, string]; /** Only for what's woven, knitted, felted or cut from a hide. */ frays?: readonly [Frays, string, SourceId | ""]; conducts?: true; clear?: true; magnetic?: true; facts: readonly SourceId[];
   sizes: readonly Size[]; ways: readonly Way[]; joins: readonly string[]; wont: readonly string[]; finish: readonly string[];
   danger: readonly string[]; never: readonly string[]; hazards: readonly HazardId[]; gaps: readonly Prop[]; /** What to do if it goes wrong: first aid, and the page that says so. */ urgent?: readonly (readonly [string, SourceId])[]; /** The small print. {key} stands for a page in sources.ts, here and in the lists above. */ small?: string;
 };

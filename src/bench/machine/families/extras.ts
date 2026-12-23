@@ -16,7 +16,7 @@ export const DRAWS = { ai: 4, light: 0.1 };
 
 // ---- parts ----
 /** Raspberry Pi's camera with a chip of its own that spots things in the picture, so the computer behind it can be a small one. Its board and holes are those of their other cameras. The lens block's size, and where its connector sits, are nominal. */
-export const aiCam = (): Bought => { const c = camera("pi"); return { ...c, type: "cam-ai", name: "Raspberry Pi AI Camera, Sony IMX500", kg: 0.006, price: 70, search: "Raspberry Pi AI Camera", size: "25 × 24 × 12 mm", bits: [c.bits[0], bit(join(box(7.2, 12, 12, [1.16, 0, 0], 1), box(2.9, 20, 5.5, [-5, 0, 6.2]))), bit(rod(3.6, 1, "x", [5, 0, 0]), "#16233f", "glass")] }; };
+export const aiCam = (): Bought => { const c = camera("pi"); return { ...c, sees: { ...c.sees!, wide: 66, tall: 52 }, type: "cam-ai", name: "Raspberry Pi AI Camera, Sony IMX500", kg: 0.006, price: 70, search: "Raspberry Pi AI Camera", size: "25 × 24 × 12 mm", bits: [c.bits[0], bit(join(box(7.2, 12, 12, [1.16, 0, 0], 1), box(2.9, 20, 5.5, [-5, 0, 6.2]))), bit(rod(3.6, 1, "x", [5, 0, 0]), "#16233f", "glass")] }; };
 /** Feeds the computer straight from the battery, because a flight controller's 5 V pin isn't meant to. Price nominal. */
 export const bec = (): Bought => board("bec-micro", "5 V 1.5 A step-down converter, 14 × 10 mm", [14, 10, 1], 1, 3, { chips: [[0, 0, 6, 6, 2]], note: "Buy one that takes 6 to 30 V. Set it to 5 V before you connect anything" });
 /** It has a battery of its own, so it goes on flashing if the aircraft's dies. The light is underneath. Price nominal. */

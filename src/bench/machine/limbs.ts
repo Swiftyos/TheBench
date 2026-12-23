@@ -3,7 +3,7 @@ import { add, cross, dot, euler, flip, mul, sub, turned, type Mat, type Vec } fr
 import { restOf, type Item, type Maker } from "./model";
 import { STUFF } from "./stuff";
 import { servo, type Servo } from "./shelf";
-import { ball, box, cut, hull, join, plate, put, rod, stack, type Solid, type V2 } from "./solid";
+import { ball, both, box, cut, hull, join, plate, put, rod, stack, type Solid, type V2 } from "./solid";
 
 /** The turn, in degrees about x then y then z, that gives this rotation. */
 export function eulerOf(R: Mat): Vec { const d = 180 / Math.PI, flat = Math.hypot(R[0], R[3]); return flat > 1e-6 ? [Math.atan2(R[7], R[8]) * d, Math.atan2(-R[6], flat) * d, Math.atan2(R[3], R[0]) * d] : [Math.atan2(-R[5], R[4]) * d, Math.atan2(-R[6], flat) * d, 0]; }
@@ -44,7 +44,7 @@ export function pocket(v: Servo, at: Vec, out: Vec, body: Vec, o: { /** How much
   const s = sizesOf(v), mid = -(s.l / 2 - s.near), turn = lay(out, body), up = o.up ?? 15, L = s.l + 0.5, W = s.w + 0.5;
   if (v.ears) { const [, along, across, m] = v.ears, floor = -s.h / 2 - 0.3; return [put(join(box(s.N + s.F, s.T * 2, s.hi - s.lo, [mid, 0, (s.hi + s.lo) / 2], s.c), rod(6.5, s.G - 0.2 + floor + 1, "z", [0, 0, (-s.G + 0.2 + floor + 1) / 2])), at, turn), put(join(box(L, W, s.h / 2 + up - floor, [mid, 0, (s.h / 2 + up + floor) / 2], 1), box(v.ear! + 1, s.w + 1, up + s.h / 2 - s.hi, [mid, 0, (up + s.h / 2 + s.hi) / 2]), ...[1, -1].flatMap((x) => (across ? [1, -1] : [0]).map((y) => rod(m * 0.42, 22, "z", [mid + (x * along) / 2, (y * across) / 2, s.hi - 6]))), box(s.N, 7, 5, [s.near / 2 + s.N / 2, 0, floor + 2.5]), rod(1.35, 24, "z", [0, 0, -s.G + 8])), at, turn)]; }
   const seat = s.lo + 2, down = s.C + 0.7, lips = lipsOf(v, v.back ?? [], 2, s.lo + 1), clear = rod(v.horn[0] / 2 + 0.6, 8, "z", [0, 0, s.lo + 1]);
-  return [put(box(s.N + s.F, s.T * 2, s.hi - s.lo, [mid, 0, (s.hi + s.lo) / 2], s.c), at, turn), put(join(box(L, W, s.h / 2 + up - seat, [mid, 0, (s.h / 2 + up + seat) / 2], 1), cut(box(L, W, down + seat, [mid, 0, (seat - down) / 2], 1), ...(lips.length ? [cut(join(...lips), clear)] : [])), ...(v.back ?? []).map(([x, y]) => rod(1.2, 6, "z", [x, y, s.lo]))), at, turn)];
+  return [put(box(s.N + s.F, s.T * 2, s.hi - s.lo, [mid, 0, (s.hi + s.lo) / 2], s.c), at, turn), put(join(box(L, W, s.h / 2 + up - seat, [mid, 0, (s.h / 2 + up + seat) / 2], 1), cut(box(L, W, down + seat, [mid, 0, (seat - down) / 2], 1), ...(lips.length ? [cut(join(...lips), clear)] : [])), ...(v.back ?? []).map(([x, y]) => rod(1.25, 6, "z", [x, y, s.lo]))), at, turn)];
 }
 /** The walls of the way in: the pocket's own outline, carried on out by `up`. For a servo that sits further in than the skin. */
 export function chute(v: Servo, at: Vec, out: Vec, body: Vec, up: number): Solid { const s = sizesOf(v); return put(box(s.N + s.F, s.T * 2, up, [-(s.l / 2 - s.near), 0, s.hi + up / 2 - 0.5], s.c), at, lay(out, body)); }
@@ -120,7 +120,7 @@ export function proof(m: Maker, o: { foot: number; sole: Vec; tread: Vec; kg: nu
 export function stand(v: Servo, body: Vec): { z: number; horn: number; add: Solid; away: Solid } {
   const s = sizesOf(v), thick = 4, mid = -(s.l / 2 - s.near), turn = lay([0, 0, -1], body), z = thick + (v.ears ? v.ears[0] + 2.5 : s.h / 2), tall = v.ears ? thick : 16, frame = (q: Solid): Solid => put(q, [0, 0, z], turn);
   const add = put(box(s.N + s.F, s.T * 2, tall, [0, 0, tall / 2], s.c), [body[0] * -mid, body[1] * -mid, 0]), W = s.w + 0.5, L = s.l + 0.5;
-  const holes = v.ears ? [1, -1].flatMap((x) => (v.ears![2] ? [1, -1] : [0]).map((y) => rod(v.ears![3] * 0.42, 30, "z", [mid + (x * v.ears![1]) / 2, (y * v.ears![2]) / 2, z - 2]))) : (v.front ?? []).flatMap(([x, y]) => [rod(1.2, 24, "z", [x, y, z - 2]), rod(2.2, 1.8, "z", [x, y, z - 0.9])]);
+  const holes = v.ears ? [1, -1].flatMap((x) => (v.ears![2] ? [1, -1] : [0]).map((y) => rod(v.ears![3] * 0.42, 30, "z", [mid + (x * v.ears![1]) / 2, (y * v.ears![2]) / 2, z - 2]))) : (v.front ?? []).flatMap(([x, y]) => [rod(1.25, 24, "z", [x, y, z - 2]), rod(2.2, 1.8, "z", [x, y, z - 0.9])]);
   const step = v.sunk?.[0] ?? 0, room = box(L, W, s.h + 6, [mid, 0, v.ears ? 3 : -3], 1); return { z, horn: z - s.h / 2 - v.rise, add, away: frame(join(step ? cut(room, ...lipsOf(v, v.front ?? [], step + 0.4, s.h / 2 - step / 2 + 0.2)) : room, rod(v.horn[0] / 2 + 1, 24, "z", [0, 0, z]), ...holes)) };
 }
 /** Everywhere a fork and what's on it goes as the joint swings through these angles, and the same grown by a wall. `lie` turns the fork's own frame, floor down and joint along y, to where it sits. */
@@ -128,12 +128,20 @@ export function swept(v: Servo, at: Vec, lie: Vec, angles: number[], wall: numbe
   const s = sizesOf(v), low = s.r + 2.5, arm = s.K + webOf(v) + 0.8 + s.C + s.lo - 1.5, slab = (a: number, b: number, from: number, g: number) => box(b - a + g * 2, s.C * 2 + 2.4 + g * 2, 78 - from + g, [(up || 1) * (a + b) / 2, 0, -(78 + from - g) / 2]);
   const one = (g: number) => put(join(rod(s.r + 1.5 + g, s.C * 2 + 2.4 + g * 2, "y"), ...angles.map((a) => put(join(slab(-s.T - 1.5, s.T + 1.5, 0, g), ...(up ? [slab(0, low + 10, s.K - 1.5, g), slab(0, s.F + 1.5, arm, g), /* its arm slopes up from one to the other */ hull(slab(0, low + 10, s.K - 1.5, g), slab(0, s.F + 1.5, arm, g))] : [])), [0, 0, 0], [0, (a * 180) / Math.PI, 0]))), at, lie); return [one(0), one(wall)];
 }
+/** How much plastic there is between the fork of an ankle and the servo under it that leans the foot. */
+const STEPS = 5;
 /** From the ankle joint to the ground. */
-export const ankleOf = (v: Servo, roll = false) => { const s = sizesOf(v), low = foldRoom(v, 1.6) + s.floor; return roll ? low + s.w / 2 + 0.25 + s.F * Math.sin(0.3) + s.T * Math.cos(0.3) + 0.6 + s.floor + 2 : low + 2; };
+export const ankleOf = (v: Servo, roll = false) => { const s = sizesOf(v), low = foldRoom(v, 1.6) + s.floor; return roll ? low + STEPS + s.w / 2 + 0.25 + s.F * Math.sin(0.3) + s.T * Math.cos(0.3) + 0.6 + s.floor + 2 : low + 2; };
 /** Room for the leaning servo's top corners to swing under the plate above them. */
 const deckOf = (v: Servo) => { const s = sizesOf(v); return Math.hypot(s.F, Math.max(s.hi, -s.lo)) + 0.8; };
 /** How far the hip joint hangs below the floor its servo stands on. */
 export const hang = (v: Servo) => deckOf(v) + sizesOf(v).floor - Math.min(-1.2, stand(v, [-1, 0, 0]).horn);
+/** How thick a plate behind a horn has to be, and how much of that its screws go through: heads let in, and as much thread in the horn as it takes, with screws of a length you can buy. */
+const firm = (v: Servo, need: number): [thick: number, grip: number] => { const [bite, head, all] = v.horn[2] > 2.5 ? [2.6, 1.9, [5, 6, 8, 10, 12, 16, 20]] : [2.4, 1.5, [4, 5, 6, 8, 10]], l = all.map((x) => x - bite), grip = l.find((g) => g + head >= need) ?? l[l.length - 1]; return [grip + head, grip]; };
+/** The plate under the servo that turns a leg, with what stands up from it to meet the horn, and the wall of the bracket the next one leans. Everything the leg does twists these two, mostly right where the horn's screws go through, so there they're thick enough for the strongest its servos can do. */
+const plateOf = (v: Servo): [thick: number, grip: number] => { const [all, grip] = firm(v, 42 * Math.sqrt(v.stall / (sizesOf(v).T * 2))); return [Math.max(all - Math.max(0, stand(v, X(1)).horn + 1.2), sizesOf(v).floor), grip]; }, wallOf = (v: Servo) => firm(v, 36 * Math.sqrt(v.stall / (sizesOf(v).T * 2)));
+/** How far an ordinary leg's hip hangs below the floor its servo stands on. */
+export const hipDrop = (v: Servo) => hang(v) + plateOf(v)[0] - sizesOf(v).floor;
 
 /** The floor of an older hip block's fork takes the twist of every sideways push, so it's thicker for a stronger servo. */
 export const webOf = (v: Servo) => { const s = sizesOf(v); return Math.max(s.floor, 35 * Math.sqrt(v.stall / (s.T * 2))); };
@@ -217,27 +225,31 @@ const treadOf = (r: number): Vec => [r * 2, r * 2, r * 0.8 + 8];
 export type LegPlan = { v: Servo; side: 1 | -1; hip: Vec; thigh: number; shank: number; /** +1 knees point forward like yours, −1 backward like a bird's. */ knee: 1 | -1; bend: number; foot: [number, number, number]; roll?: boolean; color: string; sole: string; /** Colours of its covers, its frames and its ends, and the kilograms it carries. */ tint?: Tints; kg?: number };
 /** A whole leg: turn, lean and swing at the hip, a knee and an ankle. Returns the foot and where its sole is. */
 export function leg(m: Maker, body: number, p: LegPlan): { foot: number; sole: Vec; up: number; /** Size of what the floor pushes on, for the strength study. */ tread?: Vec } {
-  const { v, side, knee } = p, s = sizesOf(v), tag = side > 0 ? "-l" : "-r", b = -knee, st = stand(v, X(-b)), deck = deckOf(v), top = deck + s.floor, boss = p.hip[2] + top < st.horn ? st.horn - p.hip[2] - top : 0, mount = s.wall + 2, face = s.w / 2 + 0.25 + mount, back = face + v.rise + s.h / 2, bolts = ring(v.horn[1] / 2), grip = v.horn[2] > 2.5 ? 3.4 : 3;
+  const { v, side, knee } = p, s = sizesOf(v), tag = side > 0 ? "-l" : "-r", b = -knee, st = stand(v, X(-b)), [PL, grip] = plateOf(v), [mount, bolt] = wallOf(v), deck = deckOf(v), top = deck + PL, boss = p.hip[2] + top < st.horn ? st.horn - p.hip[2] - top : 0, face = s.w / 2 + 0.25 + mount, back = face + v.rise + s.h / 2, bolts = ring(v.horn[1] / 2);
   // Hip: the servo that turns the leg stands in the body, the one that leans it sits in front or behind, the one that swings it hangs between them.
-  const yaw = hinge(m, body, "hip-turn" + tag, v, p.hip, { axis: [0, 0, 1], out: [0, 0, -1], body: X(-b), lo: -0.5, hi: 0.5 }); m.m.items[m.m.items.length - 1].at = [p.hip[0], p.hip[1], st.z];
-  const [skin, space] = pocket(v, X(b * back), X(-b), [0, 0, 1]), from = back + (b > 0 ? 1 : 1) * -s.hi, to = back - s.lo, long = to - from, mid = b * (from + to) * 0.5, head = top + boss - grip;
-  m.made(yaw, "hip-top", "Hip plate", cut(join(hull(rod(s.r + 1.5, s.floor, "z", [0, 0, deck + s.floor / 2]), box(long, s.T * 2, s.floor, [mid, 0, deck + s.floor / 2], 3)), box(long, s.T * 2, deck - s.F + 6, [mid, 0, (deck + s.F - 4) / 2 + 1], 3), skin, ...(boss ? [rod(v.horn[0] / 2, boss + 1, "z", [0, 0, top + boss / 2 - 0.5])] : [])), space, ...bolts.flatMap(([x, y]) => [rod(s.screw, 60, "z", [x, y, top]), rod(s.head, 40, "z", [x, y, head - 20])]), rod(s.middle, 60, "z", [0, 0, top])), "petg", { color: p.color, fill: 0.35 });
-  const lean = hinge(m, yaw, "hip-lean" + tag, v, [0, 0, 0], { axis: [1, 0, 0], out: X(-b), body: [0, 0, 1], lo: -0.5, hi: 0.5 }); m.m.items[m.m.items.length - 1].at = X(b * back);
-  const [cup, room] = pocket(v, [0, 0, 0], [0, 1, 0], [0, 0, 1]), R = v.horn[0] / 2 + 2.5;
-  m.made(lean, "hip-side", "Hip bracket", cut(join(cup, box(mount, s.hi - s.lo, Math.min(R, s.N) + R, [b * (face - mount / 2), (s.hi + s.lo) / 2, (R - Math.min(R, s.N)) / 2], 0)), room, ...bolts.flatMap(([y, z]) => [rod(s.screw, 30, "x", [b * face, y, z]), rod(s.head, mount - 2.8, "x", [b * (face - mount + (mount - 2.8) / 2), y, z])]), rod(s.middle, 30, "x", [b * face, 0, 0]), rod(v.horn[0] / 2 + 0.4, 12, "x", [-b * (s.T + 2), 0, 0])), "petg", { color: p.color, fill: 0.35 });
+  const yaw = hinge(m, body, "hip-turn" + tag, v, p.hip, { axis: [0, 0, 1], out: [0, 0, -1], body: X(-b), lo: -0.5, hi: 0.5, back: st.z - p.hip[2] });
+  const [skin, space] = pocket(v, X(b * back), X(-b), [0, 0, 1]), from = back - s.hi, to = back - s.lo, head = top + boss - grip, wide = s.T + 2.5, half = Math.max(s.hi, -s.lo), stout = (how: string, fill: number) => ({ color: p.color, fill, note: `Five walls, ${fill < 1 ? `${fill * 100}% infill` : "solid"}: the whole robot hangs on it. ${how}` });
+  // The bracket under the plate leans in a circle, so the plate is a saddle: its sides come down round that circle and run on into the pod that holds the next servo, or the knee would peel the one off the other. `sweep` is the room the bracket needs, `g` smaller all round.
+  const nose = face + 0.7, around = Math.hypot(half, s.F) + 1, sweep = (g: number): Solid => join(rod(around - g, 300, "x", [b * (nose - 152.5), 0, 0], 96), hull(rod(around - g, 0.1, "x", [b * (nose - 2.5), 0, 0], 96), rod(around - g - 3.5, 0.1, "x", [b * (nose + 1), 0, 0], 96)));
+  const pod = [-1, 1].flatMap((k) => [rod(9, to - from, "x", [(b * (from + to)) / 2, k * (wide - 9), 9 - s.N], 40), rod(3, to - from, "x", [(b * (from + to)) / 2, k * (wide - 3), top - 3], 24)]), seen = (z: number): Solid[] => [rod(s.r + 3.5, top - z, "z", [0, 0, (z + top) / 2]), ...[-1, 1].map((k) => rod(14, top - z, "z", [b * 4, k * (s.T - 2.2), (z + top) / 2])), box(6, wide * 2, top - z, [b * (to - 3), 0, (z + top) / 2], 3)];
+  const saddle = join(cut(hull(...seen(s.F - 7)), sweep(0)), both(hull(...seen(deck - 4), ...pod), box(400, 400, 400, [b * (nose + 200), 0, s.F * 0.37 + 200], 0))), /* the horn goes on first, so all it needs in the middle is room for the head of its own screw */ dimple = 6;
+  bone(m, m.made(yaw, "hip-top", "Hip plate", cut(join(saddle, hull(...pod), skin, ...(boss ? [rod(v.horn[0] / 2, boss + 1, "z", [0, 0, top + boss / 2 - 0.5]), hull(rod(v.horn[0] / 2 + 3.4, 0.1, "z", [0, 0, top]), rod(v.horn[0] / 2 + 0.5, 0.1, "z", [0, 0, top + Math.min(boss, 1.15)]))] : [])), space, ...bolts.flatMap(([x, y]) => [rod(s.screw, 60, "z", [x, y, top]), rod(s.head, 40, "z", [x, y, head - 20])]), rod(s.middle, dimple, "z", [0, 0, top + boss])), "petg", stout("Print it upside down, on its plate", /* a hobby servo's is broader, so it needs less in it */ v.ears ? 0.6 : 1)));
+  const lean = hinge(m, yaw, "hip-lean" + tag, v, [0, 0, 0], { axis: [1, 0, 0], out: X(-b), body: [0, 0, 1], lo: -0.5, hi: 0.5, back });
+  const [cup, room] = pocket(v, [0, 0, 0], [0, 1, 0], [0, 0, 1]), R = Math.min(v.horn[0] / 2 + 2.5, s.N);
+  bone(m, m.made(lean, "hip-side", "Hip bracket", cut(both(join(cup, box(mount, s.hi - s.lo, R + s.F, [b * (face - mount / 2), (s.hi + s.lo) / 2, (s.F - R) / 2], 2.6)), sweep(1)), room, ...bolts.flatMap(([y, z]) => [rod(s.screw, 30, "x", [b * face, y, z]), rod(s.head, mount - bolt, "x", [b * (face - mount + (mount - bolt) / 2), y, z])]), rod(s.middle, dimple, "x", X(b * face)), rod(v.horn[0] / 2 + 0.4, 12, "x", X(-b * (s.T + 2)))), "petg", stout("Print it on its side, so the servo slides in from above", 0.6)));
   const swing = hinge(m, lean, "hip-swing" + tag, v, [0, 0, 0], { axis: [0, 1, 0], body: [0, 0, 1], lo: knee > 0 ? -1.5 : -0.42, hi: knee > 0 ? 0.42 : 1.5, q: -knee * p.bend });
-  m.made(swing, "limb-" + p.thigh, `Leg section, ${p.thigh} mm`, limb(v, p.thigh), "petg", { color: p.color, fill: 0.35 });
+  const tube: Vec = [s.T * 2, s.hi - s.lo, s.wall]; bone(m, m.made(swing, "limb-" + p.thigh, `Leg section, ${p.thigh} mm`, limb(v, p.thigh), "petg", { color: p.color, fill: 0.35 }), { box: tube });
   const kn = hinge(m, swing, "knee" + tag, v, [0, 0, -p.thigh], { axis: [0, 1, 0], body: [0, 0, 1], lo: knee > 0 ? 0 : -FOLD + 0.03, hi: knee > 0 ? FOLD - 0.03 : 0, q: knee * p.bend * 2 });
-  m.made(kn, `limb-${p.shank}${p.shank === p.thigh ? "b" : ""}`, `Lower leg section, ${p.shank} mm`, limb(v, p.shank, FOLD), "petg", { color: p.color, fill: 0.35 });
+  bone(m, m.made(kn, `limb-${p.shank}${p.shank === p.thigh ? "b" : ""}`, `Lower leg section, ${p.shank} mm`, limb(v, p.shank, FOLD), "petg", { color: p.color, fill: 0.35 }), { box: tube });
   let an = hinge(m, kn, "ankle" + tag, v, [0, 0, -p.shank], { axis: [0, 1, 0], body: [0, 0, 1], lo: -1.2, hi: 1.2, q: -knee * p.bend }); const [fl, fw, ahead] = p.foot, [u, holes, low] = yoke(v); let z: number, top_: Solid, gone: Solid, name = "Foot";
   if (p.roll) { // ankles that lean as well, for heavier walkers
-    const c = -(low + s.w / 2 + 0.25), [tube, hole] = pocket(v, [0, 0, c], X(1), [0, side, 0]); m.made(an, "ankle-block-" + (side > 0 ? "l" : "r"), "Ankle block", cut(join(u, tube), hole, holes), "petg", { color: p.color, fill: 0.35 });
+    const c = -(low + STEPS + s.w / 2 + 0.25), [tube, hole] = pocket(v, [0, 0, c], X(1), [0, side, 0]); bone(m, m.made(an, "ankle-block-" + (side > 0 ? "l" : "r"), "Ankle block", cut(join(u, tube, /* over the whole length of the servo under it */ box(s.T * 2, s.C + s.F, STEPS + s.floor, [0, (side * (s.F - s.C)) / 2, -low - STEPS / 2 + s.floor / 2], 3)), hole, holes), "petg", { color: p.color, fill: 0.6, note: "Print it on its side with five walls and 60% infill, as it carries the whole robot at every step" }));
     an = hinge(m, an, "ankle-lean" + tag, v, [0, 0, c], { axis: [1, 0, 0], body: [0, side, 0], lo: -0.3, hi: 0.3 }); const drop = s.F * Math.sin(0.3) + s.T * Math.cos(0.3) + 0.6, lie: Vec = [0, 0, -90], cheek = (k: 1 | -1) => hull(rod(s.r, s.t, "x", [k * (s.G + s.t / 2), 0, 0]), box(s.t, s.w * 1.2, 2, [k * (s.G + s.t / 2), 0, -drop - 1]));
     top_ = join(cheek(1), cheek(-1), ...(s.pad > 0.3 ? [rod(v.horn[0] / 2, s.pad + 0.5, "x", [-s.G + s.pad / 2 - 0.25, 0, 0])] : [])); gone = put(holes, [0, 0, 0], lie); z = -drop;
   } else { top_ = u; gone = holes; z = -low + s.floor; }
-  const t = s.floor, under = 2; m.made(an, "foot", name, cut(join(top_, sole(p, z - t / 2, t, 0)), gone, ...grooves(p, z - t / 2, t)), "petg", { color: p.sole, fill: 0.4 }); m.made(an, "sole", "Rubber sole", sole(p, z - t - under / 2, under, -0.6), "tpu", { color: "#23221f", fill: 0.6, note: "Printed soft and glued on. Rough the bottom with sandpaper for grip" }); z -= t + under;
+  const t = s.floor, under = 2; bone(m, m.made(an, "foot", name, cut(join(top_, sole(p, z - t / 2, t, 0)), gone, ...grooves(p, z - t / 2, t)), "petg", { color: p.sole, fill: 0.4 })); m.made(an, "sole", "Rubber sole", sole(p, z - t - under / 2, under, -0.6), "tpu", { color: "#23221f", fill: 0.6, note: "Printed soft and glued on. Rough the bottom with sandpaper for grip" }); z -= t + under;
   const r = Math.max(2, fl * 0.05); for (const x of [ahead - fl / 2 + r, ahead + fl / 2 - r]) for (const y of [-1, 1]) m.foot(an, [x, y * (fw / 2 - r), z + r], r, 0.9);
-  return { foot: an, sole: [ahead, 0, z], up: -z };
+  return { foot: an, sole: [ahead, 0, z], tread: [fl * 0.8, fw * 0.7, (t + under) * 2 + 1], up: -z };
 }
 /** How far a walking knee folds. */
 const FOLD = 1.92;

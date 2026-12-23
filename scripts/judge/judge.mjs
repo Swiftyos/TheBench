@@ -37,7 +37,7 @@ const DESIGNS = ["robot/balance", "ride/skateboard", "boat/two hulls", "arm/pan 
 const SORTS = { house: ["fitting", "furniture"], arms: ["arm"], ride: ["ride"], device: ["device"], feed: ["handler"], worn: ["worn"], post: ["station"], boat: ["boat"], make: ["bedmachine"], limbs: ["robot"], body: ["robot"], move: ["robot"], drone: ["family/drone"], plane: ["family/plane"], jet: ["family/jet"], vtol: ["family/vtol"], heli: ["family/heli"], jetpack: ["family/jetpack"], rocket: ["family/rocket"], launcher: ["family/launcher", "handler/launcher"], cobot: ["family/cobot"] };
 const SKIP = /^(public|makezine-projects|product-primers|\.n8n-loop)\//; // Big, and nothing here reads them, bar public, which is linked in.
 // No test, page or design reads these, so changing them doesn't mean measuring those again. The engine's own tests have their own key.
-const UNREAD = /^(engine|hardware|legacy|docs\/(?!mcp\.md))/;
+const UNREAD = /^(engine|hardware|legacy|docs\/(?!mcp\.md)|scripts\/judge\/judge\.mjs)/;
 const isCode = (f) => /^(src|engine\/src|desktop|scripts)\/.*\.(tsx?|mjs|rs|css|py)$/.test(f);
 // Scratch tests write into other people's folders and live ones need a model running, so neither is ever run from here.
 const isScratch = (f) => /^tests\/(scratch|zz|_)|\.scratch/.test(f);
@@ -68,15 +68,15 @@ function options(argv) {
 }
 
 // ---- running things: politely, a few at a time, and never left behind ----
-const children = new Set(); let free = busy() ? 2 : 3; const queue = [];
-const lane = async (f) => { if (free > 0) free--; else await new Promise((go) => queue.push(go)); try { return await f(); } finally { const n = queue.shift(); if (n) n(); else free++; } };
-const run = (cmd, args, { cwd, env = {}, minutes = 15 } = {}) => lane(() => new Promise((done) => {
+const children = new Set(); let free = busy() ? 2 : 3; const queue = [], later = []; // What waits in `later` only starts when nothing else is waiting, so the quick answers come first.
+const lane = async (f, last) => { if (free > 0) free--; else await new Promise((go) => (last ? later : queue).push(go)); try { return await f(); } finally { const n = queue.shift() ?? later.shift(); if (n) n(); else free++; } };
+const run = (cmd, args, { cwd, env = {}, minutes = 15, last = false } = {}) => lane(() => new Promise((done) => {
   const p = spawn("nice", ["-n", NICE, cmd, ...args], { cwd, env: { ...process.env, ...env }, stdio: ["ignore", "pipe", "pipe"], detached: true }); children.add(p);
   let out = "", err = "", late = false; p.stdout.on("data", (d) => (out += d)); p.stderr.on("data", (d) => (err += d));
   const stop = setTimeout(() => { late = true; end(p); }, minutes * 60_000);
   p.on("close", (code) => { clearTimeout(stop); children.delete(p); done({ code: late ? "timed out" : code, out, err }); });
   p.on("error", (e) => { clearTimeout(stop); children.delete(p); done({ code: "didn't start", out, err: String(e) }); });
-}));
+}), last);
 const end = (p) => { try { process.kill(-p.pid, "SIGTERM"); } catch { /* it has gone already */ } };
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === "EPERM"; } };
 let turn = null;
@@ -157,7 +157,7 @@ const pages = (t) => kept(t, "pages", async () => {
 });
 async function vitest(t, files, only) {
   const out = join(t.dir, `judge-tests-${sha(files.join() + (only ?? "")).slice(0, 8)}.json`), have = files.filter((f) => t.sums[f]); if (!have.length) return { tests: {} }; // With no files named, vitest would run everything, scratch tests too.
-  const r = await run(bin(t, "vitest"), ["run", ...have, "--config", "judge.vitest.config.ts", `--maxWorkers=${busy() ? 1 : 2}`, "--reporter=json", `--outputFile=${out}`, ...(only ? ["-t", only.map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")] : [])], { cwd: t.dir, minutes: 90 });
+  const r = await run(bin(t, "vitest"), ["run", ...have, "--config", "judge.vitest.config.ts", `--maxWorkers=${busy() ? 1 : 2}`, "--reporter=json", `--outputFile=${out}`, ...(only ? ["-t", only.map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")] : [])], { cwd: t.dir, minutes: 90, last: !files.every(isQuick) });
   if (!existsSync(out)) return { cant: `the tests didn't run: ${last(r.err || r.out)}` };
   const tests = {}; for (const x of JSON.parse(readFileSync(out, "utf8")).testResults) {
     const file = "tests/" + x.name.split("/tests/").pop(); if (x.status === "failed" && !x.assertionResults.some((q) => q.status === "failed")) tests[`${file} :: (the file itself)`] = { file, title: null, is: "failed", why: String(x.message ?? "").split("\n")[0].slice(0, 200) };
@@ -185,12 +185,18 @@ const designs = (t, some) => kept(t, "designs " + some, async () => {
   const bad = (await Promise.all(Array.from({ length: PARTS }, async (_, i) => { const at = join(t.dir, `judge-look-${sha(some).slice(0, 6)}-${i + 1}.json`), r = await run(process.execPath, [b.out, "look", String(i + 1), String(PARTS), some, at], { cwd: t.dir, env: { ROOT: t.dir }, minutes: 180 }); if (r.code !== 0 || !existsSync(at)) return why(r.err + "\n" + r.out) || String(r.code); Object.assign(all, JSON.parse(readFileSync(at, "utf8"))); }))).filter(Boolean);
   return bad.length ? { broken: bad[0] } : { all };
 });
+// One thread and fixed seeds: the work then repeats to within about 0.5%, however busy the computer is. Peak memory doesn't: it swings by up to 10%.
+const once = async (t, b, name, n) => { const r = await run("/usr/bin/time", ["-l", process.execPath, "--single-threaded", "--hash-seed=7", "--random-seed=7", b.out, "cost", name, String(n)], { cwd: t.dir, env: { ROOT: t.dir } }), get = (w) => Number(new RegExp(`(\\d+)\\s+${w}`).exec(r.err)?.[1]); return r.code === 3 ? null : r.code !== 0 ? { broken: why(r.err) } : { work: get("instructions retired"), memory: get("peak memory footprint") }; };
+/** One design measured four more times. The least of them is what it really needs: a busy computer only ever adds. */
+const steady = (t, n, k, first, base) => kept(t, "steady " + n, async () => {
+  const b = await bundle(t); if (b.broken) return b; const l = [first];
+  for (let i = 0; i < 4; i++) { const v = await once(t, b, n === "starting up" ? "nothing" : n, k); if (v && !v.broken) l.push({ work: n === "starting up" ? v.work : (v.work - base) / k, memory: v.memory }); }
+  return { work: Math.min(...l.map((v) => v.work)), memory: Math.min(...l.map((v) => v.memory)) };
+});
 const costs = (t) => kept(t, "costs " + JSON.stringify(COSTS), async () => {
   if (process.platform !== "darwin") return { cant: "instructions are only counted on a Mac" };
   const b = await bundle(t); if (b.broken) return b;
-  // One thread and fixed seeds: the count then repeats to within about 0.3%, however busy the computer is.
-  const one = async (name, n) => { const r = await run("/usr/bin/time", ["-l", process.execPath, "--single-threaded", "--hash-seed=7", "--random-seed=7", b.out, "cost", name, String(n)], { cwd: t.dir, env: { ROOT: t.dir } }), get = (w) => Number(new RegExp(`(\\d+)\\s+${w}`).exec(r.err)?.[1]); return r.code === 3 ? null : r.code !== 0 ? { broken: why(r.err) } : { work: get("instructions retired"), memory: get("peak memory footprint") }; };
-  const base = await one("nothing", 0), rows = await Promise.all(COSTS.map(async ([n, k]) => [n, await one(n, k), k])); if (!base?.work) return { cant: "instructions couldn't be counted" };
+  const one = (n, k) => once(t, b, n, k), base = await one("nothing", 0), rows = await Promise.all(COSTS.map(async ([n, k]) => [n, await one(n, k), k])); if (!base?.work) return { cant: "instructions couldn't be counted" };
   return { out: { "starting up": base, ...Object.fromEntries(rows.filter(([, v]) => v).map(([n, v, k]) => [n, v.broken ? v : { work: (v.work - base.work) / k, memory: v.memory }])) } };
 });
 /** The engine's own tests. Each copy has a build folder of its own: sharing one, cargo takes the first copy's build for the second's.
@@ -250,10 +256,13 @@ async function compare(before, after, o) {
       const fresh = Object.keys(y.all).filter((n) => !x.all[n]); for (const n of fresh) if (y.all[n].refuses) bad(`broken:${n}`, `${n} is new and can't be built: ${y.all[n].refuses}`); if (fresh.length) notes.push(`new designs: ${few(fresh)}`);
       row("designs", `${same} the same, ${moved} different, ${lost} that can't be built any more`);
     }),
-    pair("cost", costs, (x, y) => {
+    pair("cost", costs, async (x, y) => {
       if (y.broken || x.broken) return; let worst = 0, sum = [0, 0];
-      for (const [n, p] of Object.entries(x.out)) {
-        const q = y.out[n]; if (!q) continue; if (p.broken || q.broken) { if (!p.broken) bad(`broken:${n}`, `${n} stopped while being measured: ${q.broken}`); continue; } const r = q.work / p.work, m = q.memory / p.memory; sum[0] += p.work; sum[1] += q.work; worst = Math.max(worst, r);
+      for (let [n, p] of Object.entries(x.out)) {
+        let q = y.out[n]; if (!q) continue; if (p.broken || q.broken) { if (!p.broken) bad(`broken:${n}`, `${n} stopped while being measured: ${q.broken}`); continue; }
+        const far = (a, b) => Math.abs(b.work / a.work - 1) > LIMIT || (Math.abs(b.memory / a.memory - 1) > LIMIT && Math.abs(b.memory - a.memory) > 10e6), k = COSTS.find(([c]) => c === n)?.[1] ?? 0;
+        if (far(p, q)) { const [a, b] = await Promise.all([steady(before, n, k, p, x.out["starting up"].work), steady(after, n, k, q, y.out["starting up"].work)]); if (!a.broken && !b.broken) [p, q] = [a, b]; }
+        const r = q.work / p.work, m = q.memory / p.memory; sum[0] += p.work; sum[1] += q.work; worst = Math.max(worst, r);
         if (r > 1 + LIMIT) bad(`cost:${n}`, `${n} takes ${pc(r)} more work: ${(p.work / 1e9).toFixed(2)} → ${(q.work / 1e9).toFixed(2)} billion instructions`.replace("+", "")); else if (r < 1 - LIMIT) better.push(`${n} takes ${pc(r).slice(1)} less work`);
         if (m > 1 + LIMIT && q.memory - p.memory > 10e6) bad(`memory:${n}`, `${n} needs more memory at its peak: ${Math.round(p.memory / 1e6)} → ${Math.round(q.memory / 1e6)} MB`); else if (m < 1 - LIMIT && p.memory - q.memory > 10e6) better.push(`${n} needs ${Math.round((p.memory - q.memory) / 1e6)} MB less memory`);
       }

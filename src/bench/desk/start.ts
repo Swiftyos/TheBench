@@ -1,6 +1,6 @@
 // Joins the page to the Mac app. The build for the app reads this in front of src/bench/main.tsx. The web version doesn't have it, and it does nothing when the app's page is opened in a browser.
 import { encodeSpec } from "../spec";
-import { encodeChip, encodePlan } from "../studio/keep";
+import { encodeChip, encodePlan, encodeRadio } from "../studio/keep";
 import { ask } from "./ask";
 import { desk, minding, watching } from "./desk";
 import { KEY, sync } from "./sync";
@@ -20,7 +20,7 @@ if (d) {
   const box = Storage.prototype, get = box.getItem, set = box.setItem, raw = { getItem: (k: string) => get.call(localStorage, k), setItem: (k: string, v: string) => set.call(localStorage, k, v) };
   const s = await sync(d.designs, raw, shrink, (words) => notice(words)), ours = (b: Storage, k: string) => k === KEY && b === localStorage; box.getItem = function (k) { return ours(this, k) ? s.getItem() : get.call(this, k); }; box.setItem = function (k, v) { return ours(this, k) ? s.setItem(v) : set.call(this, k, v); };
   /** Opens a design the way a shared link does, which is something the page knows how to do. */
-  const link = (id: string) => { const f = s.files().get(id); return f && (f.plan ? `#m=${encodePlan(f.plan)}` : f.chip ? `#c=${encodeChip(f.chip)}` : `#b=${encodeSpec(f.spec)}`); }, open = (): string | null => history.state?.open ?? null;
+  const link = (id: string) => { const f = s.files().get(id); return f && (f.plan ? `#m=${encodePlan(f.plan)}` : f.chip ? `#c=${encodeChip(f.chip)}` : f.radio ? `#r=${encodeRadio(f.radio)}` : `#b=${encodeSpec(f.spec)}`); }, open = (): string | null => history.state?.open ?? null;
   const first = new URLSearchParams(location.hash.slice(1)).get("d"); if (first) history.replaceState(null, "", link(first) ?? "#");
   // The front page is read again when the files have changed, but only while that's what is showing and nothing is going on there. Anywhere else might be in the middle of something, a design that hasn't got a name yet included, so that waits until the person goes back there. A change to the very thing they're looking at is only pointed out.
   let stale = false; const home = () => !!document.querySelector(".u-home"), /** Something that would be lost if the page were loaded again: a design that hasn't got a name yet, or a change to one. A check would only start over. */ making = () => (!open() && !home()) || !!document.querySelector(".u-feed .live,.u-home .u-run"), typing = () => !!document.querySelector("dialog[open]") || !!document.querySelector<HTMLInputElement>(".u-prompt input")?.value, again = () => void setTimeout(() => { if (stale && home() && !making() && !typing()) location.reload(); }, 60);

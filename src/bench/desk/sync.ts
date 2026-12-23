@@ -5,7 +5,7 @@ import { fresh, inside, type Desk, type Design, type Filed } from "./desk";
 
 type Box = Pick<Storage, "getItem" | "setItem">; type Work = { d?: Design; pic?: string; fresh?: boolean; gone?: true };
 export const KEY = "palware.bench.2";
-const only = (d: Design) => (d.plan ? { plan: d.plan } : d.chip ? { chip: d.chip } : { spec: d.spec }) as Design, same = (a: Design, b: Design) => JSON.stringify(only(a)) === JSON.stringify(only(b));
+const only = (d: Design) => (d.plan ? { plan: d.plan } : d.chip ? { chip: d.chip } : d.radio ? { radio: d.radio } : { spec: d.spec }) as Design, same = (a: Design, b: Design) => JSON.stringify(only(a)) === JSON.stringify(only(b));
 /** `box` is the browser's own storage, and `shrink` turns the page's picture into the PNG that goes beside the design. */
 export async function sync(d: Desk["designs"], box: Box, shrink: (pic: string) => Promise<Uint8Array | null>, trouble: (words: string) => void) {
   let files = new Map((await d.list()).map((f) => [f.id, f])), count = 0; /** What the page has, by its own names for things. */ const page = new Map<string, Filed>(), /** Which file is whose, where the two names differ. */ names = new Map<string, string>(), work = new Map<string, Work>(); let busy: Promise<void> | null = null, bad = false, turn = 0, loaded = false;
@@ -30,7 +30,7 @@ export async function sync(d: Desk["designs"], box: Box, shrink: (pic: string) =
       const now = JSON.parse(text).projects as Filed[];
       // Only a list that's one shorter means that somebody pressed Remove. The page lets the oldest go when there are more than 200, and if it can't read its list at all it starts an empty one, and neither may cost anybody their designs. The first list after loading is only the page saying what it read.
       if (now.length === count - 1 && !loaded) for (const id of [...page.keys()]) if (!now.some((p) => p.id === id)) { const f = file(id), on = files.get(f), had = page.get(id)!; page.delete(id); names.delete(id); if (on && same(on, had)) { turn++; files.delete(f); work.set(f, { gone: true }); } }
-      loaded = false; count = now.length; for (const p of now) if (p.plan || p.chip || p.spec) put(p); if (work.size) void flush();
+      loaded = false; count = now.length; for (const p of now) if (p.plan || p.chip || p.radio || p.spec) put(p); if (work.size) void flush();
     },
     /** Looks at the files again. Says which of the page's designs were changed or taken away by somebody else, and whether there are new ones. */
     async look(): Promise<{ changed: string[]; more: boolean } | null> {

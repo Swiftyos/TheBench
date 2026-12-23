@@ -65,7 +65,7 @@ impl App {
     /// Opens the window, on a design if there's one to open: `d=` and its file's name, or a whole one that came in an address. It's shown when its page has something to show.
     pub fn open(self: &Rc<Self>, design: Option<&str>) {
         if !TEST { cocoa::in_dock(true) } if let Some(m) = self.main() { m.gone.set(None); if let Some(d) = design { if m.up.get() { m.v.run(&format!("(function f(n) {{ if (globalThis.benchDesk) benchDesk.go({}); else if (n) setTimeout(() => f(n - 1), 50) }})(200)", quote(d))) } else { m.v.load(&format!("{HOME}#{d}")) } } if m.up.get() { /* The Dock needs a moment to take in that there's an app to bring forward. */ after(40, || if let Some(a) = here() { if let Some(m) = a.main().filter(|m| m.gone.get().is_none()) { a.show(&m) } }) } return }
-        let size = (1280., 840.); let w = Window::new("Bench", size, (800., 560.), BACK); let place = fs::read_to_string(self.room.bench.join("window")).ok().and_then(|t| t.lines().next().map(str::to_string)).unwrap_or_default(); if !place.is_empty() { w.put(&place) }
+        let size = (1280., 840.); let w = Window::new("Protoran Bench", size, (800., 560.), BACK); let place = fs::read_to_string(self.room.bench.join("window")).ok().and_then(|t| t.lines().next().map(str::to_string)).unwrap_or_default(); if !place.is_empty() { w.put(&place) }
         let m = self.pane(size, &design.map_or(HOME.into(), |d| format!("{HOME}#{d}")), w, false, 0.); m.v.zoom(self.zoom.get()); *self.main.borrow_mut() = Some(m); after(2000, || if let Some(a) = here() { if let Some(m) = a.main() { if !m.up.replace(true) && m.gone.get().is_none() { a.show(&m) } } });
     }
     fn show(&self, m: &Pane) { if TEST { return } m.w.raise(); m.w.show(true); cocoa::front() }
@@ -154,12 +154,12 @@ fn under(item: Rect, screens: &[Rect], w: f64, h: f64) -> Rect { let mid = item.
 impl Ears for App {
     fn ready(&self) {
         const GAP: cocoa::Line = ("", "", ""); cocoa::menus(&[
-            ("Bench", &[("About Bench", "orderFrontStandardAboutPanel:", ""), GAP, ("Connect an AI…", "panel.connect", ""), GAP, ("Hide Bench", "hide:", "h"), ("Hide Others", "hideOtherApplications:", "~h"), ("Show All", "unhideAllApplications:", ""), GAP, ("Quit Bench", "app.quit", "q")]),
+            ("Bench", &[("About Protoran Bench", "orderFrontStandardAboutPanel:", ""), GAP, ("Connect an AI…", "panel.connect", ""), GAP, ("Hide Protoran Bench", "hide:", "h"), ("Hide Others", "hideOtherApplications:", "~h"), ("Show All", "unhideAllApplications:", ""), GAP, ("Quit Protoran Bench", "app.quit", "q")]),
             ("File", &[("Show Designs in Finder", "app.folder", ""), GAP, ("Close", "performClose:", "w")]),
             ("Edit", &[("Undo", "undo:", "z"), ("Redo", "redo:", "Z"), GAP, ("Cut", "cut:", "x"), ("Copy", "copy:", "c"), ("Paste", "paste:", "v"), ("Select All", "selectAll:", "a")]),
             ("View", &[("Reload", "page.reload", "r"), GAP, ("Actual Size", "zoom.none", "0"), ("Zoom In", "zoom.in", "+"), (".Zoom In", "zoom.in", "="), ("Zoom Out", "zoom.out", "-"), GAP, ("Enter Full Screen", "toggleFullScreen:", "^f")]),
             ("Window", &[("Minimise", "performMiniaturize:", "m"), ("Zoom", "performZoom:", ""), GAP, ("Bring All to Front", "arrangeInFront:", "")]),
-        ]); if !TEST { let i = Item::new("bar", "The Bench"); i.face("bar"); *self.item.borrow_mut() = Some(i) }
+        ]); if !TEST { let i = Item::new("bar", "Protoran Bench"); i.face("bar"); *self.item.borrow_mut() = Some(i) }
         // At login it stays in the top bar, the same as when an AI app starts it.
         self.up.set(true); let to = self.wish.take(); if to.is_some() || (!self.quiet && !cocoa::from_login()) { if let Some(a) = here() { a.open(to.as_deref()) } }
     }
@@ -199,7 +199,7 @@ impl Ears for App {
     std::thread::spawn(|| { for line in std::io::stdin().lines().map_while(Result::ok) { with(move |a| { let (what, rest) = line.split_once(' ').unwrap_or((&line, "")); let (which, more) = rest.split_once(' ').unwrap_or((rest, "")); let pane = if which == "main" { a.main() } else { a.panel() }; match what {
         "js" => match pane { Some(p) => p.v.hear(more, |t| println!("js {}", quote(&t))), None => println!("js \"! There's no such page.\"") }, "shot" => match pane { Some(p) => { let to = more.to_string(); p.v.picture(move |d| println!("shot {}", if fs::write(&to, &d).is_ok() { d.len() } else { 0 })) } None => println!("shot 0") },
         "ghost" => { if let Some(p) = pane { p.w.ghost(&p.v); println!("ghost {:?}", p.w.at()) } else { println!("ghost none") } } "size" => { if let (Some(p), Some((w, h))) = (pane, more.split_once('x')) { let r = p.w.at(); p.w.set(Rect { w: w.parse().unwrap_or(r.w), h: h.parse().unwrap_or(r.h), ..r }) } println!("size") } "open" => { a.open(Some(format!("d={rest}")).filter(|_| !rest.is_empty()).as_deref()); println!("open") } "link" => { a.link(rest); println!("link") } "close" => { a.shut(); println!("close") } "dock" => { cocoa::in_dock(rest == "yes"); println!("dock") } "opens" => println!("opens {:?} login {:?}", able(), cocoa::at_login()), "again" => { a.again(); println!("again") } "chose" => { a.chose(rest); println!("chose") } "blur" => { if let Some(p) = a.panel() { a.window(p.w.id(), Did::Back) } println!("blur") }
-        "state" => { let s = |p: Option<Rc<Pane>>| p.map_or("none", |p| if p.gone.get().is_some() { "away" } else if p.up.get() { "up" } else { "coming" }); println!("state main={} panel={} busy={:?} place={:?}", s(a.main()), s(a.panel()), a.busy.get(), a.main().map(|m| m.w.place())) } "item" => { /* The system takes a moment to find it a place. */ let i = Item::new("bar", "The Bench"); i.face("bar"); after(900, move || println!("item {:?} screens {:?}", i.at(), cocoa::screens())) } _ => println!("? {what}"),
+        "state" => { let s = |p: Option<Rc<Pane>>| p.map_or("none", |p| if p.gone.get().is_some() { "away" } else if p.up.get() { "up" } else { "coming" }); println!("state main={} panel={} busy={:?} place={:?}", s(a.main()), s(a.panel()), a.busy.get(), a.main().map(|m| m.w.place())) } "item" => { /* The system takes a moment to find it a place. */ let i = Item::new("bar", "Protoran Bench"); i.face("bar"); after(900, move || println!("item {:?} screens {:?}", i.at(), cocoa::screens())) } _ => println!("? {what}"),
     } }) } /* A copy that the system opened has no input, so it's told how long to stay. */ if let Some(ms) = std::env::var("BENCH_STAY").ok().and_then(|m| m.parse().ok()) { std::thread::sleep(Duration::from_millis(ms)) } later(cocoa::quit) });
 }
 

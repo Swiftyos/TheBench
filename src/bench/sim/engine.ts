@@ -89,6 +89,35 @@ export class Tunnel {
   free() { if (this.p) this.e.x.tunnel_free(this.p); this.p = 0; }
 }
 
+/** One half of a wing, a tailplane or a fin, for the airflow sums: metres and radians. `up` is square to it, across the wind. */
+export type Sheet = { a: Vec; b: Vec; chord: [number, number]; twist?: [number, number]; thick: [number, number]; camber?: number; flap?: { from: number; to: number; share: number; control: number; way?: number }; up: Vec; strips?: number; /** A section shaped for speed. */ swift?: boolean };
+/** Body rings: how far along, width, height, how high the middle is, how square. */
+export type Hull = { y?: number; rings: number[][] };
+export type Blow = { steps: number; left: number; /** Push and twist on everything, over the wind's pressure: m², m³. */ force: Vec; twist: Vec; bodyForce: Vec; bodyTwist: Vec; /** Drag of the swirls it leaves, and of shock waves, m². */ swirl: number; wave: number };
+/** Air without stickiness (the Euler equations) blowing round a whole aircraft, from slow flight to past the speed of sound. x is ahead, y left, z up. Free it when done. */
+export class Flow {
+  private p: number; readonly boxes: number;
+  constructor(private e: Engine, readonly faces: [number[], number[], number[]], readonly mach: number, readonly half: boolean, readonly sheets: Sheet[], hulls: Hull[] = [], discs: { at: Vec; axis: Vec; r: number; push: number }[] = []) {
+    const t = [...faces.flatMap((f) => [f.length, ...f]), mach, half ? 1 : 0, sheets.length, ...sheets.flatMap((s) => [...s.a, ...s.b, ...s.chord, ...(s.twist ?? [0, 0]), ...s.thick, s.camber ?? 0, ...(s.flap ? [1, s.flap.from, s.flap.to, s.flap.share, s.flap.control, s.flap.way ?? 1] : [0, 0, 0, 0, 0, 0]), ...s.up, s.strips ?? 1, s.swift ? 1 : 0]), hulls.length, ...hulls.flatMap((h) => [h.y ?? 0, h.rings.length, ...h.rings.flat()]), discs.length, ...discs.flatMap((d) => [...d.at, ...d.axis, d.r, d.push])];
+    this.boxes = faces.reduce((a, f) => a * (f.length - 1), 1); this.p = e.lend([t], (p) => e.x.euler_new(p, t.length) as number);
+  }
+  /** Turns the aircraft, moves its controls or bends it. `bend` is extra nose up for every strip of every sheet in turn. The air carries on from where it was. */
+  set(o: { alpha: number; beta?: number; spin?: Vec; about?: Vec; ctrl?: number[]; bend?: number[] }) { const t = [o.alpha, o.beta ?? 0, ...(o.spin ?? [0, 0, 0]), ...(o.about ?? [0, 0, 0]), ...[0, 1, 2, 3].map((k) => o.ctrl?.[k] ?? 0), ...(o.bend ?? [])]; this.e.lend([t], (p) => this.e.x.euler_set(this.p, p, t.length)); }
+  /** Fills everywhere with wind nothing has touched, from the way it's set now. */
+  calm() { this.e.x.euler_calm(this.p); }
+  /** Starts from what a coarser one already worked out. */
+  from(o: Flow) { this.e.guard(() => this.e.x.euler_from(this.p, o.p)); }
+  run(steps: number): Blow { const o = this.e.guard(() => this.e.out(this.e.x.euler_run(this.p, steps))), v = (i: number) => [o[i], o[i + 1], o[i + 2]] as Vec; return { steps: o[0], left: o[1], force: v(2), twist: v(5), bodyForce: v(8), bodyTwist: v(11), swirl: o[14], wave: o[15] }; }
+  strips(id: number) { const o = this.e.out(this.e.x.euler_strips(this.p, id)); return Array.from({ length: o.length / 7 }, (_, i) => ({ at: [o[i * 7], o[i * 7 + 1], o[i * 7 + 2]] as Vec, area: o[i * 7 + 3], push: o[i * 7 + 4], along: o[i * 7 + 5], twist: o[i * 7 + 6] })); }
+  skin() { return this.e.out(this.e.x.euler_skin(this.p)); }
+  section(id: number, f: number) { return this.e.out(this.e.x.euler_section(this.p, id, f)); }
+  /** Mach number and pressure at each place (x, y, z in turn). */
+  look(at: ArrayLike<number>) { return this.e.lend([at], (p) => this.e.out(this.e.x.euler_look(this.p, p, at.length))); }
+  /** Follows the air from each place: x, y, z and speed over the wind's, point by point. */
+  lines(at: ArrayLike<number>, step: number, most: number) { const o = this.e.lend([at], (p) => this.e.out(this.e.x.euler_lines(this.p, p, at.length, step, most))), all: Float64Array[] = []; for (let i = 0; i < o.length; ) { const n = o[i++]; all.push(o.slice(i, i + n * 4)); i += n * 4; } return all; }
+  free() { if (this.p) this.e.x.euler_free(this.p); this.p = 0; }
+}
+
 /** Where a block of cubes sits: how many each way, how big, and its lowest corner. */
 export type Room = { n: Vec; h: number; lo: Vec };
 export type Weave = "gyroid" | "primitive" | "honeycomb" | "cubic" | "centred" | "octet";

@@ -9,6 +9,8 @@ import { whole } from "../src/bench/lab/whole";
 import { assemble, type Bit, type Built, Maker } from "../src/bench/machine/model";
 import { repaint, rowsOf } from "../src/bench/machine/paint";
 import { bearing, M3 } from "../src/bench/machine/shelf";
+import { asked } from "../src/bench/machine/inside";
+import { printed } from "../src/bench/machine/papers/bed";
 import { box, cut, join, rod, type Solid } from "../src/bench/machine/solid";
 import { type Mat, type Process, STUFF } from "../src/bench/machine/stuff";
 import type { Engine } from "../src/bench/sim/engine";
@@ -48,6 +50,18 @@ describe("a design is stopped", () => {
   });
 });
 
+describe("a design made from scratch", () => {
+  // Only what it is, what it sits on and what's said to hold it: nobody wrote any tests down for it.
+  const own = (o: { post?: string; foot?: number; high?: number } = {}) => { const { post = "wood glue, and two 4.5 × 60 mm screws", foot = 200, high = 300 } = o, b = small((m, on) => { [["p1", "Base", box(foot, foot, 18, [0, 0, 9]), undefined], ["p2", "Post", box(40, 40, high, [0, 0, 18 + high / 2]), post]].forEach(([id, name, s, fix]) => { m.made(on, id as string, name as string, s as Solid, "pine"); const it = m.m.items.at(-1)!; it.piece = id as string; it.fix = fix as string | undefined; }); m.m.name = "coat stand"; }, { pass: false }); return Object.assign(b, { kernel: k }); };
+  const why = (b: Built) => stops(b).map((x) => x[0]);
+  it("passes when it stands and every piece is held, and says so", () => { const all = strong(e, own()); expect(worst(all), all.filter((c) => c.state !== "ok").map((c) => c.says).join(" ")).toBe("ok"); for (const id of ["same", "bits", "hold", "stand-tilt"]) expect(all.find((c) => c.id === id)?.state, id).toBe("ok"); });
+  it("is stopped by a piece that only sits there, once it's tall enough to fall", () => { expect(why(own({ post: "sits in place" })), "a short one stays put to 7.6°").toEqual([]); const [[id, says], ...more] = stops(own({ post: "sits in place", high: 600 })); expect(id).toBe("hold-p2"); expect(says).toMatch(/^The post only sits on the base, and falls off when it's tilted/); expect(more).toEqual([]); });
+  it("is stopped by a foot too small for its height", () => { expect(why(own({ foot: 60, high: 900 }))).toEqual(["stand-tilt"]); expect(why(own({ foot: 400, high: 900 }))).toEqual([]); });
+  it("has both looked at in a quick build too, as faults that need no stress study", () => { const b = own({ foot: 60, high: 900 }); expect(strong(e, b, false).filter((c) => c.state === "stop").map((c) => c.id)).toEqual(["stand-tilt"]); expect(stops(b).length).toBe(1); expect(strong(e, b).filter((c) => c.state === "stop").every(misfit)).toBe(true); });
+  it("has a study of its own for standing, and what holds it is told with the rest", () => { const b = own({ post: "sits in place", high: 600 }); expect(studies(b).map((s) => s.id)).toEqual(expect.arrayContaining(["stand", "fit"])); expect(study(e, b, "stand").findings.every((f) => f.id.startsWith("stand-"))).toBe(true); expect(study(e, b, "fit", undefined, k).findings[0].id).toBe("hold-p2"); });
+  it("says nothing of the kind about a machine with tests of its own", () => { const b = small((m, on) => deck(m, on)); expect(strong(e, b).filter((c) => /^(hold|stand|safe)/.test(c.id))).toEqual([]); expect(studies(b).some((s) => s.id === "stand")).toBe(false); });
+});
+
 describe("what isn't known isn't said", () => {
   const flag = (m: Maker, on: number) => deck(m, on, () => { m.made(on, "flag", "Flag", box(20, 20, 4), "petg", { at: [0, 0, 90] }); });
   it("says nothing about what holds a machine the pass doesn't run on", () => { const l = strong(e, small(flag, { pass: false })); expect(l.filter((c) => /^(slack|loose|idle|bare)/.test(c.id))).toEqual([]); expect(l.filter((c) => /^(same|bits)/.test(c.id)).map((c) => c.state)).toEqual(["ok", "ok"]); });
@@ -78,4 +92,12 @@ describe("every material and every way of making", () => {
   const words = (b: Built): string => { const out = [...whole(b, k), ...clashes(k, b, recorded(e, b, 0.5)), ...fits(b), ...holds(k, b), ...fmea(b), ...hazards(b), outing(b), ...strong(e, b).map((c) => c.finding!)]; trees(b); for (const s of studies(b)) out.push(...study(e, b, s.id, () => {}, k).findings); for (const f of out) { expect(Number.isNaN(f.margin), f.name).toBe(false); expect(f.says.length, f.name).toBeGreaterThan(5); } return out.map((f) => `${f.name}: ${f.says} ${f.how}`).join("\n"); };
   it("gets through every check without falling over", () => { for (const mat of Object.keys(STUFF) as Mat[]) { let said = ""; try { said = words(all(mat)); } catch (x) { expect.soft(`${mat}: ${(x as Error).stack?.split("\n").slice(0, 3).join(" ")}`).toBe("no error"); } expect.soft(said, mat).not.toMatch(/undefined|NaN|\[object|null/); } }, 60000);
   it("whichever way it's made", () => { for (const how of ["print", "cut", "saw", "turn", "weld", "sew", "fold", "knit", "cast", "shape", "cook"] as Process[]) for (const mat of ["petg", "steel", "ply", "card"] as Mat[]) { let said = ""; try { said = words(all(mat, how)); } catch (x) { expect.soft(`${mat}, ${how}: ${(x as Error).stack?.split("\n").slice(0, 3).join(" ")}`).toBe("no error"); } expect.soft(said, `${mat}, ${how}`).not.toMatch(/undefined|NaN|\[object|null/); } }, 60000);
+});
+
+describe("printing it", () => {
+  it("lays each part the way its drawing asks", () => {
+    // A plate with a post on it stands best on the plate. Asked for upside down, it needs propping up all round the post, and the study has to say so.
+    const made = (note?: string) => small((m, on) => { m.made(on, "stand", "Stand", join(box(60, 60, 4), rod(5, 40, "z", [0, 0, 21])), "petg", { note }); }, { pass: false }), bed = (b: Built) => study(e, b, "making", () => {}, k).findings.find((f) => f.id === "bed")!, note = "Print it upside down";
+    expect(bed(made()).limits).toBeUndefined(); const b = made(note), prop = printed(e, b.shapes[0][0], asked(note)).prop / 1000; expect(prop).toBeGreaterThan(50); expect(bed(b).limits).toBe(`The stand needs the most support, about ${Math.round(prop)} cm³ of it.`);
+  });
 });

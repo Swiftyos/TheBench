@@ -233,7 +233,8 @@ function payload(m: Maker, w: Want, D: number, c: Paint) {
 }
 
 // ---- the pad, and what's only drawn in flight ----
-const HIDE: Vec = [0, 0, -9000], PAD: Vec = [-110, 60, 0], hits = [{ rod: [1, 1] as [number, number] }], floats = (id: string, name: string, bits: Bit[]): Thing => ({ id, name, at: HIDE, bits, hits, kg: 1 }), stands = (id: string, name: string, bits: Bit[], at: Vec = PAD): Thing => ({ id, name, at, bits, hits });
+// Flames, smoke and sky have nothing to bump into. Given a shape, all the ones waiting out of sight would push on each other, and that took over a second a step.
+const HIDE: Vec = [0, 0, -9000], PAD: Vec = [-110, 60, 0], hits = [{ rod: [1, 1] as [number, number] }], floats = (id: string, name: string, bits: Bit[]): Thing => ({ id, name, at: HIDE, bits, hits: [], kg: 1 }), stands = (id: string, name: string, bits: Bit[], at: Vec = PAD): Thing => ({ id, name, at, bits, hits });
 /** A launch pad and a tower to suit a rocket this tall, wide and high off the ground. Millimetres. */
 function ground(tall: number, R: number, up: number): Thing[] {
   const H = up + tall * 0.93, s = Math.max(1100, tall * 0.055), x = -(R + s * 1.35 + tall * 0.03), n = Math.max(6, Math.round(H / (s * 1.25))), bay = H / n, leg = s * 0.075, posts = [[-1, -1], [1, -1], [1, 1], [-1, 1]], frame: Solid[] = posts.map(([a, b]) => box(leg, leg, H, [x + (a * s) / 2, (b * s) / 2, H / 2]));

@@ -2,7 +2,7 @@
 // real cylinders and flat faces, not triangles. FreeCAD is free; the script needs nothing else.
 import type { Tree } from "./shape";
 
-const HEAD = `# Makes STEP files of every printed piece. Made with PALWARE Bench.
+const HEAD = `# Makes STEP files of every printed piece. Made with Protoran Bench.
 #
 # 1. Install FreeCAD (free, freecad.org).
 # 2. Open this file in FreeCAD and press the green play button.

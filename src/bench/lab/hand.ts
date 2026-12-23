@@ -1,16 +1,16 @@
 // The sums an engineer does on paper before cutting anything: is this beam, shaft, bolt, weld, gear, bearing, spring, belt or glue joint big enough?
 // Sizes in mm, loads in N, twist in N·m, speed in rpm, stress in MPa. The working is in `sums`, and what would help is in `fixes`, already worked out.
 import { PRINTED, STUFF, type Mat } from "../machine/stuff";
-import { a, answer, between, by, down, feel, fig, growth, isWood, ktStep, LIFE_METHODS, okOf, safeties, span, steadyOf, swap, tiredness, up, WEAR, wearOf, type Answer, type Check, type Finish, type Method, type Try } from "./life";
+import { a, answer, between, by, down, feel, fig, growth, isWood, ktStep, LIFE_METHODS, okOf, rowOf, safeties, span, steadyOf, swap, tiredness, up, wearOf, type Answer, type Check, type Finish, type Method, type Try } from "./life";
 
 type Named = { /** What to call it in the answer. */ name?: string };
 type Way = "along" | "across";
 type Sums = [string, string][];
 const called = (i: Named, what: string) => (i.name ? `${i.name}, ${what}` : `${what[0].toUpperCase()}${what.slice(1)}`), sq = (x: number) => x * x, SHIGLEY = "Shigley's Mechanical Engineering Design";
-const metal = (m: Mat) => !!WEAR[m]?.crack, woody = isWood, plastic = (m: Mat) => WEAR[m]?.creep?.bend !== undefined, printed = (m: Mat) => PRINTED.includes(m);
+const metal = (m: Mat) => !!rowOf(m)?.crack, woody = isWood, plastic = (m: Mat) => rowOf(m)?.creep?.bend !== undefined, printed = (m: Mat) => PRINTED.includes(m);
 const E = (m: Mat) => STUFF[m].e / 1e6, G = (m: Mat) => E(m) / (woody(m) ? 16 : 2 * (1 + STUFF[m].nu)), nu = (m: Mat) => STUFF[m].nu;
 /** Working stress in shear. Wood's is C18 timber's own ratio, along the grain. */
-const shearOk = (m: Mat, way?: Way, c?: number) => okOf(m, way, c) * (metal(m) ? 0.577 : plastic(m) || WEAR[m]?.crush ? 0.5 : 0.19);
+const shearOk = (m: Mat, way?: Way, c?: number) => okOf(m, way, c) * (metal(m) ? 0.577 : plastic(m) || rowOf(m)?.crush ? 0.5 : 0.19);
 const bigger = (key: string, now: number, says: (v: number) => string, most = 3): Try => ({ key, to: up(now, most), says });
 const smaller = (key: string, now: number, says: (v: number) => string, least = 0.3): Try => ({ key, to: down(now, least), says });
 
@@ -292,7 +292,7 @@ export const METHODS: Method[] = [...LIFE_METHODS,
   row("vessel", "Low pressure", "Whether a tube or tank takes a little pressure", { mat: MAT, inside: "mm across", wall: "mm", bar: "bar above the air outside" }, { long: "mm", ends: "flat or round", lid: "mm of flat end", holds: "air or water", temp: TEMP }, "Anything over 2 bar, or whether a print is watertight", vessel, { mat: "acrylic", inside: 60, wall: 4, long: 200, bar: 0.4, ends: "flat", lid: 8, holds: "water" }),
 ];
 /** What people call a material, turned into its short name here. */
-const matOf = (v: unknown): Mat => { const s = String(v).toLowerCase().trim().replace("aluminum", "aluminium"), all = Object.keys(WEAR) as Mat[], called = (k: Mat) => STUFF[k].name.toLowerCase(), m = all.find((k) => k === s) ?? all.find((k) => called(k).split(/[ ,]+/).includes(s)) ?? all.find((k) => called(k).includes(s)); if (!m || s.length < 2) throw new Error(s in STUFF ? `${STUFF[s as Mat].name} has no strength worth working out` : `I don't know ${String(v)}. Use one of ${all.join(", ")}`); return m; };
+const matOf = (v: unknown): Mat => { const s = String(v).toLowerCase().trim().replace("aluminum", "aluminium"), all = (Object.keys(STUFF) as Mat[]).filter(rowOf), called = (k: Mat) => STUFF[k].name.toLowerCase(), m = all.find((k) => k === s) ?? all.find((k) => called(k).split(/[ ,]+/).includes(s)) ?? all.find((k) => called(k).includes(s)); if (!m || s.length < 2) throw new Error(s in STUFF ? `${STUFF[s as Mat].name} has no strength worth working out` : `I don't know ${String(v)}. Use one of ${all.join(", ")}`); return m; };
 /** Sums about things that bend, squeeze or turn, which cloth and rope can't do. */
 const STIFF = new Set(["beam", "shaft", "gear", "column", "snapfit", "pressfit", "key", "thread", "vessel", "drop"]);
 /** Runs one by its name. Tidies what a small model tends to send ("M6", "5", "PLA", "false", null), and says plainly what's missing or can't be. */
@@ -301,6 +301,6 @@ export function work(id: string, given: Record<string, unknown>): Answer {
   for (const [k, v] of Object.entries(given)) { const s = typeof v === "string" ? v.trim() : v; if (s === null || s === undefined || s === "" || (typeof s === "string" && /^(false|no|none)$/i.test(s))) continue; i[k] = !wound && /^(mat2?|mateMat|hub|shaft)$/.test(k) ? matOf(s) : typeof s !== "string" || /^(code|grade|name)$/.test(k) ? s : k === "size" && /^m[\d.]+$/i.test(s) ? Number(s.slice(1)) : Number.isFinite(Number(s)) ? Number(s) : s; }
   const gone = Object.entries(m.needs).filter(([k]) => i[k] === undefined && !(k === "torque" && i.watts !== undefined) && !(k === "code" && i.c !== undefined) && !(k === "load" && i.press !== undefined)); if (gone.length) throw new Error(`${what} also needs ${gone.map(([k, v]) => `${k} (${v})`).join(", ")}`);
   for (const [k, v] of Object.entries(m.usual)) if (typeof v === "number" && i[k] !== undefined && (typeof i[k] !== "number" || (k in m.needs && /^mm/.test(m.needs[k]) && !(i[k] > 0)))) throw new Error(`${what}: ${k} can't be ${String(i[k])}. It's ${{ ...m.may, ...m.needs }[k]}`);
-  const limp = STIFF.has(id) && [i.mat, i.hub, i.shaft].find((x) => WEAR[x as Mat]?.limp) as Mat | undefined; if (limp) return answer({ id, name: m.name, how: m.tells, n: {}, checks: [{ v: 1, lim: 0, unit: "", says: `${STUFF[limp].name} can only pull. It can't be bent, squeezed or turned like this, so make the part of something stiff.` }] });
+  const limp = STIFF.has(id) && [i.mat, i.hub, i.shaft].find((x) => rowOf(x as Mat)?.limp) as Mat | undefined; if (limp) return answer({ id, name: m.name, how: m.tells, n: {}, checks: [{ v: 1, lim: 0, unit: "", says: `${STUFF[limp].name} can only pull. It can't be bent, squeezed or turned like this, so make the part of something stiff.` }] });
   const r = m.run(i); if (!Number.isFinite(r.margin)) throw new Error(`${what} came out as nonsense, so one of the numbers must be off: ${Object.entries(i).filter(([, v]) => typeof v === "number").map(([k, v]) => `${k} ${v}`).join(", ")}`); return r;
 }

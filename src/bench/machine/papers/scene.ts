@@ -10,7 +10,7 @@ import { crossings, type Body, type Crossing } from "./see";
 import { heap } from "./touch";
 
 /** A line of the parts list. The number is the same on every sheet, balloon and table. */
-export type Part = { no: number; type: string; name: string; qty: number; items: number[]; row?: Row; extra?: Built["m"]["extras"][number]; /** The line it comes out of: 119 bricks laid from the 133 the list buys. */ from?: number };
+export type Part = { no: number; type: string; name: string; qty: number; items: number[]; row?: Row; extra?: Built["m"]["extras"][number]; /** The line it comes out of: 119 bricks laid from the 133 the list buys. */ from?: number; /** What its sheet and its files are called, if its type wouldn't tell anybody. */ file?: string };
 /** What a loose extra comes to. As in the model's own `cost()`, the price is for the lot. Some designs give the price of one: then the lot would come to under 2 cents each, which nothing does. */
 export const sum = (x: Built["m"]["extras"][number]) => (x.price < x.qty * 0.019 ? x.qty * x.price : x.price);
 /** What everything bought and made comes to, nominal. */
@@ -51,12 +51,16 @@ function plain(kernel: Kernel, of: Shape[]): Shape {
   let out = few.length > 1 ? heap(few) : few[0]; if (few.length > 1) { const { Manifold, Mesh } = kernel.m as any, bin: { delete(): void }[] = []; try { const l = few.map((s) => { const mesh = new Mesh({ numProp: 3, vertProperties: new Float32Array(s.positions), triVerts: new Uint32Array(s.triangles) }); mesh.merge(); const m = new Manifold(mesh); bin.push(m); return m; }), one = Manifold.union(l); bin.push(one); const m = one.getMesh(); if (m.triVerts.length) out = { positions: new Float32Array(m.vertProperties), triangles: new Uint32Array(m.triVerts) }; } catch { /* It stays a heap. */ } finally { bin.forEach((q) => q.delete()); } }
   crocheted.set(of[0], [...(crocheted.get(of[0]) ?? []), { of, out }]); return out;
 }
+/** What a piece is for, in the design's own words: "holds the bulb and its wires". */
+export const doesOf = (s: Scene, q: Part): string => { const i = s.b.m.items[q.items[0]] as Item | undefined, d = s.b.m.use?.does; return i && d ? (d[i.piece ?? ""] ?? d[i.key] ?? "") : ""; };
 export function sceneOf(kernel: Kernel, b: Built): Scene {
   const said = new Map<string, string[]>(); for (const i of b.m.items) if (!i.own) said.set(i.type, [...(said.get(i.type) ?? []), i.name]);
   const parts: Part[] = rows(b).map((row, i) => ({ no: i + 1, type: row.type, name: jointly(said.get(row.type) ?? [row.name]), qty: row.qty, items: [], row })), by = new Map(parts.map((p) => [p.type, p])), of = b.m.items.map((i) => (i.own ? undefined : by.get(i.type)));
   // Two parts with one name can't be told apart on a bench, so each also says the size that differs, or which side it's for.
   const same = new Map<string, Part[]>(); for (const p of parts) same.set(p.name, [...(same.get(p.name) ?? []), p]);
   for (const l of same.values()) if (l.length > 1) { const sizes = l.map((p) => p.row!.size?.match(/[\d.]+/g) ?? []), k = [0, 1, 2].find((q) => sizes.every((n) => n[q] !== undefined) && new Set(sizes.map((n) => n[q])).size === l.length), hand: Record<string, string> = { l: "left", r: "right" }, side = l.map((p) => { const w = /-(left|right|l|r|front|back|rear|top|bottom|upper|lower|inner|outer)$/.exec(p.type)?.[1]; return w && (hand[w] ?? w); }), said = side.map((w, i) => w ?? (l.length === 2 && side[1 - i] === "right" ? "left" : undefined)), told = said.every((w) => w) && new Set(said).size === l.length; l.forEach((p, i) => { p.name = `${p.name}, ${told && k === undefined ? said[i] : k === undefined ? String.fromCharCode(65 + i) : `${sizes[i][k]} mm`}`; }); }
+  // A design made from scratch numbers its pieces, and nobody can tell p3 from p4 in a folder. Those go by what the part is called.
+  const files = new Set(parts.map((p) => p.type)); for (const p of parts) if (/^p\d+(-|$)/.test(p.type)) { const own = p.name.normalize("NFKD").toLowerCase().replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || p.type; let id = own; for (let n = 2; files.has(id); n++) id = `${own}-${n}`; files.add(id); p.file = id; }
   of.forEach((p, i) => p?.items.push(i)); for (const extra of b.m.extras) parts.push({ no: parts.length + 1, type: `extra-${parts.length + 1}`, name: extra.name, qty: extra.qty, items: [], extra });
   const stems = (t: string) => t.toLowerCase().split(/[^a-z]+/).filter((w) => w.length > 3).map((w) => w.replace(/s$/, "")); for (const p of parts) { const mat = b.m.items[p.items[0]]?.mat; if (p.row?.how !== "buy" || p.row.price || !mat || !b.m.paid?.includes(mat)) continue; const mine = stems(p.name), like = (q: Part) => stems(q.name).filter((w) => mine.includes(w)).length, best = parts.filter((q) => q.extra).sort((x, y) => like(y) - like(x))[0]; if (best && like(best)) p.from = best.no; }
   const place = b.m.items.map((i): Placed => ({ R: times(b.rest[i.link].turn, euler(i.turn)), at: restPoint(b, i.link, i.at) }));

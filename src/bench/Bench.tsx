@@ -16,16 +16,19 @@ import { build, loadKernel, type Kernel } from "./geometry";
 import { save } from "./kit";
 import { findLocalModels, shortName, type Found } from "./localServer";
 import { said, type Question } from "./machine/blocks/interview";
-import { chip, copy, isReady, KEY, load, machine, nameOf, project, READY, rechip, rename, same, store, update, type Project } from "./projects";
-import { go as reload, leaving, newer, renew, typed } from "./newer";
+import { chip, copy, isReady, KEY, load, machine, nameOf, project, radio, READY, rechip, rename, reradio, same, store, update, type Project } from "./projects";
+import { go as reload, leaving, newer, renew, steady, typed } from "./newer";
 import { Engine } from "./sim/engine";
 import engineUrl from "./sim/engine.wasm?url";
 import { decodeSpec, encodeSpec, slug, type Spec } from "./spec";
 import { Stage } from "./stage";
 import { Studio } from "./studio/client";
 import { isChip, saidChip, type ChipPlan } from "./studio/chips";
-import { decodeChip, decodePlan, encodeChip, encodePlan, sameChip, samePlan } from "./studio/keep";
+import { decodeChip, decodePlan, decodeRadio, encodeChip, encodePlan, encodeRadio, sameChip, samePlan, sameRadio } from "./studio/keep";
+import { isRadio, type RadioPlan } from "./radio/plan";
+import { saidRadio } from "./radio/words";
 import { known as heardOf, type Plan } from "./studio/plan";
+import { oddsFrom, oddsOf, type Odds } from "./studio/odds";
 import { plainly, route } from "./studio/route";
 import type { Mind } from "./studio/studio";
 import { MODES, UndoSpot, Version, type Mode, type Note } from "./ui/bits";
@@ -35,6 +38,7 @@ import { Tools } from "./ui/Tools";
 
 const Library = lazy(() => import("./ui/Materials").then((m) => ({ default: m.Materials })));
 const ChipSpace = lazy(() => import("./ui/Chip").then((m) => ({ default: m.ChipSpace })));
+const RadioSpace = lazy(() => import("./ui/Radio").then((m) => ({ default: m.RadioSpace })));
 const MachineSpace = lazy(() => import("./ui/Machine").then((m) => ({ default: m.MachineSpace })));
 /** "1" once a model's been connected here, "0" once it's been disconnected on purpose. */
 const AUTO = "palware.bench.local", auto = (v?: string) => { try { if (v !== undefined) localStorage.setItem(AUTO, v); return localStorage.getItem(AUTO); } catch { return null; } };
@@ -45,19 +49,19 @@ const SMALL = matchMedia("(pointer: coarse) and (max-width: 900px)").matches;
 /** What the model client says when there's nobody at the other end any more. */
 const GONE = /Cannot reach|interrupted|HTTP 5|Missing provider/;
 const shareBase = () => (import.meta.env.VITE_SHARE_BASE as string | undefined) || location.origin + location.pathname;
-type Thing = Spec | Plan | ChipPlan;
-const linkFor = (x: Thing) => (isChip(x) ? `${shareBase()}#c=${encodeChip(x)}` : "sort" in x ? `${shareBase()}#m=${encodePlan(x)}` : `${shareBase()}#b=${encodeSpec(x)}`);
-const linked = (): Thing | null => { const h = new URLSearchParams(location.hash.slice(1)); return decodeChip(h.get("c") ?? "") ?? decodePlan(h.get("m") ?? "") ?? decodeSpec(h.get("b") ?? ""); };
-const projectOf = (x: Thing): Project => (isChip(x) ? chip(x) : "sort" in x ? machine(x) : project(x)), modeOf = (x: unknown): Mode => MODES.find(([id]) => id === x)?.[0] ?? "design";
+type Thing = Spec | Plan | ChipPlan | RadioPlan;
+const linkFor = (x: Thing) => (isRadio(x) ? `${shareBase()}#r=${encodeRadio(x)}` : isChip(x) ? `${shareBase()}#c=${encodeChip(x)}` : "sort" in x ? `${shareBase()}#m=${encodePlan(x)}` : `${shareBase()}#b=${encodeSpec(x)}`);
+const linked = (): Thing | null => { const h = new URLSearchParams(location.hash.slice(1)); return decodeRadio(h.get("r") ?? "") ?? decodeChip(h.get("c") ?? "") ?? decodePlan(h.get("m") ?? "") ?? decodeSpec(h.get("b") ?? ""); };
+const projectOf = (x: Thing): Project => (isRadio(x) ? radio(x) : isChip(x) ? chip(x) : "sort" in x ? machine(x) : project(x)), modeOf = (x: unknown): Mode => MODES.find(([id]) => id === x)?.[0] ?? "design";
 /** The project that already has this very design in it. */
-const twin = (l: Project[], x: Thing) => l.find((p) => (isChip(x) ? p.chip && sameChip(p.chip, x) : "sort" in x ? p.plan && samePlan(p.plan, x) : p.spec && same(p.spec, x)));
+const twin = (l: Project[], x: Thing) => l.find((p) => (isRadio(x) ? p.radio && sameRadio(p.radio, x) : isChip(x) ? p.chip && sameChip(p.chip, x) : "sort" in x ? p.plan && samePlan(p.plan, x) : p.spec && same(p.spec, x)));
 /** What to start with: your list, a friend's link opened as a project of its own, or whatever was open before a reload. */
 function restore(): { projects: Project[]; open: string | null; mode: Mode; lost?: true } {
-  const projects = load(localStorage), from = linked(), was = history.state?.open; if (!from) return { projects, open: typeof was === "string" && (isReady(was) || projects.some((p) => p.id === was)) ? was : null, mode: modeOf(history.state?.mode), ...(/^#[bcm]=/.test(location.hash) ? { lost: true } : {}) };
+  const projects = load(localStorage), from = linked(), was = history.state?.open; if (!from) return { projects, open: typeof was === "string" && (isReady(was) || projects.some((p) => p.id === was)) ? was : null, mode: modeOf(history.state?.mode), ...(/^#[bcmr]=/.test(location.hash) ? { lost: true } : {}) };
   const had = twin(projects, from), mine: Project = had ?? projectOf(from); return { projects: had ? projects : [mine, ...projects], open: mine.id, mode: "design" };
 }
 /** `n` is a new number every time something's opened, so a screen keeps its place while the design on it goes from an idea to a project. */
-type Open = { n: number; id: string | null; ask?: string; chip?: boolean } | null;
+type Open = { n: number; id: string | null; ask?: string; chip?: boolean; radio?: boolean } | null;
 
 export function Bench() {
   const [first] = useState(restore), [projects, setProjects] = useState(first.projects), [open, setOpen] = useState<Open>(first.open ? { n: 0, id: first.open } : null), [born, setBorn] = useState<{ n: number; id: string } | null>(null), [mode, setMode] = useState<Mode>(first.mode), /** The material library, over whatever was on screen. `null` is the whole list. */ [stuff, setStuff] = useState<string | null | undefined>(() => (linked() ? undefined : history.state?.stuff));
@@ -67,7 +71,7 @@ export function Bench() {
   useEffect(() => { const no = (what: string) => (x: unknown) => { console.error(x); setTrouble(`${what} couldn't load, so nothing can be built or tried. It's usually the connection.`); }; loadKernel(wasmUrl).then(setKernel, no("The solid modeller")); Engine.load(engineUrl).then(setE, no("The simulator")); readyMade().then(setMade, () => undefined); return () => studio.quit(); }, [studio]);
 
   // A newer Bench has come out while this page was open. The line says which, and goes away if it's not wanted now.
-  const [late, setLate] = useState<{ v?: string } | null>(null); useEffect(() => { if (offline.updateReady) void newer().then((x) => x && setLate(x)); }, [offline.updateReady]);
+  const [late, setLate] = useState<{ v?: string } | null>(null); useEffect(() => { if (offline.updateReady) void newer().then((x) => x && setLate(x)); }, [offline.updateReady]); useEffect(() => { steady.told = () => setLate({}); if (steady.waiting) setLate({}); return () => { steady.told = () => {}; }; }, []);
 
   // ---- moving around: the browser's Back button works, and a reload comes back to the same place ----
   const openId = open ? (born?.n === open.n ? born.id : open.id) : null, at = useRef({ open, openId, mode }), visits = useRef(0); at.current = { open, openId, mode }; leaving.words = () => reading?.words ?? (open ? (openId ? "" : open.ask ?? "") : document.querySelector<HTMLInputElement>(".u-home .u-prompt input")?.value ?? "");
@@ -87,11 +91,12 @@ export function Bench() {
   useEffect(() => { const heard = (x: StorageEvent) => { if (x.key === KEY && x.newValue) put(load(localStorage)); }; addEventListener("storage", heard); return () => removeEventListener("storage", heard); }, [put]);
   // In the Mac app a connected AI works on the same designs. The list is read again, and if it changed the one that's open, the person says when to look.
   useEffect(() => desk()?.designs.changed((ids) => { const { openId: id } = at.current; put(load(localStorage)); if (!id || !ids.includes(id)) return; if (!all.current.some((p) => p.id === id)) { go(null); setNote({ says: "A connected AI put that design in the Trash.", fine: true }); } else setNote({ says: "A connected AI changed this design.", fine: true, act: ["Show it", () => { setOpen({ n: ++visits.current, id }); setNote(null); }] }); }), [put, go]);
-  const now = openId ? projects.find((p) => p.id === openId) ?? null : null, starter = openId && !now ? READY.find((r) => r.id === openId) ?? null : null, given = openId && !now ? made.find((r) => r.id === openId)?.plan ?? null : null, spec = now?.spec ?? starter?.spec, silicon = now?.chip ?? (given && isChip(given) ? given : null), plan = now?.plan ?? (given && !isChip(given) ? given : null);
+  const now = openId ? projects.find((p) => p.id === openId) ?? null : null, starter = openId && !now ? READY.find((r) => r.id === openId) ?? null : null, given = openId && !now ? made.find((r) => r.id === openId)?.plan ?? null : null, spec = now?.spec ?? starter?.spec, air = now?.radio, silicon = now?.chip ?? (given && isChip(given) ? given : null), plan = now?.plan ?? (given && !isChip(given) ? given : null);
   /** Something new, or a ready-made one that's been changed, gets a place of its own in the list. The screen it's on carries on as it was. */
   const own = useCallback((id: string) => { const { open, openId, mode } = at.current; if (!open || id === openId) return; at.current.openId = id; setBorn({ n: open.n, id }); history.replaceState({ open: id, mode }, ""); }, []), settled = useCallback((u: { projects: Project[]; open: string }) => { if (u.projects !== all.current) put(u.projects); own(u.open); }, [own, put]);
   const start = useCallback((p: Project) => settled({ projects: [p, ...all.current], open: p.id }), [settled]), gone = (id: string | null) => !id || (!isReady(id) && !all.current.some((p) => p.id === id));
   const keep = useCallback((p: Plan, pic?: string) => { const id = at.current.openId; if (!at.current.open) return; if (!id || gone(id)) return start({ ...machine(p), pic }); const r = made.find((x) => x.id === id)?.plan; if (r && !isChip(r) && samePlan(r, p)) return pic ? setPics((m) => ({ ...m, [id]: pic })) : undefined; settled(update(all.current, id, { plan: p, pic })); }, [made, start, settled]);
+  const keepRadio = useCallback((r: RadioPlan, pic?: string) => { const id = at.current.openId; if (!at.current.open) return; if (!id || gone(id)) return start({ ...radio(r), pic }); settled(reradio(all.current, id, r, pic)); }, [start, settled]);
   const keepChip = useCallback((c: ChipPlan, pic?: string) => { const id = at.current.openId; if (!at.current.open) return; if (!id || gone(id)) return start({ ...chip(c), pic }); const r = made.find((x) => x.id === id)?.plan; if (r && isChip(r) && sameChip(r, c)) return pic ? setPics((m) => ({ ...m, [id]: pic })) : undefined; settled(rechip(all.current, id, c, pic)); }, [made, start, settled]);
   const change = useCallback((s: Spec) => { const id = at.current.openId; if (id) settled(update(all.current, id, s)); }, [settled]);
   const remove = (id: string) => { const i = all.current.findIndex((p) => p.id === id), p = all.current[i]; if (!p) return; put(all.current.filter((x) => x !== p)); setNote({ says: `Deleted ${nameOf(p)}.`, fine: true, toast: true, act: ["Put it back", () => put([...all.current.slice(0, i), p, ...all.current.slice(i)])] }); };
@@ -110,7 +115,9 @@ export function Bench() {
   const missing = useCallback(async () => { setNote({ says: "The model stopped answering, so the usual choices were used for the rest.", act: ["Connect a model", ask], lost: true }); if (!(await findLocalModels()).length) model.cancel(); }, [ask, model.cancel]);
   /** The last thing it said something is. Two places want to know, and once is enough to ask. */
   const known = useRef<{ ask: string; a: Record<string, unknown> } | null>(null), put1 = useCallback(async (q: Question, signal?: AbortSignal) => extractJson(await client.stream("generate", q.messages, { maxNewTokens: 260, schema: q.schema, signal })) as Record<string, unknown>, []);
-  const mind = useMemo<Mind | null>(() => (ready ? { name: shortName(client.modelName), ask: async (q: Question, signal) => { if (q.id === "what" && known.current?.ask === q.messages.at(-1)?.content) return known.current!.a; try { return await put1(q, signal); } catch (x) { if (!signal?.aborted && GONE.test(String(x))) void missing(); throw x; } } } : null), [ready, model.phase, missing]);
+  /** How likely it is to give each of a few answers. A server that doesn't tell is simply asked. */
+  const odds = useCallback<Odds>(async (q, signal) => { const at = client["provider"]; try { return await (at ? oddsFrom(at) : oddsOf({ ask: put1 }))(q, signal); } catch (x) { if (signal?.aborted) throw x; if (at && !/fetch|network|load failed/i.test(String(x)) && !GONE.test(String(x))) return oddsOf({ ask: put1 })(q, signal); void missing(); throw x; } }, [put1, missing]);
+  const mind = useMemo<(Mind & { odds: Odds }) | null>(() => (ready ? { odds, name: shortName(client.modelName), ask: async (q: Question, signal) => { if (q.id === "what" && known.current?.ask === q.messages.at(-1)?.content) return known.current!.a; try { return await put1(q, signal); } catch (x) { if (!signal?.aborted && GONE.test(String(x))) void missing(); throw x; } } } : null), [ready, model.phase, missing, odds]);
 
   // ---- something new ----
   /** Something it won't make, or can't yet. That's an answer and not a fault, so the words go back in the box, and if there's something near enough it's one press away. */
@@ -120,8 +127,8 @@ export function Bench() {
     const sure = plainly(words, alone); if (sure?.to === "no") return declined(sure.says, words); const stop = new AbortController(), over = () => setReading(null), wait = (says: string) => setReading({ says, words, stop: () => { stop.abort(); over(); setWords(words); } }); setWords("");
     if (!client.ready && !alone && seeking.current) { wait("Looking for a model"); await seeking.current; over(); if (stop.signal.aborted) return; }
     if (!client.ready && !alone) { later.current = words; return ask(); }
-    setNote(null); studio.warm(); if (sure) return go({ id: null, ask: words, ...(sure.to === "chip" ? { chip: true } : {}) });
-    wait(`Reading "${words}"`); try { const r = await route(words, { ask: put1, box: (w, signal) => design(client, w, signal), signal: stop.signal }); if (stop.signal.aborted) return; if (r.to === "no") return declined(r.says, words); if (r.to === "box") return add(r.spec); if (r.to === "studio" && r.what) known.current = { ask: words, a: r.what }; go({ id: null, ask: words, ...(r.to === "chip" ? { chip: true } : {}) }); }
+    setNote(null); studio.warm(); if (sure) return go({ id: null, ask: words, ...(sure.to === "chip" ? { chip: true } : sure.to === "radio" ? { radio: true } : {}) });
+    wait(`Reading "${words}"`); try { const r = await route(words, { ask: put1, box: (w, signal) => design(client, w, signal), signal: stop.signal }); if (stop.signal.aborted) return; if (r.to === "no") return declined(r.says, words); if (r.to === "box") return add(r.spec); if (r.to === "studio" && r.what) known.current = { ask: words, a: r.what }; go({ id: null, ask: words, ...(r.to === "chip" ? { chip: true } : r.to === "radio" ? { radio: true } : {}) }); }
     catch (x) { if (stop.signal.aborted) return; setWords(words); setNote({ says: GONE.test(String(x)) ? "The model stopped answering." : `That didn't work. ${x instanceof Error ? x.message : ""}`, act: ["Try again", () => void make(words)] }); if (GONE.test(String(x)) && !(await findLocalModels()).length) model.cancel(); } finally { over(); }
   }, [ask, go, studio, model.cancel]); // eslint-disable-line
   useEffect(() => { if (ready && later.current) { const w = later.current; later.current = ""; void make(w); } }, [ready]); // eslint-disable-line
@@ -136,16 +143,16 @@ export function Bench() {
   useEffect(() => { if (open) return; const quit = new AbortController(), todo = [...all.current.flatMap((p) => (p.plan && !p.pic && heardOf(p.plan) ? [{ id: p.id, plan: p.plan }] : [])), ...made.flatMap((r) => (r.pic || pics[r.id] || isChip(r.plan) ? [] : [{ id: r.id, plan: r.plan }]))]; if (!todo.length) return;
     void (async () => { await new Promise((r) => setTimeout(r, 900)); for (const it of todo) { if (quit.signal.aborted) return; try { const { picture: pic } = await studio.run<{ picture: string }>({ do: "picture", plan: it.plan }, { signal: quit.signal }); if (quit.signal.aborted) return; if (isReady(it.id)) setPics((m) => ({ ...m, [it.id]: pic })); else put(all.current.map((p) => (p.id === it.id && p.plan === it.plan ? { ...p, pic } : p))); } catch { /* no picture for this one */ } } })(); return () => quit.abort(); }, [open, made]); // eslint-disable-line
 
-  const what: Thing | undefined = plan ?? silicon ?? spec, title = what?.name ?? "", modelName = ready ? shortName(client.modelName) : model.phase === "downloading" || model.phase === "checking" ? "Loading model…" : "Connect a model", showing = open !== null && (openId === null || !!what);
-  const same4 = { id: openId, studio, mind, mode, go: look, setup: ask, note, say: setNote, stuff: materials, failed }, warming = <p className="u-wait">Warming up…</p>, plain = later.current && (saidChip(later.current) || said(later.current).sort) ? later.current : "";
+  const what: Thing | undefined = plan ?? silicon ?? air ?? spec, title = what?.name ?? "", modelName = ready ? shortName(client.modelName) : model.phase === "downloading" || model.phase === "checking" ? "Loading model…" : "Connect a model", showing = open !== null && (openId === null || !!what);
+  const same4 = { id: openId, studio, mind, mode, go: look, setup: ask, note, say: setNote, stuff: materials, failed }, warming = <p className="u-wait">Warming up…</p>, plain = later.current && (saidChip(later.current) || saidRadio(later.current) || said(later.current).sort) ? later.current : "";
   return <UndoSpot.Provider value={spot}><div className="bench">
-    <header className="u-top">{stuff !== undefined ? <button className="u-back" onClick={() => materials(undefined)} aria-label="Back"><span>‹</span> {showing ? title || "Back" : "Projects"}</button> : showing ? <div className="u-left"><button className="u-back" onClick={() => go(null)} aria-label="All projects"><span>‹</span> Projects</button><span className="u-undo" ref={setSpot} /></div> : <a className="wordmark" href="./"><Wordmark /></a>}
-      {showing && stuff === undefined ? <nav aria-label="Ways to look at it">{MODES.map(([id, name]) => <button key={id} aria-current={mode === id ? "page" : undefined} disabled={!openId && id !== "design"} onClick={() => look(id)}>{name}</button>)}</nav> : <span className="u-name"><strong>The Bench</strong><Version /></span>}
+    <header className="u-top">{stuff !== undefined ? <button className="u-back" onClick={() => materials(undefined)} aria-label="Back"><span>‹</span> {showing ? title || "Back" : "Projects"}</button> : showing ? <div className="u-left"><button className="u-back" onClick={() => go(null)} aria-label="All projects"><span>‹</span> Projects</button><span className="u-undo" ref={setSpot} /></div> : <div className="u-left"><a className="wordmark" href="./"><Wordmark name="Protoran Bench" /></a><span className="u-name"><Version /></span></div>}
+      {showing && stuff === undefined ? <nav aria-label="Ways to look at it">{MODES.map(([id, name]) => <button key={id} aria-current={mode === id ? "page" : undefined} disabled={!openId && id !== "design"} onClick={() => look(id)}>{name}</button>)}</nav> : stuff !== undefined ? <span className="u-name"><strong>Protoran Bench</strong><Version /></span> : <span />}
       <div><button className="u-model" onClick={ask} title="The model that does the designing"><i className={ready ? "on" : ""} />{modelName}</button>{showing && stuff === undefined && what && openId && <button className="u-share" onClick={() => pop(share.current)} aria-label="Share"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 9.5V2M5.2 4.6 8 1.8l2.8 2.8M4.8 7H3.5v6.8h9V7h-1.3" /></svg><span>Share</span></button>}</div></header>
     {stuff !== undefined && <Safe key="stuff"><Suspense fallback={warming}><Library at={stuff} go={(id) => { if (id !== stuff) materials(id, !(stuff === null && id)); }} /></Suspense></Safe>}
     <div className="u-page" hidden={stuff !== undefined}><Safe key={open?.n ?? "home"}>{!showing ? <Home projects={projects} stuff={materials} ready={made} pics={pics} note={note} say={setNote} busy={reading} words={words} open={(id) => go({ id })} make={(w) => void make(w)} create={add} remove={remove} rename={(id, to) => put(all.current.map((p) => (p.id === id ? rename(p, to) : p)))} copy={(id) => { const l = all.current, i = l.findIndex((p) => p.id === id); if (i >= 0) put([...l.slice(0, i), copy(l[i], l), ...l.slice(i)]); }} />
       : spec ? <GadgetSpace key={open!.n} id={openId} spec={spec} change={change} kernel={kernel} trouble={trouble} ready={ready} mode={mode} go={look} keepPic={(pic) => { const id = at.current.openId; if (id && isReady(id)) setPics((m) => ({ ...m, [id]: pic })); else if (all.current.some((p) => p.id === id && p.pic !== pic)) put(all.current.map((p) => (p.id === id ? { ...p, pic } : p))); }} setup={ask} link={linkFor} />
-        : <Suspense fallback={warming}>{silicon || open!.chip ? <ChipSpace key={open!.n} {...same4} ask={open!.ask} plan={silicon} keep={keepChip} link={linkFor} /> : <MachineSpace key={open!.n} {...same4} ask={open!.ask} plan={plan} pic={now?.pic ?? (openId ? pics[openId] ?? made.find((r) => r.id === openId)?.pic : undefined)} kernel={kernel} e={e} trouble={trouble} keep={keep} link={linkFor} />}</Suspense>}</Safe></div>
+        : <Suspense fallback={warming}>{air || open!.radio ? <RadioSpace key={open!.n} {...same4} ask={open!.ask} plan={air ?? null} keep={keepRadio} link={linkFor} /> : silicon || open!.chip ? <ChipSpace key={open!.n} {...same4} ask={open!.ask} plan={silicon} keep={keepChip} link={linkFor} /> : <MachineSpace key={open!.n} {...same4} ask={open!.ask} plan={plan} pic={now?.pic ?? (openId ? pics[openId] ?? made.find((r) => r.id === openId)?.pic : undefined)} kernel={kernel} e={e} trouble={trouble} keep={keep} link={linkFor} />}</Suspense>}</Safe></div>
     {late && <p className="u-note fine u-update" role="status"><span>{late.v ? `Version ${late.v}` : "A newer Bench"} is ready. Your designs stay as they are.</span><button className="u-act" onClick={() => reload()}>Reload</button><button onClick={() => setLate(null)} aria-label="Not now">×</button></p>}
     <dialog ref={setup} tabIndex={-1} className="u-dialog" aria-label="Model" onClose={shut}><button className="u-x" onClick={() => setup.current?.close()} aria-label="Close">×</button>
       {ready ? <><h2>{shortName(client.modelName)}</h2><p>Connected on {model.device}. It reads your words and makes the choices. Code does the sums.</p><button className="u-quiet" onClick={() => { auto("0"); model.cancel(); void find(); }}>Disconnect</button></> : <>

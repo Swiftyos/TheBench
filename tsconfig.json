@@ -25,5 +25,9 @@
     "src",
     "tests",
     "vite.config.ts"
+  ],
+  "exclude": [
+    "tests/scratch*",
+    "tests/*.scratch.test.ts"
   ]
 }

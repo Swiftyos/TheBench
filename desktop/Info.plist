@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-  <key>CFBundleName</key><string>Bench</string>
-  <key>CFBundleDisplayName</key><string>Bench</string>
+  <key>CFBundleName</key><string>Protoran Bench</string>
+  <key>CFBundleDisplayName</key><string>Protoran Bench</string>
   <!-- The page's own storage is kept under this name, so changing it later leaves people's settings behind. Pick the real one before anybody installs this. -->
   <key>CFBundleIdentifier</key><string>local.bench.desktop</string>
   <key>CFBundleExecutable</key><string>Bench</string>

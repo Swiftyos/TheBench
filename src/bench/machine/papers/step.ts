@@ -12,7 +12,7 @@ import { shaped, solidOf, type Scene } from "./scene";
 /** A piece of outline: straight, an arc through three points, a whole circle, or a smooth curve through many, open or closed. */
 type Edge = ["line" | "arc" | "curve" | "loop", number[][]] | ["circle", number[][], number];
 type Node = { at?: Vec; turn?: Vec } & ({ k: "slab"; from: number; t: number; rings: Edge[][] } | { k: "rod"; r: number; r2: number; len: number } | { k: "ball"; r: number; squash?: Vec } | { k: "spin"; ring: Edge[] } | { k: "loft"; rings: (Edge[] | number[])[] } | { k: "pill"; a: Vec; b: Vec; ra: number; rb: number } | { k: "faces"; p: number[][]; f: number[][] } | { k: "tube"; pts: Vec[]; /** Radius of the bend at each corner, 0 for a mitre. */ bends: number[]; r: number; wall: number } | { k: "join" | "cut" | "both" | "bodies"; of: Node[] });
-const HEAD = `# Makes STEP files of every part made for this machine, and one of the whole machine. Made with the Bench.
+const HEAD = `# Makes STEP files of every part made for this machine, and one of the whole machine. Made with Protoran Bench.
 #
 # 1. Install FreeCAD (free, freecad.org).
 # 2. Open this file in FreeCAD and press the green play button.

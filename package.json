@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "vitest run",
+    "test": "node scripts/check.mjs fast",
+    "test:full": "node scripts/check.mjs full",
+    "prepare": "git config core.hooksPath .githooks || true",
     "build:workbench": "./workbench/build.sh"
   },
   "dependencies": {

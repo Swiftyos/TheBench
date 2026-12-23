@@ -1,0 +1,39 @@
+// A strip round an open edge of something soft: a brim, a peak, a collar, a cuff, a waistband, a frill. It starts where the skin stops and leans by any angle. Cut to the edge's own shape when it lies level with it, and as part of a ring when it leans.
+import type { Flat } from "../../machine/model";
+import type { V2 } from "../../machine/solid";
+import { CLOTH, type Cloth, type ClothId } from "../cloth";
+import { boxOf, yardage } from "../parts";
+import { sheet } from "./fall";
+import { add, cross, dot, far, sub, unit } from "./lumps";
+import type { Sewn } from "./sew";
+import { FRAYS, plain, skin, widen, world } from "./skin";
+import type { Piece, Table, Vec } from "./way";
+
+const { min, max, sin, cos, PI, round, ceil, sqrt } = Math, TAU = 2 * PI, middle = (l: Vec[]): Vec => l.reduce((a, p) => add(a, p, 1 / l.length), [0, 0, 0] as Vec);
+/** So many places along a closed line, evenly spread. */
+const even = (l: Vec[], n: number): Vec[] => { const c = [...l, l[0]], s = c.reduce<number[]>((a, p, i) => [...a, i ? a[i - 1] + far(p, c[i - 1]) : 0], []), L = s[s.length - 1]; let i = 1; return Array.from({ length: n }, (_, k) => { const at = (L * k) / n; while (i < c.length - 1 && s[i] < at) i++; return add(c[i - 1], sub(c[i], c[i - 1]), (at - s[i - 1]) / (s[i] - s[i - 1] || 1)); }); };
+/** Where an open edge runs, once for each copy of the part it's on, and which way is off the end of it. */
+export function edgeOf(o: Sewn, name: string): { line: Vec[]; out: Vec }[] {
+  for (const q of skin(o.lumps, o.room, o.openings, { filled: o.filled }).parts) {
+    const m = plain(q, 500), e = m.edges.find((x) => x.open && x.name === name); if (!e) continue;
+    return q.copies.map((c) => { const line = even(e.ring.map((i) => world(c, m.p[i])), 96), at = middle(line), n = unit(line.reduce((a, p, i) => add(a, cross(sub(p, at), sub(line[(i + 1) % line.length], at))), [0, 0, 0] as Vec)), away = dot(n, sub(at, middle(m.p.map((p) => world(c, p))))) < 0 ? -1 : 1; return { line: away < 0 ? [...line].reverse() : line, out: n.map((v) => v * away) as Vec }; });
+  } return [];
+}
+/** Sews a strip `wide` mm across to the edge called `at`. `lean`: 90 sticks straight out, level with the edge; 0 carries straight on; more than 90 folds back. `full`: how many times longer it's cut than the edge, and gathered: 2 for a frill. */
+export function trim(t: Table, p: Piece, body: Sewn, at: string, o: { wide: number; lean?: number; full?: number; cloth?: ClothId; on?: Piece; color?: string }): { long: number; area: number } | undefined {
+  const edges = edgeOf(body, at); if (!edges.length) return undefined; const lean = ((o.lean ?? 90) * PI) / 180, full = max(1, o.full ?? 1), id: ClothId = o.cloth ?? body.cloth ?? "cotton", c = CLOTH[id] as Cloth, layers = FRAYS[id] && full < 1.02 ? 2 : 1, T = max(c.t * layers, 0.8), rows = 5, long = edges[0].line.reduce((a, q, i, l) => a + far(q, l[(i + 1) % l.length]), 0), waves = max(3, round((long * full) / max(18, o.wide * 0.9))), high = full > 1.02 ? (long / waves / 2) * sqrt(full * full - 1) * 0.62 : 0;
+  const bits = edges.map(({ line, out }) => {
+    const n = line.length, mid = middle(line), pts: Vec[] = [], tri: [number, number, number][] = []; for (let j = 0; j <= rows; j++) for (let i = 0; i < n; i++) { const along = unit(sub(line[(i + 1) % n], line[(i + n - 1) % n])), e0 = cross(along, out), e = unit(dot(e0, sub(line[i], mid)) < 0 ? (e0.map((v) => -v) as Vec) : e0), way = add(add([0, 0, 0], out, cos(lean)), e, sin(lean)), f = j / rows; pts.push(add(add(line[i], way, o.wide * f), cross(along, way), high * sin((i / n) * waves * TAU) * f)); }
+    for (let j = 0; j < rows; j++) for (let i = 0; i < n; i++) { const a = j * n + i, b = j * n + ((i + 1) % n); tri.push([a, b, b + n], [a, b + n, a + n]); } return { s: sheet(pts, tri, T), pts };
+  });
+  /* Flat: level with the edge it's the edge's own shape with a wider one round it, leaning it's part of a ring, and straight on or gathered it's a plain strip. */
+  const S = Math.abs(sin(lean)), hem = layers > 1 ? c.edge : id === "felt" || id === "leather" ? 0 : 12, h = c.edge, flats: Flat[] = [], n = edges.length * layers, low = p.name.toLowerCase(), name = p.name.replace(/^./, (x) => x.toUpperCase()); let area: number;
+  if (S > 0.985 && full < 1.02) { const { line, out } = edges[0], mid = middle(line), x = unit(sub(line[0], mid)), y = cross(out, x), flat = line.map((q): V2 => { const d = sub(q, mid); return [dot(d, x), dot(d, y)]; }), turn = flat.reduce((a, [u, v], i) => { const [r, s] = flat[(i + 1) % flat.length]; return a + u * s - v * r; }, 0) < 0 ? [...flat].reverse() : flat, ring = (d: number) => widen(turn, turn.map(() => d)); area = sizeOf(ring(o.wide)) - sizeOf(turn); flats.push({ id: p.id, name, mat: c.mat, n, line: ring(o.wide + hem), seam: ring(o.wide), holes: [/* Going round the other way, outwards is inwards. */ widen([...turn].reverse(), turn.map(() => h))] }); }
+  else { const deg = full < 1.02 && S > 0.05 ? 360 * S : 0, r0 = deg ? long / (TAU * S) : 0, parts = deg ? max(1, ceil(deg / 180 - 1e-6)) : max(1, ceil((long * full) / (c.roll - 40))), each = deg / parts, arc = (r: number, d: number): V2[] => Array.from({ length: 41 }, (_, i) => { const a = ((i / 40 - 0.5) * each * PI) / 180 + ((i / 20 - 1) * d) / r; return [r * sin(a), r * cos(a)]; }), L = (long * full) / parts, box = (x: number, a: number, b: number): V2[] => [[-L / 2 - x, -a], [L / 2 + x, -a], [L / 2 + x, o.wide + b], [-L / 2 - x, o.wide + b]], shape = (x: number, a: number, b: number): V2[] => (deg ? [...arc(r0 + o.wide + b, x).reverse(), ...arc(max(1, r0 - a), x)] : box(x, a, b)); area = deg ? (PI * ((r0 + o.wide) ** 2 - r0 * r0) * deg) / 360 : long * full * o.wide; flats.push({ id: p.id, name: parts > 1 ? `${name}, part` : name, mat: c.mat, n: n * parts, line: shape(h, h, hem), seam: shape(0, 0, 0) }); }
+  const all = bits.flatMap((b) => b.pts), lo = [0, 1, 2].map((k) => min(...all.map((q) => q[k]))), hi = [0, 1, 2].map((k) => max(...all.map((q) => q[k]))), seat = lo.map((v, k) => (v + hi[k]) / 2) as Vec, own = bits.map((b, i) => ({ id: i ? String(i) : "", name: "", s: { k: "mesh" as const, p: (b.s as { p: number[] }).p.map((v, j) => round((v - seat[j % 3]) * 100) / 100), t: (b.s as { t: number[] }).t } }));
+  Object.assign(p, { soft: true, of: c.mat === "felt" ? "felt" : c.mat === "leather" ? "leather" : "cloth", color: p.color ?? o.color ?? c.color, kg: area * n * 1e-9 * c.g, form: () => own }); p.held ??= { fix: "sewn", how: `Pin its inside edge round the ${at}, right sides together, and sew it on.` };
+  const was = p.more; p.more = (k) => { was?.(k); const m = yardage(flats.map((f) => { const b = boxOf(f.line); return { wide: b.wide, tall: b.tall, n: f.n }; }), c.roll); k.m.flats = [...(k.m.flats ?? []), ...flats]; k.m.paper = "pattern"; (k.m.paid ??= []).push(c.mat); k.extra(`${c.name}, ${m.toFixed(1)} m off a ${(c.roll / 1000).toFixed(2)} m roll`, 1, round(m * c.price * 10) / 10, `for the ${low}`);
+    k.step(`Make the ${low}`, `${flats[0].n > n ? `Join its ${flats[0].n / n} parts end to end into a loop.` : `Cut ${n === 1 ? "one" : n}.`}${layers > 1 ? ` Sew two together round the outside edge, ${hem} mm in, turn them right side out and press them flat.` : hem ? " Fold the outside edge under twice, 6 mm each time, and sew it down." : ""}${full > 1.02 ? ` Run two rows of long stitches along the inside edge and pull their ends until it's ${round(100 / full)}% as long.` : ""} Pin its inside edge round the ${at}, right sides together, and sew it on ${h} mm in.`, [p.id]); };
+  t.put(p, { at: seat, size: lo.map((v, k) => max(0.8, hi[k] - v)) as Vec, on: o.on ? [o.on] : [] }); return { long, area };
+}
+const sizeOf = (l: V2[]) => Math.abs(l.reduce((a, [x, y], i) => { const [u, v] = l[(i + 1) % l.length]; return a + x * v - y * u; }, 0)) / 2;

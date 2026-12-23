@@ -8,7 +8,7 @@ import { assemble, type Built } from "../src/bench/machine/model";
 import { Sim } from "../src/bench/machine/play";
 import { Engine } from "../src/bench/sim/engine";
 let k: Kernel, e: Engine;
-export async function tools() { k ??= await loadKernel(); e ??= await Engine.load(readFileSync(new URL("../src/bench/sim/engine.wasm", import.meta.url))); return { k, e }; }
+export async function tools() { k ??= await loadKernel(); e ??= await Engine.load(readFileSync(process.env.ENGINE ?? new URL("../src/bench/sim/engine.wasm", import.meta.url))); return { k, e }; }
 export const make = (f: Family, set: Set = f.ready[0].set, look = { color: "#ff501d", accent: "#ceff35", label: "TEST" }): Built => assemble(k, e, f.build(settle(f, set), look, e));
 export const play = (b: Built, place?: string) => new Sim(e, b, place);
 /** Its usual settings, then each one at its ends or at every choice, the rest left alone. */

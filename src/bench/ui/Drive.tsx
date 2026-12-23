@@ -1,12 +1,13 @@
 // Testing it somewhere real: the machine in a place, with keys to drive it and jobs it can do by itself.
 import { useCallback, useEffect, useRef, useState, type PointerEvent, type RefObject } from "react";
-import { PLACES } from "../machine/place";
+import { placeName } from "../machine/place";
 import { Sim, type Skill, type Task } from "../machine/play";
 import type { MachineView } from "../machine/view";
 import type { Engine } from "../sim/engine";
 import type { Made } from "../studio/plan";
 import { quietFor } from "./away";
 import { cap, Card, Fold, low } from "./bits";
+import { Sight } from "./Sight";
 
 /** Whether anything on it moves, or it's meant to go somewhere. */
 export const lively = ({ m }: Made) => m.drives.length + m.rotors.length + m.wheels.length + m.jets.length > 0 || m.links.some((l) => l.parent >= 0 && l.joint !== "fixed" && l.joint !== "free");
@@ -14,7 +15,7 @@ const ALONE = "run itself", sentence = (s: string) => s && cap(s).replace(/[.\s]
 export type Driving = ReturnType<typeof useDrive>;
 export function useDrive(b: Made | null, e: Engine | null, view: RefObject<MachineView | null>, o: { off: () => void }) {
   const [sim, setSim] = useState<Sim | null>(null), [place, setPlace] = useState(""), [turn, setTurn] = useState(0), [hud, setHud] = useState<[string, string][]>([]), [doing, setDoing] = useState(""), [broke, setBroke] = useState(""), [down, setDown] = useState(""), [ask, setAsk] = useState<Skill | null>(null), [todo, setTodo] = useState(""), [did, setDid] = useState(""), [slow, setSlow] = useState(false), /** What the job it's on is, how many there are, and how the last one ended. */ [now, setNow] = useState({ says: "", n: 1, of: 1, end: "" }), told = useRef<Task[]>([]), tried = useRef(new Set<string>());
-  const keys = useRef(new Set<string>()), job = useRef(""), pad = useRef<Record<string, number>>({}), pace = useRef(1); pace.current = slow ? 0.25 : b?.m.play.fast ?? 1;
+  const keys = useRef(new Set<string>()), job = useRef(""), pad = useRef<Record<string, number>>({}), /** Which of its eyes is being looked through, and which way it's being pushed: left, then up. */ eye = useRef({ n: 0, push: [0, 0] }), pace = useRef(1); pace.current = slow ? 0.25 : b?.m.play.fast ?? 1;
   useEffect(() => { setPlace(""); setAsk(null); tried.current.clear(); }, [b]);
   useEffect(() => {
     const v = view.current; if (!b || !e || !v) return; let s: Sim; try { s = new Sim(e, b, place || undefined); } catch (x) { setBroke(x instanceof Error ? x.message : "It couldn't be set down here."); return; }
@@ -24,6 +25,7 @@ export function useDrive(b: Made | null, e: Engine | null, view: RefObject<Machi
       const away = quietFor() > 180000 && !s.auto && !keys.current.size && !Object.keys(pad.current).length; v.asleep = away; if (away) return;
       // Any key takes the wheel back from whatever it was doing by itself.
       for (const k of b.m.play.sticks) { const n = (keys.current.has(k.keys[0]) ? 1 : 0) - (keys.current.has(k.keys[1]) ? 1 : 0) || pad.current[k.id] || 0; if (n && job.current) job.current = ""; if (n && s.auto) { s.stop(); setTodo(""); } if (s.auto) continue; const main = k.at === "x" || k.at === "y" || k.at === "z" || k.at === "r"; if (k.stays) { if (n) { const to = Math.min(1, Math.max(-1, (main ? s.want[k.at as "x"] : s.want.extra[k.at] ?? 0) + n * dt * 0.8)); if (main) s.want[k.at as "x"] = to; else s.want.extra[k.at] = to; } } else if (n || was[k.id]) { if (main) s.want[k.at as "x"] = n; else s.want.extra[k.at] = n; } was[k.id] = !!n; }
+      { const x = s.eyes[eye.current.n], [p, q] = eye.current.push, on = (k: string) => Number(keys.current.has(k)); if (x?.gimbal) { const l = p + on("j") - on("l"), u = q + on("i") - on("k"); if (l || u) x.aim(l * 55 * dt, u * 55 * dt); } }
       s.go(dt * pace.current);
     };
     const t = setInterval(() => { const words = s.said ? `“${s.said}”` : s.doing; setHud(s.brain.hud?.() ?? []); setDoing(words); setBroke(s.broke); const at = told.current.length - s.left, t = told.current[at]; /* Tidying up afterwards isn't how it came out. */ if (s.auto && t) setNow((was) => ({ says: b.m.play.skills.find((x) => x.id === t.do)?.says ?? "", n: at + 1, of: told.current.length, end: /^Standing it up/.test(words) ? was.end : words })); const d = s.brain.down?.() ?? ""; setDown(d); if (d && s.auto) s.stop(); if (!s.auto && !s.left) { setTodo(""); if (job.current && !d && !s.broke) setDid(job.current); job.current = ""; } }, 150);
@@ -36,12 +38,13 @@ export function useDrive(b: Made | null, e: Engine | null, view: RefObject<Machi
   const start = (s: Skill) => { if (s.needs) setAsk(s); else run([{ do: s.id }]); }, skills = b?.m.play.skills ?? [];
   // Something it could really be told, made from what it knows and what's lying about.
   const things = sim?.place.things.filter((t) => t.kg || t.moves) ?? [], spots = Object.values(sim?.place.spots ?? {}), eg = skills.slice(0, 2).map((s) => (s.needs === "thing" ? things[0] && `${s.name} ${things[0].name}` : s.needs === "spot" ? (things[0] ?? spots[0]) && `${s.name} ${(things[0] ?? spots[0]).name}` : s.needs === "number" ? `${s.name} ${s.usual ?? s.max ?? ""} ${s.unit ?? ""}`.trim() : s.name)).filter((x) => x).map((x, i) => (i ? low(x!) : x)).join(", then ");
-  return { sim, hud, doing, now, broke, down, /** What it hasn't been put through yet. */ next: skills.find((s) => !s.needs && !tried.current.has(s.id)), up: () => { if (!sim?.brain.up) return setTurn((n) => n + 1); sim.brain.up(); setDown(""); }, ask, setAsk, todo, did, halt, place: sim?.place.id ?? "", places: b?.m.play.places ?? [], move: setPlace, again: () => setTurn((n) => n + 1), run, start, slow, setSlow, pad, where: sim ? sim.place.name : "", hint: eg ? `${eg}` : "Tell it what to do", chips: skills.filter((s) => s.needs || skills.length > 1 || b!.m.play.self[0]?.do !== s.id).slice(0, 5).map((s): [string, () => void] => [s.name, () => start(s)]), self: () => b && run(b.m.play.self, b.m.play.self.length === 1 ? undefined : ALONE) };
+  return { sim, view, eye, hud, doing, now, broke, down, /** What it hasn't been put through yet. */ next: skills.find((s) => !s.needs && !tried.current.has(s.id)), up: () => { if (!sim?.brain.up) return setTurn((n) => n + 1); sim.brain.up(); setDown(""); }, ask, setAsk, todo, did, halt, place: sim?.place.id ?? "", places: b?.m.play.places ?? [], move: setPlace, again: () => setTurn((n) => n + 1), run, start, slow, setSlow, pad, where: sim ? sim.place.name : "", hint: eg ? `${eg}` : "Tell it what to do", chips: skills.filter((s) => s.needs || skills.length > 1 || b!.m.play.self[0]?.do !== s.id).slice(0, 5).map((s): [string, () => void] => [s.name, () => start(s)]), self: () => b && run(b.m.play.self, b.m.play.self.length === 1 ? undefined : ALONE) };
 }
 const name = (b: Made | null, t: Task) => { const s = b?.m.play.skills.find((x) => x.id === t.do); return s ? `${s.name.toLowerCase()}${t.at ? `: ${t.at}` : ""}` : t.do; };
 /** One stick goes both ways, so "turn left" is only half of what it does. */
 const both = (n: string) => n.replace(/^Turn left$/, "Turn").replace(/^Left$/, "Sideways").replace(/^Up$/, "Up and down");
-export function Drive({ d, b }: { d: Driving; b: Made | null }) {
+export function Drive({ d, b }: { d: Driving; b: Made | null }) { return <><Told d={d} b={b} />{b && d.sim && d.sim.eyes.length > 0 && <Sight key={b.m.name} sim={d.sim} view={d.view} eye={d.eye} />}</>; }
+function Told({ d, b }: { d: Driving; b: Made | null }) {
   if (!b) return null; const { sim, ask } = d;
   if (d.broke) return <Card tone="bad" title="That broke it" line={d.broke} label="Test"><button className="u-go" onClick={d.again}>Start again</button></Card>;
   if (d.down) return <Card tone="bad" title={d.down} line={d.todo ? `It was ${low(d.doing || d.todo)}.` : "Pushed a bit too hard."} label="Test"><button className="u-go" onClick={d.up}>Stand it up</button></Card>;
@@ -52,8 +55,8 @@ export function Drive({ d, b }: { d: Driving; b: Made | null }) {
     {d.todo ? <button className="b-alt" onClick={d.halt}>Stop</button> : next ? <button className="u-go" onClick={() => d.start(next)}>{cap(next.name)}</button> : self.length > 0 && <button className="u-go" onClick={d.self}>{!sticks.length && (self.length === 1 || !lively(b)) ? cap(self.map((t) => name(b, t)).join(", then ")) : "Let it run itself"}</button>}
     {touch && sticks.length > 0 && <Pads d={d} b={b} />}
     <dl className="u-nums">{d.hud.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
-    {!touch && sticks.length > 0 && <Fold title="Keys" open={!d.todo}><ul className="u-keys">{b.m.play.sticks.map((s) => <li key={s.id}><kbd>{s.keys[0].toUpperCase()}</kbd><kbd>{s.keys[1].toUpperCase()}</kbd>{both(s.name)}</li>)}</ul></Fold>}
-    <div className="u-row">{d.places.length > 1 && <label className="u-sel">Where<select value={d.place} onChange={(e) => d.move(e.target.value)}>{d.places.map((p) => <option key={p} value={p}>{PLACES[p]?.().name ?? p}</option>)}</select></label>}<button className="u-quiet" aria-pressed={d.slow} onClick={() => d.setSlow(!d.slow)}>{d.slow ? "Normal speed" : "Slow motion"}</button><button className="u-quiet" onClick={d.again}>Start again</button></div>
+    {!touch && sticks.length > 0 && <Fold title="Keys" open={!d.todo}><ul className="u-keys">{b.m.play.sticks.map((s) => <li key={s.id}><kbd>{s.keys[0].toUpperCase()}</kbd><kbd>{s.keys[1].toUpperCase()}</kbd>{both(s.name)}</li>)}{d.sim?.eyes.some((x) => x.gimbal) && <><li><kbd>I</kbd><kbd>K</kbd>Camera up and down</li>{d.sim.eyes.some((x) => (x.gimbal?.pan[1] ?? 0) > 0) && <li><kbd>J</kbd><kbd>L</kbd>Turn the camera</li>}</>}</ul></Fold>}
+    <div className="u-row">{d.places.length > 1 && <label className="u-sel">Where<select value={d.place} onChange={(e) => d.move(e.target.value)}>{d.places.map((p) => <option key={p} value={p}>{placeName(p)}</option>)}</select></label>}<button className="u-quiet" aria-pressed={d.slow} onClick={() => d.setSlow(!d.slow)}>{d.slow ? "Normal speed" : "Slow motion"}</button><button className="u-quiet" onClick={d.again}>Start again</button></div>
   </Card>;
 }
 const arrow = (s: { at: string }, first: boolean) => (s.at === "y" || s.at === "r" ? (first ? "◀" : "▶") : first ? "▲" : "▼");

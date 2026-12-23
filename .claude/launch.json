@@ -23,6 +23,19 @@
         "--strictPort"
       ],
       "port": 5199
+    },
+    {
+      "name": "bench-radio-check",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "vite",
+        "--config",
+        "/private/tmp/claude-501/s/446460497598/scratchpad/vite.mine.mjs",
+        "--port",
+        "5203",
+        "--strictPort"
+      ],
+      "port": 5203
     }
   ]
 }

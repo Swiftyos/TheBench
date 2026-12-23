@@ -1,0 +1,37 @@
+// What the real airflow says about an aircraft the quick sums have already passed: where its lift really goes, what that does to its wing, whether shock waves drag on it, and how steady it is once the wing has bent.
+// The quick sums size it, because they take a thousandth of a second. This takes seconds, so it only looks at the one that came out best, and sends back whatever they got wrong.
+import { finding, type Finding } from "../lab/finding";
+import type { Engine } from "../sim/engine";
+import { blow, craftOf, type Craft, type Settled, type Way, type Wind } from "./flow";
+import { air, G } from "./mission";
+import type { Shape } from "./shape";
+import type { Learnt } from "./size";
+
+const sq = (x: number) => x * x, RAD = Math.PI / 180, big = (n: number) => (Math.abs(n) >= 1e6 ? `${(n / 1e6).toFixed(1)} MN m` : Math.abs(n) >= 1e4 ? `${Math.round(n / 1e3).toLocaleString("en-GB")} kN m` : Math.abs(n) >= 1e3 ? `${(n / 1e3).toFixed(1)} kN m` : `${n.toFixed(n < 10 ? 1 : 0)} N m`), far = (m: number) => (m < 1 ? `${Math.round(m * 1000)} mm` : `${m.toFixed(1)} m`);
+const HOW = "Air pressures worked out in thousands of boxes round the whole aircraft (the Euler equations), with the wing bending under them and the tail holding it level, until all three agree", LIMITS = "The air here has no stickiness, so skin friction isn't in it and neither is a true stall. Shock waves come out spread over a few boxes, so their drag reads up to half low.";
+/** What the quick sums took for granted, to hold the air to. */
+export type Took = { /** Drag from lifting, over the wing's area: this much for each unit of lift coefficient squared. */ k: number; cd0: number; wave: number; /** Bend at the root in level flight, N m. */ M?: number; /** Half the span, m. */ half: number; jet: boolean; crewed: boolean; /** Computers fly it, so it needn't be steady by itself. */ wired: boolean; /** Lifts on swirls off its front edge, which spread lift their own way. */ slender: boolean };
+export type Blown = { findings: Finding[]; at: Settled; nudged?: { slope: number; steady: number }; /** Drag in the air over what the quick sums had. */ drag: number; /** Share of its drag that's from shock waves. */ shock: number };
+export function judge(at: Settled, t: Took, nudged?: { slope: number; steady: number }, jigged = false): Blown {
+  const out: Finding[] = [], all = t.cd0 + at.swirl + at.wave, sum = t.cd0 + t.wave + t.k * sq(at.cl), shock = at.wave / all, put = (f: Omit<Finding, "ok" | "margin" | "how" | "limits">) => out.push(finding({ ...f, how: HOW, limits: LIMITS })), kmh = Math.round(at.way.v * 3.6), slow = at.mach < 1;
+  if (slow) put({ id: "air-drag", name: "Drag in the real airflow", value: (all / sum) * 100, limit: 112, unit: "% of what the quick sums had", better: "less", says: `At ${kmh} km/h it drags ${Math.round(Math.abs(all / sum - 1) * 100)}% ${all > sum ? "more" : "less"} than the quick sums said${at.wave > 0.02 * all ? `, with ${Math.round(shock * 100)}% of it from shock waves` : ""}.`, sums: [["Skin friction and bumps, from the table", t.cd0.toFixed(4)], ["Swirls off the tips", at.swirl.toFixed(4)], ["Shock waves", at.wave.toFixed(4)], ["The quick sums", sum.toFixed(4)]] });
+  if (t.jet && slow) put({ id: "air-shock", name: "Shock waves on the wing", value: shock * 100, limit: 15, unit: "% of its drag", better: "less", says: at.peak > 1.02 ? `The air over its wing speeds up to Mach ${at.peak.toFixed(2)} and slows again through a shock wave, which makes ${Math.round(shock * 100)}% of its drag.` : "The air never quite reaches the speed of sound anywhere on it.", source: "Up to a tenth is usual at an airliner's best speed" });
+  if (t.M && at.M > 0 && !t.slender) put({ id: "air-bend", name: "How hard the air bends the wing", value: (at.M / t.M) * 100, limit: 115, unit: "% of what the spar was sized for", better: "less", says: `The real spread of lift bends the root with ${big(at.M)} in level flight. The rule the spar was sized by said ${big(t.M)}. The tips rise ${far(at.up)} and turn ${Math.abs(at.twist).toFixed(1)}° nose ${at.twist < 0 ? "down" : "up"}${jigged ? `, so it's built ${Math.abs(at.twist).toFixed(1)}° nose ${at.twist < 0 ? "up" : "down"} there to end up as drawn` : ""}.`, source: "Schrenk's rule for the spar" });
+  if (nudged && !t.wired && !t.slender && slow) put({ id: "air-steady", name: "Steady with its wing bent", value: nudged.steady * 100, limit: 4, unit: "% of the chord in hand", better: "more", says: `Nudged nose up with the air flowing round all of it and the wing giving way, it balances ${Math.round(nudged.steady * 100)}% of a chord ahead of the point where it would wander.` });
+  return { findings: out, at, nudged, drag: all / sum, shock };
+}
+/** A set-out shape at its cruise. */
+export const cruiseOf = (h: Shape): Way => ({ id: "cruise", name: "Cruise", v: h.s.v, high: h.m.height });
+export const tookFrom = (h: Shape, learnt: Learnt = {}, bend?: number): Took => ({ wave: learnt.wave ?? 0, k: 1 / (Math.PI * h.s.layout.even * (learnt.even ?? 1) * (h.s.power === "jet" ? 1.02 : 1) * (sq(h.air!.b) / h.air!.S)), cd0: h.s.cd0, M: bend, half: h.air!.b / 2, jet: h.s.power === "jet", crewed: h.s.crewed, wired: h.wired, slender: ["delta", "lifting-body"].includes(h.s.layout.id) });
+/** Blows at a set-out shape in its cruise. `bend` is what its spar was sized for in level flight. Nothing comes back if the air wouldn't settle. */
+export function blown(e: Engine, h: Shape, c: Craft, learnt: Learnt = {}, bend?: number, seen?: (share: number) => void): Blown | null {
+  const jet = h.s.power === "jet"; let n = 0; const { wind, at, nudged } = blow(e, c, cruiseOf(h), { nudge: jet ? 1 : 0, seen: () => seen?.(Math.min(0.95, ++n / 26)) }); wind.free(); return at.ok ? judge(at, tookFrom(h, learnt, bend), nudged, !!c.jigged) : null;
+}
+/** The ways of flying worth seeing the air in. */
+export function waysOf(c: Craft, o: { v: number; high: number; /** Slowest it can fly near the ground, wing clean, m/s. */ stall: number; /** Hardest it's ever pulled, g. */ pull: number; jet?: boolean; /** Fastest it ever goes near the ground, m/s. */ fast: number }): (Way & { says: string; both?: boolean })[] {
+  const sky = air(o.high), M = o.v / sky.a, slow = Math.min(o.v * 0.9, o.stall * 1.25), hard = Math.min(o.pull / 1.5, 0.7 * sq(o.v * Math.sqrt(sky.rho / 1.225) / o.stall)), out: (Way & { says: string; both?: boolean })[] = [{ id: "cruise", name: "Cruise", v: o.v, high: o.high, says: "level, at the speed it was made for" }, { id: "slow", name: "Slow flight", v: slow, high: 0, says: "near the ground, a quarter above the speed where the wing lets go" }, { id: "side", name: "Side wind", v: slow * 1.1, high: 0, slip: 10 * RAD, both: true, says: "the wind ten degrees off its nose" }];
+  if (hard > 1.3) out.push({ id: "hard", name: "Hard turn", v: o.v, high: o.high, pull: hard, says: `pulling ${hard.toFixed(1)} times its weight` });
+  if (o.jet && M > 0.6 && M < 1) out.push({ id: "sonic", name: "Near the speed of sound", v: 0.93 * sky.a, high: o.high, says: "Mach 0.93, faster than it should go, to see the shock waves" }); else if (M > 1) out.push({ id: "sonic", name: "Breaking through", v: 1.1 * sky.a, high: o.high, says: "Mach 1.1, on the way up to its cruise" }); else out.push({ id: "fast", name: "Flat out", v: o.fast, high: 0, says: "as fast as it's ever allowed to go" });
+  void c; return out;
+}
+export { craftOf, G, type Wind };

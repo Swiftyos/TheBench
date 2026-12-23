@@ -19,3 +19,15 @@ coverage/
 
 # Logs
 *.log
+
+# Working files, kept on this machine only
+.n8n-loop/
+makezine-projects/
+product-primers/
+video/
+tests/scratch*
+tests/*.scratch.test.ts
+
+# npm's package-lock.json is the one that counts
+pnpm-lock.yaml
+pnpm-workspace.yaml

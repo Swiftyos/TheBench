@@ -45,7 +45,7 @@ describe("starting", () => {
     const odd = await call("start_design", { ...ring, kind: "machine wooden ring" }); expect(odd.failed).toBe(true); expect(odd.say).toContain('"machine wooden ring" isn\'t a name on the list'); expect(odd.say).toContain("jewellery"); expect(odd.say.length).toBeLessThan(400);
     const yes = await call("start_design", { ...ring, kind: "jewellery" }); expect(yes.failed, yes.say.slice(0, 300)).toBeFalsy(); expect(yes.data.kind).toBe("jewellery"); expect(yes.data.finished, yes.say).toBe(true);
   }, SLOW);
-  it("holds to the numbers in the words", async () => { const r = await call("start_design", { words: "a robot arm that costs less than 200 dollars", name: "Bug" }); expect(r.data.finished).toBe(false); expect(r.say).toMatch(/FAILS\. You said "200 dollars"/); });
+  it("holds to the numbers in the words", async () => { const r = await call("start_design", { words: "a robot arm that costs less than 215 dollars", name: "Bug" }); expect(r.data.finished).toBe(false); expect(r.say).toMatch(/FAILS\. You said "215 dollars"/); });
 });
 
 describe("changing", () => {
@@ -70,7 +70,7 @@ describe("changing by ear", () => {
 
 describe("checking", () => {
   it("says what fails and what would cure it in one answer, and passes it only after a run in the simulator", async () => {
-    const c = await call("check_design", { id: "bug" }); expect(c.data.finished).toBe(false); expect(c.say).toMatch(/FAILS\. You said "200 dollars"/); expect(c.say).toMatch(/Changes that help|One change helps/); expect(c.data.fixes.length).toBeGreaterThan(0); expect((await call("find_fixes", { id: "bug" })).data.fixes.length).toBeGreaterThan(0);
+    const c = await call("check_design", { id: "bug" }); expect(c.data.finished).toBe(false); expect(c.say).toMatch(/FAILS\. You said "215 dollars"/); expect(c.say).toMatch(/Changes that help|One change helps/); expect(c.data.fixes.length).toBeGreaterThan(0); expect((await call("find_fixes", { id: "bug" })).data.fixes.length).toBeGreaterThan(0);
     const fix = c.data.fixes[0]; expect(fix.cures).toBe(true); const r = await call("change_design", { ...fix.change, words: "ok" }); expect(r.data.finished).toBe(true); expect(r.say).toContain("That's met"); expect(r.say).toContain("Doing its job in the simulator"); expect(r.say).toContain("In plain words, for the person: "); expect((await call("check_design", { id: "bug" })).data.finished).toBe(true);
   }, SLOW);
   it("tries anything on legs from several starts, because one lucky run proves nothing", async () => { await call("start_design", { words: "a robot dog", name: "Rex" }); expect((await call("check_design", { id: "rex" })).say).toMatch(/from different starts/); }, SLOW);

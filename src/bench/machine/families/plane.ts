@@ -5,7 +5,7 @@ import { Maker, type Item, type Machine } from "../model";
 import { S, type Brain, type Play, type Sim } from "../play";
 import { CH, wingBrain, wingSkills } from "../brains/wing";
 import { flatOut, G, inch, packOhm, pull, spinOf, escFor } from "../power";
-import { BOARD, BRUSHLESS, brushless, camera, lipo, part, bit, propeller, servo, SERVOS, sizeOf, stock, wheel } from "../shelf";
+import { BOARD, BRUSHLESS, brushless, camera, lipo, part, bit, propeller, servo, SERVOS, sizeOf, stock, wheel, whirl } from "../shelf";
 import { along, both, box, cone, cut, disc, hull, join, plate, pod, rect, rod, tube, type V2 } from "../solid";
 import { params, type Look } from "./drone";
 import { AI_PINS, AI_SETTINGS, belly as eyeHole, blind, brainy, DRAWS, EXTRAS, extrasOf, flashing, lightsStep, nuts, PITCH, stand, tips, under, wingLights } from "./extras";
@@ -73,7 +73,7 @@ export function plane(set: Set, look: Look, e: Engine): Machine {
   const zm = Math.max(...[-20, 20].map((q) => tall(outer, mx + q, 25)[0])), zn = Math.max(...[-9, 9].map((q) => tall(outer, nx + q, 9)[0])), block = Math.min(16, top - P - 1 - zn), feet = gear(m, body, { nose: nx, main: mx, track: Math.max(150, b * 0.17), low, r, under: [zm, zn], block, color: look.accent });
   // ---- motor, on a round plywood plate let into the nose ----
   const q = motor.hole / 2 / Math.SQRT2; m.made(body, "firewall", "Motor mount", plate(disc(23.5, 48), 4, [rect(6, 12, 0, 18, 0), disc(4.5, 20), ...([[q, q], [-q, q], [q, -q], [-q, -q]] as V2[]).map(([x, y]) => disc(1.75, 16, x, y))]), "ply", { at: [nose - 8, 0, 0], turn: [0, 90, 0] });
-  m.buy(body, brushless(motor), [nose - 4, 0, 0], [0, 90, 0]); m.buy(body, propeller(d, prop.pitch, 2, 1, "#1b1c1e", false), [nose + motor.h + 6, 0, 0], [0, 90, 0]); m.buy(body, part("spinner", "Spinner, 40 mm", 0.012, 4, [bit(hull(cone(20, 12, 14, "x", [7, 0, 0]), rod(3, 2, "x", [22, 0, 0])), look.accent)]), [nose + motor.h, 0, 0]);
+  m.buy(body, brushless(motor), [nose - 4, 0, 0], [0, 90, 0]); m.buy(body, propeller(d, prop.pitch, 2, 1, "#1b1c1e", false), [nose + motor.h + 6, 0, 0], [0, 90, 0]); m.buy(body, part("spinner", "Spinner, 40 mm", 0.012, 4, [whirl(bit(hull(cone(20, 12, 14, "x", [7, 0, 0]), rod(3, 2, "x", [22, 0, 0])), look.accent))]), [nose + motor.h, 0, 0]);
   if (lead) m.buy(body, part("nose-weight", `Lead nose weight, ${Math.round(lead * 1000)} g`, lead, 1 + lead * 12, [bit(rod(14.5, (lead * 1e6) / 11.34 / (Math.PI * 14.5 ** 2), "x"), "#6f7276", "metal")], { size: "⌀29 mm", note: "Epoxy it in behind the motor mount" }), [nose - 12 - (lead * 1e6) / 11.34 / (Math.PI * 14.5 ** 2) / 2, 0, 0]);
   m.rotor({ name: "prop", link: body, at: [nose + motor.h + 6, 0, 0], axis: [1, 0, 0], dir: 1, prop, kv: motor.kv, ohm: motor.ohm, i0: motor.i0, imax: motor.imax, inertia: spinOf(d, 2, motor.g), pack: 0, at_n: flatOut(e, prop, motor, cells * 3.8, cruise).n });
   // ---- pushrods, from the servos out through the sides of the tail ----

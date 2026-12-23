@@ -1,5 +1,6 @@
 // The guardrail. A design isn't finished until everything here is met, whoever made the choices.
 import type { Kernel } from "../geometry";
+import { sound } from "../lab/any";
 import { checkBoard } from "../lab/board";
 import { bumps, jointName, plain, type Pose } from "../lab/clash";
 import { boxed } from "../lab/heat";
@@ -8,18 +9,19 @@ import type { Finding } from "../lab/finding";
 import { atRest, whole } from "../lab/whole";
 import { Sim, type Task } from "../machine/play";
 import type { Engine } from "../sim/engine";
-import { miss, mustSays } from "./brief";
+import { cannot, miss, mustSays } from "./brief";
 import { measures, say, type Made, type Measure, type Plan } from "./plan";
 
 /** A note is something to know, such as the law or a hot nozzle. It says nothing against the design. */
 export type State = "ok" | "note" | "warn" | "stop";
 /** Warnings about the design itself. Every other warning a design carries is care to take. */
 const FAULT = /^(About|Reaches|Wobbles|Tight|The motor will get hot|Not much lift|It'll need|Heavy for|Longer than|Could tip|The lid needs|The trays need|No room for|The computer is out of pins)/;
-export type Check = { id: string; group: "asked" | "rules" | "strength" | "wiring" | "works"; name: string; state: State; says: string; /** How far over, as a share of the limit. 0 or less is fine. */ over: number; finding?: Finding; /** Seconds into the run when it went wrong. */ at?: number; /** Short of it, but only because the same thing gets counted two ways. Not worth spoiling the design over. */ near?: boolean };
+export type Check = { id: string; group: "asked" | "rules" | "strength" | "wiring" | "works"; name: string; state: State; says: string; /** How far over, as a share of the limit. 0 or less is fine. */ over: number; finding?: Finding; /** Seconds into the run when it went wrong. */ at?: number; /** Short of it, but only because the same thing gets counted two ways, or because this way of building it never could. No change of size would help, so none is tried. */ near?: boolean };
 /** Looks worth checking at once: what was asked for, and what the rules say. Cheap enough to run on every try. */
 export function quick(p: Plan, b: Made, ms: Measure[] = measures(b)): Check[] {
   const now = (id: string) => ms.find((m) => m.id === id)?.value, out: Check[] = [];
   for (const m of p.brief.musts) { const key = m.id.split(".").pop()!, v = now(m.id) ?? now(key) ?? (typeof p.tune[m.id] === "number" ? (p.tune[m.id] as number) : undefined); if (v === undefined) continue; const over = miss(m, v), quoted = key === "minutes" ? now("quoted") : undefined; if (over > 0.001 && quoted !== undefined && m.op === ">=" && quoted >= m.value * 0.97) { out.push({ id: `ask-${m.id}`, group: "asked", name: `You said "${m.words}"`, state: "warn", over: 0, near: true, says: `${say(v, m.unit)} hovering, with a fifth of the battery left to land on. Makers count until it's flat, flying along slowly, and that way it's about ${say(quoted, m.unit)}.` }); continue; } out.push({ id: `ask-${m.id}`, group: "asked", name: `You said "${m.words}"`, state: over <= 0.001 ? "ok" : over < 0.06 ? "warn" : "stop", over, says: over <= 0.001 ? `${m.label}: ${say(v, m.unit)}. That's met.` : `${m.label}: ${say(v, m.unit)}, but it should be ${mustSays(m).slice(m.label.length + 1)}.` }); }
+  for (const [i, c] of cannot(p).entries()) out.push({ id: `cannot-${i}`, group: "asked", name: `You asked for it to ${c.what}`, state: "warn", over: 0, near: true, says: `This one can't. ${c.why}` });
   if (b.m.only) out.push({ id: "only", group: "rules", name: "Simulator only", state: "note", says: b.m.only, over: 0 });
   for (const n of b.m.notes) if (n.level !== "ok" && !(b.m.only && n.title === "Simulator only")) out.push({ id: `note-${n.title}`, group: "rules", name: n.title, state: n.level === "warn" && !FAULT.test(n.title) ? "note" : n.level, says: n.detail, over: n.level === "stop" ? 0.5 : 0 });
   return out;
@@ -37,10 +39,12 @@ const kernelOf = (b: Made) => (b as Made & { kernel?: Kernel }).kernel;
 const together = (b: Made): Check[] => whole(b, kernelOf(b)).map((f) => (f.ok ? { ...from(f, "rules"), over: 0 } : { ...from(f, "strength"), state: "stop", over: 0.5 }));
 /** Does anything shut in a case get too hot? However little over its limit it is, that's a stop. */
 const warm = (e: Engine, b: Made): Check[] => b.m.tests.flatMap((t): Check[] => { if (t.kind !== "warm") return []; const f = boxed(e, t).finding; return [f.ok ? { ...from(f, "rules"), over: 0 } : { ...from(f, "strength"), state: "stop" }]; });
-/** Is it a fault in how it's put together or cooled? Those take no stress study to look at again. */
-export const misfit = (c: Check) => /^(same|bits|slack|idle|loose|bare|heat)-/.test(c.id);
+/** Is a design made from scratch safe for what it's for, and does it stay up? A wooden grate under a fire stops it, however well the rest holds. */
+const harmless = (b: Made): Check[] => (sound(b).filter((f) => !f.advice).map((f) => (f.ok ? { ...from(f, "rules"), over: 0 } : { ...from(f, "strength"), state: "stop", over: 0.5 })));
+/** Is it a fault in how it's put together, cooled or meant to be used? Those take no stress study to look at again. */
+export const misfit = (c: Check) => /^(same|bits|slack|idle|loose|bare|heat|safe|hold|stand)-/.test(c.id);
 /** Everything that takes sums: what holds, how it goes together, how hot it gets, and what the wiring can take. `solid` false leaves out the slow ones, and "fit" only the stress studies, which are the slowest by far. */
-export const strong = (e: Engine, b: Made, solid: boolean | "fit" = true): Check[] => [...(b.m.finds?.(b, e) ?? []).map((f) => from(f, "strength")), ...strength(e, b, solid === true).map((f) => from(f, "strength")), ...(solid ? [...together(b), ...warm(e, b), ...wired(b)] : [])];
+export const strong = (e: Engine, b: Made, solid: boolean | "fit" = true): Check[] => [...(b.m.finds?.(b, e) ?? []).map((f) => from(f, "strength")), ...strength(e, b, solid === true).map((f) => from(f, "strength")), ...harmless(b), ...(solid ? [...together(b), ...warm(e, b), ...wired(b)] : [])];
 
 export type Trial = { check: Check; went: number; seconds: number; end: string };
 /** Runs it for real in the simulator, doing its own job, and says how that went. */

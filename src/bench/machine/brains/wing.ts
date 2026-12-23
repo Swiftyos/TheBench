@@ -5,7 +5,8 @@ import { creep, wait, type Brain, type Job, type Sim, type Want } from "../play"
 import { heft } from "./hover";
 
 export type WingPlan = { cruise: number; stall: number; /** Sets thrust from 0 to 1. */ power(u: number, dt: number): void; /** Moves the control surfaces you can see. Roll, pitch, yaw, flaps, -1 to 1. */ show(roll: number, pitch: number, yaw: number, flap: number): void; /** The nosewheel's motor. */ steer?: string; /** Motors that only slow the wheels down. */ brakes?: string[]; climb?: number; flaps?: boolean; bank?: number };
-export const CH = { roll: 0, pitch: 1, yaw: 2, flap: 3 };
+/** The two halves of a V-tail have a channel each, 4 on the left and 5 on the right, because each does two jobs. */
+export const CH = { roll: 0, pitch: 1, yaw: 2, flap: 3 }, VEE = [4, 5];
 type Order = (dt: number, r: Read) => void;
 export type Read = { speed: number; R: number[]; nose: number; bank: number; slip: number; om: Vec; course: number; v: Vec };
 export function wingBrain(s: Sim, o: WingPlan) {
@@ -13,18 +14,21 @@ export function wingBrain(s: Sim, o: WingPlan) {
   // How hard each control turns the aircraft at cruise, and how the wing lifts, straight from the slices the simulator uses.
   // The slices are measured from the body and the balance point from the ground it rests on, so the body's own height comes in.
   const armOf = (t: (typeof b.m.strips)[number]) => cross([0, 1, 2].map((k) => (t.at[k] + b.rest[0].at[k]) / 1000 - com[k]) as Vec, t.up ?? [0, 0, 1]);
-  const grip = [CH.roll, CH.pitch, CH.yaw].map((ch, axis) => b.m.strips.filter((t) => t.ctrl === ch).reduce((a, t) => a + armOf(t)[axis] * q0 * t.area * t.slope * (t.gain ?? 0), 0)), drag = [0, 1, 2].map((axis) => b.m.strips.reduce((a, t) => a + (armOf(t)[axis] ** 2 * q0 * t.area * t.slope) / o.cruise, 0));
+  const turnOf = (ch: number, axis: number) => b.m.strips.filter((t) => t.ctrl === ch).reduce((a, t) => a + armOf(t)[axis] * q0 * t.area * t.slope * (t.gain ?? 0), 0), vee = VEE.filter((ch) => b.m.strips.some((t) => t.ctrl === ch)).map((ch) => ({ ch, pitch: turnOf(ch, 1), yaw: turnOf(ch, 2) }));
+  const grip = [CH.roll, CH.pitch, CH.yaw].map((ch, axis) => turnOf(ch, axis) + (axis ? vee.reduce((a, v) => a + Math.abs(axis === 1 ? v.pitch : v.yaw), 0) : 0)), drag = [0, 1, 2].map((axis) => b.m.strips.reduce((a, t) => a + (armOf(t)[axis] ** 2 * q0 * t.area * t.slope) / o.cruise, 0));
   const main = b.m.strips.filter((t) => Math.abs((t.up ?? [0, 0, 1])[2]) > 0.7 && (t.from ?? -1) < 0), lift = main.reduce((a, t) => a + t.area * t.slope, 0), zero = main.reduce((a, t) => a + t.area * t.slope * (t.zero ?? 0), 0) / lift;
   // A balanced aircraft pushes back against every degree its nose is raised, so holding a steep angle takes a steady bit of stick, the same at any speed.
   const trim = -b.m.strips.reduce((a, t) => a + (t.up?.[2] ?? 1) ** 2 * armOf(t)[1] * q0 * t.area * t.slope * ((t.from ?? -1) < 0 ? 1 : 1 - (t.eps ?? 0) * b.m.strips[t.from!].slope), 0) / grip[1];
   // Long wings roll slowly. How fast it can roll sets how hard it may chase a heading, or it would swing from side to side.
   const rollTop = clamp(grip[0] / drag[0], 0.6, 5), bankMax = Math.min(o.bank ?? 0.78, 0.38 + rollTop * 0.18), chase = clamp(rollTop * 0.32, 0.3, 0.9);
+  /** Moves the stick. Each half of a V-tail gets both orders at once, added the way round that helps. */
+  const now = [0, 0, 0, 0], stick = (i: number, v: number) => { now[i] = v; w.stick(i, v); if (i === CH.pitch || i === CH.yaw) for (const h of vee) w.stick(h.ch, clamp(now[1] * Math.sign(h.pitch) + now[2] * Math.sign(h.yaw), -1, 1)); };
   const sum = [0, 0, 0]; let thr = 0, tsum = 0.4, csum = 0, hold = s.at[2], head = s.yaw, flying = false, flap = 0, order: Order | null = null;
   const read = (): Read => { const v = w.speed(0), a: Vec = [v[0] - wind[0], v[1] - wind[1], v[2] - wind[2]], R = s.turn, u = unturned(R, a); return { v, speed: Math.hypot(...a), R, nose: Math.asin(clamp(R[6], -1, 1)), bank: Math.atan2(R[7], R[8]), slip: Math.atan2(u[1], Math.max(1, u[0])), om: unturned(R, w.spin(0)), course: Math.atan2(v[1], v[0]) }; };
   /** Turns the spin you want into stick, whatever the size and speed. */
   function surfaces(dt: number, want: Vec, r: Read, held = 0) {
     const V = Math.max(o.stall * 0.7, r.speed), k = clamp((o.cruise / V) ** 2, 0.12, 2.6), gain = [9, 9, 5], out = [0, 1, 2].map((i) => { const err = want[i] - r.om[i], u = I[i] / grip[i], hold = (want[i] * drag[i] * V) / o.cruise / grip[i]; if (r.speed > o.stall * 0.8) sum[i] = clamp(sum[i] + err * dt * gain[i] * 1.6 * u, -0.6, 0.6); return clamp((err * gain[i] * u + hold + sum[i]) * k + (i === 1 ? held * trim : 0), -1, 1); });
-    out.forEach((v, i) => w.stick(i, v)); w.stick(CH.flap, flap); o.show(out[0], out[1], out[2], flap);
+    out.forEach((v, i) => stick(i, v)); w.stick(CH.flap, flap); o.show(out[0], out[1], out[2], flap);
   }
   /** Holds a bank, a climb rate and a speed. */
   function fly(dt: number, bank: number, climb: number, speed: number, r: Read) {
@@ -34,7 +38,7 @@ export function wingBrain(s: Sim, o: WingPlan) {
     const e = speed - r.speed; tsum = clamp(tsum + e * dt * 0.05, 0, 1); thr = creep(thr, clamp(tsum + e * 0.14 + (climb / V) * 1.4 + (slow ? 0.5 : 0), 0, 1), dt * 2.5); o.power(thr, dt); hold = hold + clamp(s.at[2] - hold, -6, 6) * dt * (Math.abs(climb) > 1.5 ? 3 : 0);
   }
   /** On its wheels: point somewhere, with this much power. */
-  function taxi(dt: number, heading: number, u: number, r: Read) { const back = u > 0 ? clamp(r.nose * 5 - r.om[1] * 0.35, -0.6, 1) : 0; const t = clamp(wrapAngle(heading - s.yaw) * 2.4 - r.om[2] * 0.4, -1, 1); if (o.steer) s.drive(o.steer, (t * 0.45) / (1 + (r.speed / 3.5) ** 2)); for (const b of o.brakes ?? []) { const m = s.b.m.drives[s.motor(b)].max; s.drive(b, u > 0 ? 0 : clamp(-s.joint(b).v * m * 0.1, -m, m)); } w.stick(CH.yaw, t); w.stick(CH.roll, clamp((-r.bank * 60 * I[0]) / grip[0], -0.7, 0.7)); w.stick(CH.pitch, back); w.stick(CH.flap, flap); o.show(0, back, t, flap); thr = creep(thr, u, dt * 0.8); o.power(thr, dt); }
+  function taxi(dt: number, heading: number, u: number, r: Read) { const back = u > 0 ? clamp(r.nose * 5 - r.om[1] * 0.35, -0.6, 1) : 0; const t = clamp(wrapAngle(heading - s.yaw) * 2.4 - r.om[2] * 0.4, -1, 1); if (o.steer) s.drive(o.steer, (t * 0.45) / (1 + (r.speed / 3.5) ** 2)); for (const b of o.brakes ?? []) { const m = s.b.m.drives[s.motor(b)].max; s.drive(b, u > 0 ? 0 : clamp(-s.joint(b).v * m * 0.1, -m, m)); } stick(CH.yaw, t); stick(CH.roll, clamp((-r.bank * 60 * I[0]) / grip[0], -0.7, 0.7)); stick(CH.pitch, back); w.stick(CH.flap, flap); o.show(0, back, t, flap); thr = creep(thr, u, dt * 0.8); o.power(thr, dt); }
   /** Fast enough: ease the nose up a few degrees and let it lift itself off. */
   function rotate(dt: number, heading: number, r: Read) { surfaces(dt, [clamp(-r.bank * 4, -1.5, 1.5), -clamp((0.13 - r.nose) * 2.6, -0.6, 0.6), clamp(wrapAngle(heading - s.yaw) * 1.5, -0.6, 0.6)], r); if (o.steer) s.drive(o.steer, 0); thr = creep(thr, 1, dt * 1.5); o.power(thr, dt); }
   const toward = (heading: number, r: Read) => clamp(-Math.atan((Math.max(o.stall, r.speed) * chase * clamp(wrapAngle(heading - r.course), -1.6, 1.6)) / 9.81), -bankMax, bankMax), keep = (z: number) => clamp((z - s.at[2]) * 0.55, -3.2, 3.4);

@@ -140,8 +140,8 @@ export const CASTS: Record<string, More> = {
     what: "Candle wax that melts at 56 to 59 °C. Melt it in a pan of water, never straight on the ring.", grade: "Fully refined paraffin wax, melting at about 56 to 59 °C", standard: "No product standard. Melting point by ASTM D87, congealing point by ISO 2207, flash point by ASTM D92, needle by DIN 51579", uk: "paraffin pillar wax, 56/58 or 58/60", eu: "Paraffin 56/58, Sasolwax 5603, paraffine", us: "IGI 1239, Parvan 1381, 138°F paraffin", words: "candle wax, paraffin wax, pillar wax, wax pellets, paraffin",
     seen: { rho: "Table 3, solid density at 7.5 °C, wax 58–62", e: "Introduction, modulus of elasticity", pulled: "Table 1, paraffin wax, tensile strength at room temperature", hot: "Table 3, solid density at 7.5 °C, wax 58–62" },
     num: {
-      rho: [[920, "p", "srce5", "solid"], [870, "p", "mdpi23", "solid, a wax melting at 64 to 66 °C"], [782, "p", "srce5", "melted, at 80 °C"]],
-      e: [[0.5, "p", "inspirehep", "Polarit A55, a petroleum wax blend, pulled to ISO 527", "far"], [0.027, "p", "mdpi24", "three bars, no test standard named. Far under the other two", "far"]],
+      rho: [[920, "p", "srce5", "solid"], [870, "p", "mdpi24", "solid, a wax melting at 64 to 66 °C"], [782, "p", "srce5", "melted, at 80 °C"]],
+      e: [[0.5, "p", "inspirehep", "Polarit A55, a petroleum wax blend, pulled to ISO 527", "far"], [0.027, "p", "mdpi25", "three bars, no test standard named. Far under the other two", "far"]],
       pulled: [[1.03, "p", "unb", "the low end of 1.03 to 1.38"]],
       stretch: [[0.6, "p", "unb", "the low end of 0.6 to 0.8"]],
       hard: [[19, "m", "windows2", "the soft end of 15 to 19", "needle penetration at 25 °C, tenths of a mm (bigger is softer)"]],
@@ -200,10 +200,10 @@ export const CASTS: Record<string, More> = {
     what: "Harder than soy wax and it smells of honey. For candles, polish and waxed cloth.", grade: "Pure yellow beeswax, cleaned and cast or sold as pellets", standard: "Food additive E901 (INS 901), with a melting range of 62 to 65 °C in the FAO and WHO specification", uk: "yellow beeswax, white beeswax, E901", eu: "Bienenwachs, cire d'abeille", us: "beeswax pellets, pure beeswax", words: "beeswax, bees wax, yellow beeswax, white beeswax, cera alba, cera flava",
     seen: { rho: "Physical characteristics, relative density at 15 °C", e: "Discussion, beeswax, elastic modulus", squeezed: "Mechanical properties, page 68, neat beeswax, ultimate strength" },
     num: {
-      rho: [[950, "p", "mdpi23", "solid at 25 °C"], [820, "p", "mdpi23", "melted, at 100 °C"]],
+      rho: [[950, "p", "mdpi24", "solid at 25 °C"], [820, "p", "mdpi24", "melted, at 100 °C"]],
       e: [[0.0078, "p", "uitm", "read off a chart, squeezed at 27 °C", "far"]],
       squeezed: [[1, "p", "uitm", "at 24 °C. A few degrees matter"]],
-      stretch: [[10, "p", "mdpi23", "pulled slowly, 0.5 mm a minute. It bends where paraffin snaps"]],
+      stretch: [[10, "p", "mdpi24", "pulled slowly, 0.5 mm a minute. It bends where paraffin snaps"]],
       turns: [[32, "b", "fao", "where it goes soft enough to shape by hand. Another FAO paper says 35", "softens"], [61, "b", "fao", "low end of what the pharmacopoeias allow. 62 to 65 is usual", "melts"], [62, "l", "fao2", "low end of the food grade's range. Japan allows 60 to 67", "melts"], [200, "m", "mediaAmazon", "flash point: a flame can light the vapour somewhere above this", "burns"]],
     },
     outdoors: ["short", "Water runs straight off it, but it goes soft from about 32 °C {fao}, so sun slumps it"], food: ["care", "It's a food additive, E901 {apimondia}, used to glaze sweets and fruit. Buy wax sold as food grade: beeswax can hold pesticides and be cut with paraffin"], facts: ["fao", "fao2", "apimondia"],

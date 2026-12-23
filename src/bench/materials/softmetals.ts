@@ -20,7 +20,7 @@ export const SOFTMETALS: Record<string, More> = {
     },
     outdoors: ["yes", "It goes dark, then green, and that skin protects it. Ammonia and strong salt spray eat it"], food: ["care", "Bare copper gets into sour food and drink, so line it with tin or steel. Dry and neutral food is fine"], conducts: true, facts: ["bund", "virginia", "conrad"],
     sizes: [
-      { form: "sheet", size: "250 × 250, 500 × 500 or 1000 × 1000 mm", t: [0.9], price: 21, cur: "GBP", buys: "one piece 250 × 250 × 0.9 mm, C106", shop: "The Metal Store", from: "themetalstore9", month: "2026-12", mm: [250, 250, 0.9] },
+      { form: "sheet", size: "250 × 250, 500 × 500 or 1000 × 1000 mm", t: [0.9], price: 21, cur: "GBP", buys: "one piece 250 × 250 × 0.9 mm, C106", shop: "The Metal Store", from: "themetalstore12", month: "2026-12", mm: [250, 250, 0.9] },
       { form: "sheet", size: "squares from 75 to 300 mm", t: [0.7, 0.9, 1.2], price: 48, cur: "GBP", buys: "one piece 300 × 300 × 0.9 mm", noTax: true, shop: "Cooksongold", from: "cooksongold", month: "2026-12", mm: [300, 300, 0.9] },
     ],
     ways: [
@@ -99,8 +99,8 @@ export const SOFTMETALS: Record<string, More> = {
     },
     outdoors: ["yes", "It goes dull brown unless you lacquer it. Salty or soft warm water pulls the zinc out, and ammonia cracks it"], food: ["care", "Keep bare brass off sour food and drink such as vinegar, juice and wine: copper gets into it. Dry food is fine"], conducts: true, facts: ["virginia", "bund", "deutschesKupferinstitut"],
     sizes: [
-      { form: "sheet, mill finish", size: "250 × 250, 500 × 250, 500 × 500, 1000 × 500 or 1000 × 1000 mm", t: [0.9], price: 24, cur: "GBP", buys: "one piece 250 × 250 × 0.9 mm, CZ108", shop: "The Metal Store", from: "themetalstore10", month: "2026-12", mm: [250, 250, 0.9] },
-      { form: "sheet, polished one side", size: "250 × 250, 500 × 250, 500 × 500, 1000 × 500 or 1000 × 1000 mm", t: [0.9, 1.5, 3], price: 36, cur: "GBP", buys: "one piece 250 × 250 × 1.5 mm, CZ108", shop: "The Metal Store", from: "themetalstore10", month: "2026-12", mm: [250, 250, 1.5] },
+      { form: "sheet, mill finish", size: "250 × 250, 500 × 250, 500 × 500, 1000 × 500 or 1000 × 1000 mm", t: [0.9], price: 24, cur: "GBP", buys: "one piece 250 × 250 × 0.9 mm, CZ108", shop: "The Metal Store", from: "themetalstore13", month: "2026-12", mm: [250, 250, 0.9] },
+      { form: "sheet, polished one side", size: "250 × 250, 500 × 250, 500 × 500, 1000 × 500 or 1000 × 1000 mm", t: [0.9, 1.5, 3], price: 36, cur: "GBP", buys: "one piece 250 × 250 × 1.5 mm, CZ108", shop: "The Metal Store", from: "themetalstore13", month: "2026-12", mm: [250, 250, 1.5] },
     ],
     ways: [
       { way: "drill", with: "Twist drill, high speed steel", need: [["drill", "drillpress"]], set: { speed: "50 to 80 m/min, so 4,100 rpm for 5 mm and 2,100 rpm for 10 mm", feed: "0.06 to 0.12 mm a turn up to 6 mm, 0.12 to 0.25 mm up to 12 mm" }, wrong: "It grabs as the drill breaks through. Clamp it down and ease off", from: "aimsindustrial" },
@@ -136,16 +136,17 @@ export const SOFTMETALS: Record<string, More> = {
       holds: [[377, "b", "nationalbronze2", "C36000"]],
       grows: [[21.4, "m", "wieland6"], [19.97, "m", "diehl"]],
     },
-    outdoors: ["yes", "It goes dull brown. Warm sour water pulls the zinc out, and ammonia cracks it while it's under load"], food: ["no", "It's about 3% lead {themetalstore11}, and lead gets into food and drink. Use lead-free brass or stainless steel"], conducts: true, facts: ["epa", "virginia", "wieland6"],
+    outdoors: ["yes", "It goes dull brown. Warm sour water pulls the zinc out, and ammonia cracks it while it's under load"], food: ["no", "It's about 3% lead {themetalstore14}, and lead gets into food and drink. Use lead-free brass or stainless steel"], conducts: true, facts: ["epa", "virginia", "wieland6"],
     sizes: [
-      { form: "round bar", size: "10, 12, 14, 15, 20 and 25 mm across, 1, 2 or 3 m long", t: [10, 12, 14, 15, 20, 25], price: 24, cur: "GBP", buys: "one bar 10 mm × 1 m, CZ121", shop: "The Metal Store", from: "themetalstore11", month: "2026-12", mm: [1000, 10, 10] },
-      { form: "round bar, inch sizes", size: "1/8 to 2 in across, 1, 2 or 3 m long", t: [3.2, 6.35, 9.5, 12.7, 15.9, 19, 25.4], price: 14.4, cur: "GBP", buys: "one bar 1/4 in × 1 m, CZ121", shop: "The Metal Store", from: "themetalstore11", month: "2026-12", mm: [1000, 6.35, 6.35] },
+      { form: "round bar", size: "10, 12, 14, 15, 20 and 25 mm across, 1, 2 or 3 m long", t: [10, 12, 14, 15, 20, 25], price: 24, cur: "GBP", buys: "one bar 10 mm × 1 m, CZ121", shop: "The Metal Store", from: "themetalstore14", month: "2026-12", mm: [1000, 10, 10] },
+      { form: "round bar, inch sizes", size: "1/8 to 2 in across, 1, 2 or 3 m long", t: [3.2, 6.35, 9.5, 12.7, 15.9, 19, 25.4], price: 14.4, cur: "GBP", buys: "one bar 1/4 in × 1 m, CZ121", shop: "The Metal Store", from: "themetalstore14", month: "2026-12", mm: [1000, 6.35, 6.35] },
     ],
     ways: [
       { way: "turn", with: "Lathe, high speed steel or carbide tool", need: [["lathe"]], set: { speed: "60 to 100 m/min with high speed steel, 200 to 400 m/min with carbide" }, wrong: "Chips fly off as fine needles. Wear glasses and put a guard up", from: "aimsindustrial" },
       { way: "drill", with: "Twist drill, high speed steel", need: [["drill", "drillpress"]], set: { speed: "50 to 80 m/min, so 4,100 rpm for 5 mm and 2,100 rpm for 10 mm", feed: "0.06 to 0.12 mm a turn up to 6 mm, 0.12 to 0.25 mm up to 12 mm" }, wrong: "It grabs and pulls the drill in as it breaks through", from: "aimsindustrial" },
       { way: "tap", with: "High speed steel tap", need: [["taps"]], set: { speed: "15 to 25 m/min", coolant: "light oil" }, from: "aimsindustrial" },
       { way: "solder", name: "Soft solder", with: "Gas torch or big iron, tin-copper solder", need: [["solderingiron", "blowtorch"]], set: { heat: "solder melts at 230 to 240 °C", flux: "water-soluble flux made for lead-free solder" }, wrong: "A fat bar soaks up the heat, so warm the whole piece", from: "waterregsuk" },
+      { way: "saw", with: "A hacksaw with a fine blade, the bar held in a vice", need: [["hacksaw"], ["clamps", "vice"]], wrong: "Put card or wood in the jaws, or they mark it. The chips are sharp little needles, so brush them up", from: "" },
     ],
     joins: ["Threads cut in it", "Lead-free tin-copper solder with flux", "Silver solder with borax flux, quickly", "Press fits and pins", "Epoxy on abraded metal"],
     wont: ["Welding of any kind", "Bending cold or hammering cold: it cracks"],

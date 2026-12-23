@@ -8,6 +8,7 @@ import { heard } from "../src/bench/machine/blocks/interview";
 import { png, shoot } from "../src/bench/machine/shoot";
 import { check, takes } from "../src/bench/mcp/check";
 import { HOW, INFO } from "../src/bench/mcp/info";
+import { isRadio } from "../src/bench/radio/plan";
 import { isChip } from "../src/bench/studio/chips";
 import { build, knobs, measures } from "../src/bench/studio/plan";
 import { memory, toolbox } from "../src/bench/studio/tools";
@@ -43,7 +44,7 @@ it.skipIf(!env.BENCH_URL)("a small model, alone with the tools", async () => {
       }
     } } catch (x) { if (x instanceof Enough) r.kind = x.kind; else r.failed = (x as Error).stack?.split("\n").slice(0, 4).join(" | ") ?? String(x); }
     const p = id ? store.read(id) : null; if (p) {
-      r.name = p.name; r.color = p.look.color; if (isChip(p)) r.kind = `chip/${p.chip}`;
+      r.name = p.name; r.color = p.look.color; if (isChip(p)) r.kind = `chip/${p.chip}`; else if (isRadio(p)) r.kind = `radio/${p.radio}`;
       else { const b = build(k, e, p), last = [...r.calls].reverse().find((c) => !c.failed) ?? { says: "" }; r.kind = `${p.sort}/${p.way}`; r.extras = p.extras; r.ms = measures(b).map(({ id: i, label, value, unit }) => ({ id: i, label, value, unit })); r.ks = knobs(p).map(({ key, name, now }) => ({ key, name, now })); if (p.sort === "thing" && thingOf(p.way)?.how.includes("gadget")) r.wired = heard([...new Set(b.m.items.filter((i) => i.how === "buy").map((i) => i.name))].join(". ")); r.cant = [...p.brief.loose, ...p.log.filter((l) => l.what === "Left off").map((l) => `${l.pick}. ${l.because}`), ...[...last.says.matchAll(/^(?:Left off|This kind of thing can't have|I couldn't tell).*$/gm)].map((m) => m[0])]; r.did = p.log.filter((l) => l.who === "you" && l.what !== "What it is").map((l) => `${l.what}: ${l.pick}`);
         r.checks = marks(r.calls); try { writeFileSync(`${out}/${slug(words)}.png`, png(shoot(b, { w: 640, h: 440, close: 1.1, back: "#2a2c2f" }))); } catch { /* the numbers are enough */ } }
     } else if (!r.kind && !r.failed) r.refused = r.last || bad || "nothing was made"; r.seconds = (Date.now() - t0) / 1000; return r;

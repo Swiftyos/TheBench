@@ -178,7 +178,7 @@ export function frame(s: Sheet, t: Title) {
   const px = x + 155, py = y + 7.4;
   if (!t.flat) s.circle(px, py, 3.2, WIDE).circle(px, py, 1.7, WIDE).add(`<path d="M${px + 7} ${py - 1.7}L${px + 16} ${py - 3.2}V${py + 3.2}L${px + 7} ${py + 1.7}Z" fill="none" stroke="#000" stroke-width="${WIDE}"/>`).line(px - 4.6, py, px + 4.6, py, THIN, CENTRE).line(px, py - 4.2, px, py + 4.2).line(px + 5.5, py, px + 17.5, py, THIN, CENTRE);
   s.rect(x, y + 12, 80, 24, WIDE).text(x + 1, y + 15, "Title, supplementary title", 1.8).text(x + 2, y + 24, clip(t.title, 5, 76), 5).text(x + 2, y + 32, clip(t.sub, 3.5, 76), 3.5);
-  cell(80, 12, 60, 12, "Created by", "PALWARE Bench, by computer", 2.5); cell(80, 24, 60, 12, "Approved by", "Nobody yet"); cell(140, 12, 40, 12, "Legal owner", "Not stated", 2.5); cell(140, 24, 40, 12, "Units", t.flat ? "-" : "mm");
+  cell(80, 12, 60, 12, "Created by", "Protoran Bench, by computer", 2.5); cell(80, 24, 60, 12, "Approved by", "Nobody yet"); cell(140, 12, 40, 12, "Legal owner", "Not stated", 2.5); cell(140, 24, 40, 12, "Units", t.flat ? "-" : "mm");
   cell(0, 36, 80, 12, "Document type", t.type); cell(0, 48, 80, 12, "Document status", "DRAFT. Not released", 3.5);
   cell(80, 36, 60, 12, "Drawing number", t.number); cell(140, 36, 40, 12, "Surface texture", t.flat ? "-" : "As printed", 2.5);
   cell(80, 48, 20, 12, "Language", "en"); cell(100, 48, 40, 12, "Date of issue", t.date); cell(140, 48, 20, 12, "Revision", t.history.at(-1)!.rev); cell(160, 48, 20, 12, "Sheet", t.sheet);

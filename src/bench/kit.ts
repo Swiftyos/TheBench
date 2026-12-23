@@ -8,7 +8,7 @@ const esc = (s: unknown) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCode
 export const LOAD_STEPS = [
   "Hold the white BOOTSEL button on the Pico while you plug it into your Mac. A drive called RPI-RP2 appears.",
   "Download the MicroPython .uf2 file for your exact Pico from micropython.org/download and drag it onto that drive. You only do this once.",
-  "In Chrome, open this build in PALWARE Bench and press Send to Pico. Or use the free Thonny app to save main.py onto the Pico.",
+  "In Chrome, open this build in Protoran Bench and press Send to Pico. Or use the free Thonny app to save main.py onto the Pico.",
 ];
 
 export function guide(spec: Spec, build: Build, picture: string, link: string): string {

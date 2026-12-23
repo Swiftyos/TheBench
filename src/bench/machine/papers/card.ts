@@ -2,9 +2,9 @@
 import type { Row } from "../../docs";
 import type { Finding } from "../../lab/finding";
 import type { Machine, Mix } from "../model";
-import { num, plain, table } from "./brief";
+import { failed, num, plain, table, verdict } from "./brief";
 import { byHand } from "./guide";
-import { amount, clip, label, Page, stop, THIN, wide, WIDE, wrap, type Drawing, type Head, type Setup } from "./page";
+import { clip, figure, label, Page, stop, THIN, wide, WIDE, wrap, type Drawing, type Head, type Setup } from "./page";
 import { finished } from "./pattern";
 import { lower, tallOf, wideOf, type Scene } from "./scene";
 
@@ -22,10 +22,14 @@ const one = (t: string) => t.toLowerCase().trim().replace(/(?<=[a-z]{3})s$/, "")
 export const onlyCard = (m: Machine) => m.paper === "card" && !!m.mix && !m.items.some((i) => !i.own && /^(print|cut|saw|turn|weld|sew|fold)$/.test(i.how) && !m.mix!.lines.some((l) => one(l.name) === one(i.name)));
 /** What it takes besides the mixture: the jar, the wick, a thermometer. */
 const besides = (s: Scene): string[] => s.parts.flatMap((q) => { const { extra: x, row } = q; if (x ? / g$/.test(x.name) && s.b.m.mix!.lines.some((l) => x.name.startsWith(`${l.name}, `)) : row?.how !== "buy") return []; const why = x ? plain(x.why ?? "") : "", name = plain(q.name), size = row?.size && !/\d/.test(name) ? `, ${row.size}` : ""; return [stop(`${q.qty > 1 ? `${q.qty} × ` : ""}${q.qty > 1 && !/^[A-Z]{2}/.test(name) ? lower(name) : name}${size}${why ? `: ${lower(why)}` : ""}`)]; });
+/** The thing itself: goggles, in "Goggles that seal: for the lye". */
+const thingIn = (t: string) => t.replace(/^\d+ × /, "").split(/[,:(.]|\s(?:that|with|to|for|kept|of|in)\s/)[0].trim().toLowerCase().split(" ").pop()!;
+/** What's left of a line of tools once what's on the list already is taken out of it. Only a plain row of things is taken apart. */
+const unsaid = (t: string, list: string[]): string[] => { const had = new Set(list.map(thingIn)), l = t.replace(/\.$/, "").split(/,\s+|\s+and\s+/); return had.has(thingIn(t)) ? [] : /[.:]\s|, (and|not|with)\s|\b(that|which)\b/.test(t) || !l.some((q) => had.has(thingIn(q))) ? [t] : [cap(and(l.filter((q) => !had.has(thingIn(q)))))]; };
 /** The facts that aren't on the card already. */
-const others = (m: Machine) => m.facts.filter((f) => !/^(serves|makes|ready in)\b/i.test(f.label)).map((f) => `${label(plain(f.label))}: ${amount(num(f.value), f.unit)}`);
+const others = (m: Machine) => m.facts.filter((f) => !/^(serves|makes|ready in)\b/i.test(f.label)).map((f) => `${label(plain(f.label))}: ${figure(f.value, f.unit, num)}`);
 /** Things to know before starting: the design's own warnings and any check that failed. A plain list of allergens is on the card already. */
-const first = (m: Machine, findings: Finding[]) => [...m.notes.filter((n) => n.level !== "ok" && !/^allergens?$/i.test(n.title)).map((n) => [plain(n.title), stop(plain(n.detail))]), ...findings.filter((x) => !x.ok).map((x) => [plain(x.name), stop(plain(x.says))])] as [string, string][];
+const first = (m: Machine, findings: Finding[]) => [...m.notes.filter((n) => n.level !== "ok" && !/^allergens?$/i.test(n.title)).map((n) => [plain(n.title), stop(plain(n.detail))]), ...findings.filter((x) => failed(x) || x.advice).map((x) => [plain(x.name), stop(plain(x.says))])] as [string, string][];
 const sets = (m: Machine) => m.items.some((i) => i.how === "cast" && !i.own) || m.steps.some((q) => /\b(hardens?|cures?|goes off|before it (sets|dries)|sets (in|within|hard))\b/i.test(q.text ?? ""));
 /** What changes, and what doesn't, when somebody makes more. */
 const advice = (m: Machine, x: Mix) => (x.heat?.length && x.heat.every((h) => h.c < 10) ? "More of it takes longer to get cold." : x.heat?.length ? (x.heat.some((h) => /middle|centre|inside|thickest/i.test(h.of)) ? "The heat stays the same whatever the amount. A bigger piece takes longer, so go by the middle and not by the clock." : "The heat stays the same whatever the amount. More of it takes longer to warm.") : sets(m) && !food(m) ? "Mix no more than you can handle before it sets or dries." : "");
@@ -65,10 +69,10 @@ export function cardMd(s: Scene, o: { rev: string; date: string; ask: string; fi
   const { m } = s.b, x = m.mix!, out: string[] = [], say = (...l: string[]) => { out.push(...l.filter(Boolean)); }, list = (l: string[]) => say(l.map((t) => `- ${t}`).join("\n")), warn = first(m, o.findings), hot = heats(x), extra = others(m), tips = m.notes.filter((n) => n.level === "ok" && !/^allergens?$/i.test(n.title)), tools = byHand(new Set(m.items.filter((i) => !i.own && i.how !== "buy").map((i) => i.how as never)), new Set(m.items.map((i) => i.mat)), x);
   say(`# ${plain(m.name)}`, `${makes(x)} ${takes(x)}`, o.picture ? `![${plain(m.name)}](${o.picture})` : "", allergens(x, food(m)) ? `**${allergens(x, food(m))}** Read the packets too: some are packed where nuts and milk are.` : "", o.ask ? `Asked for: "${plain(o.ask)}"` : "");
   if (warn.length) { say("## Before you start"); list(warn.map(([t, d]) => `**${stop(t)}** ${d}`)); }
-  say("## What goes in", ...mixTables(x), priced(x) ? `About ${usd(priced(x))} for what's in it, at rough shop prices, not quotes.` : ""); const also = besides(s), kept = tools.filter((t) => { const w = /^(?:kitchen |a )?(scales|mould)/i.exec(t)?.[1]; return !w || !also.some((q) => q.toLowerCase().includes(w.toLowerCase())); }); if (kept.length + also.length) { say("## What you need"); list([...also, ...kept.map(stop)]); }
+  say("## What goes in", ...mixTables(x), priced(x) ? `About ${usd(priced(x))} for what's in it, at rough shop prices, not quotes.` : ""); const also = besides(s), kept = tools.flatMap((t) => unsaid(t, also)); if (kept.length + also.length) { say("## What you need"); list([...also, ...kept.map(stop)]); }
   say("## How to make it"); m.steps.forEach((q, i) => say(`### ${i + 1}. ${plain(q.title)}`, stop(plain(q.text)))); if (hot.length) { say("## How hot"); list(hot); } say("## Keeping it", stop(cap(plain(x.keeps)))); say("## Making more or less", ...batches(m, x));
   if (extra.length) { say("## What it comes to", "Worked out from tables, not measured."); list(extra.map(stop)); } if (tips.length) { say("## Good to know"); list(tips.map((n) => `**${stop(plain(n.title))}** ${stop(plain(n.detail))}`)); }
-  if (o.findings.length) say("## Checks", table(["Check", "Result", "Answer"], o.findings.map((f) => [plain(f.name), f.ok ? "PASS" : "FAIL", plain(f.says)])));
+  if (o.findings.length) say("## Checks", table(["Check", "Result", "Answer"], o.findings.map((f) => [plain(f.name), verdict(f), plain(f.says)])));
   say(`Revision ${o.rev}, ${o.date}. DRAFT: worked out by computer, and nobody has made it from this card yet.${o.sheet ? ` The card to print is ${o.sheet}.` : ""}`); return out.join("\n\n") + "\n";
 }
 export const mixRows = (x: Mix): Row[] => x.lines.map((q) => ({ ingredient: plain(q.name), grams: q.g, kitchen_measure: q.measure ?? "", share_percent: q.share ?? "", what_for: plain(q.role), half_g: Number(grams(q.g / 2)), double_g: Number(grams(q.g * 2)), four_times_g: Number(grams(q.g * 4)), price_usd_nominal: q.price ?? "" }));

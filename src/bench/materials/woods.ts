@@ -27,6 +27,11 @@ export const WOODS: Record<string, More> = {
     sizes: [
       { form: "planed board or batten (PSE)", size: "12, 14, 20, 32, 45, 69 or 95 mm thick, finished size. 20 × 95 mm comes in lengths of 1.8 to 3.6 m and more", t: [12, 14, 20, 32, 45, 69, 95], price: 2.9, cur: "GBP", buys: "one piece 20 × 95 mm × 1.8 m, kiln dried and untreated. The page doesn't say pine or spruce", shop: "J Gard & Sons", from: "gards", month: "2026-12", mm: [1800, 95, 20] },
       { form: "planed redwood board", size: "20 × 94 mm", t: [20], price: 3.67, cur: "GBP", buys: "one metre of 20 × 94 mm Scandinavian redwood", shop: "Howarth Timber", from: "howarthTimber", month: "2026-12", mm: [1000, 94, 20] },
+      { form: "wide furniture board", size: "400 mm wide × 1.2 or 2 m, for indoors", t: [18], price: 24, cur: "GBP", buys: "one board 1200 × 400 × 18 mm. The page calls it knotty pine at the top and knotty spruce below", shop: "B&Q", from: "diy", month: "2026-12", mm: [1200, 400, 18] },
+      { form: "wide furniture board", size: "400 mm wide × 1.2 or 2 m, for indoors", t: [18], price: 40, cur: "GBP", buys: "one board 2000 × 400 × 18 mm. The page calls it knotty pine at the top and knotty spruce below", shop: "B&Q", from: "diy2", month: "2026-12", mm: [2000, 400, 18] },
+      { form: "wide furniture board", size: "400 mm wide × 1.2, 1.8 or 2.4 m", t: [27], price: 89.95, cur: "GBP", buys: "one board 2400 × 400 × 27 mm, solid pine", shop: "B&Q (Snowdon Timber)", from: "diy3", month: "2026-12", mm: [2400, 400, 27] },
+      { form: "thin planed strip", size: "36 mm wide × 2.4 m", t: [6], price: 6.97, cur: "GBP", buys: "one strip 36 × 6 mm, 2.4 m long", shop: "B&Q (Cheshire Mouldings)", from: "diy4", month: "2026-12", mm: [2400, 36, 6] },
+      { form: "thin planed strip", size: "36 mm wide × 2.4 m", t: [4], price: 6.97, cur: "GBP", buys: "one strip 36 × 4 mm, 2.4 m long, redwood", shop: "B&Q", from: "diy5", month: "2026-12", mm: [2400, 36, 4] },
       { form: "studwork (Cls), planed with rounded corners, C16", size: "38 × 63 mm, 2.4 m long", t: [38], price: 4.28, cur: "GBP", buys: "one piece 38 × 63 mm × 2.4 m, C16, untreated", shop: "Bendrey Brothers", from: "bendreybros", month: "2026-12", mm: [2400, 63, 38] },
       { form: "studwork (Cls), planed with rounded corners, C16", size: "38 × 89 mm, 2.4 m long", t: [38], price: 6.52, cur: "GBP", buys: "one piece 38 × 89 mm × 2.4 m, C16, untreated", shop: "Bendrey Brothers", from: "bendreybros2", month: "2026-12", mm: [2400, 89, 38] },
     ],
@@ -284,6 +289,7 @@ export const WOODS: Record<string, More> = {
     sizes: [
       { form: "planed board (PAR)", size: "22 × 95 mm, lengths 2.0 to 2.9 m", t: [22], price: 20.66, cur: "GBP", buys: "one board 22 × 95 mm × 2.4 m, kiln dried, A grade. The page says oak, not where from", shop: "Timber U Love", from: "timberulove3", month: "2026-12", mm: [2400, 95, 22] },
       { form: "square-edged board, French oak", size: "44 × 430 mm × 2.45 m", t: [44], price: 310.8, cur: "GBP", buys: "one board 44 × 430 mm × 2.45 m", shop: "J Gard & Sons", from: "gards3", month: "2026-12", mm: [2450, 430, 44] },
+      { form: "thin planed strip", size: "36 mm wide × 0.9 or 2.4 m", t: [10.5, 15], price: 14.97, cur: "GBP", buys: "one strip 36 × 15 mm, 0.9 m long", shop: "B&Q (Cheshire Mouldings)", from: "diy6", month: "2026-12", mm: [900, 36, 15] },
       { form: "dowel", size: "18 mm across, 2.4 m long", t: [18], price: 19.18, cur: "GBP", buys: "one dowel 18 mm across, 2.4 m long", shop: "J Gard & Sons", from: "gards4", month: "2026-12", mm: [2400, 18, 18] },
     ],
     ways: [
@@ -634,7 +640,7 @@ export const WOODS: Record<string, More> = {
     },
     outdoors: ["short", "Untreated cane rots within a few years outdoors"], food: ["care", "Garden canes aren't sold for food and the shop doesn't say what's on them, so keep food off them"], facts: ["woodDatabase17", "mosoBamboo", "guaduabamboo"],
     sizes: [
-      { form: "garden cane", size: "1.8 m long", price: 5.5, cur: "GBP", buys: "a pack of 10 canes, 1.8 m long", shop: "B&Q", from: "diy", month: "2026-12" },
+      { form: "garden cane", size: "1.8 m long", price: 5.5, cur: "GBP", buys: "a pack of 10 canes, 1.8 m long", shop: "B&Q", from: "diy7", month: "2026-12" },
       { form: "garden cane", size: "1.8 m long", price: 7.99, cur: "GBP", buys: "a pack of 10 canes, 1.8 m long", shop: "Capital Gardens", from: "capitalgardens", month: "2026-12" },
     ],
     ways: [

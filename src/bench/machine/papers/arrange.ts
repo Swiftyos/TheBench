@@ -3,8 +3,8 @@ import { add, type Vec } from "../../sim/engine";
 import type { Shape } from "../../geometry";
 import { restPoint, type Item } from "../model";
 import { explode } from "./explode";
-import { amount, clip, label, mm, type Box2, NEIGHBOUR, open, Page, SCALES, SPACE, THIN, TITLE, wide, type Drawing, type Head, type Point, type Setup } from "./page";
-import { FRONT, ISO, itself, project, SIDE, sizes, tallOf, TOP, wideOf, type Part, type Scene, type View } from "./scene";
+import { clip, figure, label, mm, type Box2, NEIGHBOUR, open, Page, SCALES, SPACE, THIN, TITLE, wide, type Drawing, type Head, type Point, type Setup } from "./page";
+import { doesOf, FRONT, ISO, itself, project, SIDE, sizes, tallOf, TOP, wideOf, type Part, type Scene, type View } from "./scene";
 import { see, type Body, type Picture } from "./see";
 import { scatter } from "./touch";
 
@@ -17,7 +17,7 @@ export function arrangement(s: Scene, set: Setup, h: Omit<Head, "id" | "title" |
   const { b } = s, { m } = b, all = s.bodies, { round } = itself(s), [L, W, H] = round.hi.map((v, k) => v - round.lo[k]), gap = 22, own = (id: number) => !!m.items[id].own, extra = sizes(s), com = b.com.map((v) => v * 1000) as Vec;
   // Sizes and weight are the machine's own. A rider or a wall is drawn round it to show the fit.
   const { lo, hi, kg, loaded, swamped } = itself(s), weight = (kg: number) => (kg < 1 ? `${Math.round(kg * 1000)} g` : `${shown(kg)} kg`), whole = (v: View): Box2 => { const p = project(v, lo), q = project(v, hi); return { x0: Math.min(p[0], q[0]), x1: Math.max(p[0], q[0]), y0: Math.min(p[1], q[1]), y1: Math.max(p[1], q[1]) }; };
-  const near = (v: number) => mm(Math.abs(v) < 1000 ? Math.abs(v) : Math.round(Math.abs(v))), figures: [string, string][] = [["Mass", weight(kg)], ...(loaded ? [["Mass with everything drawn", weight(b.kg)] as [string, string]] : []), ...(swamped ? [] : [[loaded ? "Centre of mass of all that" : "Centre of mass", `${near(hi[0] - com[0])} ${com[0] > hi[0] ? "ahead of" : "from"} the front, ${near(com[2] - lo[2])} ${com[2] < lo[2] ? "below it" : "up"}`] as [string, string]]), ...extra.map((z): [string, string] => [z.what, `${mm(z.value)} mm`]), ...m.facts.map((f): [string, string] => [label(f.label), amount(String(shown(f.value)), f.unit)])], deep = 5 * (figures.length + 1);
+  const near = (v: number) => mm(Math.abs(v) < 1000 ? Math.abs(v) : Math.round(Math.abs(v))), figures: [string, string][] = [["Mass", weight(kg)], ...(loaded ? [["Mass with everything drawn", weight(b.kg)] as [string, string]] : []), ...(swamped ? [] : [[loaded ? "Centre of mass of all that" : "Centre of mass", `${near(hi[0] - com[0])} ${com[0] > hi[0] ? "ahead of" : "from"} the front, ${near(com[2] - lo[2])} ${com[2] < lo[2] ? "below it" : "up"}`] as [string, string]]), ...extra.map((z): [string, string] => [z.what, `${mm(z.value)} mm`]), ...m.facts.map((f): [string, string] => [label(f.label), figure(f.value, f.unit, shown)])], deep = 5 * (figures.length + 1);
   // Biggest standard scale at which the three views fit with room left for a picture.
   const fits = (k: number) => { const w = (W + L) * k + gap, t = (L + H) * k + gap, low = 24 + t; return 46 + w < 398 && (46 + w < 226 ? low + 20 < 280 : low + 20 < 222) && (46 + W * k + 20 + 130 < 404 || low + 100 < 222); }, k = SCALES.find(fits) ?? 0.01;
   const [front, side, top] = [FRONT, SIDE, TOP].map((v) => see(all, v, { least: LEAST / k, cross: s.cross() })), { s: p, done } = open(set, { ...h, id: "arrangement", title: "General arrangement", type: "Assembly drawing", scale: k, about: "All of it from three sides, with a picture, the main sizes and a number for each part you can see." });
@@ -53,7 +53,11 @@ const HOW: Record<Item["how"], string> = { buy: "Buy", print: "Print", cut: "Cut
 /** Which sheet shows how to make a part, if there is one. */
 export type Where = (no: number) => number | undefined;
 /** Rows of the parts list, bottom up as ISO 7573 has it. */
-const COLUMNS = ["Item", "Qty", "Description", "Material and size", "Supply", "Sheet"], listed = (parts: Part[], where: Where, name: number, size: number, shown?: Set<number>) => parts.map((q) => [q.no, q.qty, clip(q.name + (shown && q.items.length && !shown.has(q.no) ? " *" : ""), 2.5, name), clip(q.row ? [q.row.mat, q.row.size].filter(Boolean).join(", ") || "-" : (q.extra?.why ?? "-"), 2.5, size), q.from ? `From ${q.from}` : q.row ? HOW[q.row.how] : "Buy", where(q.no) ?? "-"]);
+/** The parts list, ready to draw `width` across. What a piece is for gets a column of its own if the design says and the names and sizes leave room. */
+function listed(s: Scene, parts: Part[], where: Where, width: number, name: number, size: number, shown?: Set<number>): { head: string[]; rows: unknown[][] } {
+  const called = (q: Part) => q.name + (shown && q.items.length && !shown.has(q.no) ? " *" : ""), sized = (q: Part) => (q.row ? [q.row.mat, q.row.size].filter(Boolean).join(", ") || "-" : (q.extra?.why ?? "-")), most = (f: (q: Part) => string) => Math.min(52, Math.max(...parts.map((q) => wide(f(q), 2.5)))) + 0.1, does = parts.map((q) => doesOf(s, q)), room = does.some(Boolean) ? width - 54 - most(called) - most(sized) : 0, told = room > 26; if (told) { name = most(called); size = most(sized); }
+  return { head: ["Item", "Qty", "Description", ...(told ? ["What it does"] : []), "Material and size", "Supply", "Sheet"], rows: parts.map((q, i) => [q.no, q.qty, clip(called(q), 2.5, name), ...(told ? [clip(does[i] || "-", 2.5, room)] : []), clip(sized(q), 2.5, size), q.from ? `From ${q.from}` : q.row ? HOW[q.row.how] : "Buy", where(q.no) ?? "-"]) };
+}
 /** Parts list rows that fit above the title block beside a picture. More than that, and the list gets sheets of its own. */
 export const BESIDE = 34;
 /** How many times its own size a machine may get when it's pulled apart. */
@@ -65,7 +69,7 @@ export function exploded(s: Scene, set: Setup, h: Omit<Head, "id" | "title" | "t
   const drawn = picture(p, s, bodies, pictorial(s), [24, 14], { most: 40, label: "Not to scale", apart: true, look: again?.look, room: { ...SPACE, y1: SPACE.y1 - (again?.strip ?? 0) } }), said = new Set(drawn?.said), lost = s.parts.filter((q) => q.items.length && !said.has(q.no)), found = aside(p, s, lost); for (const n of found) said.add(n);
   // Nowhere left for the parts the picture hides, so it's drawn again with a strip kept free below it.
   if (lost.length && !found.length && drawn && !again) return exploded(s, set, h, where, { strip: Math.ceil(lost.length / 6) * 19 + 10, bodies, look: drawn.look });
-  if (!long) { p.table(TITLE.x, TITLE.y, COLUMNS, listed(s.parts, where, 72, 58, said), { up: true, width: across, row, flex: 2 }); if (s.parts.some((q) => q.items.length && !said.has(q.no))) p.text(TITLE.x, top - 2.5, "* out of sight in this view."); }
+  if (!long) { const t = listed(s, s.parts, where, across, 72, 58, said); p.table(TITLE.x, TITLE.y, t.head, t.rows, { up: true, width: across, row, flex: 2 }); if (s.parts.some((q) => q.items.length && !said.has(q.no))) p.text(TITLE.x, top - 2.5, "* out of sight in this view."); }
   return done();
 }
 /** One of a set that's modelled as a single part, such as a scatter of bolts. Anything else comes back as it was. */
@@ -90,7 +94,7 @@ export function spreadOut(s: Scene, mine: Body[], v: View, ratio: number): Body[
 const LEFT = 49, RIGHT = 37;
 export const listSheets = (s: Scene) => (s.parts.length > BESIDE ? Math.ceil(s.parts.length / (LEFT + RIGHT)) : 0);
 export function partsList(s: Scene, set: Setup, heads: Omit<Head, "id" | "title" | "type" | "about">[], where: Where = () => undefined): Drawing[] {
-  return heads.map((h, i) => { const { s: p, done } = open(set, { ...h, id: `list-${i + 1}`, title: heads.length > 1 ? `Parts list, ${i + 1} of ${heads.length}` : "Parts list", type: "Parts list", about: "Every part, how many, what it's made of and how to come by it.", flat: true }), mine = s.parts.slice(i * (LEFT + RIGHT), (i + 1) * (LEFT + RIGHT)); [[mine.slice(0, LEFT), 27, 196], [mine.slice(LEFT), 230, 173]].forEach(([l, x, w]) => { if ((l as Part[]).length) p.table(x as number, 26, COLUMNS, listed(l as Part[], where, (w as number) - 104, 58), { width: w as number, flex: 2 }); }); return done(); });
+  return heads.map((h, i) => { const { s: p, done } = open(set, { ...h, id: `list-${i + 1}`, title: heads.length > 1 ? `Parts list, ${i + 1} of ${heads.length}` : "Parts list", type: "Parts list", about: "Every part, how many, what it's made of and how to come by it.", flat: true }), mine = s.parts.slice(i * (LEFT + RIGHT), (i + 1) * (LEFT + RIGHT)); [[mine.slice(0, LEFT), 27, 196], [mine.slice(LEFT), 230, 173]].forEach(([l, x, w]) => { if ((l as Part[]).length) { const t = listed(s, l as Part[], where, w as number, (w as number) - 104, 58); p.table(x as number, 26, t.head, t.rows, { width: w as number, flex: 2 }); } }); return done(); });
 }
 export { restPoint, SPACE, TITLE };
 export type { Picture };
