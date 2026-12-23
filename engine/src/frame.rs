@@ -16,7 +16,7 @@ impl Section {
 #[derive(Clone, Debug)]
 pub struct Member { pub a: usize, pub b: usize, pub sec: Section, pub up: V3 }
 #[derive(Clone, Default)]
-pub struct Frame { pub nodes: Vec<V3>, pub members: Vec<Member>, pub fixed: Vec<[bool; 6]>, pub lumps: Vec<(usize, f64, f64)> }
+pub struct Frame { pub nodes: Vec<V3>, pub members: Vec<Member>, pub fixed: Vec<[bool; 6]>, pub lumps: Vec<(usize, f64, f64)>, /** Places that rest on something that gives a little: N/m each way, then Nm for each radian about each axis. */ pub rests: Vec<(usize, [f64; 6])> }
 /// One set of loads: forces and moments on nodes, plus an acceleration felt by all mass.
 #[derive(Clone, Default)]
 pub struct Case { pub loads: Vec<(usize, V3, V3)>, pub felt: V3 }
@@ -95,12 +95,13 @@ impl Frame {
         for (i, m) in self.members.iter().enumerate() { let (r, l) = axes(m, &self.nodes); let g = turned(&f(i, m, l), r); let d: Vec<i32> = (0..12).map(|c| eq[if c < 6 { m.a * 6 + c } else { m.b * 6 + c - 6 }]).collect(); for a in 0..12 { for b in 0..=a { if d[a] >= 0 && d[b] >= 0 { k.add(d[a] as usize, d[b] as usize, g[a][b]); } } } }
         k
     }
+    fn rest(&self, eq: &[i32], k: &mut Sky) { for (n, s) in &self.rests { for d in 0..6 { let e = eq[n * 6 + d]; if e >= 0 && s[d] > 0.0 { k.add(e as usize, e as usize, s[d]); } } } }
     fn sound(&self) -> Result<(), String> {
         for m in &self.members { let l = (self.nodes[m.b] - self.nodes[m.a]).norm(); if !(l > 1e-9 && l.is_finite()) { return Err(format!("the member between nodes {} and {} has no length", m.a, m.b)); } if m.sec.odd() { return Err(format!("the member between nodes {} and {} has a size or a material that can't be real", m.a, m.b)); } } Ok(())
     }
     pub fn solve(&self) -> Result<Solved, String> {
         self.sound()?;
-        let (eq, start) = self.number(); let raw = self.gather(&eq, &start, |_, m, l| stiff(&m.sec, l)); let mut k = raw.clone();
+        let (eq, start) = self.number(); let mut raw = self.gather(&eq, &start, |_, m, l| stiff(&m.sec, l)); self.rest(&eq, &mut raw); let mut k = raw.clone();
         k.factor().map_err(|i| { let d = eq.iter().position(|&e| e == i as i32).unwrap_or(0); format!("nothing stops node {} from moving", d / 6) })?;
         Ok(Solved { eq, start, k, raw })
     }
@@ -129,14 +130,14 @@ impl Frame {
             let mut worst = 0.0f64; if c.felt != V3::ZERO { let w = r * c.felt * (s.rho * s.a); for i in 1..16 { let x = l * i as f64 / 16.0; let (b, t) = hard(q[0] + w.x * x, (q[1] + w.y * x).hypot(q[2] + w.z * x), q[3], q[4] + x * q[2] + w.z * x * x / 2.0, -q[5] + x * q[1] + w.y * x * x / 2.0); worst = worst.max(b + t); } }
             let ((b0, t0), (b1, t1)) = (at(0), at(6)); a.stress.push((b0 + t0).max(b1 + t1).max(worst).sqrt()); a.axial.push((q[6] - q[0]) / 2.0); a.bend.push([-q[4], q[10], q[5], -q[11]]);
         }
-        for n in 0..self.nodes.len() { if self.fixed[n].iter().any(|x| *x) { a.reaction.push((n, V3::from(&back[n * 6..]), V3::from(&back[n * 6 + 3..]))); } }
+        for n in 0..self.nodes.len() { if self.fixed[n].iter().any(|x| *x) || self.rests.iter().any(|r| r.0 == n) { a.reaction.push((n, V3::from(&back[n * 6..]), V3::from(&back[n * 6 + 3..]))); } }
         a
     }
     /// Natural frequencies in Hz with their shapes. Works for things that fly too: rigid motions are left out.
     pub fn ring(&self, want: usize) -> Vec<(f64, Vec<[f64; 6]>)> {
-        if self.sound().is_err() { return vec![]; } let (eq, start) = self.number(); let k = self.gather(&eq, &start, |_, m, l| stiff(&m.sec, l)); let mut m = self.gather(&eq, &start, |_, m, l| mass(&m.sec, l));
+        if self.sound().is_err() { return vec![]; } let (eq, start) = self.number(); let mut k = self.gather(&eq, &start, |_, m, l| stiff(&m.sec, l)); self.rest(&eq, &mut k); let mut m = self.gather(&eq, &start, |_, m, l| mass(&m.sec, l));
         for &(n, kg, i) in &self.lumps { for d in 0..6 { let e = eq[n * 6 + d]; if e >= 0 { m.add(e as usize, e as usize, if d < 3 { kg } else { i }); } } }
-        let free = !self.fixed.iter().any(|f| f.iter().any(|x| *x)); let n = k.n; let ones = vec![1.0; n]; let (tk, tm): (f64, f64) = { let a = k.mul(&ones); let b = m.mul(&ones); (a.iter().map(|x| x.abs()).sum(), b.iter().map(|x| x.abs()).sum()) };
+        let free = self.rests.is_empty() && !self.fixed.iter().any(|f| f.iter().any(|x| *x)); let n = k.n; let ones = vec![1.0; n]; let (tk, tm): (f64, f64) = { let a = k.mul(&ones); let b = m.mul(&ones); (a.iter().map(|x| x.abs()).sum(), b.iter().map(|x| x.abs()).sum()) };
         let shift = if free { (tk / tm).max(1.0) * 1e-3 + 100.0 } else { 0.0 }; let mut f = k.plus(&m, shift); if f.factor().is_err() { f = k.plus(&m, shift + 1000.0); if f.factor().is_err() { return vec![]; } let s = shift + 1000.0; let ks = k.plus(&m, s); return self.shapes(&eq, modes(n, want + 6, |x| f.solve(x), |x| ks.mul(x), |x| m.mul(x)), &k, &m, want); }
         let ks = k.plus(&m, shift); let found = modes(n, if free { want + 6 } else { want }, |x| f.solve(x), |x| ks.mul(x), |x| m.mul(x));
         self.shapes(&eq, found, &k, &m, want)

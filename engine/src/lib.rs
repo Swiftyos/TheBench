@@ -17,4 +17,7 @@ pub mod wires;
 pub mod waves;
 pub mod signal;
 pub mod stage;
+pub mod touch;
+pub mod settle;
+pub mod struts;
 pub mod abi;

@@ -6,7 +6,7 @@ export const EYE: Mat = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 type Raw = Record<string, any> & { memory: WebAssembly.Memory };
 
 export class Engine {
-  private constructor(readonly x: Raw) { x.begin(); }
+  /** The one that was loaded last, for code nobody hands an engine to. */ static now?: Engine; private constructor(readonly x: Raw) { x.begin(); Engine.now = this; }
   static async load(from: BufferSource | string): Promise<Engine> {
     const bytes = typeof from === "string" ? await (await fetch(from)).arrayBuffer() : from;
     const { instance } = (await WebAssembly.instantiate(bytes as BufferSource, {})) as unknown as WebAssembly.WebAssemblyInstantiatedSource;
@@ -222,10 +222,11 @@ export type RotorSpec = { body: number; at: Vec; axis?: Vec; dir: number; d: num
 export type StripSpec = { body: number; at: Vec; fwd?: Vec; up?: Vec; area: number; slope: number; zero?: number; top: number; cd0: number; k: number; ctrl?: number; gain?: number; wash?: number; washk?: number; group?: number; from?: number; eps?: number };
 /** Writes down a world for the engine to run. */
 export class Tape {
-  readonly list: number[] = []; readonly n = { bodies: 0, motors: 0, probes: 0, wheels: 0, solids: 0, rotors: 0, strips: 0, jets: 0, packs: 0, welds: 0, walkers: 0 };
+  readonly list: number[] = []; readonly n = { bodies: 0, motors: 0, probes: 0, wheels: 0, solids: 0, rotors: 0, strips: 0, jets: 0, packs: 0, welds: 0, walkers: 0, drives: 0, cords: 0 };
   private rec(tag: number, v: number[]) { for (const x of v) if (typeof x !== "number") throw new Error(`Record ${tag} has a hole in it.`); this.list.push(tag, v.length, ...v); }
   body(b: { parent?: number; kind: Kind; axis?: Vec; at?: Vec; turn?: Mat; kg: number; com?: Vec; spin: ArrayLike<number>; lo?: number; hi?: number; damping?: number; friction?: number; armature?: number; q?: number }) { this.rec(1, [b.parent ?? -1, KIND[b.kind], ...(b.axis ?? [0, 0, 1]), ...(b.at ?? [0, 0, 0]), ...(b.turn ?? EYE), b.kg, ...(b.com ?? [0, 0, 0]), b.spin[0], b.spin[1], b.spin[2], b.spin[3] ?? 0, b.spin[4] ?? 0, b.spin[5] ?? 0, b.lo ?? -1e9, b.hi ?? 1e9, b.damping ?? 0, b.friction ?? 0, b.armature ?? 0, b.q ?? 0]); return this.n.bodies++; }
-  motor(m: { body: number; mode: "push" | "angle" | "speed"; kp?: number; kd?: number; max: number; top?: number; target?: number }) { this.rec(2, [m.body, m.mode === "push" ? 0 : m.mode === "angle" ? 1 : 2, m.kp ?? 0, m.kd ?? 0, m.max, m.top ?? 0, m.target ?? 0]); return this.n.motors++; }
+  /** `steps`: a stepper motor. `kp` is its teeth (50 for 1.8 degrees a step), `max` what it holds with, `top` the speed, rad/s, past which it pulls less. */
+  motor(m: { body: number; mode: "push" | "angle" | "speed" | "steps"; kp?: number; kd?: number; max: number; top?: number; target?: number }) { this.rec(2, [m.body, m.mode === "push" ? 0 : m.mode === "angle" ? 1 : m.mode === "speed" ? 2 : 3, m.kp ?? 0, m.kd ?? 0, m.max, m.top ?? 0, m.target ?? 0]); return this.n.motors++; }
   probe(p: { body: number; at: Vec; r: number; mu?: number; k?: number; c?: number }) { this.rec(3, [p.body, ...p.at, p.r, p.mu ?? 0.8, p.k ?? 0, p.c ?? 0]); return this.n.probes++; }
   wheel(w: { body: number; at?: Vec; axis?: Vec; r: number; hw: number; mu?: number; grip?: number; crr?: number; k?: number; c?: number }) { this.rec(4, [w.body, ...(w.at ?? [0, 0, 0]), ...(w.axis ?? [0, 1, 0]), w.r, w.hw, w.mu ?? 0.8, w.grip ?? 0, w.crr ?? 0.015, w.k ?? 0, w.c ?? 0]); return this.n.wheels++; }
   solid(s: { body?: number; ball?: number; box?: Vec; rod?: [number, number]; at: Vec; turn?: Mat; mu?: number; bounce?: number; belt?: Vec; tag?: number }) { const f = s.ball !== undefined ? [0, s.ball, 0, 0] : s.box ? [1, ...s.box] : [2, s.rod![0], s.rod![1], 0]; this.rec(5, [s.body ?? -1, ...f, ...s.at, ...(s.turn ?? EYE), s.mu ?? 0.6, s.bounce ?? 0, ...(s.belt ?? [0, 0, 0]), s.tag ?? 0]); return this.n.solids++; }
@@ -239,6 +240,11 @@ export class Tape {
   pack(p: { chem: "li" | "lfp" | "nimh"; cells: number; ah: number; ohm: number; soc?: number; extra?: number }) { this.rec(13, [p.chem === "li" ? 0 : p.chem === "lfp" ? 1 : 2, p.cells, p.ah, p.ohm, p.soc ?? 1, p.extra ?? 0]); return this.n.packs++; }
   set(body: number, q: number[]) { this.rec(14, [body, ...q]); }
   weld(a: number, b: number, pa: Vec, pb: Vec, on = false, stiff = true) { this.rec(15, [a, b, ...pa, ...pb, stiff ? 1 : 0, on ? 1 : 0]); return this.n.welds++; }
+  /** Joints that drive each other: a belt, a pair of gears, a screw. Each joint's place times its ratio adds up to `at`. Stiffness N/m or N·m/rad, `slack` how far it moves before it bites, `max` the most it passes on, and then it slips, or jumps `tooth` at a time. */
+  drive(d: { of: [body: number, ratio: number][]; at?: number; k?: number; c?: number; slack?: number; max?: number; tooth?: number }) { this.rec(17, [d.at ?? 0, d.k ?? 0, d.c ?? 0, d.slack ?? 0, d.max ?? 0, d.tooth ?? 0, 0, d.of.length, ...d.of.flat()]); return this.n.drives++; }
+  /** A cord through these places, body -1 being the world. It pulls and never pushes, unless `both` makes it a spring. With a `pin`, its first place is a loop on a pin pointing `way`, and it slides off once it pulls far enough along it. */
+  cord(c: { at: [body: number, at: Vec][]; len: number; k?: number; c?: number; both?: boolean; pin?: { way: Vec; mu: number } }) { this.rec(18, [c.len, c.k ?? 0, c.c ?? 0, c.both ? 1 : 0, c.pin ? 1 : 0, ...(c.pin?.way ?? [0, 0, 0]), c.pin?.mu ?? 0, c.at.length, ...c.at.flatMap(([b, p]) => [b, ...p])]); return this.n.cords++; }
+  /** These two touch although they belong to one machine. */ meet(what: "probe" | "wheel", i: number, solid: number) { this.rec(19, [what === "probe" ? 0 : 1, i, solid]); }
   walker(base: number, legs: { foot: number; sole: Vec; flat: boolean; group: number }[], gait?: number[]) { this.rec(16, [base, legs.length, ...legs.flatMap((l) => [l.foot, ...l.sole, l.flat ? 1 : 0, l.group]), ...(gait ? [1, ...gait] : [0])]); return this.n.walkers++; }
 }
 
@@ -273,11 +279,18 @@ export class World {
   strip(i: number) { const a = this.o.s + i * 2; return { cl: this.seen[a], alpha: this.seen[a + 1] }; }
   pack(i: number) { const a = this.o.k + i * 3; return { volts: this.seen[a], amps: this.seen[a + 1], soc: this.seen[a + 2] }; }
   held(i: number) { return this.seen[this.o.l + i]; }
+  /** What a belt or a pair of gears passes on now, and how many teeth it has jumped, or how far it has slid. */ drive(i: number) { const a = this.o.t + 8 + i * 2; return { force: this.seen[a], slips: this.seen[a + 1] }; }
+  cord(i: number) { const a = this.o.t + 8 + this.n.drives * 2 + i * 3; return { pull: this.seen[a], long: this.seen[a + 1], on: this.seen[a + 2] > 0 }; }
+  /** Cuts a cord, or lets go of it. */ cut(i: number) { this.e.x.world_set(this.p, WHAT.cord, i, 1, 0); }
+  /** From now on, note down everything that pushes on every body. */ feel(on = true) { this.e.x.world_set(this.p, WHAT.feel, 0, 0, on ? 1 : 0); }
+  /** Every push on every body in the last step, in the world's directions, N and N·m, and how each body speeded up. */
+  felt(): Felt { const o = this.e.out(this.e.x.world_felt(this.p)), n = o[0], v = (i: number): Vec => [o[i], o[i + 1], o[i + 2]]; let i = 1; const on = Array.from({ length: n }, () => { const r = { body: o[i], kind: KINDS[o[i + 1]], id: o[i + 2], at: v(i + 3), force: v(i + 6), twist: v(i + 9) }; i += 12; return r; }); return { on, rush: Array.from({ length: this.n.bodies }, () => { const r = { a: v(i), w: v(i + 3), dw: v(i + 6) }; i += 9; return r; }) }; }
   get t() { return this.seen[this.o.t]; }
   get com(): Vec { const a = this.o.t + 1; return [this.seen[a], this.seen[a + 1], this.seen[a + 2]]; }
   push(body: number, at: Vec, force: Vec) { this.e.x.world_push(this.p, body, ...at, ...force); }
   rays(from: Vec, dirs: Vec[], max: number, skip = -1) { const l = dirs.flatMap((d) => [...from, ...d]), o = this.e.lend([l], (p) => this.e.out(this.e.x.world_rays(this.p, p, dirs.length, max, skip))); return dirs.map((_, i) => ({ d: o[i * 2], hit: o[i * 2 + 1] })); }
-  put_(body: number, q: number[], stop = true) { this.e.lend([q], (p) => this.e.x.world_put(this.p, body, p, q.length, stop ? 1 : 0)); }
+  /** How many times each body has been picked up and put somewhere, which is a script's doing and not a push. */ readonly puts: Record<number, number> = {};
+  put_(body: number, q: number[], stop = true) { this.puts[body] = (this.puts[body] ?? 0) + 1; this.e.lend([q], (p) => this.e.x.world_put(this.p, body, p, q.length, stop ? 1 : 0)); }
   launch(body: number, v: number[]) { this.e.lend([v], (p) => this.e.x.world_speed(this.p, body, p, v.length)); }
   set(what: keyof typeof WHAT, i: number, field: number, x: number) { this.e.guard(() => this.e.x.world_set(this.p, WHAT[what], i, field, x)); }
   seed(n: number) { this.e.x.world_seed(this.p, n); }
@@ -286,7 +299,10 @@ export class World {
   standUp(i: number) { this.e.guard(() => this.e.x.walk_up(this.p, i)); this.look(); }
   free() { if (this.p) this.e.x.world_free(this.p); this.p = 0; }
 }
-const WHAT = { solid: 1, motor: 2, probe: 3, wheel: 4, world: 5, body: 6, control: 7, rotor: 8, pack: 9 } as const;
+/** `joint`: what it hangs from pushing on it. `child`: something that hangs from it pushing back. */
+const KINDS = ["joint", "child", "touch", "weld", "cord", "air"] as const;
+export type Felt = { on: { body: number; kind: (typeof KINDS)[number]; /** Which joint, touch, weld or cord. */ id: number; at: Vec; force: Vec; twist: Vec }[]; /** How its balance point speeds up, m/s², how it spins and how that changes. */ rush: { a: Vec; w: Vec; dw: Vec }[] };
+const WHAT = { solid: 1, motor: 2, probe: 3, wheel: 4, world: 5, body: 6, control: 7, rotor: 8, pack: 9, feel: 10, drive: 11, cord: 12 } as const;
 /** Teaches a legged machine its own gait by trial and error. */
 export class School {
   private p: number;

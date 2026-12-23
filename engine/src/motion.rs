@@ -31,6 +31,7 @@ pub fn nq(k: Kind) -> usize { match k { Kind::Fixed => 0, Kind::Free => 7, _ => 
 pub fn nv(k: Kind) -> usize { match k { Kind::Fixed => 0, Kind::Free => 6, _ => 1 } }
 
 /// mode 0 torque, 1 hold an angle, 2 hold a speed. `w0` is the no-load speed; torque fades to nothing there.
+/// mode 3 counts steps: a magnet with `kp` teeth, pulled towards `target` with at most `max`. Past the speed `w0` it pulls less, as one over speed. Pulled more than half a tooth out of line it falls into the next one and never knows.
 #[derive(Clone)]
 pub struct Motor { pub body: usize, pub mode: u8, pub kp: f64, pub kd: f64, pub max: f64, pub w0: f64, pub target: f64, pub out: f64, held: bool }
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -73,6 +74,20 @@ impl Pack {
         let k = (s * 10.0).min(9.999); let i = k as usize; t[i] + (t[i + 1] - t[i]) * (k - i as f64)
     }
 }
+/// Joints that drive each other: a belt, a pair of gears, a screw. The joints, each times its ratio, have to add up to `at`. `k` and `c` make it springy (`k` nought: stiff). `slack` is how far it can move before it bites.
+/// It gives way at `max`: it slips there, or jumps `tooth` at a time if it has teeth.
+#[derive(Clone)]
+pub struct Drive { pub of: Vec<(usize, f64)>, pub at: f64, pub k: f64, pub c: f64, pub slack: f64, pub max: f64, pub tooth: f64, pub force: f64, /** Teeth it has jumped, or how far it has slid. */ pub slips: f64 }
+/// A cord from point to point, running freely through the ones between. It pulls when it's longer than `len` and never pushes, unless `both` makes it a spring. Points on body -1 stay put.
+/// `pin`: its first point is a loop on a pin that points along `.0`. It slides off, for good, once the cord pulls far enough along the pin to beat the rubbing, `.1`.
+#[derive(Clone)]
+pub struct Cord { pub at: Vec<(i32, V3)>, pub len: f64, pub k: f64, pub c: f64, pub both: bool, pub pin: Option<(V3, f64)>, pub on: bool, pub pull: f64, pub long: f64 }
+/// One thing pushing on one body at one moment, in the world's own directions: a force and a twist, at a place. `kind` 0 its own joint, 1 a joint of something fixed to it, 2 touching, 3 a weld, 4 a cord, 5 air, water, jets and shoves together.
+#[derive(Clone, Copy, Debug)]
+pub struct Felt { pub body: usize, pub kind: u8, pub id: usize, pub x: V3, pub f: V3, pub m: V3 }
+/// How a body speeds up: its balance point, then its spin and how fast that changes.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Rush { pub a: V3, pub w: V3, pub dw: V3 }
 #[derive(Clone)]
 pub struct Weld { pub a: usize, pub b: usize, pub pa: V3, pub pb: V3, pub rel: M3, pub stiff_turn: bool, pub on: bool, pub force: f64 }
 
@@ -83,12 +98,12 @@ impl Default for Env { fn default() -> Self { Env { rho: 1.225, wind: V3::ZERO, 
 #[derive(Clone, Default)]
 struct Tree { s: usize, e: usize, root: usize, o: V3 }
 #[derive(Clone)]
-struct Touch { a: usize, b: i32, x: V3, n: V3, t: [V3; 2], depth: f64, mu: f64, k: f64, c: f64, belt: V3, bounce: f64, key: u64, lam: [f64; 3], w: [f64; 3], bias: f64, cfm: f64, slip: f64, from: (u8, usize), row: usize }
+struct Touch { a: usize, b: i32, x: V3, n: V3, t: [V3; 2], depth: f64, mu: f64, k: f64, c: f64, belt: V3, bounce: f64, key: u64, lam: [f64; 3], w: [f64; 3], bias: f64, cfm: f64, slip: f64, from: (u8, usize), row: usize, fair: bool }
 
 #[derive(Clone)]
 pub struct Sim {
     pub bodies: Vec<Body>, pub motors: Vec<Motor>, pub solids: Vec<Solid>, pub probes: Vec<Probe>, pub wheels: Vec<Wheel>, pub rotors: Vec<Rotor>, pub strips: Vec<Strip>,
-    pub drags: Vec<Drag>, pub jets: Vec<Jet>, pub hulls: Vec<Hull>, pub packs: Vec<Pack>, pub welds: Vec<Weld>, pub field: Option<Field>, pub env: Env,
+    pub drags: Vec<Drag>, pub jets: Vec<Jet>, pub hulls: Vec<Hull>, pub packs: Vec<Pack>, pub welds: Vec<Weld>, pub drives: Vec<Drive>, pub cords: Vec<Cord>, /** Things that touch although they belong to one machine: (0 probe or 1 wheel, which, which solid). */ pub meets: Vec<(u8, usize, usize)>, /** Note down every push on every body as it goes. */ pub feel: bool, pub felt: Vec<Felt>, pub rush: Vec<Rush>, pub field: Option<Field>, pub env: Env,
     pub shoves: Vec<(usize, V3, V3)>, pub ctrl: Vec<f64>, pub q: Vec<f64>, pub v: Vec<f64>, pub t: f64, pub blow: V3, pub hits: usize,
     trees: Vec<Tree>, sw: Vec<V3>, sv: Vec<V3>, m: Vec<f64>, l: Vec<f64>, bias: Vec<f64>, memo: Vec<(u64, [f64; 3])>, groups: Vec<(f64, f64)>, rng: Rng,
     jac: Vec<f64>, inv: Vec<f64>,
@@ -96,7 +111,7 @@ pub struct Sim {
 
 impl Sim {
     pub fn new() -> Sim {
-        Sim { bodies: vec![], motors: vec![], solids: vec![], probes: vec![], wheels: vec![], rotors: vec![], strips: vec![], drags: vec![], jets: vec![], hulls: vec![], packs: vec![], welds: vec![], field: None, env: Env::default(),
+        Sim { bodies: vec![], motors: vec![], solids: vec![], probes: vec![], wheels: vec![], rotors: vec![], strips: vec![], drags: vec![], jets: vec![], hulls: vec![], packs: vec![], welds: vec![], drives: vec![], cords: vec![], meets: vec![], feel: false, felt: vec![], rush: vec![], field: None, env: Env::default(),
             shoves: vec![], ctrl: vec![0.0; 32], q: vec![], v: vec![], t: 0.0, blow: V3::ZERO, hits: 0, trees: vec![], sw: vec![], sv: vec![], m: vec![], l: vec![], bias: vec![], memo: vec![], groups: vec![(0.0, 0.0); 16], rng: Rng::new(7), jac: vec![], inv: vec![] }
     }
     pub fn seed(&mut self, s: u64) { self.rng = Rng::new(s); }
@@ -341,6 +356,7 @@ impl Sim {
             soft.copy_from_slice(&base_soft); push.iter_mut().for_each(|x| *x = 0.0);
             for (m, way) in self.motors.iter().zip(&flat) {
                 let b = &self.bodies[m.body]; let k = b.vi;
+                if m.mode == 3 { let (pull, stiff) = steps(m, self.q[b.qi], v0[k]); push[k] += pull; soft[k] += stiff.max(0.0) * dt + m.kd; continue; }
                 if *way != 0.0 { push[k] += way * m.max; soft[k] += m.max / m.w0; } else if m.held || m.mode == 0 { push[k] += m.out; } else { soft[k] += gains(m, dt); push[k] += if m.mode == 1 { m.kp * (m.target - self.q[b.qi]) } else { m.kd * m.target }; }
             }
             for t in &self.trees { chol(&self.m, &mut self.l, &soft, dt, nn, t.s, t.e); }
@@ -350,7 +366,7 @@ impl Sim {
             if pass == 1 { break; }
             let mut again = false;
             for (m, way) in self.motors.iter_mut().zip(&mut flat) {
-                let (start, end) = (v0[self.bodies[m.body].vi], self.v[self.bodies[m.body].vi]);
+                if m.mode == 3 { continue; } let (start, end) = (v0[self.bodies[m.body].vi], self.v[self.bodies[m.body].vi]);
                 if m.mode == 0 { let want = m.target.clamp(-m.max, m.max); if start * want < m.w0 * want.abs() && over(want, end, m) { *way = want.signum(); again = true; } continue; }
                 let b = &self.bodies[m.body]; let v = self.v[b.vi];
                 let want = if m.mode == 1 { m.kp * (m.target - self.q[b.qi]) - (m.kp * dt + m.kd) * v } else { m.kd * (m.target - v) };
@@ -385,7 +401,7 @@ impl Sim {
 
     fn touches(&mut self, dt: f64) -> Vec<Touch> {
         let mut out: Vec<Touch> = vec![];
-        let blank = |a: usize, b: i32, x: V3, n: V3, depth: f64, mu: f64, k: f64, c: f64, key: u64, from: (u8, usize)| Touch { a, b, x, n, t: [V3::ZERO; 2], depth, mu, k, c, belt: V3::ZERO, bounce: 0.0, key, lam: [0.0; 3], w: [0.0; 3], bias: 0.0, cfm: 0.0, slip: 0.0, from, row: 0 };
+        let blank = |a: usize, b: i32, x: V3, n: V3, depth: f64, mu: f64, k: f64, c: f64, key: u64, from: (u8, usize)| Touch { a, b, x, n, t: [V3::ZERO; 2], depth, mu, k, c, belt: V3::ZERO, bounce: 0.0, key, lam: [0.0; 3], w: [0.0; 3], bias: 0.0, cfm: 0.0, slip: 0.0, from, row: 0, fair: false };
         let centres: Vec<V3> = self.solids.iter().map(|s| if s.body >= 0 { self.bodies[s.body as usize].world(s.p) } else { s.p }).collect();
         // Two things held rigidly together, such as a hand and what's in it, don't push on each other as well.
         let joined: Vec<(usize, usize)> = self.welds.iter().filter(|w| w.on).map(|w| (self.bodies[w.a].tree, self.bodies[w.b].tree)).collect();
@@ -394,10 +410,10 @@ impl Sim {
             let b = &self.bodies[p.body]; let x = b.world(p.p);
             if self.env.ground { let (h, n) = self.ground_at(x.x, x.y); let d = p.r - (x.z - h) * n.z; if d > -0.002 { let mut t = blank(p.body, -1, x - n * p.r, n, d, p.mu * self.env.mu / 0.8, p.k, p.c, (i as u64) << 16, (0, i)); t.t = [n.side(), V3::ZERO]; out.push(t); } }
             for (j, s) in self.solids.iter().enumerate() {
-                if !s.on || (s.body >= 0 && held(self.bodies[s.body as usize].tree, b.tree)) { continue; }
+                if !s.on || (s.body >= 0 && held(self.bodies[s.body as usize].tree, b.tree) && !self.meets.contains(&(0, i, j))) { continue; }
                 let go = b.vel(x) - if s.body >= 0 { self.bodies[s.body as usize].vel(x) } else { V3::ZERO }; let far = Self::reach(s) + p.r + go.norm() * dt * 1.5; let dd = x - centres[j]; if dd.dot(dd) > far * far { continue; }
                 let (d, n) = self.sdf(s, x); let depth = p.r - d;
-                /* Anything that could get there within this step counts, or a small fast thing jumps clean through a thin one. */ if depth > -0.0005 || depth > 1.5 * dt * go.dot(n) { let mut t = blank(p.body, s.body, x - n * p.r, n, depth, (p.mu * s.mu).sqrt(), p.k, p.c, ((i as u64) << 16) | (j as u64 + 1), (0, i)); t.bounce = s.bounce; t.t = [n.side(), V3::ZERO];
+                /* Anything that could get there within this step counts, or a small fast thing jumps clean through a thin one. */ if depth > -0.0005 || depth > 1.5 * dt * go.dot(n) { let mut t = blank(p.body, s.body, x - n * p.r, n, depth, (p.mu * s.mu).sqrt(), p.k, p.c, ((i as u64) << 16) | (j as u64 + 1), (0, i)); t.bounce = s.bounce; t.fair = self.meets.contains(&(0, i, j)); t.t = [n.side(), V3::ZERO];
                     if s.belt != V3::ZERO { let r = if s.body >= 0 { self.bodies[s.body as usize].r * s.r } else { s.r }; t.belt = r * s.belt; } out.push(t); }
             }
         }
@@ -412,7 +428,7 @@ impl Sim {
             };
             if self.env.ground { let (_, n) = self.ground_at(c.x, c.y); let x = foot(n); let (h, n) = self.ground_at(x.x, x.y); let d = -(x.z - h) * n.z; if d > -0.002 { hit(n, x, d, -1, w.mu * self.env.mu / 0.8, ((i as u64 + 4096) << 16) | 0, V3::ZERO); } }
             for (j, s) in self.solids.iter().enumerate() {
-                if !s.on || (s.body >= 0 && held(self.bodies[s.body as usize].tree, b.tree)) { continue; }
+                if !s.on || (s.body >= 0 && held(self.bodies[s.body as usize].tree, b.tree) && !self.meets.contains(&(1, i, j))) { continue; }
                 let far = Self::reach(s) + w.r + w.hw; let dd = c - centres[j]; if dd.dot(dd) > far * far { continue; }
                 let (_, n) = self.sdf(s, c); let x = foot(n); let (d, n) = self.sdf(s, x);
                 if d < 0.0 { let r = if s.body >= 0 { self.bodies[s.body as usize].r * s.r } else { s.r }; hit(n, x, -d, s.body, (w.mu * s.mu).sqrt(), ((i as u64 + 4096) << 16) | (j as u64 + 1), r * s.belt); }
@@ -421,19 +437,7 @@ impl Sim {
         out
     }
     /// Adds the row that turns joint speeds into speed along `d` at `x` (or spin about `d`).
-    fn row(&self, body: usize, x: V3, d: V3, sign: f64, spin: bool, out: &mut [f64]) {
-        let mut i = body as i32;
-        while i >= 0 {
-            let b = &self.bodies[i as usize];
-            match b.kind {
-                Kind::Fixed => {}
-                Kind::Free => { if spin { for k in 0..3 { out[b.vi + 3 + k] += sign * d.at(k); } } else { let m = (x - b.p).cross(d); for k in 0..3 { out[b.vi + k] += sign * d.at(k); out[b.vi + 3 + k] += sign * m.at(k); } } }
-                Kind::Hinge => out[b.vi] += sign * if spin { b.a.dot(d) } else { b.a.dot((x - b.p).cross(d)) },
-                Kind::Slide => if !spin { out[b.vi] += sign * b.a.dot(d) },
-            }
-            i = b.parent;
-        }
-    }
+    fn row(&self, body: usize, x: V3, d: V3, sign: f64, spin: bool, out: &mut [f64]) { row(&self.bodies, body, x, d, sign, spin, out); }
 
     fn contacts(&mut self, dt: f64, v0: &[f64]) {
         let mut ts = self.touches(dt); self.hits = ts.len();
@@ -457,6 +461,23 @@ impl Sim {
             for k in 0..3 { let e = V3::axis(k); let s = start(&mut jac); self.row(w.a, xa, e, 1.0, false, &mut jac[s..s + nn]); self.row(w.b, xb, e, -1.0, false, &mut jac[s..s + nn]); lines.push(Line { goal: -0.2 * gap.at(k) / dt, cfm: 1e-6, w: 0.0, lam: 0.0, lo: -1e12, hi: 1e12 }); }
             if w.stiff_turn { let e = Quat::of(a.r * w.rel * b.r.t()); let err = v3(e.x, e.y, e.z) * (2.0 * if e.w < 0.0 { -1.0 } else { 1.0 });
                 for k in 0..3 { let d = V3::axis(k); let s = start(&mut jac); self.row(w.a, xa, d, 1.0, true, &mut jac[s..s + nn]); self.row(w.b, xb, d, -1.0, true, &mut jac[s..s + nn]); lines.push(Line { goal: -0.2 * err.at(k) / dt, cfm: 1e-6, w: 0.0, lam: 0.0, lo: -1e12, hi: 1e12 }); } }
+        }
+        // `z` is how much push a unit of speed is worth over this step, so what's springy is as stiff at the end of the step as it says.
+        let spring = |k: f64, c: f64| { let z = dt * k + c; (z, 1.0 / (dt * z)) };
+        let mut drive_rows = vec![];
+        for (di, d) in self.drives.iter().enumerate() {
+            let e = d.of.iter().map(|&(b, r)| r * self.q[self.bodies[b].qi]).sum::<f64>() - d.at; let most = if d.max > 0.0 { d.max * dt } else { 1e12 };
+            let mut add = |jac: &mut Vec<f64>, sign: f64, off: f64, lo: f64| { let s = start(jac); for &(b, r) in &d.of { jac[s + self.bodies[b].vi] += sign * r; } drive_rows.push((di, lines.len(), sign));
+                // `off` is how far past its bite it is, in the way this row pushes back.
+                let (goal, cfm) = if off < 0.0 && lo == 0.0 { (off / dt, 0.0) } else if d.k > 0.0 { let (z, f) = spring(d.k, d.c); (d.k * off / z, f) } else { (0.2 * off / dt, 0.0) }; lines.push(Line { goal, cfm, w: 0.0, lam: 0.0, lo, hi: most }); };
+            if d.slack > 0.0 { for sign in [-1.0, 1.0] { let off = -sign * e - d.slack / 2.0; if off > -0.05 * d.slack.max(1e-3) - 0.05 { add(&mut jac, sign, off, 0.0); } } } else { add(&mut jac, -1.0, e, -most); }
+        }
+        let mut cord_rows = vec![];
+        for (ci, c) in self.cords.iter_mut().enumerate() {
+            c.pull = 0.0; if !c.on { continue; } let at: Vec<V3> = c.at.iter().map(|&(b, p)| if b < 0 { p } else { self.bodies[b as usize].world(p) }).collect(); c.long = at.windows(2).map(|w| (w[1] - w[0]).norm()).sum(); let over = c.long - c.len;
+            if !c.both && over < -0.02 - 40.0 * dt { continue; } let s = start(&mut jac); let row = |i: usize, d: V3, jac: &mut Vec<f64>| { let (b, _) = c.at[i]; if b >= 0 { row(&self.bodies, b as usize, at[i], d, 1.0, false, &mut jac[s..s + nn]); } };
+            for i in 0..at.len() - 1 { let d = at[i + 1] - at[i]; let n = d.norm(); if n > 1e-9 { let u = d * (1.0 / n); row(i, u, &mut jac); row(i + 1, -u, &mut jac); } }
+            let (goal, cfm) = if over < 0.0 && !c.both { (over / dt, 0.0) } else if c.k > 0.0 { let (z, f) = spring(c.k, c.c); (c.k * over / z, f) } else { (0.2 * over / dt, 1e-6) }; cord_rows.push((ci, lines.len(), at)); lines.push(Line { goal, cfm, w: 0.0, lam: 0.0, lo: if c.both { -1e12 } else { 0.0 }, hi: 1e12 });
         }
         let plain = lines.len();
         for t in &mut ts {
@@ -494,20 +515,44 @@ impl Sim {
                 let soft = if t.slip > 0.0 { t.slip / t.lam[0].max(1e-9) } else { 0.0 };
                 let mut want = [0.0; 2];
                 for k in 0..2 { let r = t.row + 1 + k; let (s, e) = span[r]; let rel = (if e > s { dot(&jac[r * nn + s..r * nn + e], &v[s..e]) } else { 0.0 }) - t.belt.dot(t.t[k]); want[k] = t.lam[1 + k] - (rel + soft * t.lam[1 + k]) / (t.w[1 + k] + soft); }
-                let (size, cap) = ((want[0] * want[0] + want[1] * want[1]).sqrt(), t.mu * t.lam[0]); let k = if size > cap { cap / size.max(1e-12) } else { 1.0 };
-                for i in 0..2 { let new = want[i] * k; let d = new - t.lam[1 + i]; t.lam[1 + i] = new; if d != 0.0 { let r = t.row + 1 + i; let (s, e) = span[r]; for j in s..e { v[j] += inv[r * nn + j] * d; } } }
+                let (size, cap) = ((want[0] * want[0] + want[1] * want[1]).sqrt(), t.mu * t.lam[0]); let k = if size > cap { cap / size.max(1e-12) } else { 1.0 }; let k = if t.fair && size > cap { share(want, [t.w[1] + soft, t.w[2] + soft], cap) } else { [k; 2] };
+                for i in 0..2 { let new = want[i] * k[i]; let d = new - t.lam[1 + i]; t.lam[1 + i] = new; if d != 0.0 { let r = t.row + 1 + i; let (s, e) = span[r]; for j in s..e { v[j] += inv[r * nn + j] * d; } } }
             }
             if go + 1 >= least && most < 1e-7 { break; }
         }
         self.memo.clear();
         for t in &ts { self.memo.push((t.key, t.lam)); let load = t.lam[0] / dt; if t.from.0 == 0 { self.probes[t.from.1].load += load; } else { self.wheels[t.from.1].load += load; } }
-        for (wi, r) in weld_rows { self.welds[wi].force = v3(lines[r].lam, lines[r + 1].lam, lines[r + 2].lam).norm() / dt; }
+        for d in &mut self.drives { d.force = 0.0; }
+        for (di, r, sign) in drive_rows { let l = &lines[r]; let d = &mut self.drives[di]; d.force += sign * l.lam / dt;
+            // At its limit something gives: a belt jumps a tooth, or whatever holds by rubbing slides until it can hold again.
+            if d.max > 0.0 && l.lam >= l.hi * (1.0 - 1e-9) || l.lo < 0.0 && l.lam <= l.lo * (1.0 - 1e-9) { let way = -sign * l.lam.signum(); let e = d.of.iter().map(|&(b, q)| q * (self.q[self.bodies[b].qi] + dt * self.v[self.bodies[b].vi])).sum::<f64>() - d.at; let keep = d.slack / 2.0 + if d.k > 0.0 { d.max / d.k } else { 0.0 };
+                /* It rides up one side of the tooth and is over once it's past halfway to the next. */ if d.tooth > 0.0 { if e * way > keep + d.tooth / 2.0 { d.at += way * d.tooth; d.slips += way; } } else if e * way > keep { d.slips += e * way - keep; d.at += way * (e * way - keep); } } }
+        if self.feel { self.felt.clear(); for (i, b) in self.bodies.iter().enumerate() { if b.fx != V3::ZERO || b.mx != V3::ZERO { let o = self.trees[b.tree].o; self.felt.push(Felt { body: i, kind: 5, id: 0, x: b.p, f: b.fx, m: b.mx - (b.p - o).cross(b.fx) }); } } }
+        let push = |felt: &mut Vec<Felt>, body: i32, kind: u8, id: usize, x: V3, f: V3, m: V3| if body >= 0 { felt.push(Felt { body: body as usize, kind, id, x, f, m }) };
+        for (ci, r, at) in cord_rows { let c = &mut self.cords[ci]; let t = lines[r].lam / dt; c.pull = t; for i in 0..at.len() - 1 { let d = at[i + 1] - at[i]; let n = d.norm(); if n > 1e-9 && self.feel { let u = d * (t / n); push(&mut self.felt, c.at[i].0, 4, ci, at[i], u, V3::ZERO); push(&mut self.felt, c.at[i + 1].0, 4, ci, at[i + 1], -u, V3::ZERO); } }
+            if let Some((way, mu)) = c.pin { let d = if c.at[0].0 >= 0 { self.bodies[c.at[0].0 as usize].r * way } else { way }; let u = (at[1] - at[0]).unit(); let along = u.dot(d); if t > 1e-9 && along > mu * (u - d * along).norm() { c.on = false; } } }
+        for (wi, r) in weld_rows { let w = &mut self.welds[wi]; let g = |k: usize| lines[r + k].lam / dt; let f = v3(g(0), g(1), g(2)); w.force = f.norm(); if self.feel { let m = if w.stiff_turn { v3(g(3), g(4), g(5)) } else { V3::ZERO }; let (xa, xb) = (self.bodies[w.a].world(w.pa), self.bodies[w.b].world(w.pb)); push(&mut self.felt, w.a as i32, 3, wi, xa, f, m); push(&mut self.felt, w.b as i32, 3, wi, xb, -f, -m); } }
+        if self.feel { for (i, t) in ts.iter().enumerate() { let f = (t.n * t.lam[0] + t.t[0] * t.lam[1] + t.t[1] * t.lam[2]) * (1.0 / dt); if f != V3::ZERO { push(&mut self.felt, t.a as i32, 2, i, t.x, f, V3::ZERO); push(&mut self.felt, t.b, 2, i, t.x, -f, V3::ZERO); } } self.reactions(dt, v0); }
         self.jac = jac; self.inv = inv;
+    }
+
+    /// What each joint passes on, found from how everything really speeded up in this step: the pushes on whatever hangs off a joint, and the weight and swing of it, have to add up to what the joint gives.
+    fn reactions(&mut self, dt: f64, v0: &[f64]) {
+        let n = self.bodies.len(); let mut r: Vec<Rush> = vec![Rush::default(); n]; let mut o = vec![V3::ZERO; n]; let mut sum = vec![(V3::ZERO, V3::ZERO); n];
+        for i in 0..n {
+            let b = &self.bodies[i]; let rate = |k: usize| (self.v[b.vi + k] - v0[b.vi + k]) / dt; let (rp, ap, pp) = if b.parent >= 0 { let k = b.parent as usize; (r[k], o[k], self.bodies[k].p) } else { (Rush::default(), V3::ZERO, V3::ZERO) };
+            let x = b.p - pp; let base = ap + rp.dw.cross(x) + rp.w.cross(rp.w.cross(x));
+            let (a, w, dw) = match b.kind { Kind::Fixed => (base, rp.w, rp.dw), Kind::Free => (v3(rate(0), rate(1), rate(2)), b.w, v3(rate(3), rate(4), rate(5))), Kind::Hinge => (base, b.w, rp.dw + b.a * rate(0) + rp.w.cross(b.a) * v0[b.vi]), Kind::Slide => (base + rp.w.cross(b.a) * (2.0 * v0[b.vi]) + b.a * rate(0), rp.w, rp.dw) };
+            let d = b.c - b.p; let ac = a + dw.cross(d) + w.cross(w.cross(d)); o[i] = a; r[i] = Rush { a: ac, w, dw }; let io = b.r * b.inertia * b.r.t(); let f = (ac + V3::Z * self.env.g) * b.mass; sum[i] = (f, io * dw + w.cross(io * w) + d.cross(f));
+        }
+        for q in &self.felt { let b = &self.bodies[q.body]; let s = &mut sum[q.body]; s.0 = s.0 - q.f; s.1 = s.1 - q.m - (q.x - b.p).cross(q.f); }
+        for i in (0..n).rev() { let (f, m) = sum[i]; let b = &self.bodies[i]; self.felt.push(Felt { body: i, kind: 0, id: i, x: b.p, f, m }); if b.parent >= 0 { let p = b.parent as usize; let x = b.p - self.bodies[p].p; sum[p].0 += f; sum[p].1 += m + x.cross(f); self.felt.push(Felt { body: p, kind: 1, id: i, x: b.p, f: -f, m: -m }); } }
+        self.rush = r;
     }
 
     pub fn step(&mut self, dt: f64) {
         self.pose(); self.outside(dt); let v0 = self.v.clone(); self.dynamics(dt); self.contacts(dt, &v0);
-        for m in &mut self.motors { if m.held || m.mode == 0 { continue; } let b = &self.bodies[m.body]; let v = self.v[b.vi]; m.out = (if m.mode == 1 { m.kp * (m.target - self.q[b.qi]) - (m.kp * dt + m.kd) * v } else { m.kd * (m.target - v) }).clamp(-m.max, m.max); }
+        for m in &mut self.motors { if m.held || m.mode == 0 { continue; } let b = &self.bodies[m.body]; let v = self.v[b.vi]; if m.mode == 3 { let (pull, stiff) = steps(m, self.q[b.qi], v0[b.vi]); m.out = pull - (stiff.max(0.0) * dt + m.kd) * v; continue; } m.out = (if m.mode == 1 { m.kp * (m.target - self.q[b.qi]) - (m.kp * dt + m.kd) * v } else { m.kd * (m.target - v) }).clamp(-m.max, m.max); }
         for b in &self.bodies {
             match b.kind {
                 Kind::Fixed => {}
@@ -566,8 +611,30 @@ pub fn limit(want: f64, v: f64, max: f64, w0: f64) -> f64 {
     let push = if w0 > 0.0 && want * v > 0.0 { max * (1.0 - v.abs() / w0).clamp(0.0, 1.0) } else { max };
     want.clamp(-push, push)
 }
+/// Rubbing can only do so much, and has to share it between two directions. How much of each it does, when both together are more than `cap`.
+/// Where it takes a lot of push to stop a little movement, that push is better spent the other way: this is the share that leaves the least movement (one number, found by Newton's method).
+fn share(want: [f64; 2], w: [f64; 2], cap: f64) -> [f64; 2] {
+    if cap <= 0.0 { return [0.0; 2]; } let mut m = 0.0; for _ in 0..30 { let k = [w[0] / (w[0] + m), w[1] / (w[1] + m)]; let a = [want[0] * k[0], want[1] * k[1]]; let n = (a[0] * a[0] + a[1] * a[1]).sqrt(); if n <= cap * (1.0 + 1e-9) { break; } let fall = (a[0] * a[0] / (w[0] + m) + a[1] * a[1] / (w[1] + m)) / n; m += (n / cap - 1.0) * n / fall; }
+    [w[0] / (w[0] + m), w[1] / (w[1] + m)]
+}
+/// What a motor that counts steps pulls with now, and how much less for each radian further on.
+fn steps(m: &Motor, q: f64, v: f64) -> (f64, f64) { let t = if m.w0 > 0.0 && v.abs() > m.w0 { m.max * m.w0 / v.abs() } else { m.max }; let off = (m.target - q) * m.kp; (t * off.sin(), t * m.kp * off.cos()) }
 /// Slower than this, a joint with friction in it sticks, rad/s or m/s.
 const STICK: f64 = 0.02;
+/// Adds the row that turns joint speeds into speed along `d` at `x` (or spin about `d`).
+fn row(bodies: &[Body], body: usize, x: V3, d: V3, sign: f64, spin: bool, out: &mut [f64]) {
+    let mut i = body as i32;
+    while i >= 0 {
+        let b = &bodies[i as usize];
+        match b.kind {
+            Kind::Fixed => {}
+            Kind::Free => { if spin { for k in 0..3 { out[b.vi + 3 + k] += sign * d.at(k); } } else { let m = (x - b.p).cross(d); for k in 0..3 { out[b.vi + k] += sign * d.at(k); out[b.vi + 3 + k] += sign * m.at(k); } } }
+            Kind::Hinge => out[b.vi] += sign * if spin { b.a.dot(d) } else { b.a.dot((x - b.p).cross(d)) },
+            Kind::Slide => if !spin { out[b.vi] += sign * b.a.dot(d) },
+        }
+        i = b.parent;
+    }
+}
 /// Solves a small full set of sums in place, swapping rows as it goes. False if they have no answer.
 fn level(a: &mut [f64], x: &mut [f64], n: usize) -> bool {
     for k in 0..n { let p = (k..n).max_by(|&i, &j| a[i * n + k].abs().total_cmp(&a[j * n + k].abs())).unwrap(); if !(a[p * n + k].abs() > 1e-300) { return false; } if p != k { for j in k..n { a.swap(k * n + j, p * n + j); } x.swap(k, p); }
