@@ -90,6 +90,30 @@ describe("the same circuits in ngspice", () => {
   it("agrees on a bridge rectifier", () => { const d = { is: 7.03e-9, n: 1.808, rs: 0.034, cj: 1.5e-11 }, r = run([V("V1", "a", "b", { sine: [0, 12, 50] }), D("D1", "a", "p", d), D("D2", "b", "p", d), D("D3", "0", "a", d), D("D4", "0", "b", d), C("C1", "p", "0", 4.7e-4), R("R1", "p", "0", 50)], { until: 0.06 }); held(NG, ["volts at the end", 8.55135, r.pick(r.v("p"), 0.06), 0.05], ["highest", 10.356, r.stat(r.v("p")).high, 0.05]); });
 });
 
+describe("the rare ones", () => {
+  const go = (t: string, until: number) => run(S.read(t), { until }), top = (l: Float64Array) => Math.max(...l.map(Math.abs));
+  it("starts a coil beside a charged capacitor with nothing in it", () => {
+    const w = 1 / Math.sqrt(1e-3 * 1e-6), a = go("C1 a 0 1u start=1\nL1 a 0 1m", 1e-3); expect(Math.abs(a.i("L1")[0])).toBeLessThan(1e-6); expect(top(a.v("a"))).toBeCloseTo(1, 2); expect(top(a.i("L1")) / (1e-6 * w)).toBeCloseTo(1, 1);
+    const b = go("C1 a 0 100u start=12\nR1 a b 1\nL1 b 0 10m", 0.01); expect(top(b.v("a"))).toBeCloseTo(12, 3); const al = 50, wd = Math.sqrt(1e6 - al * al), at = Math.atan2(wd, al) / wd; expect(top(b.i("L1"))).toBeCloseTo((12 / (wd * 0.01)) * Math.exp(-al * at) * Math.sin(wd * at), 2);
+  });
+  it("and the other way round, and leaves the rest of the circuit running", () => {
+    const a = go("L1 a 0 1m start=1\nC1 a 0 1u", 1e-4); expect(Math.abs(a.v("a")[0])).toBeLessThan(1e-4); expect(top(a.v("a"))).toBeGreaterThan(30); expect(top(a.v("a"))).toBeLessThan(31.7);
+    const b = go("V1 s 0 5\nR1 s x 10\nL1 x 0 1m\nC1 y 0 1u start=3\nR2 y 0 1k", 1e-5); expect(b.i("L1")[0]).toBeCloseTo(0.5, 6); expect(b.v("y")[0]).toBeCloseTo(3, 5);
+    const c = go("C1 a 0 1u start=5\nC2 a 0 1u\nR1 a 0 1k", 1e-5); expect(c.v("a")[0]).toBeCloseTo(5, 4);
+    const d = go("L1 a b 1m start=1\nL2 b 0 1m\nR1 a 0 1", 1e-5); expect(Math.abs(d.i("L2")[0])).toBeCloseTo(1, 4);
+  });
+  it("never guesses a diode or a number", () => {
+    for (const d of ["1N4004", "1N5408", "SS14"]) expect(() => S.read(`V1 a 0 5\nR1 a b 1k\nD1 b 0 ${d}`), d).toThrow(/knows/); const at = (d: string) => steady(S.read(`V1 a 0 20\nR1 a b 1k\nD1 0 b ${d}`)).v("b");
+    for (const d of ["5.1V", "zener 5.1", "5V1", "BZX55C5V1", "1N4733", "1N4733A"]) expect(at(d), d).toBeCloseTo(at("5.1V"), 9); expect(at("BZX55C12")).toBeCloseTo(at("12V"), 9); expect(at("5.1V")).toBeGreaterThan(4.6);
+    for (const n of ["2,2k", "1.000.000", "1 000"]) expect(() => S.amount(n), n).toThrow(/more than one/); expect(S.amount("10k 1%")).toBe(1e4); expect(S.amount("1 kΩ")).toBe(1000);
+  });
+  it("runs a battery flat, and says when current has nowhere to go", () => {
+    const r = go("X1 b 0 battery cells=1 ah=0.001 ohm=0.1\nR1 b 0 10", 60), v = r.v("b"), q = r.stat(r.i("R1")).mean * 60; expect(v[0]).toBeGreaterThan(4); expect(v[v.length - 1]).toBeLessThan(0.1); expect(q / 3.6).toBeGreaterThan(0.99); expect(q / 3.6).toBeLessThan(1.031);
+    expect(steady([S.amps("I", "0", "a", 1e-3)]).stranded).toEqual(["a"]); expect(steady(S.read("V1 a 0 5\nR1 a 0 1k")).stranded).toEqual([]);
+    expect(() => CIRCUIT_METHODS.find((m) => m.id === "settled")!.run({ circuit: "I1 0 a 1m\nR1 b 0 1k\nV1 b 0 5", watch: "a" })).toThrow(/nowhere to go/);
+  });
+});
+
 describe("anything at all", () => {
   it("settles nearly every random board, and its watts add up", () => {
     let seed = 7, none = 0, worst = 0; const rnd = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }, pick = <T,>(a: T[]) => a[Math.floor(rnd() * a.length)], log = (a: number, b: number) => a * (b / a) ** rnd(), nets = ["0", "v", "a", "b", "c", "d", "e"], at = performance.now();

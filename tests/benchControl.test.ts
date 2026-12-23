@@ -89,6 +89,17 @@ describe("a joint", () => {
   });
 });
 
+describe("the rare ones", () => {
+  it("follows a delayed loop with a part far faster than the delay", () => {
+    for (const [den, delay] of [[[0.0001, 1, 0], 0.1], [[0.001, 1, 0], 0.05], [[1e-9, 1, 0], 0.1]] as [number[], number][]) { const r = C.closedStep(tf([1], den, { delay }), { until: 20 }); expect(r.y.every(Number.isFinite)).toBe(true); expect(r.y[r.y.length - 1]).toBeCloseTo(1, 4);
+      // With the fast part gone it's 1/s and a wait: 1 - (t - wait) and so on, a wait at a time. Three waits in, by hand.
+      const at = (t: number) => { let v = 0, f = 1; for (let k = 1; t - k * delay > 0; k++) { f *= k; v -= (-1) ** k * (t - k * delay) ** k / f; } return v; }, k = r.t.findIndex((t) => t > 2.9 * delay); expect(Math.abs(r.y[k] - at(r.t[k]))).toBeLessThan(2 * den[0] + 1e-6); } });
+  it("takes a wait too short to see for what it is", () => { const r = C.closedStep(tf([1], [1, 1, 0], { delay: 1e-9 }), { until: 10, points: 1000 }), q = C.step(C.closed(tf([1], [1, 1, 0])), { until: 10, points: 1000 }); for (let i = 0; i <= 1000; i += 50) expect(r.y[i]).toBeCloseTo(q.y[i], 7); });
+  it("finds where the gain passes one on a peak a ten-thousandth wide", () => { const m = C.margins(tf([8], C.times([0.001, 1], [1, 0.04, 1e4]))); expect(m.phase).toBeGreaterThan(23.5); expect(m.phase).toBeLessThan(25.5); expect(m.phaseAt).toBeCloseTo(100.034, 2); expect(Number.isFinite(m.delay)).toBe(true); });
+  it("catches the top of a swing that hardly dies", () => { for (const z of [0.001, 0.01, 0.1]) expect(C.stepInfo(C.step(tf([1], [1, 2 * z, 1])), { final: 1 }).over).toBeCloseTo(100 * Math.exp((-Math.PI * z) / Math.sqrt(1 - z * z)), 1); });
+  it("doesn't measure overshoot from nothing", () => { const m = C.METHODS.find((x) => x.id === "step")!, f = m.run({ num: "1 0", den: "1 1" } as never)[0]; expect(f.says).toMatch(/dies away to nothing/); });
+});
+
 describe("the methods table", () => {
   it("has one plain row for each job", () => { expect(new Set(C.METHODS.map((m) => m.id)).size).toBe(C.METHODS.length); for (const m of C.METHODS) { for (const s of [m.name, m.tells, m.cannot]) { expect(s.length).toBeGreaterThan(5); expect(s).not.toMatch(/!|NaN|undefined/); } expect(Object.keys(m.needs).length).toBeGreaterThan(0); for (const k of Object.keys(m.usual)) expect(k in m.needs || k in m.may, `${m.id}: ${k}`).toBe(true); } });
   for (const m of C.METHODS) it(`"${m.name}" runs on its own example`, () => { const f = timed(`method: ${m.id}`, () => m.run(m.usual, m.id === "joints" ? rig : undefined)); expect(f.length).toBeGreaterThan(0); for (const x of f) { expect(Number.isFinite(x.value) && Number.isFinite(x.limit), x.id).toBe(true); expect(x.says).not.toMatch(/NaN|undefined|Infinity/); expect(x.ok).toBe(x.margin >= 1); } });
