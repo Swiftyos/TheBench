@@ -17,8 +17,14 @@ describe("starting", () => {
     const r = await call("start_design", { words: "a robot duck that wanders round the flat", name: "Waddle", kind: "two legs" }); expect(r.failed).toBeFalsy(); expect(r.data.id).toBe("waddle"); for (const x of ["gps", "tray", "camera", "screen"]) expect(r.data.parts).not.toContain(x); expect(r.pieces?.[0].type).toBe("image");
   }, SLOW);
   it("reads a right word in the wrong place, and leaves out one that means nothing here", async () => {
-    const hat = await call("start_design", { words: "something warm for my nephew's head", thing: "felt cloche", works: "It keeps his head warm.", how: "hat", color: "gold" }); expect(hat.failed, hat.say.slice(0, 400)).toBeFalsy(); expect(hat.data.kind).toBe("hat");
+    const cloche = { words: "something warm for my nephew's head", thing: "felt cloche", works: "It keeps his head warm.", color: "gold" }; let hat = await call("start_design", { ...cloche, how: "hat" }); if (hat.failed) { expect(hat.say).toContain("- hat: "); hat = await call("start_design", { ...cloche, how: "sewn", kind: "hat" }); } expect(hat.failed, hat.say.slice(0, 400)).toBeFalsy(); expect(hat.data.kind).toBe("hat");
     const dog = await call("start_design", { words: "a robot dog with blue legs", thing: "robot dog", works: "It walks on four legs.", kind: "machine", color: "deep teal", name: "Socks" }); expect(dog.failed, dog.say.slice(0, 400)).toBeFalsy(); expect(dog.data.kind).toBe("four legs"); const look = (store.read("socks") as { look: { color: string; parts?: Record<string, string> } }).look; expect(Object.values(look.parts ?? {})).toContain("#3f7cff"); expect(look.color).not.toBe("#3f7cff");
+  }, SLOW);
+  it.each([["make me a robot dog", "robot dog", "robot/four legs"], ["a doorbell for my shed", "shed doorbell", "device/door plate"], ["an RC plane that flies for half an hour, under 1.5 kg", "RC plane", "aircraft/plane"], ["I want a drone that can film my kids football match for at least 12 minutes", "camera drone", "aircraft/drone"], ["a wardrobe for my bedroom", "wardrobe", "furniture/cabinet"]])("doesn't ask what %s already says", async (words, thing, kind) => {
+    let got = ""; try { got = `asked back: ${(await one.find((t) => t.name === "start_design")!.run({ words, thing, works: "It does its job.", how: "machine" }, { progress: (_, says) => { const b = /^Building it: (.+)$/.exec(says); if (b) { got = b[1]; throw new Error("enough"); } } }) as Said).say}`; } catch (x) { if (!got) throw x; } expect(got).toBe(kind);
+  });
+  it("takes whatever is picked from its own list", async () => {
+    const it = { words: "a thing for my kitchen wall that goes round", thing: "wall spinner", works: "It spins.", how: "rigid" }, r = await call("start_design", it); expect(r.failed).toBe(true); const names = [...r.say.matchAll(/^- ([^:]+):/gm)].map((m) => m[1]).filter((x) => x !== "other"); expect(names.length).toBeGreaterThan(0); const yes = await call("start_design", { ...it, kind: names.at(-1) }); expect(yes.failed, yes.say.slice(0, 300)).toBeFalsy(); expect(yes.data.kind).toBe(names.at(-1));
   }, SLOW);
   it("keeps what a small model has to read before each call short", () => { const two = one.filter((t) => ["start_design", "change_design"].includes(t.name)), size = JSON.stringify(two.map(({ name, description, input }) => ({ name, description, input }))).length; expect(two).toHaveLength(2); expect(size).toBeLessThan(6200); });
   it("won't start on what could kill somebody, and asks when it can't tell what the thing is", async () => { expect((await call("start_design", { words: "a microwave oven from an old transformer" })).failed).toBe(true); const r = await call("start_design", { words: "something for my nan" }); expect(r.failed).toBe(true); expect(r.say).toContain('as "kind"'); });
@@ -44,6 +50,8 @@ describe("starting", () => {
 
 describe("changing", () => {
   it("says what a setting can be when it's asked for something else, and changes nothing", async () => { const was = store.read("waddle"), r = await call("change_design", { id: "waddle", set: { "legs.tall": 9999, "body.of": "butter" } }); expect(r.failed).toBe(true); expect(r.say).toContain("90 to 420 mm"); expect(r.say).toContain("petg (printed plastic)"); expect(store.read("waddle")).toEqual(was); });
+  it("goes on without a part this body can't have, and says so", async () => { const r = await call("start_design", { words: "a droid that brings me drinks on a tray", name: "Barkeep" }); expect(r.failed, r.say.slice(0, 300)).toBeFalsy(); expect(r.data.kind).toBe("two legs"); expect(r.data.parts).not.toContain("tray"); expect(r.data.finished, r.say).toBe(true); expect(r.say).toMatch(/Left off: tray\. It rocks from side to side/); }, SLOW);
+  it("won't put on a part this body can't have, and says why", async () => { const was = store.read("waddle"), r = await call("change_design", { id: "waddle", add: ["line"] }); expect(r.failed).toBe(true); expect(r.say).toMatch(/can't go on this one\. .*legs/); expect(store.read("waddle")).toEqual(was); });
   it("won't turn it into another kind of thing by the back door", async () => { const r = await call("change_design", { id: "waddle", set: { "legs.legs": 4 } }); expect(r.failed).toBe(true); expect(r.say).toContain('Use "kind"'); const k = await call("change_design", { id: "waddle", kind: "four legs", words: "make it a dog instead" }); expect(k.data.kind).toBe("four legs"); await call("change_design", { id: "waddle", kind: "two legs" }); });
   it("keeps what the person asked for until they say otherwise", async () => {
     await call("start_design", { words: "a drone with 10 inch propellers", name: "Ten" }); const no = await call("change_design", { id: "ten", set: { prop: "5" } }); expect(no.failed).toBe(true); expect(no.say).toContain("because the person asked for it");
@@ -92,6 +100,21 @@ describe("chips", () => {
   it("shares one as a link, and keeps it in the same folder as the rest", async () => {
     const l = await call("share_design", { id: "cubed" }), r = await call("open_shared", { link: l.data.link }), { log: _a, ...a } = store.read("cubed")!, { log: _b, ...b } = store.read(r.data.id)!; expect(b).toEqual(a); const dir = mkdtempSync(join(tmpdir(), "bench-disk-")); tidy.push(dir); const d = disk(dir); d.write("cubed", store.read("cubed")!); expect(d.read("cubed")).toEqual(store.read("cubed")); expect(d.list().map((x) => x.name)).toEqual(["Cubed"]);
   });
+});
+
+describe("printing it stronger", () => {
+  it("offers a call that really does it, and checking alone changes nothing", async () => {
+    await call("start_design", { words: "a robot dog", name: "Stout" }); const p = store.read("stout") as { prints?: Record<string, [number, number]> }; store.write("stout", { ...p, prints: { ...p.prints, shin: [1, 0.05] } } as never);
+    const c = await call("check_design", { id: "stout" }); expect(c.data.finished, c.say.slice(0, 600)).toBe(false); expect((store.read("stout") as typeof p).prints!.shin).toEqual([1, 0.05]); const fix = (c.data.fixes as { change: { set?: Record<string, unknown> } }[]).find((f) => f.change.set?.prints === "stronger"); expect(fix, c.say.slice(-900)).toBeTruthy();
+    const done = await call("change_design", fix!.change as Record<string, unknown>); expect(done.data.finished, done.say.slice(0, 900)).toBe(true); expect((store.read("stout") as typeof p).prints!.shin[0]).toBeGreaterThan(1);
+  }, SLOW);
+});
+describe("leaving the look alone", () => {
+  it("never hands over a change to the look without saying whose choice it is", async () => {
+    const r = await call("start_design", { words: "a wooden table for my kitchen", thing: "kitchen table", works: "A flat top on four legs.", how: "furniture", name: "Plank" }); expect(r.failed, r.say.slice(0, 300)).toBeFalsy(); const p = store.read("plank") as { locked: string[] }, keys = r.data && ((await call("read_design", { id: "plank" })).data.settings as { key: string }[]).map((x) => x.key); store.write("plank", { ...p, locked: keys.filter((x: string) => x !== "body.of") } as never);
+    const asked = (say: string) => say.split("\n").filter((l) => /^ +Ask the person first\. Only if they say yes: change_design \{/.test(l)).length, r1 = await call("change_design", { id: "plank", words: "make it lighter" }), pine = (r1.data.fixes as { looks?: string }[]).filter((x) => x.looks); expect(pine.length, r1.say.slice(0, 500)).toBeGreaterThan(0); expect(asked(r1.say)).toBe(pine.length);
+    const m = await call("improve_design", { id: "plank", measure: "kg", seconds: 20 }); expect(asked(m.say), m.say.slice(0, 500)).toBe((m.data.versions as { looks?: string }[]).filter((x) => x.looks).length);
+  }, SLOW);
 });
 
 describe("sharing and keeping", () => {

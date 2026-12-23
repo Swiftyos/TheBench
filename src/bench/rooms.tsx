@@ -6,7 +6,7 @@ import { bom, steps, total, wiring, type Check, type Outputs, type Readings } fr
 import { firmware, signalsOf } from "./firmware";
 import { LOAD_STEPS, save } from "./kit";
 import { canSend, pickPico, sendToPico } from "./pico";
-import { COLORS, describeRule, MAX_RULES, sanitize, togglePart, type Rule, type Spec, type Story } from "./spec";
+import { describeRule, MAX_RULES, sanitize, togglePart, type Rule, type Spec, type Story } from "./spec";
 import { Said, taking, type Handed } from "./ui/hand";
 
 export type Edit = (s: Spec, why?: string) => void;
@@ -56,7 +56,6 @@ export function ByHand({ spec, change }: { spec: Spec; change: Edit }) {
     {tab("look", "How it looks", <>
       <label className="b-field">Name<input value={spec.name} maxLength={40} onChange={(e) => change({ ...spec, name: e.target.value })} onBlur={() => change(sanitize(spec))} /></label>
       <label className="b-field">Words on the front<input value={spec.look.label} maxLength={18} onChange={(e) => set({ label: e.target.value })} /></label>
-      {(["color", "accent"] as const).map((k) => <div key={k} className="b-colors" role="group" aria-label={k === "color" ? "Case colour" : "Accent colour"}><span>{k === "color" ? "Case" : "Accent"}</span>{Object.entries(COLORS).map(([n, hex]) => <button key={n} aria-label={n} title={n} aria-pressed={spec.look[k] === hex} style={{ background: hex }} onClick={() => set({ [k]: hex })} />)}</div>)}
       {spec.form !== "rover" && <><div className="b-seg" role="group" aria-label="Shape">{(["box", "desk"] as const).map((f) => <button key={f} aria-pressed={spec.form === f} onClick={() => change({ ...spec, form: f })}>{f === "box" ? "Upright" : "Leans back"}</button>)}</div>
         <div className="b-seg" role="group" aria-label="Power">{(["usb", "battery"] as const).map((p) => <button key={p} aria-pressed={spec.power === p} onClick={() => change({ ...spec, power: p })}>{p === "usb" ? "USB power" : "3 × AA"}</button>)}</div></>}
       {([["corner", "Roundness", 2, 12, 1], ["room", "Extra room", 0, 30, 2], ["wall", "Wall thickness", 1.6, 4, 0.4]] as const).map(([k, label, min, max, step]) => <label key={k} className="b-field">{label}<output>{spec.look[k]} mm</output><input type="range" min={min} max={max} step={step} value={spec.look[k]} onChange={(e) => set({ [k]: Number(e.target.value) })} /></label>)}

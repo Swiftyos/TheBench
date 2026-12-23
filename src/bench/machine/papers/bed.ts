@@ -2,6 +2,7 @@
 import type { Kernel, Shape } from "../../geometry";
 import { cross, times, type Engine, type Mat as Turn, type Vec } from "../../sim/engine";
 import type { V2 } from "../solid";
+import { asked, LAYS, type Asked, type Lay } from "../inside";
 import { boxOf, spotsOf, type Feature } from "./read";
 
 type Man = any;
@@ -14,15 +15,7 @@ export const upright = (u: Vec): Turn => { const a: Vec = Math.abs(u[0]) > 0.9 ?
 /** A shape turned, then moved so its lowest corner is at nought. */
 export function seated(s: Shape, R: Turn, yaw = 0): Shape { const a = (yaw * Math.PI) / 180, c = Math.cos(a), t = Math.sin(a), Q = yaw ? times([c, -t, 0, t, c, 0, 0, 0, 1], R) : R, p = s.positions, out = new Float32Array(p.length), lo = [Infinity, Infinity, Infinity]; for (let i = 0; i < p.length; i += 3) for (let k = 0; k < 3; k++) { const v = Q[k * 3] * p[i] + Q[k * 3 + 1] * p[i + 1] + Q[k * 3 + 2] * p[i + 2]; out[i + k] = v; if (v < lo[k]) lo[k] = v; } for (let i = 0; i < out.length; i++) out[i] -= lo[i % 3]; return { positions: out, triangles: s.triangles }; }
 
-type Lay = "bottom" | "top" | "front" | "side" | "ends" | "long" | "bow" | "wide" | "face" | "back" | "flat" | "mouth" | "other";
-/** What a design's own note says about printing a part. It has the last word. */
-export type Asked = { walls?: number; fill?: number; lay?: Lay };
-export const LAYS = (say: string) => SAID.some(([r]) => r.test(say.toLowerCase()));
-const COUNT = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight"], SAID: [RegExp, Lay][] = [[/flat (face|side)/, "flat"], [/upside down|on its top(?! edge)/, "top"], [/on its (flat )?(bottom|base)\b|floor down|right way up/, "bottom"], [/on its front\b/, "front"], [/on its side\b/, "side"], [/\bbow up|nose up/, "bow"], [/in rings/, "long"], [/on its face\b|face down/, "face"], [/on its back\b(?! edge)/, "back"], [/\bflat\b/, "wide"], [/\bmouth|open (end|side)|\b(hole|rim|opening) down\b/, "mouth"], [/standing|on end\b/, "ends"], [/on its \w+/, "other"]];
-export function asked(note = ""): Asked {
-  const say = note.toLowerCase(), w = /\b(one|two|three|four|five|six|seven|eight|\d+) walls?\b/.exec(say)?.[1], f = /\b(no|\d+%) infill\b/.exec(say)?.[1], print = say.split(/(?<=\.)\s+/).filter((q) => /\bprint|\b(hole|rim|opening) down\b/.test(q)).join(" ");
-  return { walls: w ? (COUNT.includes(w) ? COUNT.indexOf(w) : Number(w)) : /\bvase\b/.test(say) ? 1 : undefined, fill: f ? (f === "no" ? 0 : parseInt(f) / 100) : /\bwalls, solid\b|print it solid/.test(say) ? 1 : undefined, lay: SAID.find(([r]) => r.test(print))?.[1] };
-}
+export { asked, LAYS, type Asked };
 
 type Side = { /** Out of the part. */ n: Vec; area: number; /** How much of its outline is solid. A mouth is mostly hole. */ full: number; /** How high its middle is. */ z: number };
 /** The flat sides a part could stand on: every plane with all of it on one side. */

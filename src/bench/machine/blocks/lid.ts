@@ -77,7 +77,7 @@ export function edges(s: Pick<Shell, "shape" | "size">, z: number): Edge[] {
   // Rounded bodies are drawn as slices. This follows the same slices to find how wide it is there.
   const half = (x: number) => halfOf(s.shape, s.size, x, z);
   for (let x = -Math.floor((L * 0.34) / 4) * 4; x <= L * 0.34; x += 4) { const y = half(x), m = (half(x + 1) - half(x - 1)) / 2, n = Math.hypot(1, m); for (const d of [1, -1]) out.push({ p: [x, d * y], n: [-m / n, d / n], side: true }); }
-  if (FORMS[s.shape]?.back) { const Y = half(-L / 2 + 0.05); for (let y = -Math.floor(Y / 4) * 4; y <= Y; y += 4) out.push({ p: [-L / 2, y], n: [-1, 0], side: false }); } return out;
+  if (FORMS[s.shape]?.back) { const up = FORMS[s.shape].up, X = (L / 2) * (up ? between(up, z / H, 1) : 1), Y = half(-X + 0.05); for (let y = -Math.floor(Y / 4) * 4; y <= Y; y += 4) out.push({ p: [-X, y], n: [-1, 0], side: false }); } return out;
 }
 /** A box standing on the outside wall at one spot: from `deep[0]` to `deep[1]` outward, `wide` either side, between two heights. */
 const brickAt = (e: Edge, deep: [number, number], wide: number, z: [number, number]): Slab => round([-1, 1].flatMap((k) => deep.flatMap((d) => z.map((h): Vec => [e.p[0] + e.n[0] * d - e.n[1] * k * wide, e.p[1] + e.n[1] * d + e.n[0] * k * wide, h]))));

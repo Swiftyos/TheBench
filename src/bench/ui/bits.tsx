@@ -55,7 +55,7 @@ export function useWaited(what?: string) { const [n, set] = useState(0); useEffe
 export const about = (v: number, unit: string): string => { const a = Math.abs(v); if (unit === "min" && a >= 120) return about(v / 60, "h"); if (unit === "kg" && a > 0 && a < 0.1) return about(v * 1000, "g"); if (unit === "$") return a >= 10 ? say(Math.round(v), unit) : `$${v.toFixed(2)}`; const p = a >= 20 ? 1 : a >= 1 ? 10 : 100; return say(Math.round(v * p) / p, unit); };
 /** A few numbers side by side. Shows what moved when there's something to compare with. */
 export function Numbers({ ms, was }: { ms: Measure[]; was?: Measure[] }) {
-  return <dl className="u-nums">{ms.map((m) => { const w = was?.find((x) => x.id === m.id), d = w ? m.value - w.value : 0, moved = w && Math.abs(d) > Math.abs(w.value) * 0.01; return <div key={m.id}><dt>{m.label}</dt><dd>{about(m.value, m.unit)}{moved && <small className={!m.better ? "" : (d > 0) === (m.better === "more") ? "up" : "down"}>{d > 0 ? "+" : "−"}{about(Math.abs(d), m.unit)}</small>}</dd></div>; })}</dl>;
+  return <dl className="u-nums">{ms.map((m) => { const w = was?.find((x) => x.id === m.id), d = w ? m.value - w.value : 0, moved = w && Math.abs(d) > Math.abs(w.value) * 0.01; return <div key={m.id}><dt>{m.label}</dt><dd>{Number.isNaN(m.value) ? "…" : about(m.value, m.unit)}{moved && <small className={!m.better ? "" : (d > 0) === (m.better === "more") ? "up" : "down"}>{d > 0 ? "+" : "−"}{about(Math.abs(d), m.unit)}</small>}</dd></div>; })}</dl>;
 }
 /** The three or four that say most about this machine. */
 export function headline(ms: Measure[], musts: string[] = []): Measure[] {
@@ -73,6 +73,9 @@ export const UndoSpot = createContext<HTMLElement | null>(null);
 /** `what` is what each of them would take back or bring back. */
 export function UndoBar({ undo, redo, what }: { undo?: () => void; redo?: () => void; what?: [string, string] }) {
   const spot = useContext(UndoSpot), tip = (word: string, on: unknown, x?: string) => (on ? `${word}${x ? ` "${x}"` : ""}` : `Nothing to ${word.toLowerCase()}`);
+  const now = useRef({ undo, redo }); now.current = { undo, redo };
+  // Cmd+Z or Ctrl+Z, with Shift for redo. In a box with something typed in it, that belongs to the typing, and with something else lying over the design it's nobody's.
+  useEffect(() => { if (!spot) return; const down = (x: KeyboardEvent) => { const k = x.key.toLowerCase(), t = x.target as HTMLInputElement | null; if (x.defaultPrevented || x.altKey || document.querySelector("dialog[open]") || !(x.metaKey || x.ctrlKey) || !(k === "z" || (k === "y" && x.ctrlKey)) || (t?.matches?.("textarea, input:not([type=range]):not([type=checkbox]):not([type=color])") && t.value)) return; x.preventDefault(); (k === "y" || x.shiftKey ? now.current.redo : now.current.undo)?.(); }; addEventListener("keydown", down); return () => removeEventListener("keydown", down); }, [spot]);
   return spot && createPortal(<><button disabled={!undo} onClick={undo} title={tip("Undo", undo, what?.[0])}>{BACK}<span>Undo</span></button><button disabled={!redo} onClick={redo} aria-label="Redo" title={tip("Redo", redo, what?.[1])}>{BACK}</button></>, spot);
 }
 /** Every decision as a strip along the bottom, the way a CAD tool keeps its history. The ones from `gone` on were undone, and can be brought back. */
@@ -84,7 +87,7 @@ export function Timeline({ log, at, pick, gone = Infinity }: { log: Entry[]; at:
 /** Something that happened, and one thing to do about it. `fine` when it isn't trouble, `lost` when the model went away. */
 export type Note = { says: string; act?: [string, () => void]; /** Said plainly, because nothing's wrong. */ fine?: true; /** Passes at the bottom of the page. */ toast?: true; lost?: true };
 /** What the frame hands to every workspace. There's one place for notes, and whoever has something to say uses it. */
-export type Space = { /** Which project it is, once it is one. */ id: string | null; studio: Studio; mind: Mind | null; mode: Mode; go: (m: Mode) => void; setup: () => void; note: Note | null; say: Dispatch<SetStateAction<Note | null>>; /** Nothing came of it, so back to the front page. */ failed: (says: string, /** It's an answer, not a fault. */ fine?: true) => void };
+export type Space = { /** Which project it is, once it is one. */ id: string | null; studio: Studio; mind: Mind | null; mode: Mode; go: (m: Mode) => void; setup: () => void; note: Note | null; say: Dispatch<SetStateAction<Note | null>>; /** Opens the material library over whatever's on screen. */ stuff: (id: string | null) => void; /** Nothing came of it, so back to the front page. */ failed: (says: string, /** It's an answer, not a fault. */ fine?: true) => void };
 export const Notice = ({ note, close }: { note: Note; close: () => void }) => <p className={note.fine ? "u-note fine" : "u-note"} role="status"><span>{note.says}</span>{note.act && <button className="u-act" onClick={() => { close(); note.act![1](); }}>{note.act[0]}</button>}<button onClick={close} aria-label="Close">×</button></p>;
 
 /** One setting: a slider, a list or a switch. `free` lets go of one the person set, so the bench may choose it again. */

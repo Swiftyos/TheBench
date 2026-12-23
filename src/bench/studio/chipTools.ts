@@ -6,7 +6,7 @@ import { base64, png, type Picture } from "../machine/shoot";
 import { COLORS } from "../spec";
 import type { Piece, Said } from "../tools/tool";
 import { worst, type Check } from "./checks";
-import { better, chipChecks, chipFamily, chipFiles, chipKnobs, chipMeasures, fitting, instead, layout, named, settleChip, turnChip, unmet, type ChipPlan } from "./chips";
+import { better, chipChecks, chipFamily, chipFiles, chipKnobs, chipMeasures, fitting, layout, leftOff, named, settleChip, turnChip, unmet, type ChipPlan } from "./chips";
 import { encodeChip } from "./keep";
 import type { Measure } from "./plan";
 import { short } from "./studio";
@@ -39,11 +39,11 @@ const about = (id: string, p: ChipPlan) => `${p.name} (id: ${id}). ${chipFamily(
 export const keepChip = (s: Shop, id: string, p: ChipPlan) => s.store.write(id, p, () => png(chipPicture(p, layout(p))));
 
 export async function startChip(s: Shop, words: string, kind: Kind, free: (name: string) => string, o: { name?: unknown; color?: unknown; accent?: unknown; picked: boolean }): Promise<Said> {
-  const stop = danger(words); if (stop) return no(stop); const own = named(kind, words), job = unmet(words, kind), F = chipFamily(kind), shades = colorsIn(words), c = COLORS[String(o.color ?? shades[0] ?? "")] ?? COLORS.black, a = COLORS[String(o.accent ?? shades[1] ?? "")] ?? COLORS.lime, name = String(o.name ?? "").trim().slice(0, 24) || (job ? F.name : short(words).replace(/^./, (x) => x.toUpperCase()));
-  let p: ChipPlan = { v: 1, chip: kind, ask: words, name, blurb: F.what.charAt(0).toUpperCase() + F.what.slice(1) + ".", set: turnChip({ chip: kind, set: {} } as ChipPlan, own).set, locked: Object.keys(own), look: { color: c, accent: a === c ? COLORS.bone : a, label: name.toUpperCase().slice(0, 12) }, log: [{ who: o.picked ? "model" : "you", what: "What it is", pick: F.what, because: o.picked ? "Picked by the connected model" : "The words settle it" }, ...(job ? [{ who: "bench" as const, what: "Left off", pick: job, because: instead(kind) }] : [])], by: "a connected model" };
+  const stop = danger(words); if (stop) return no(stop); const own = named(kind, words), job = unmet(words, kind), off = leftOff(words, kind), F = chipFamily(kind), shades = colorsIn(words), c = COLORS[String(shades[0] ?? o.color ?? "")] ?? COLORS.black, a = COLORS[String(shades[1] ?? o.accent ?? "")] ?? COLORS.lime, name = String(o.name ?? "").trim().slice(0, 24) || (job ? F.name : short(words).replace(/^./, (x) => x.toUpperCase()));
+  let p: ChipPlan = { v: 1, chip: kind, ask: words, name, blurb: F.what.charAt(0).toUpperCase() + F.what.slice(1) + ".", set: turnChip({ chip: kind, set: {} } as ChipPlan, own).set, locked: Object.keys(own), look: { color: c, accent: a === c ? COLORS.bone : a, label: name.toUpperCase().slice(0, 12) }, log: [{ who: o.picked ? "model" : "you", what: "What it is", pick: F.what, because: o.picked ? "Picked by the connected model" : "The words settle it" }, ...off.map((x) => ({ who: "bench" as const, what: "Left off", ...x }))], by: "a connected model" };
   p = { ...p, log: [...p.log, ...chipKnobs(p).flatMap((k) => (Object.hasOwn(own, k.key) && "pick" in k ? [{ who: "you" as const, what: k.name, pick: low(k.pick[String(k.now)]), because: "You said so" }] : []))] };
   p = await settled(p); const id = free(name), r = card(id, p, about(id, p), true); keepChip(s, id, p); const open = chipKnobs(p).filter((k) => !k.locked && k.key !== "board" && k.key !== "units" && k.key !== "keep");
-  return { ...r, say: `${r.say}\nIn plain words, for the person: ${p.blurb}${job ? `\n\nLeft off: ${job}. ${instead(kind)}. Tell the person.` : ""}\n\nThe words left these open, so they are at their usual values. Change any that would suit the person better:\n${open.map((k) => ("pick" in k ? `- ${k.key} = ${k.now}: ${low(k.says)}. ${Object.entries(k.pick).map(([x, w]) => `${x} (${low(w)})`).join(" | ")}` : "")).join("\n")}`, pieces: [photo(p, layout(p))] };
+  return { ...r, say: `${r.say}\nIn plain words, for the person: ${p.blurb}${off.length ? `\n\nLeft off: ${off.map((x) => `${x.pick}. ${x.because}`).join(". ")}. Tell the person.` : ""}\n\nThe words left these open, so they are at their usual values. Change any that would suit the person better:\n${open.map((k) => ("pick" in k ? `- ${k.key} = ${k.now}: ${low(k.says)}. ${Object.entries(k.pick).map(([x, w]) => `${x} (${low(w)})`).join(" | ")}` : "")).join("\n")}`, pieces: [photo(p, layout(p))] };
 }
 /** The same tool, for a chip. Undefined for a tool that has nothing to do with one design. */
 export async function chipTool(s: Shop, tool: string, id: string, p: ChipPlan, a: Record<string, unknown>): Promise<Said> {

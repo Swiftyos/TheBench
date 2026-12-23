@@ -22,7 +22,7 @@ export function fits(need: Need): Fit[] {
   for (const id of among) {
     const m = MATERIALS[id], says: string[] = []; let score = inBench(id) ? 0.3 : 0; if (!m || (need.groups && !need.groups.includes(m.in)) || (need.bench && !inBench(id))) continue;
     const c = need.heat ?? 20, keeps = left(id, c), lim = need.always ? m.limit.long : m.limit.day;
-    if (need.heat !== undefined) { if (!m.hot || !keeps) continue; says.push(c > 25 ? `good to ${m.hot[0]} °C` : "fine at that heat"); }
+    if (need.heat !== undefined) { if (!m.hot || c > m.hot[0] || !keeps) continue; says.push(c > 25 ? `good to ${m.hot[0]} °C` : "fine at that heat"); }
     if (need.load !== undefined) { if (lim === null || lim * keeps < need.load || (need.always && m.rule === "plaprint" && c > 25)) continue; const r = (lim * keeps) / Math.max(need.load, 1e-9); says.unshift(`${times(r)}${need.always ? ", for good" : ""}`); score += Math.min(1, Math.log2(r) * 0.3); }
     if (need.stiff !== undefined) { if (!m.e || m.e[0] < need.stiff) continue; const r = m.e[0] / need.stiff; says.push(r >= 1.95 ? `${two(r)} times as stiff as it need be` : "stiff enough"); score += Math.min(1, Math.log2(r) * 0.3); }
     if (need.outdoors) { const [o] = m.outdoors; if (o === "no" || o === "short") continue; says.push(o === "yes" ? "lasts outdoors as it is" : "lasts outdoors once it's finished"); score += o === "yes" ? 1 : 0.3; }

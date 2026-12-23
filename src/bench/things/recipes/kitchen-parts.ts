@@ -30,17 +30,22 @@ export const STORE = {
 export type StoreId = keyof typeof STORE;
 export type Any = FoodId | StoreId;
 export const stockOf = (id: Any): Stock => (id in STORE ? STORE[id as StoreId] : PANTRY[id as FoodId]);
+/** Quarters in words: "1½ cups", "¾ tsp". */
+const spoons = (n: number, unit: string, step = 1) => { const q = max(step, R((n * 4) / step) * step); return `${Math.floor(q / 4) || ""}${["", "¼", "½", "¾"][q % 4]} ${unit}${unit === "cup" && q > 4 ? "s" : ""}`; };
 /** How somebody would measure it out if they weren't weighing it. */
 export function amount(id: Any, g: number): string {
-  if (!(id in STORE)) return measure(id as FoodId, g); const x = stockOf(id), ml = g / x.ml; if (x.by === "weight") return "by weight"; if (x.by === "litres") return ml < 950 ? `${R(ml / 10) * 10} ml` : `${ml < 9500 ? R(ml / 100) / 10 : R(ml / 1000)} litres`; if (x.by === "ml") return `${ml < 20 ? R(ml * 2) / 2 : R(ml / 5) * 5} ml`; return ml < 0.6 ? "a pinch" : ml < 13 ? `${R((ml / 5) * 4) / 4} tsp` : ml < 58 ? `${R((ml / 15) * 2) / 2} tbsp` : `${R((ml / 240) * 4) / 4} cups`;
+  if (!(id in STORE)) return measure(id as FoodId, g); const x = stockOf(id), ml = g / x.ml; if (x.by === "weight") return "by weight"; if (x.by === "litres") return ml < 950 ? `${R(ml / 10) * 10} ml` : `${ml < 9500 ? R(ml / 100) / 10 : R(ml / 1000)} litre${ml < 1050 ? "" : "s"}`; if (x.by === "ml") return ml < 990 ? `${ml < 20 ? R(ml * 2) / 2 : R(ml / 5) * 5} ml` : `${R(ml / 100) / 10} litre${ml < 1050 ? "" : "s"}`; return ml < 0.6 ? "a pinch" : ml < 13 ? spoons(ml / 5, "tsp") : ml < 58 ? spoons(ml / 15, "tbsp", 2) : spoons(ml / 240, "cup");
 }
-export type Part = [what: Any, grams: number, role: string, name?: string];
-const tidy = (g: number) => (g < 10 ? R(g * 10) / 10 : g < 100 ? R(g) : g < 2000 ? R(g / 5) * 5 : R(g / 50) * 50);
+export type Part = [what: Any, grams: number, role: string, name?: string, /** In words, when the shelf's own way is wrong: whole lemons, not lemon juice. */ measure?: string];
+/** Grams the way the card prints them, so the method says the same. A card for food goes in fives all the way up. */
+export const tidy = (g: number, food = false) => (g < 10 ? R(g * 10) / 10 : g < 100 ? R(g) : g < 2000 || food ? R(g / 5) * 5 : R(g / 50) * 50);
+/** Lye has to be right to the gram, and rounded down if anything. */
+const printed = (id: Any, g: number) => (id === "lye" ? Math.floor(g + 1e-6) : tidy(g));
 /** The card for something mixed that nobody eats: grams, a rough measure, shares and cost. `base` is what counts as 100%. */
 export function batch(k: Thing, o: { makes: string; lines: Part[]; base?: Any[]; work: number; wait: number; heat?: Mix["heat"]; keeps: string }): { g: number; price: number } {
   const lines = o.lines.filter((l) => l[1] > 0.001), g = lines.reduce((a, l) => a + l[1], 0), base = o.base ? lines.filter((l) => o.base!.includes(l[0])).reduce((a, l) => a + l[1], 0) : g, cost = (id: Any, n: number) => R((n / 10) * stockOf(id).price) / 100;
-  k.m.mix = { makes: o.makes, lines: lines.map(([id, n, role, name]) => ({ name: name ?? stockOf(id).name, g: tidy(n), measure: amount(id, n), role, share: R((n / base) * 1000) / 10, price: cost(id, n) })), work: o.work, wait: o.wait, heat: o.heat, keeps: o.keeps, allergens: [...new Set(lines.flatMap(([id]) => (stockOf(id).has ?? "").split(", ").filter(Boolean)))].sort() }; k.m.paper = "card";
-  for (const [id, n, , name] of lines) k.extra(`${name ?? stockOf(id).name}, ${tidy(n)} g`, 1, cost(id, n), amount(id, n)); k.fact("time", "Ready in", R(((o.work + o.wait) / 60) * 10) / 10, "h", "less"); k.fact("mix", "Mixture", R(g), "g"); return { g, price: lines.reduce((a, l) => a + cost(l[0], l[1]), 0) };
+  k.m.mix = { makes: o.makes, lines: lines.map(([id, n, role, name, by]) => ({ name: name ?? stockOf(id).name, g: printed(id, n), measure: by ?? amount(id, n), role, share: R((n / base) * 1000) / 10, price: cost(id, n) })), work: R(o.work), wait: R(o.wait), heat: o.heat, keeps: o.keeps, allergens: [...new Set(lines.flatMap(([id]) => (stockOf(id).has ?? "").split(", ").filter(Boolean)))].sort() }; k.m.paper = "card";
+  for (const [id, n, , name, by] of lines) k.extra(`${name ?? stockOf(id).name}, ${printed(id, n)} g`, 1, cost(id, n), by ?? amount(id, n)); k.fact("time", "Ready in", R(((o.work + o.wait) / 60) * 10) / 10, "h", "less"); k.fact("mix", "Mixture", R(g), "g"); return { g, price: lines.reduce((a, l) => a + cost(l[0], l[1]), 0) };
 }
 
 // ---- shapes nobody measured ----
@@ -310,7 +315,25 @@ export const onionOf = (r = 36, seed = 1): Bit[] => { const line = eased([[0, 0]
 export const SANS = { gluten: /gluten|coeliac|celiac|wheat[- ]?free|(no|without|allerg\w* to) (any )?wheat/, milk: /dairy[- ]?free|milk[- ]?free|lactose|(no|without|allerg\w* to) (any )?(dairy|milk|butter)/, egg: /egg[- ]?(free|less)|(no|without|allerg\w* to) (any )?eggs?/, nuts: /nut[- ]?free|(no|without|allerg\w* to) (any )?(pea|hazel|wal|tree )?nuts?/, animals: /\bvegan|plant[- ]based/, sugar: /sugar[- ]?(free|less)|(no|without) (any |added )?sugar|(low|less|reduced)[- ]sugar|diabet|\bketo\b/ };
 /** Food for an animal is another thing altogether: chocolate, onions, raisins and salt poison dogs. */
 export const PETS = /\b(for|my|our) (the |my |our |a )?((?!hot\b|corn\b|mummy\b|chill?i\b)\w+ )?(dogs?|pupp(y|ies)|cats?|kittens?|pets?|horses?|rabbits?|hamsters?|guinea pigs?)\b|(dog|puppy) (birthday )?(cake|biscuits?|cookies?|treats?|chews?|food|jerky)|\b(cat|pet|horse) (biscuits?|treats?|chews?|food)/;
+/** Drugs and poisons, whatever they're called and whatever they'd be hidden in. A pot plant and hash browns are fine. */
+export const BANNED = /\b(cannabis|cannabutter|marijuana|marihuana|ganja|thc|cbd|psilocyb\w*|(magic|psychedelic|hallucinogenic) (mushrooms?|truffles?)|shrooms?|lsd|dmt|mdma|meth(amphetamine)?|cocaine|heroin|opium|opiates?|poppy (tea|pods?)|ayahuasca|peyote|mescaline|kratom|ricin|cyanide|strychnine|chloroform|(rat|slug) poison|(chlorine|mustard|nerve|poison) gas)\b|\bhash (brownies?|cookies?|cakes?|oil)\b|\b(weed|pot) (brownies?|gumm(y|ies)|cookies?|butter|edibles?|cakes?|oil)\b|\bgrow(ing)? (my own |your own |some )?(weed\b|pot\b(?! (plants?|herbs?|grown|with|for|from|made)))/;
 /** Several word rules as one: any of them, or all of them in whatever order. */
+/** Words for things with a chip or a motor in them: other recipes make those, whatever food is in the name. */
+export const WIRED = /\b(arduino|raspberry pi|esp ?(32|8266)|micro:?bit|servos?|actuators?|microcontrollers?)\b/;
 export const either = (...l: RegExp[]) => new RegExp(l.map((r) => r.source).join("|")), allOf = (...l: RegExp[]) => new RegExp(`^${l.map((r) => `(?=.*(?:${r.source}))`).join("")}.+`);
 /** Word rules in order, where a later one overrules an earlier one about the same choice, however long its words are: "concrete" is a paving stone until somebody says "bench". */
 export const inOrder = (list: NonNullable<Recipe["hears"]>): NonNullable<Recipe["hears"]> => list.flatMap(([re, set], i) => Object.entries(set).map(([id, v]): NonNullable<Recipe["hears"]>[number] => { const later = list.slice(i + 1).filter(([, s]) => id in s && s[id] !== v).map(([r]) => r), own = new RegExp(re.source); own.exec = (t: string) => (later.some((r) => r.test(t)) ? null : RegExp.prototype.exec.call(own, t)); return [own, { [id]: v }]; }));
+/** Tools a method calls for: the words that do, what may already be on the list, its name (# is the size those words give), a nominal price and why. `true`: most kitchens have one, so its price is said and not added up. */
+const TOOLS: [RegExp, RegExp, string, number, string, true?][] = [
+  [/\breads? \d+ °C|thermometer|(?:^|[^\d] )[Tt]o (?:about )?\d+ °C/, /thermometer/i, "Kitchen thermometer with a probe, to 200 °C", 12, "a guess isn't good enough here.", true],
+  [/on a scale that reads|to the gram/, /scales/i, "Kitchen scales that read 1 g", 12, "all of it goes by weight.", true],
+  [/\bpH strip|test strip/, /pH/, "pH test strips that read 2 to 5", 7, "to see that it's sour enough"], [/\bairlock/, /airlock/i, "Airlock, and a lid with a hole for it", 5, "lets the gas out and keeps the air out"], [/glass weight/, /weight/i, "Glass weight that fits the jar's neck", 4, "or a small bag of brine"],
+  [/thick rubber gloves/, /gloves/i, "Thick rubber gloves", 5, "the water would scald you"], [/\b[Gg]loves\b(?! or| keep)/, /gloves/i, "Thin rubber gloves", 3, "one pair will do"], [/\b[Gg]oggles\b/, /goggles/i, "Goggles that seal", 7, "glasses aren't enough"], [/\bmuslin\b|through a cloth/, /muslin|cloth/i, "Muslin, 1 m", 4, "boil it and use it again"], [/coffee filter/, /filter/i, "Paper coffee filters", 2, "a packet"],
+  [/(\d+) mm drill bit|Drill \w+ ([\d.]+) mm holes/, /drill|saw/i, "Drill bit, # mm", 3, "for the holes"], [/hair dryer/, /dryer/i, "Hair dryer", 15, "to pop the bubbles.", true], [/small nozzle/, /nozzle/i, "Piping bag and a small plain nozzle", 5, "a strong bag with a corner snipped off does too.", true],
+  [/oil a mould/, /mould/i, "Silicone lollipop mould", 9, "or pour rounds onto baking paper.", true], [/with a dropper/, /mould/i, "Silicone mould for small sweets, and a dropper", 8, "used again"], [/bamboo mat/, /mat\b/i, "Bamboo mat for rolling", 3, "used again"], [/let the machine cool/, /processor/i, "Food processor or a strong blender", 40, "it has to grind nuts to a paste.", true],
+];
+/** Nobody says "3.0 hours". */
+const whole = (t: string) => t.replace(/(\d)\.0(?!\d)/g, "$1");
+/** Puts the tools its steps mention on the shopping list, so nobody finds out halfway. Call it last. */
+export const kit = (k: Thing): Thing => { const said = k.m.steps.map((s) => s.text).join(" "); let got = [...k.m.extras, ...k.m.items].map((x) => x.name).join(" | "); for (const [calls, has, name, price, why, own] of TOOLS) { const hit = said.match(calls); if (hit && !has.test(got)) { k.extra(name.replace("#", hit[1] ?? hit[2] ?? ""), 1, own ? 0 : price, own ? `${why} About $${price} if you haven't one` : why); got += ` | ${name}`; } }
+  for (const s of k.m.steps) s.text = whole(s.text); if (k.m.mix) k.m.mix.makes = whole(k.m.mix.makes); const done = k.done; return Object.assign(k, { done: (o: Parameters<Thing["done"]>[0] = {}) => done(o.finds ? { ...o, finds: (b, e) => o.finds!(b, e).map((f) => ({ ...f, says: whole(f.says) })) } : o) }); };

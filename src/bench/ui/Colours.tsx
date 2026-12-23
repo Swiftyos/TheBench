@@ -13,7 +13,7 @@ const typedIn = (t: string, loose = false): string | null => { const x = t.trim(
 const within = (v: number) => Math.min(1, Math.max(0, v));
 
 /** Any colour at all: how strong and how light on the square, which one on the strip, or its number typed in. `live` follows the hand and `done` is when it lets go. */
-function Any({ c, live, done }: { c: string; live: (c: string) => void; done: (c: string) => void }) {
+export function Any({ c, live, done }: { c: string; live: (c: string) => void; done: (c: string) => void }) {
   const [hsv, set] = useState(() => toHsv(c)), [typed, setTyped] = useState<string | null>(null), box = useRef<HTMLDivElement>(null), now = toHex(hsv), [h, s, v] = hsv;
   useEffect(() => { if (toHex(hsv) !== c) set(toHsv(c)); }, [c]); // eslint-disable-line
   const to = (x: Hsv, end = false) => { set(x); setTyped(null); (end ? done : live)(toHex(x)); }, drag = (e: PointerEvent, end = false) => { const r = box.current!.getBoundingClientRect(); to([h, within((e.clientX - r.left) / r.width), 1 - within((e.clientY - r.top) / r.height)], end); };
@@ -28,7 +28,7 @@ function Any({ c, live, done }: { c: string; live: (c: string) => void; done: (c
   </div>;
 }
 
-const Dots = ({ name, of, now, pick, children }: { name: string; of: [string, string][]; now: string; pick: (c: string) => void; children?: React.ReactNode }) => <div className="u-dots" role="group" aria-label={name}>{of.map(([n, c]) => <button key={c} title={n} aria-label={n} aria-pressed={c === now} style={{ background: c }} onClick={() => pick(c)} />)}{children}</div>;
+export const Dots = ({ name, of, now, pick, children }: { name: string; of: [string, string][]; now: string; pick: (c: string) => void; children?: React.ReactNode }) => <div className="u-dots" role="group" aria-label={name}>{of.map(([n, c]) => <button key={c} title={n} aria-label={n} aria-pressed={c === now} style={{ background: c }} onClick={() => pick(c)} />)}{children}</div>;
 
 /** `put` keeps a choice. Until then the picture just follows the hand. */
 export function Colours({ b, rows, parts, view, at, open, put, close }: { b: Built; rows: Row[]; parts?: Paints; view: RefObject<MachineView | null>; at: string | null; open: (id: string | null) => void; put: (parts: Paints, what: string, pick: string) => void; close: () => void }) {

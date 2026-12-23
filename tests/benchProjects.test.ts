@@ -6,7 +6,7 @@ import { READY as MADE } from "../src/bench/ready";
 import { isChip } from "../src/bench/studio/chips";
 import { decodeChip, decodePlan, encodeChip, encodePlan, sameChip, samePlan, sanitizeChip, sanitizePlan } from "../src/bench/studio/keep";
 import { SORTS } from "../src/bench/machine/blocks/interview";
-import { build, knobs, type Plan } from "../src/bench/studio/plan";
+import { build, knobs, turn, type Plan } from "../src/bench/studio/plan";
 import { studies, study } from "../src/bench/studio/study";
 import { mend } from "../src/bench/studio/work";
 import { hintOf } from "../src/bench/ui/hint";
@@ -59,13 +59,14 @@ describe("machines and chips in the list", () => {
   });
 });
 
-/** Designs get better, so the example is the first of these that still has something to put right. */
+/** Designs get better, so the example is the first of these that still has something to put right. The first is the dog on hobby servos: its forks rattle, and better servos cure that. */
+const PUP = (): [Plan, string] => [turn(MADE.map((r) => r.plan).find((p): p is Plan => !isChip(p) && p.way === "four legs")!, { "legs.servo": "hobby" }), "fit"];
 const FAULTY: Partial<Plan>[] = [{ sort: "bedmachine", way: "printer", extras: ["lights", "camera", "screen"] }, { sort: "device", way: "handheld", extras: ["screen", "gamepad"] }, { sort: "boat", way: "boat", extras: ["camera"] }, { sort: "robot", way: "two wheels", extras: ["camera", "lights"] }];
 describe("putting a finding right", () => {
   it("finds a nearby change that really does, judged by the study that found it, and never changes what the thing is for", async () => {
     const { k, e } = await tools(), looked: string[] = [];
-    for (const plan of [...FAULTY.map(planOf), ...MADE.flatMap((r) => (isChip(r.plan) ? [] : [r.plan]))]) {
-      const made = build(k, e, plan); for (const s of studies(made).filter((x) => !x.advice && x.takes <= 3)) {
+    for (const [plan, only] of [PUP(), ...[...FAULTY.map(planOf), ...MADE.flatMap((r) => (isChip(r.plan) ? [] : [r.plan]))].map((p): [Plan, string?] => [p])]) {
+      const made = build(k, e, plan); for (const s of studies(made).filter((x) => (only ? x.id === only : !x.advice && x.takes <= 3))) {
         const bad = study(e, made, s.id, () => {}, k).findings.find((f) => !f.ok); if (!bad) continue; const said: number[] = [], l = await mend({ kernel: k, e }, plan, made, s.id, bad.id, (share) => said.push(share), { wall: 40000, most: 1 }); looked.push(`${plan.name} ${bad.id}: ${l[0]?.cures ? "cured" : "not"}`); if (!l[0]?.cures) continue;
         expect(l).toHaveLength(1); expect(l[0].key).not.toMatch(/shows|job|tint|sockets|melts|look/); expect(l[0].plan.tune[l[0].key]).toBe(l[0].to); expect(said.every((v, i) => v >= (said[i - 1] ?? 0))).toBe(true);
         const after = build(k, e, l[0].plan), now = study(e, after, s.id, () => {}, k).findings.find((f) => f.id === bad.id); expect(!now || now.ok).toBe(true); expect(await mend({ kernel: k, e }, l[0].plan, after, s.id, bad.id)).toEqual([]); return;

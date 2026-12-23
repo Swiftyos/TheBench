@@ -4,18 +4,14 @@ import type { Kernel, Shape } from "../geometry";
 import { Field, Press, TUNNELS, type Engine, type Grip, type Room, type Tris, type Vec, type Weave } from "../sim/engine";
 import { box, cut, disc, join, plate, put, shapeOf, type Solid } from "./solid";
 import { PRINTED, STUFF, type Mat } from "./stuff";
+import { bondOf, SPOT, type Loads } from "../lab/pressed";
 
 export type Grown = { how: "lighten" | "lattice" | "shell"; /** Lighten: share of the part to keep. */ keep?: number; /** Lattice: width of a cell, mm. */ cell?: number; /** Thinnest wall or strut, mm. It gets thicker where the load asks for it. */ wall?: number; kind?: "gyroid" | "honeycomb" | "struts"; /** Lattice: solid skin outside, mm. 0 leaves it open. */ skin?: number; /** How hard walls are worked when they are sized, as a share of what the material may take. */ hard?: number };
-/** Where it's held and pushed, in the part's own millimetres. Newtons. */
-export type Loads = { held: Grip[]; push: (Grip & { force: Vec })[] };
+export type { Loads };
 export type Fate = { kg: number; /** Farthest any of it moves, mm. */ move: number; /** Hardest-worked spot, Pa, counting pulls across printed layers double. */ worst: number };
 export type Growth = { shape: Shape; kg: number; was: Fate; now: Fate; ok: boolean; says: string; /** The axis that points up on the printer. The strength was worked out for layers lying across it. */ up: 0 | 1 | 2; /** The same as a place in the list `Engine.ways` gives. */ way: number; /** What was really used, after any thickening. Grown again, it gives the same part. */ used: Grown; tries: number; /** How to print it, one line each. */ notes: string[] };
 export type GrowOpts = { /** Size of the little cubes it's checked with, mm. */ h?: number; /** Room that has to stay empty: tools, wires, other parts. Draw bolt holes in the part itself, where they keep a solid ring. */ clear?: Solid[]; /** Most it may bend, mm. */ sag?: number; tell?: (stage: string, ms: number) => void };
 
-/** Layers of a print hold on to each other with about half the strength they have along themselves: 0.26 to 0.82 across the studies in Fayazbakhsh, Movahedi and Kalman 2019. */
-export const BOND = 0.5;
-/** How wide a spot has to be before its stress counts, metres. Printed PLA shrugs off anything sharper: its critical distance is 0.9 to 4.6 mm. */
-const SPOT = 0.002;
 /** Most cubes a new shape is checked with: about a second's work. */
 const CUBES = 2.5e5;
 /** How many times the load it has to take before it buckles. */
@@ -55,7 +51,7 @@ function flats({ positions: p, triangles: t }: Tris): Float32Array {
 function bench(e: Engine, kernel: Kernel, part: Solid, mat: Mat, loads: Loads, o: GrowOpts) {
   const { Manifold, Mesh } = kernel.m as any, bin: (() => void)[] = [], mind = <T extends { free(): void }>(x: T): T => { bin.push(() => x.free()); return x; };
   let clock = performance.now(); const tell = (stage: string) => { const t = performance.now(); o.tell?.(stage, t - clock); clock = t; };
-  const stuff = STUFF[mat], bond = PRINTED.includes(mat) ? BOND : 1, whole = shapeOf(kernel, o.clear?.length ? cut(part, ...o.clear) : part), { volume, lo, hi } = e.bulk(whole), size = hi.map((v, k) => v - lo[k]) as Vec, slim = Math.min(...size), box3 = size[0] * size[1] * size[2];
+  const stuff = STUFF[mat], bond = bondOf(mat), whole = shapeOf(kernel, o.clear?.length ? cut(part, ...o.clear) : part), { volume, lo, hi } = e.bulk(whole), size = hi.map((v, k) => v - lo[k]) as Vec, slim = Math.min(...size), box3 = size[0] * size[1] * size[2];
   const man = (s: Tris) => { const m = new Manifold(new Mesh({ numProp: 3, vertProperties: Float32Array.from(s.positions), triVerts: Uint32Array.from(s.triangles) })); if (m.status() !== "NoError") throw new Error(`The skin doesn't close: ${m.status()}.`); return m; }, tris = (m: any): Shape => { const g = m.getMesh(); return { positions: new Float32Array(g.vertProperties), triangles: new Uint32Array(g.triVerts) }; };
   // A whole number of cubes across its thinnest way, so flat faces land on the faces of cubes.
   const step = (want: number, most: number) => slim / Math.max(1, Math.round(slim / Math.max(want, Math.cbrt(box3 / most)))), room = (h: number, even = false): Room => { const n = size.map((s) => Math.max(1, Math.ceil(s / h - 1e-6))) as Vec; return { n, h, lo: even ? (lo.map((v, k) => v - (n[k] * h - size[k]) / 2) as Vec) : lo }; }; // `even` leaves the same over at both ends, so an even part grows evenly

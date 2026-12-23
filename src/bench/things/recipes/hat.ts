@@ -2,7 +2,7 @@
 import { finding, type Finding } from "../../lab/finding";
 import type { Bit } from "../../machine/model";
 import { bit, part } from "../../machine/shelf";
-import { ball, both, box, cut, join, put, rod, type Solid, type V2 } from "../../machine/solid";
+import { ball, box, cut, join, put, rod, type Solid, type V2 } from "../../machine/solid";
 import { STUFF } from "../../machine/stuff";
 import type { Vec } from "../../sim/engine";
 import { CLOTH, sewing, type Cloth, type ClothId } from "../cloth";
@@ -10,7 +10,7 @@ import { lettered } from "../letters";
 import { smooth } from "../parts";
 import { BODY, FITS, type Fits } from "../sizes";
 import type { Recipe } from "../thing";
-import { make, bloom, bow, curvy, DUMMY, feather, girth, headform, looped, meets, mirrored, onto, petal, pompom, rim, roll, run, steps, stitches, tint, walk } from "./soft-parts";
+import { make, bloom, bow, DUMMY, feather, girth, headform, looped, meets, mirrored, onto, petal, pompom, rim, roll, run, steps, stitches, tint, walk } from "./soft-parts";
 
 const R = Math.round, TAU = Math.PI * 2, { sin, cos, min, max, abs, PI, hypot } = Math, cloth = "cloth" as const, metal = "metal" as const;
 type Kind = "bucket" | "top" | "witch" | "cap" | "crown" | "headband" | "earmuffs" | "cocktail"; type Trim = "band" | "none" | "flower" | "feather" | "bow" | "words" | "brain"; type Made = "felt" | "cotton" | "canvas" | "denim" | "fleece" | "card" | "rubber";
@@ -27,7 +27,7 @@ function wrap(top: number, low: number, slant: number): { line: V2[]; top: numbe
 }
 
 export const hat: Recipe = {
-  id: "hat", name: "Hat", how: ["sewn", "costume"], what: "a hat or something worn on the head: sun hat or bucket hat, top hat, witch's or wizard's hat, baseball cap, crown, headband, earmuffs, little cocktail hat with a feather",
+  id: "hat", name: "Hat, crown or headband", how: ["sewn", "costume"], what: "a hat or something worn on the head: sun hat or bucket hat, top hat, witch's or wizard's hat, baseball cap, crown, headband, earmuffs, little cocktail hat with a feather",
   like: "hat hats cap caps sunhat sun rain bucket top magician witch wizard pointed party crown tiara king queen princess headband hairband head band earmuffs ear muffs fascinator cocktail millinery derby peak visor baseball brain winter summer", not: /hard ?hat|hat ?(rack|stand|hooks?|pegs?|box)|bottle ?cap|hub ?cap|capacitor|\bknit|crochet|raspberry|(screw|gas|end|pen|lens) ?cap|mushroom|\bled\b|\beeg\b|neuro|helmet|gingerbread|\bcake\b/,
   hears: [[/bucket ?hat|sun ?hat|rain ?hat|floppy/, { kind: "bucket" }], [/top ?hat|magician|stovepipe|ringmaster/, { kind: "top" }], [/witch|wizard|pointed hat|gnome|elf hat/, { kind: "witch" }], [/baseball|\bcap\b|peaked/, { kind: "cap" }], [/crown|tiara/, { kind: "crown" }], [/head ?band|hair ?band/, { kind: "headband" }], [/ear ?muffs?|ear ?warmers?/, { kind: "earmuffs" }], [/cocktail hat|fascinator|mini hat|tiny hat/, { kind: "cocktail" }], [/brains?\b/, { kind: "cap", trim: "brain" }], [/inner ?tube|bike tube|bicycle tube|rubber/, { made: "rubber" }], [/denim|jeans/, { made: "denim" }], [/\bcard(board)?\b|paper/, { made: "card" }], [/fleece/, { made: "fleece" }], [/surprise|trick|pops? (up|out)|popping/, { trick: true }], [/feather/, { trim: "feather" }], [/flower|rose/, { trim: "flower" }], [/\bbow\b/, { trim: "bow" }], [/initials?|my name|letters?|logo/, { trim: "words" }]],
   slots: [

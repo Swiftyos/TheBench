@@ -138,14 +138,18 @@ export class Field implements Room {
   get volume() { return this.e.out(this.e.x.field_look(this.p))[7]; }
   free() { this.e.x.field_free(this.p); }
 }
-/** The hardest-worked spot for layers lying across x, y or z, with (`worst`) and without (`peak`) sharp corners left out. Pascals and metres. */
-export type Hurt = { far: number; give: number; worst: Vec; peak: Vec; at: Vec; cubes: number };
+/** The hardest-worked spot for layers lying across x, y or z, with (`worst`) and without (`peak`) sharp corners left out, and where each is. Pascals and metres. */
+export type Hurt = { far: number; give: number; worst: Vec; peak: Vec; at: [Vec, Vec, Vec]; cubes: number };
+/** The same for layers lying across one direction. */
+export type Across = { far: number; give: number; worst: number; peak: number; at: Vec; cubes: number; /** The layers would let go there before the plastic itself gives. */ layers: boolean };
 /** A block of cubes kept ready to be bent again and again while what's in it changes. Metres, newtons, pascals; places are measured from the block's own corner. Free it when done. */
 export class Press {
   private p: number; readonly count: number;
   constructor(readonly e: Engine, readonly r: Room, stuff: { e: number; nu: number }, fill: Float32Array) { this.count = r.n[0] * r.n[1] * r.n[2]; if (fill.length !== this.count) throw new Error("One number for each cube, please."); this.p = e.lend([fill], (p) => e.x.press_new(...r.n, r.h, stuff.e, stuff.nu, p) as number); }
   /** How much of each cube is there, 0 to 1. */
   stuff(fill: Float32Array) { this.e.lend([fill], (p) => this.e.x.press_stuff(this.p, p)); }
+  /** What share of each cube is there at all, where `stuff` says how stiff it is: a print's thin filling is far softer than it is empty. */
+  there(share: Float32Array) { this.e.lend([share], (p) => this.e.x.press_there(this.p, p)); }
   hold(g: Grip) { return this.e.guard(() => this.e.x.press_hold(this.p, ...g.lo, ...g.hi, g.ways ?? 7) as number); }
   push(g: Grip, force: Vec) { return this.e.guard(() => this.e.x.press_push(this.p, ...g.lo, ...g.hi, ...force) as number); }
   /** Drops cubes that nothing joins to a held place. */
@@ -153,7 +157,11 @@ export class Press {
   /** Works out how it bends until no more than a `tol` share of the strain energy is thought to be missing (`left`). At 1e-5 the hardest-worked spot is right to about a third of a per cent. If much is still missing after `most` rounds, some of it hangs by next to nothing. */
   solve(tol = 1e-5, most = 400) { const o = this.e.guard(() => this.e.out(this.e.x.press_solve(this.p, tol, most))); return { rounds: o[0], left: o[1] }; }
   /** `bond` is how well printed layers hold together against their strength along themselves. `spread` is how wide a spot has to be to count. */
-  hurt(bond: number, spread: number): Hurt { const o = this.e.guard(() => this.e.out(this.e.x.press_hurt(this.p, bond, spread))); return { far: o[0], give: o[1], worst: [o[2], o[3], o[4]], peak: [o[5], o[6], o[7]], at: [o[8], o[9], o[10]], cubes: o[11] }; }
+  hurt(bond: number, spread: number): Hurt { const o = this.e.guard(() => this.e.out(this.e.x.press_hurt(this.p, bond, spread))); return { far: o[0], give: o[1], worst: [o[2], o[3], o[4]], peak: [o[5], o[6], o[7]], at: [[o[8], o[9], o[10]], [o[11], o[12], o[13]], [o[14], o[15], o[16]]], cubes: o[17] }; }
+  /** The same for layers that lie across `up`, whichever way that points. */
+  across(bond: number, spread: number, up: Vec): Across { const o = this.e.guard(() => this.e.out(this.e.x.press_across(this.p, bond, spread, ...up))); return { far: o[0], give: o[1], worst: o[2], peak: o[3], at: [o[4], o[5], o[6]], cubes: o[7], layers: o[8] > 0 }; }
+  /** How hard it works at every corner of every cube, x first, (n + 1) each way: nought where there's nothing. Counted like `across`, with every corner in it. */
+  paint(bond: number, up: Vec) { return this.e.floats(this.e.guard(() => this.e.x.press_paint(this.p, bond, ...up) as number)); }
   /** How many times this load it could take before it buckles, and where it would bow out most. Solve it first. It is right to about a hundredth near `need` times, and rougher far above that, where it hardly matters. */
   bow(need = 1.5, tol = 1e-2, most = 60) { const o = this.e.guard(() => this.e.out(this.e.x.press_bow(this.p, need, tol, most))); return { times: o[0], at: [o[1], o[2], o[3]] as Vec, steps: o[4] }; }
   /** How hard each cube is being squashed, averaged over `reach` cubes each way. */

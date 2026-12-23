@@ -1,6 +1,6 @@
 // The Bench: say what you want, a small model on this Mac designs it, code builds and tests it. One frame round everything:
 // what it's called and four ways to look at it at the top, the thing itself in the middle, one line to type in at the bottom.
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Component, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import QRCode from "qrcode";
 import wasmUrl from "manifold-3d/manifold.wasm?url";
 import { Wordmark } from "../Wordmark";
@@ -17,6 +17,7 @@ import { save } from "./kit";
 import { findLocalModels, shortName, type Found } from "./localServer";
 import { said, type Question } from "./machine/blocks/interview";
 import { chip, copy, isReady, KEY, load, machine, nameOf, project, READY, rechip, rename, same, store, update, type Project } from "./projects";
+import { go as reload, leaving, newer, renew, typed } from "./newer";
 import { Engine } from "./sim/engine";
 import engineUrl from "./sim/engine.wasm?url";
 import { decodeSpec, encodeSpec, slug, type Spec } from "./spec";
@@ -29,9 +30,10 @@ import { plainly, route } from "./studio/route";
 import type { Mind } from "./studio/studio";
 import { MODES, UndoSpot, Version, type Mode, type Note } from "./ui/bits";
 import { GadgetSpace } from "./ui/Gadget";
-import { Home, readyMade, type ReadyPlan } from "./ui/Home";
+import { baked, Home, readyMade, type ReadyPlan } from "./ui/Home";
 import { Tools } from "./ui/Tools";
 
+const Library = lazy(() => import("./ui/Materials").then((m) => ({ default: m.Materials })));
 const ChipSpace = lazy(() => import("./ui/Chip").then((m) => ({ default: m.ChipSpace })));
 const MachineSpace = lazy(() => import("./ui/Machine").then((m) => ({ default: m.MachineSpace })));
 /** "1" once a model's been connected here, "0" once it's been disconnected on purpose. */
@@ -58,19 +60,23 @@ function restore(): { projects: Project[]; open: string | null; mode: Mode; lost
 type Open = { n: number; id: string | null; ask?: string; chip?: boolean } | null;
 
 export function Bench() {
-  const [first] = useState(restore), [projects, setProjects] = useState(first.projects), [open, setOpen] = useState<Open>(first.open ? { n: 0, id: first.open } : null), [born, setBorn] = useState<{ n: number; id: string } | null>(null), [mode, setMode] = useState<Mode>(first.mode);
-  const [note, setNote] = useState<Note | null>(first.lost ? { says: "That link is damaged or cut short. Ask for it again." } : null), [reading, setReading] = useState<{ says: string; stop: () => void } | null>(null), [words, setWords] = useState(""), [pics, setPics] = useState<Record<string, string>>({}), [made, setMade] = useState<ReadyPlan[]>([]);
+  const [first] = useState(restore), [projects, setProjects] = useState(first.projects), [open, setOpen] = useState<Open>(first.open ? { n: 0, id: first.open } : null), [born, setBorn] = useState<{ n: number; id: string } | null>(null), [mode, setMode] = useState<Mode>(first.mode), /** The material library, over whatever was on screen. `null` is the whole list. */ [stuff, setStuff] = useState<string | null | undefined>(() => (linked() ? undefined : history.state?.stuff));
+  const [note, setNote] = useState<Note | null>(first.lost ? { says: "That link is damaged or cut short. Ask for it again." } : null), [reading, setReading] = useState<{ says: string; stop: () => void; words: string } | null>(null), [words, setWords] = useState(typed), [pics, setPics] = useState<Record<string, string>>({}), [made, setMade] = useState<ReadyPlan[]>([]);
   const /** The place in the bar for Undo. */ [spot, setSpot] = useState<HTMLElement | null>(null), [kernel, setKernel] = useState<Kernel | null>(null), [e, setE] = useState<Engine | null>(null), [trouble, setTrouble] = useState(""), [found, setFound] = useState<Found[] | null>(null), studio = useMemo(() => new Studio(), []);
   const model = useLocalModel(), offline = useOffline(), ready = model.phase === "ready" && client.ready, setup = useRef<HTMLDialogElement>(null), share = useRef<HTMLDialogElement>(null);
   useEffect(() => { const no = (what: string) => (x: unknown) => { console.error(x); setTrouble(`${what} couldn't load, so nothing can be built or tried. It's usually the connection.`); }; loadKernel(wasmUrl).then(setKernel, no("The solid modeller")); Engine.load(engineUrl).then(setE, no("The simulator")); readyMade().then(setMade, () => undefined); return () => studio.quit(); }, [studio]);
 
+  // A newer Bench has come out while this page was open. The line says which, and goes away if it's not wanted now.
+  const [late, setLate] = useState<{ v?: string } | null>(null); useEffect(() => { if (offline.updateReady) void newer().then((x) => x && setLate(x)); }, [offline.updateReady]);
+
   // ---- moving around: the browser's Back button works, and a reload comes back to the same place ----
-  const openId = open ? (born?.n === open.n ? born.id : open.id) : null, at = useRef({ open, openId, mode }), visits = useRef(0); at.current = { open, openId, mode };
-  const go = useCallback((to: Omit<NonNullable<Open>, "n"> | null) => { history.pushState({ open: to?.id ?? null, mode: "design" }, ""); setOpen(to && { ...to, n: ++visits.current }); setMode("design"); setNote(null); }, []);
+  const openId = open ? (born?.n === open.n ? born.id : open.id) : null, at = useRef({ open, openId, mode }), visits = useRef(0); at.current = { open, openId, mode }; leaving.words = () => reading?.words ?? (open ? (openId ? "" : open.ask ?? "") : document.querySelector<HTMLInputElement>(".u-home .u-prompt input")?.value ?? "");
+  const go = useCallback((to: Omit<NonNullable<Open>, "n"> | null) => { history.pushState({ open: to?.id ?? null, mode: "design" }, ""); setOpen(to && { ...to, n: ++visits.current }); setMode("design"); setNote(null); setStuff(undefined); }, []);
   const look = useCallback((m: Mode) => { if (m === at.current.mode) return; history.pushState({ open: at.current.openId, mode: m }, ""); setMode(m); }, []);
+  const materials = useCallback((id: string | null | undefined, over = false) => { const { openId: open, mode } = at.current; history[over ? "replaceState" : "pushState"]({ open, mode, ...(id === undefined ? {} : { stuff: id }) }, ""); setStuff(id); }, []);
   useEffect(() => {
-    history.replaceState({ open: first.open, mode: first.mode }, "", location.pathname + location.search);
-    const back = (x: PopStateEvent) => { const id = x.state?.open ?? null; if (id !== at.current.openId) { setOpen(id ? { n: ++visits.current, id } : null); setNote(null); } setMode(modeOf(x.state?.mode)); }, hash = () => { if (linked()) location.reload(); };
+    history.replaceState({ open: first.open, mode: first.mode, ...(stuff === undefined ? {} : { stuff }) }, "", location.pathname + location.search);
+    const back = (x: PopStateEvent) => { const id = x.state?.open ?? null; if (id !== at.current.openId) { setOpen(id ? { n: ++visits.current, id } : null); setNote(null); } setMode(modeOf(x.state?.mode)); setStuff(x.state?.stuff); }, hash = () => { if (linked()) location.reload(); };
     addEventListener("popstate", back); addEventListener("hashchange", hash); return () => { removeEventListener("popstate", back); removeEventListener("hashchange", hash); };
   }, []); // eslint-disable-line
 
@@ -111,7 +117,7 @@ export function Bench() {
   const declined = (says: string, words: string) => { const near = /nearest it can make is (.+?)\.(?: |$)/.exec(says)?.[1]; setWords(words); setNote({ says: says.replace(/ Ask for that if it would do\.$/, ""), fine: true, act: near ? [`Make ${near}`, () => void make(near)] : undefined }); };
   /** `alone` goes on without a model, when the words themselves say what it is. */
   const make = useCallback(async (words: string, alone = false) => {
-    const sure = plainly(words, alone); if (sure?.to === "no") return declined(sure.says, words); const stop = new AbortController(), over = () => setReading(null), wait = (says: string) => setReading({ says, stop: () => { stop.abort(); over(); setWords(words); } }); setWords("");
+    const sure = plainly(words, alone); if (sure?.to === "no") return declined(sure.says, words); const stop = new AbortController(), over = () => setReading(null), wait = (says: string) => setReading({ says, words, stop: () => { stop.abort(); over(); setWords(words); } }); setWords("");
     if (!client.ready && !alone && seeking.current) { wait("Looking for a model"); await seeking.current; over(); if (stop.signal.aborted) return; }
     if (!client.ready && !alone) { later.current = words; return ask(); }
     setNote(null); studio.warm(); if (sure) return go({ id: null, ask: words, ...(sure.to === "chip" ? { chip: true } : {}) });
@@ -123,7 +129,7 @@ export function Bench() {
   const shut = () => { if (client.ready || !later.current) return; setWords(later.current); later.current = ""; }, failed = useCallback((says: string, fine?: true) => { const w = at.current.open?.ask ?? ""; go(null); if (fine) return declined(says, w); setWords(w); if (says) setNote({ says }); }, [go]); // eslint-disable-line
 
   // The list draws its own pictures of the gadgets, one at a time, on a stage nobody sees.
-  useEffect(() => { if (open || !kernel) return; const todo = [...all.current.filter((p) => p.spec && !p.pic).map((p) => ({ id: p.id, spec: p.spec! })), ...READY.filter((r) => !pics[r.id])]; if (!todo.length) return; let quit = false; const box = document.createElement("div"); box.style.cssText = "position:fixed;left:-2000px;width:480px;height:340px"; document.body.append(box); let stage: Stage | null = null; try { stage = new Stage(box, { dark: true }); } catch { box.remove(); return; }
+  useEffect(() => { if (open || !kernel) return; const todo = [...all.current.filter((p) => p.spec && !p.pic).map((p) => ({ id: p.id, spec: p.spec! })), ...READY.filter((r) => !pics[r.id] && !baked(r.id))]; if (!todo.length) return; let quit = false; const box = document.createElement("div"); box.style.cssText = "position:fixed;left:-2000px;width:480px;height:340px"; document.body.append(box); let stage: Stage | null = null; try { stage = new Stage(box, { dark: true }); } catch { box.remove(); return; }
     const next = () => { const it = todo.shift(); if (!it || quit) { stage?.dispose(); stage = null; box.remove(); return; } try { stage!.show(build(kernel, it.spec), it.spec); const pic = stage!.picture(720, 510, "image/webp"); if (isReady(it.id)) setPics((m) => ({ ...m, [it.id]: pic })); else put(all.current.map((p) => (p.id === it.id ? { ...p, pic } : p))); } catch { /* no picture for this one */ } setTimeout(next, 15); }; const t = setTimeout(next, 60); return () => { quit = true; clearTimeout(t); stage?.dispose(); stage = null; box.remove(); }; }, [open, kernel]); // eslint-disable-line
 
   // Machines that came from a file, a tool or a newer page may have no picture yet. A worker draws those one by one while the list is up.
@@ -131,15 +137,16 @@ export function Bench() {
     void (async () => { await new Promise((r) => setTimeout(r, 900)); for (const it of todo) { if (quit.signal.aborted) return; try { const { picture: pic } = await studio.run<{ picture: string }>({ do: "picture", plan: it.plan }, { signal: quit.signal }); if (quit.signal.aborted) return; if (isReady(it.id)) setPics((m) => ({ ...m, [it.id]: pic })); else put(all.current.map((p) => (p.id === it.id && p.plan === it.plan ? { ...p, pic } : p))); } catch { /* no picture for this one */ } } })(); return () => quit.abort(); }, [open, made]); // eslint-disable-line
 
   const what: Thing | undefined = plan ?? silicon ?? spec, title = what?.name ?? "", modelName = ready ? shortName(client.modelName) : model.phase === "downloading" || model.phase === "checking" ? "Loading model…" : "Connect a model", showing = open !== null && (openId === null || !!what);
-  const same4 = { id: openId, studio, mind, mode, go: look, setup: ask, note, say: setNote, failed }, warming = <p className="u-wait">Warming up…</p>, plain = later.current && (saidChip(later.current) || said(later.current).sort) ? later.current : "";
+  const same4 = { id: openId, studio, mind, mode, go: look, setup: ask, note, say: setNote, stuff: materials, failed }, warming = <p className="u-wait">Warming up…</p>, plain = later.current && (saidChip(later.current) || said(later.current).sort) ? later.current : "";
   return <UndoSpot.Provider value={spot}><div className="bench">
-    <header className="u-top">{showing ? <div className="u-left"><button className="u-back" onClick={() => go(null)} aria-label="All projects"><span>‹</span> Projects</button><span className="u-undo" ref={setSpot} /></div> : <a className="wordmark" href="./"><Wordmark /></a>}
-      {showing ? <nav aria-label="Ways to look at it">{MODES.map(([id, name]) => <button key={id} aria-current={mode === id ? "page" : undefined} disabled={!openId && id !== "design"} onClick={() => look(id)}>{name}</button>)}</nav> : <span className="u-name"><strong>The Bench</strong><Version /></span>}
-      <div><button className="u-model" onClick={ask} title="The model that does the designing"><i className={ready ? "on" : ""} />{modelName}</button>{showing && what && openId && <button className="u-share" onClick={() => pop(share.current)}>Share</button>}</div></header>
-    {!showing ? <Home projects={projects} ready={made} pics={pics} note={note} say={setNote} busy={reading} words={words} open={(id) => go({ id })} make={(w) => void make(w)} create={add} remove={remove} rename={(id, to) => put(all.current.map((p) => (p.id === id ? rename(p, to) : p)))} copy={(id) => { const l = all.current, i = l.findIndex((p) => p.id === id); if (i >= 0) put([...l.slice(0, i), copy(l[i], l), ...l.slice(i)]); }} />
+    <header className="u-top">{stuff !== undefined ? <button className="u-back" onClick={() => materials(undefined)} aria-label="Back"><span>‹</span> {showing ? title || "Back" : "Projects"}</button> : showing ? <div className="u-left"><button className="u-back" onClick={() => go(null)} aria-label="All projects"><span>‹</span> Projects</button><span className="u-undo" ref={setSpot} /></div> : <a className="wordmark" href="./"><Wordmark /></a>}
+      {showing && stuff === undefined ? <nav aria-label="Ways to look at it">{MODES.map(([id, name]) => <button key={id} aria-current={mode === id ? "page" : undefined} disabled={!openId && id !== "design"} onClick={() => look(id)}>{name}</button>)}</nav> : <span className="u-name"><strong>The Bench</strong><Version /></span>}
+      <div><button className="u-model" onClick={ask} title="The model that does the designing"><i className={ready ? "on" : ""} />{modelName}</button>{showing && stuff === undefined && what && openId && <button className="u-share" onClick={() => pop(share.current)} aria-label="Share"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 9.5V2M5.2 4.6 8 1.8l2.8 2.8M4.8 7H3.5v6.8h9V7h-1.3" /></svg><span>Share</span></button>}</div></header>
+    {stuff !== undefined && <Safe key="stuff"><Suspense fallback={warming}><Library at={stuff} go={(id) => { if (id !== stuff) materials(id, !(stuff === null && id)); }} /></Suspense></Safe>}
+    <div className="u-page" hidden={stuff !== undefined}><Safe key={open?.n ?? "home"}>{!showing ? <Home projects={projects} stuff={materials} ready={made} pics={pics} note={note} say={setNote} busy={reading} words={words} open={(id) => go({ id })} make={(w) => void make(w)} create={add} remove={remove} rename={(id, to) => put(all.current.map((p) => (p.id === id ? rename(p, to) : p)))} copy={(id) => { const l = all.current, i = l.findIndex((p) => p.id === id); if (i >= 0) put([...l.slice(0, i), copy(l[i], l), ...l.slice(i)]); }} />
       : spec ? <GadgetSpace key={open!.n} id={openId} spec={spec} change={change} kernel={kernel} trouble={trouble} ready={ready} mode={mode} go={look} keepPic={(pic) => { const id = at.current.openId; if (id && isReady(id)) setPics((m) => ({ ...m, [id]: pic })); else if (all.current.some((p) => p.id === id && p.pic !== pic)) put(all.current.map((p) => (p.id === id ? { ...p, pic } : p))); }} setup={ask} link={linkFor} />
-        : <Suspense fallback={warming}>{silicon || open!.chip ? <ChipSpace key={open!.n} {...same4} ask={open!.ask} plan={silicon} keep={keepChip} link={linkFor} /> : <MachineSpace key={open!.n} {...same4} ask={open!.ask} plan={plan} kernel={kernel} e={e} trouble={trouble} keep={keep} link={linkFor} />}</Suspense>}
-    {offline.updateReady && <button className="u-go u-update" onClick={offline.reload}>Update ready. Reload</button>}
+        : <Suspense fallback={warming}>{silicon || open!.chip ? <ChipSpace key={open!.n} {...same4} ask={open!.ask} plan={silicon} keep={keepChip} link={linkFor} /> : <MachineSpace key={open!.n} {...same4} ask={open!.ask} plan={plan} pic={now?.pic ?? (openId ? pics[openId] ?? made.find((r) => r.id === openId)?.pic : undefined)} kernel={kernel} e={e} trouble={trouble} keep={keep} link={linkFor} />}</Suspense>}</Safe></div>
+    {late && <p className="u-note fine u-update" role="status"><span>{late.v ? `Version ${late.v}` : "A newer Bench"} is ready. Your designs stay as they are.</span><button className="u-act" onClick={() => reload()}>Reload</button><button onClick={() => setLate(null)} aria-label="Not now">×</button></p>}
     <dialog ref={setup} tabIndex={-1} className="u-dialog" aria-label="Model" onClose={shut}><button className="u-x" onClick={() => setup.current?.close()} aria-label="Close">×</button>
       {ready ? <><h2>{shortName(client.modelName)}</h2><p>Connected on {model.device}. It reads your words and makes the choices. Code does the sums.</p><button className="u-quiet" onClick={() => { auto("0"); model.cancel(); void find(); }}>Disconnect</button></> : <>
         <h2>The model that designs</h2><p>It reads your words and makes the choices. {SMALL ? "" : "It runs on this computer, and nothing you type leaves it."}</p>
@@ -153,6 +160,12 @@ export function Bench() {
     <dialog ref={share} tabIndex={-1} className="u-dialog" aria-label="Share"><button className="u-x" onClick={() => share.current?.close()} aria-label="Close">×</button>{what && <ShareCard x={what} name={title} />}</dialog>
   </div></UndoSpot.Provider>;
 }
+/** If a screen breaks, the frame round it stays and says so. Only a class can catch that. A page older than its server can't fetch its screens, so it looks for a newer one first. */
+class Safe extends Component<{ children: ReactNode }, { broke?: "looking" | "yes" }> {
+  state: { broke?: "looking" | "yes" } = {}; static getDerivedStateFromError() { return { broke: "looking" as const }; }
+  componentDidCatch(x: unknown) { console.error(x); void renew().then((going) => !going && this.setState({ broke: "yes" })); }
+  render() { const { broke } = this.state; return !broke ? this.props.children : <div className="u-wait" role="status"><p>{broke === "looking" ? "Warming up…" : "This screen stopped working. Everything you've made is still saved."}</p>{broke === "yes" && <button className="b-alt" onClick={() => location.reload()}>Reload the page</button>}</div>; }
+}
 function Copy({ label, text }: { label: string; text: string }) {
   const [done, setDone] = useState(false);
   return <div className="u-copy"><span>{label}</span><code>{text}</code><button className="u-quiet" onClick={async () => { try { await navigator.clipboard.writeText(text); setDone(true); setTimeout(() => setDone(false), 1500); } catch { /* select it by hand */ } }}>{done ? "Copied" : "Copy"}</button></div>;
@@ -162,6 +175,6 @@ function ShareCard({ x, name }: { x: Thing; name: string }) {
   // On this computer alone a code is no use: a phone would look for the page on itself. A long link makes small dots, so it's shown as wide as it goes.
   useEffect(() => { setQr(null); setBig(false); if (here) return; try { const wide = QRCode.create(link, { errorCorrectionLevel: "L" }).modules.size > 90; QRCode.toDataURL(link, { margin: 2, width: wide ? 1120 : 560, errorCorrectionLevel: "L", color: { dark: "#141411", light: "#f3efde" } }).then((url) => setQr({ url, wide }), () => setBig(true)); } catch { setBig(true); } }, [link, here]);
   return <><h2>Share {name}</h2><p>The whole design is inside the link. No account, no upload. Whoever opens it can change it and make their own.</p>
-    {here && <p className="u-note">This copy runs on your computer, so the link only works here. Put the Bench online first, or send the project file.</p>}
+    {here && <p className="u-note fine">This copy runs on your computer, so the link only works here. Put the Bench online first, or send the project file.</p>}
     {qr ? <img className={qr.wide ? "wide" : undefined} src={qr.url} alt="QR code for this design" /> : big && <p>It's too big for a QR code, so send the link or the file.</p>}<Copy label="Link" text={link} /><OpenInApp link={link} /><button className="u-go" onClick={() => save(new Blob([JSON.stringify(x, null, 2)], { type: "application/json" }), slug(name) + ".bench.json")}>Download project file</button></>;
 }

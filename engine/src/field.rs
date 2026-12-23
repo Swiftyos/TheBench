@@ -350,11 +350,11 @@ impl Sky {
     }
 }
 /// A block of cubes made ready to be solved again and again as the material in it changes. Metres, newtons, pascals. Good to about one part in a million.
-pub struct Press { pub n: [usize; 3], pub h: f64, e: f64, nu: f64, cube: Cube, ls: Vec<Grid>, low: usize, small: Sky, x: Vec<f64>, b: Vec<f64>, size: f64, set: bool, /** How much of each cube there is, where that isn't how stiff it is: a part-empty print is soft for the room it takes up. */ share: Vec<f32> }
+pub struct Press { pub n: [usize; 3], pub h: f64, e: f64, nu: f64, cube: Cube, ls: Vec<Grid>, low: usize, small: Sky, x: Vec<f64>, b: Vec<f64>, size: f64, set: bool, /** How much of each cube there is, where that isn't how stiff it is: a part-empty print is soft for the room it takes up. */ share: Vec<f32>, /** The stress at every point, kept until something changes. */ seen: std::cell::OnceCell<Vec<[f32; 7]>> }
 /// The hardest-worked material, for each way the layers could lie (across x, y or z), and the farthest anything moves. `at` is where, for each of the three.
-#[derive(Clone, Copy, Debug, Default)] pub struct Hurt { pub worst: [f64; 3], pub peak: [f64; 3], pub far: f64, pub give: f64, pub at: [V3; 3] }
+#[derive(Clone, Copy, Debug, Default)] pub struct Hurt { pub worst: [f64; 3], pub peak: [f64; 3], pub far: f64, pub give: f64, pub at: [V3; 3], /** The layers would let go there before the material itself gives. Only `hurt_across` says. */ pub layers: bool }
 impl Press {
-    pub fn new(n: [usize; 3], h: f64, e: f64, nu: f64, fill: &[f32]) -> Press { let top = Grid::new(n); let len = top.len * 3; let mut p = Press { n, h, e, nu, cube: Cube::new(nu), ls: vec![top], low: 0, small: Sky::default(), x: vec![0.0; len], b: vec![0.0; len], size: 0.0, set: false, share: vec![] }; p.stuff(fill); p }
+    pub fn new(n: [usize; 3], h: f64, e: f64, nu: f64, fill: &[f32]) -> Press { let top = Grid::new(n); let len = top.len * 3; let mut p = Press { n, h, e, nu, cube: Cube::new(nu), ls: vec![top], low: 0, small: Sky::default(), x: vec![0.0; len], b: vec![0.0; len], size: 0.0, set: false, share: vec![], seen: Default::default() }; p.stuff(fill); p }
     /// Says how much of each cube is there, 0 to 1, when `stuff` was told how stiff they are.
     pub fn there(&mut self, share: &[f32]) { self.share = share.to_vec(); }
     /// How many cubes' worth of the part meet at each point. Less than one and it's only a sliver at the edge, whose stress means nothing.
@@ -363,18 +363,18 @@ impl Press {
         for k in 0..nz { for j in 0..ny { for i in 0..nx { let q = g.at(i, j, k); if g.e[q] > 0.0 { let v = self.share[(k * ny + j) * nx + i]; for c in cs { o[q + c] += v; } } } } } o
     }
     /// Takes new amounts of material, 0 to 1 for each cube.
-    pub fn stuff(&mut self, fill: &[f32]) { let e = (self.e * self.h) as f32; let [nx, ny, nz] = self.n; let g = &mut self.ls[0]; for k in 0..nz { for j in 0..ny { let (o, q) = (g.at(0, j, k), (k * ny + j) * nx); for (e_, f) in g.e[o..o + nx].iter_mut().zip(&fill[q..q + nx]) { *e_ = f * e; } } } self.set = false; }
+    pub fn stuff(&mut self, fill: &[f32]) { let e = (self.e * self.h) as f32; let [nx, ny, nz] = self.n; let g = &mut self.ls[0]; for k in 0..nz { for j in 0..ny { let (o, q) = (g.at(0, j, k), (k * ny + j) * nx); for (e_, f) in g.e[o..o + nx].iter_mut().zip(&fill[q..q + nx]) { *e_ = f * e; } } } self.set = false; self.seen.take(); }
     /// Points in a box that belong to something solid, and how much of it they carry. A box that falls between points reaches half a cube further.
     fn near(&self, lo: V3, hi: V3) -> Vec<(usize, f64)> {
         let g = &self.ls[0]; let cs = g.corners(); let mut out = vec![]; for more in [1e-3, 0.5001, 1.0] { let r = |a: usize| (((lo.at(a) / self.h - more).ceil().max(0.0)) as i64, (hi.at(a) / self.h + more).floor().min(g.n[a] as f64) as i64); let ((x0, x1), (y0, y1), (z0, z1)) = (r(0), r(1), r(2)); for k in z0..=z1 { for j in y0..=y1 { for i in x0..=x1 { let q = g.at(i as usize, j as usize, k as usize); let w: f32 = cs.iter().map(|c| g.e[q - c]).sum(); if w > 0.0 { out.push((q, w as f64)); } } } } if !out.is_empty() { break; } } out
     }
     /// Holds everything solid in a box, or moves it `by` that much and holds it there.
-    pub fn hold(&mut self, lo: V3, hi: V3, ways: [bool; 3], by: V3) -> usize { let n = self.near(lo, hi); let g = &mut self.ls[0]; for (q, _) in &n { for d in 0..3 { if ways[d] { g.held[d * g.len + q] = true; self.x[d * g.len + q] = by.at(d); } } } self.ls.truncate(1); self.set = false; n.len() }
+    pub fn hold(&mut self, lo: V3, hi: V3, ways: [bool; 3], by: V3) -> usize { let n = self.near(lo, hi); let g = &mut self.ls[0]; for (q, _) in &n { for d in 0..3 { if ways[d] { g.held[d * g.len + q] = true; self.x[d * g.len + q] = by.at(d); } } } self.ls.truncate(1); self.set = false; self.seen.take(); n.len() }
     pub fn push(&mut self, lo: V3, hi: V3, f: V3) -> usize { let n = self.near(lo, hi); let len = self.ls[0].len; let t: f64 = n.iter().map(|x| x.1).sum(); for (q, w) in &n { for d in 0..3 { self.b[d * len + q] += f.at(d) * w / t; } } self.set = false; n.len() }
     /// Throws away cubes that no chain of touching faces joins to a held point. Gives back how many went.
     pub fn loose(&mut self) -> usize {
         let g = &mut self.ls[0]; let cs = g.corners(); let step = [1isize, -1, g.sx as isize, -(g.sx as isize), g.sy as isize, -(g.sy as isize)]; let mut seen = vec![false; g.len]; let mut todo = vec![]; for (i, h) in g.held.iter().enumerate() { if *h { let q = i % g.len; for c in cs { let o = q - c; if g.e[o] > 0.0 && !seen[o] { seen[o] = true; todo.push(o); } } } }
-        while let Some(q) = todo.pop() { for s in step { let o = (q as isize + s) as usize; if g.e[o] > 0.0 && !seen[o] { seen[o] = true; todo.push(o); } } } let mut n = 0; for (e, s) in g.e.iter_mut().zip(&seen) { if *e > 0.0 && !s { *e = 0.0; n += 1; } } self.set = false; n
+        while let Some(q) = todo.pop() { for s in step { let o = (q as isize + s) as usize; if g.e[o] > 0.0 && !seen[o] { seen[o] = true; todo.push(o); } } } let mut n = 0; for (e, s) in g.e.iter_mut().zip(&seen) { if *e > 0.0 && !s { *e = 0.0; n += 1; } } self.set = false; self.seen.take(); n
     }
     fn ready(&mut self) {
         if self.set { return; } self.set = true;
@@ -407,6 +407,7 @@ impl Press {
     /// Works out how far everything moves, starting from the last answer, until no more than a `tol` share of the strain energy is thought to be missing. Gives back the rounds it took and that share.
     /// Each round wins back a known bit of energy (Hestenes and Stiefel, 1952). How fast those bits shrink says how much is still to come, which is what stress and movement depend on.
     pub fn solve(&mut self, tol: f64, most: usize) -> (usize, f64) {
+        self.seen.take();
         self.ready(); let n = self.x.len(); let spans: Vec<_> = self.ls[0].spans().collect(); let (mut p, mut w) = (vec![0.0f64; n], vec![0.0f32; n]); let mut wide = vec![0.0f64; n]; let (mut rz, mut left, mut was, mut since) = (1.0f64, 1.0f64, f64::INFINITY, 0); let mut won = vec![0.0f64]; let (mut whole, mut short) = (0.0f64, 1.0f64);
         let dot = |a: &[f32], b: &[f32]| -> f64 { spans.iter().map(|s| { let mut t = [0.0f32; 4]; for (a, b) in a[s.clone()].chunks_exact(4).zip(b[s.clone()].chunks_exact(4)) { for i in 0..4 { t[i] += a[i] * b[i]; } } t.iter().sum::<f32>() as f64 }).sum() };
         // Quick sums drift, so every so often what's left over is worked out afresh with careful ones.
@@ -432,7 +433,8 @@ impl Press {
     /// How hard each cube would work for one unit of stiffness, indexed like the grid.
     fn work(&self) -> Vec<f32> { let g = &self.ls[0]; let cs = g.corners(); let k = self.cube.k.map(<f32 as Num>::W::all); let mut o = vec![0.0f32; g.len]; for &p in &g.runs { let p = p as usize; unsafe { let u = Cube::read::<f64, f32>(self.x.as_ptr().add(p), g.len, &cs); let f = Cube::push::<f32>(&k, &u); let mut s = <f32 as Num>::W::all(0.0); for c in 0..3 { for q in 1..8 { s = s.add(u[c][q].mul(f[c][q])); } } s.put(o.as_mut_ptr().add(p)); } } o }
     /// Stress in the material at every point, averaged over the cubes that meet there: xx yy zz xy xz yz, and how many cubes' worth of material that was.
-    fn stress(&self) -> Vec<[f32; 7]> {
+    fn stress(&self) -> &[[f32; 7]] { self.seen.get_or_init(|| self.stresses()) }
+    fn stresses(&self) -> Vec<[f32; 7]> {
         let g = &self.ls[0]; let cs = g.corners(); let mut o = vec![[0.0f32; 7]; g.len]; let nu = self.nu as f32; let r = nu / (1.0 - nu); let l = nu / ((1.0 + nu) * (1.0 - 2.0 * nu)) * self.e as f32; let m = 0.5 / (1.0 + nu) * self.e as f32; let scale = (1.0 / (4.0 * self.h)) as f32; let whole = (1.0 / (self.e * self.h)) as f32;
         for &p in &g.runs { let p = p as usize; let mut a = [[[0.0f32; 4]; 8]; 3]; unsafe { let u = Cube::read::<f64, f32>(self.x.as_ptr().add(p), g.len, &cs); for c in 0..3 { for q in 1..8 { u[c][q].put(a[c][q].as_mut_ptr()); } } }
             for w in 0..4 { let f = g.e[p + w] * whole; if f == 0.0 { continue; } let [x, y, z] = [0, 1, 2].map(|c| [0, 1, 2, 3, 4, 5, 6, 7].map(|q| a[c][q][w] * scale));
@@ -451,10 +453,27 @@ impl Press {
     pub fn hurt(&self, bond: f64, spread: f64) -> Hurt {
         let g = &self.ls[0]; let s = self.stress(); let mut out = Hurt { far: self.far(), give: self.x.iter().zip(&self.b).map(|(x, b)| x * b).sum(), ..Default::default() }; let body = self.body(&s); let ids: Vec<usize> = (0..g.len).filter(|&i| body[i] >= 0.99).collect(); if ids.is_empty() { return out; } let r = ((spread / self.h - 1.0) * 0.5).max(0.0);
         let all: Vec<[f32; 3]> = ids.iter().map(|&i| Press::felt(&s[i], bond as f32)).collect(); let mut w = vec![0.0f32; g.len]; for &i in &ids { w[i] = body[i]; } let w = g.blur(w, r);
-        for a in 0..if bond >= 1.0 { 1 } else { 3 } { let mut v: Vec<f32> = all.iter().map(|x| x[a]).collect(); let n = v.len(); let top = v.iter().copied().fold(0.0, f32::max); out.peak[a] = top as f64; let k = ((n as f64 * 0.995) as usize).min(n - 1); let q = *v.select_nth_unstable_by(k, |a, b| a.total_cmp(b)).1;
-            let mut e = vec![0.0f32; g.len]; for (&i, x) in ids.iter().zip(&all) { e[i] = x[a] * body[i]; } let e = g.blur(e, r); let (at, wide) = ids.iter().map(|&i| (i, e[i] / w[i])).fold((0, 0.0f32), |m, x| if x.1 > m.1 { x } else { m }); out.worst[a] = q.max(wide) as f64; { let q = at - g.at(0, 0, 0); out.at[a] = v3((q % g.sy % g.sx) as f64, (q % g.sy / g.sx) as f64, (q / g.sy) as f64) * self.h; } }
+        for a in 0..if bond >= 1.0 { 1 } else { 3 } { (out.peak[a], out.worst[a], out.at[a]) = self.top(&ids, all.iter().map(|x| x[a]).collect(), &body, &w, r); }
         if bond >= 1.0 { out.worst = [out.worst[0]; 3]; out.peak = [out.peak[0]; 3]; out.at = [out.at[0]; 3]; } out
     }
+    /// The very most of `all` (one number for each point in `ids`), the most that counts, and where that is.
+    fn top(&self, ids: &[usize], all: Vec<f32>, body: &[f32], w: &[f32], r: f64) -> (f64, f64, V3) {
+        let g = &self.ls[0]; let mut e = vec![0.0f32; g.len]; for (&i, x) in ids.iter().zip(&all) { e[i] = x * body[i]; } let e = g.blur(e, r); let (at, wide) = ids.iter().map(|&i| (i, e[i] / w[i])).fold((ids[0], 0.0f32), |m, x| if x.1 > m.1 { x } else { m });
+        let mut v = all; let n = v.len(); let most = v.iter().copied().fold(0.0, f32::max); let k = ((n as f64 * 0.995) as usize).min(n - 1); let q = *v.select_nth_unstable_by(k, |a, b| a.total_cmp(b)).1; let p = at - g.at(0, 0, 0); (most as f64, q.max(wide) as f64, v3((p % g.sy % g.sx) as f64, (p % g.sy / g.sx) as f64, (p / g.sy) as f64) * self.h)
+    }
+    /// The same as `felt`, for layers that lie across any direction `n` (of length one).
+    fn across(s: &[f32; 7], k: f32, n: [f32; 3]) -> f32 {
+        let [a, b, c, d, e, f, _] = *s; let mises = (0.5 * ((a - b) * (a - b) + (b - c) * (b - c) + (c - a) * (c - a)) + 3.0 * (d * d + e * e + f * f)).sqrt(); if k <= 1.0 { return mises; }
+        let t = [a * n[0] + d * n[1] + e * n[2], d * n[0] + b * n[1] + f * n[2], e * n[0] + f * n[1] + c * n[2]]; let p = t[0] * n[0] + t[1] * n[1] + t[2] * n[2]; let q = (t[0] * t[0] + t[1] * t[1] + t[2] * t[2] - p * p).max(0.0); mises.max((p.max(0.0) * p.max(0.0) + 3.0 * q).sqrt() * k)
+    }
+    /// `hurt` for a part whose layers lie across `n`, whichever way that points. All three of each are the same.
+    pub fn hurt_across(&self, bond: f64, spread: f64, n: V3) -> Hurt {
+        let g = &self.ls[0]; let s = self.stress(); let mut out = Hurt { far: self.far(), give: self.x.iter().zip(&self.b).map(|(x, b)| x * b).sum(), ..Default::default() }; let body = self.body(&s); let ids: Vec<usize> = (0..g.len).filter(|&i| body[i] >= 0.99).collect(); if ids.is_empty() { return out; }
+        let (k, n) = ((1.0 / bond) as f32, [n.x as f32, n.y as f32, n.z as f32]); let r = ((spread / self.h - 1.0) * 0.5).max(0.0); let mut w = vec![0.0f32; g.len]; for &i in &ids { w[i] = body[i]; } let w = g.blur(w, r); let (most, worst, at) = self.top(&ids, ids.iter().map(|&i| Press::across(&s[i], k, n)).collect(), &body, &w, r); out.peak = [most; 3]; out.worst = [worst; 3]; out.at = [at; 3];
+        let q = &s[g.at((at.x / self.h).round() as usize, (at.y / self.h).round() as usize, (at.z / self.h).round() as usize)]; out.layers = Press::across(q, k, n) > 1.02 * Press::across(q, 1.0, n); out
+    }
+    /// `points` for layers that lie across `n`.
+    pub fn points_across(&self, bond: f64, n: V3) -> Vec<f32> { let g = &self.ls[0]; let s = self.stress(); let body = self.body(&s); let (m, k, n) = (self.n, (1.0 / bond) as f32, [n.x as f32, n.y as f32, n.z as f32]); let mut o = Vec::with_capacity((m[0] + 1) * (m[1] + 1) * (m[2] + 1)); for z in 0..=m[2] { for y in 0..=m[1] { for x in 0..=m[0] { let q = g.at(x, y, z); o.push(if body[q] >= 0.99 { Press::across(&s[q], k, n) } else { 0.0 }); } } } o }
     /// How hard the material at every point is working, as `hurt` counts it, with the layers lying across axis `up`. In the same order as `solid::Block`. Nothing where there's no more than a sliver.
     pub fn points(&self, bond: f64, up: usize) -> Vec<f32> { let g = &self.ls[0]; let s = self.stress(); let body = self.body(&s); let [nx, ny, nz] = self.n; let mut o = Vec::with_capacity((nx + 1) * (ny + 1) * (nz + 1)); for k in 0..=nz { for j in 0..=ny { for i in 0..=nx { let q = g.at(i, j, k); o.push(if body[q] >= 0.99 { Press::felt(&s[q], bond as f32)[up] } else { 0.0 }); } } } o }
     /// Plain von Mises stress at every point, in the same order as `solid::Block`.

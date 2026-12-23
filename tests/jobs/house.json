@@ -1,0 +1,161 @@
+[
+ {
+  "name": "wardrobe",
+  "ask": "a wardrobe",
+  "sort": "furniture",
+  "way": "cabinet",
+  "extras": [
+   "doors",
+   "rail",
+   "shelves"
+  ]
+ },
+ {
+  "name": "bookcase",
+  "ask": "a bookcase",
+  "sort": "furniture",
+  "way": "cabinet",
+  "extras": [
+   "shelves"
+  ]
+ },
+ {
+  "name": "chest",
+  "ask": "a chest of drawers",
+  "sort": "furniture",
+  "way": "cabinet",
+  "extras": [
+   "drawers"
+  ]
+ },
+ {
+  "name": "table",
+  "ask": "a dining table",
+  "sort": "furniture",
+  "way": "table",
+  "extras": []
+ },
+ {
+  "name": "desk",
+  "ask": "a standing desk",
+  "sort": "furniture",
+  "way": "lifting desk",
+  "extras": [
+   "buttons",
+   "memory"
+  ]
+ },
+ {
+  "name": "gardenbench",
+  "ask": "a garden bench",
+  "sort": "furniture",
+  "way": "bench",
+  "extras": []
+ },
+ {
+  "name": "curtain",
+  "ask": "a curtain opener",
+  "sort": "fitting",
+  "way": "curtain rail",
+  "extras": [
+   "clock"
+  ]
+ },
+ {
+  "name": "lock",
+  "ask": "a smart door lock",
+  "sort": "fitting",
+  "way": "door lock",
+  "extras": [
+   "code",
+   "card"
+  ]
+ },
+ {
+  "name": "door",
+  "ask": "a door opener",
+  "sort": "fitting",
+  "way": "swing arm",
+  "extras": [
+   "motion"
+  ]
+ },
+ {
+  "name": "blind",
+  "ask": "a blind winder",
+  "sort": "fitting",
+  "way": "blind winder",
+  "extras": [
+   "solar"
+  ]
+ },
+ {
+  "name": "deskbox",
+  "ask": "an AI desk box",
+  "sort": "device",
+  "way": "desk box",
+  "extras": [
+   "ai",
+   "screen",
+   "speaker",
+   "microphone"
+  ]
+ },
+ {
+  "name": "mirror",
+  "ask": "a weather mirror",
+  "sort": "device",
+  "way": "wall panel",
+  "extras": [
+   "mirror",
+   "screen",
+   "weather"
+  ]
+ },
+ {
+  "name": "handheld",
+  "ask": "a handheld games console",
+  "sort": "device",
+  "way": "handheld",
+  "extras": [
+   "gamepad",
+   "screen",
+   "speaker"
+  ]
+ },
+ {
+  "name": "cyberdeck",
+  "ask": "a cyberdeck",
+  "sort": "device",
+  "way": "folding case",
+  "extras": [
+   "ai",
+   "screen",
+   "keyboard"
+  ]
+ },
+ {
+  "name": "geck",
+  "ask": "a rugged solar AI field computer",
+  "sort": "device",
+  "way": "rugged case",
+  "extras": [
+   "ai",
+   "screen",
+   "solar",
+   "keyboard"
+  ]
+ },
+ {
+  "name": "doorbell",
+  "ask": "a video doorbell",
+  "sort": "device",
+  "way": "door plate",
+  "extras": [
+   "camera",
+   "speaker",
+   "buttons",
+   "motion"
+  ]
+ }
+]

@@ -1,0 +1,10 @@
+[{"name":"vacuum","ask":"a robot vacuum cleaner","sort":"robot","way":"two wheels","extras":["brush","map","bump"]},
+{"name":"rover","ask":"a little garden rover","sort":"robot","way":"four wheels","extras":["camera"]},
+{"name":"balancer","ask":"a self-balancing robot","sort":"robot","way":"balance","extras":[]},
+{"name":"mower","ask":"a robot lawn mower","sort":"robot","way":"four wheels","extras":["mower","gps"]},
+{"name":"tank","ask":"a tank robot","sort":"robot","way":"tracks","extras":["camera","lights"]},
+{"name":"hover","ask":"a hovercraft robot","sort":"robot","way":"air cushion","extras":[]},
+{"name":"duck","ask":"a robot duck","sort":"robot","way":"two legs","extras":["camera","face"],"like":"duck"},
+{"name":"human","ask":"a humanoid robot","sort":"robot","way":"two legs","extras":["camera"],"like":"person"},
+{"name":"dog","ask":"a robot dog","sort":"robot","way":"four legs","extras":["camera"],"like":"dog"},
+{"name":"bug","ask":"a six legged robot","sort":"robot","way":"six legs","extras":["camera"]}]

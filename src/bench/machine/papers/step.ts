@@ -7,7 +7,7 @@ import { named, shadow, trace } from "./outline";
 import { angles } from "./made";
 import { fileOf, prism } from "./part";
 import { boxOf, corners, leaves, paths, type Leaf } from "./read";
-import { solidOf, type Scene } from "./scene";
+import { shaped, solidOf, type Scene } from "./scene";
 
 /** A piece of outline: straight, an arc through three points, a whole circle, or a smooth curve through many, open or closed. */
 type Edge = ["line" | "arc" | "curve" | "loop", number[][]] | ["circle", number[][], number];
@@ -236,6 +236,7 @@ export function toStep(kernel: Kernel, s: Solid): Node {
   if (s.k === "plate") return { k: "slab", from: 0, t: s.t, rings: [s.line, ...(s.holes ?? [])].map(edges).filter((l) => l.length), ...place };
   if (s.k === "spin") return (s.n ?? 24) >= 12 ? { k: "spin", ring: edges(s.line), ...place } : { ...faces(bare(), false), ...place };
   if (s.k === "loft") { const r = rungs(s.rings); return r ? { k: "loft", rings: r, ...place } : { ...faces(bare(), false), ...place }; }
+  if (s.k === "mesh") return { ...faces(bare(), false), ...place };
   if (s.k === "hull") {
     const l = leaves({ k: "join", of: s.of }), told = turnedOn(l) ?? stacked(l); if (told) return Object.keys(place).length ? { k: "join", of: [told], ...place } : told; if (l.length === 2 && l.every((q) => q.s.k === "ball" && !q.s.squash)) return { k: "pill", a: l[0].at, b: l[1].at, ra: (l[0].s as { r: number }).r, rb: (l[1].s as { r: number }).r, ...place };
     const m = bare(), axis = prism(m); if (axis >= 0) { const { lo, hi } = boxOf(m), u = (axis + 1) % 3, v = (axis + 2) % 3, line = shadow(kernel, m, (p) => (axis === 2 ? p : [p[u], p[v], p[axis]]))[0], slab: Node = { k: "slab", from: lo[axis], t: hi[axis] - lo[axis], rings: [edges(line)], ...(LAID[axis] ? { turn: LAID[axis] } : {}) }; return Object.keys(place).length ? { k: "join", of: [slab], ...place } : slab; } return { ...faces(m, true), ...place };
@@ -246,6 +247,6 @@ export function toStep(kernel: Kernel, s: Solid): Node {
 export function stepScript(s: Scene, volume: (shape: Shape) => number): string {
   // Eight places, because FreeCAD only takes points for flat if they are flat to a ten-millionth.
   const tidy = (_: string, v: unknown) => (typeof v === "number" ? Math.round(v * 1e8) / 1e8 : v), seen = new Set<string>(), parts: unknown[] = [], placed: unknown[] = [];
-  s.b.m.items.forEach((item, i) => { const part = s.of[i], name = part ? fileOf(part) : item.type.replace(/[^\w.-]+/g, "-"), made = item.how !== "buy" && !item.own; if (!seen.has(name)) { seen.add(name); const solid = solidOf(item), frame = made ? welded(s.kernel, solid) : null; parts.push({ name, made, volume: made && !frame ? volume(s.bodies[i].s) : 0, shape: frame ?? toStep(s.kernel, solid) }); } const { R, at } = s.place[i]; placed.push([item.name, name, [R[0], R[1], R[2], at[0], R[3], R[4], R[5], at[1], R[6], R[7], R[8], at[2], 0, 0, 0, 1]]); });
+  s.b.m.items.forEach((item, i) => { const part = s.of[i], was = shaped(item), name = `${part ? fileOf(part) : item.type.replace(/[^\w.-]+/g, "-")}${was ? "-before-shaping" : ""}`, made = item.how !== "buy" && !item.own; if (!seen.has(name)) { seen.add(name); const solid = solidOf(item), frame = made ? welded(s.kernel, solid) : null; parts.push({ name, made, volume: made && !frame && !was ? volume(s.bodies[i].s) : 0, shape: frame ?? toStep(s.kernel, solid) }); } const { R, at } = s.place[i]; placed.push([item.name, name, [R[0], R[1], R[2], at[0], R[3], R[4], R[5], at[1], R[6], R[7], R[8], at[2], 0, 0, 0, 1]]); });
   return `${HEAD}\nPARTS = json.loads(r"""${JSON.stringify(parts, tidy)}""")\nPLACED = json.loads(r"""${JSON.stringify(placed, tidy)}""")\n${TAIL}`;
 }

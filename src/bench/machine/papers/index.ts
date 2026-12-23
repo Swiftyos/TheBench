@@ -17,7 +17,7 @@ import { blockPlan, blockSheets, blockTitle, circuitSheets, plates, wirePages, w
 import { coats } from "./coat";
 import { barPages, barSheet, boardPages, boardSheet } from "./cutting";
 import { boardCuts, boardFile, partCuts } from "./dxf";
-import { cardMd, cardSheets, mixRows, portrait } from "./card";
+import { cardMd, cardSheets, mixRows, onlyCard, portrait } from "./card";
 import { fullSize, sheaf, whereIs } from "./fullsize";
 import { guideOf } from "./guide";
 import { harness, lettered } from "./harness";
@@ -59,7 +59,7 @@ const short = (t: string) => t.split("-").reduce((a, w) => (a.length + w.length 
 export function papersOf(built: Built & { kit?: { why?: Decision[] } }, info: Info): Papers {
   const { b, says } = lettered(tidied(built)), { m } = b, { kernel, engine } = info, date = info.date ?? today(), name = plain(m.name), code = short((info.code ?? slug(m.name)).toUpperCase().replace(/[^A-Z0-9]+/g, "-").replace(/^-+|-+$/g, "")), history = info.history ?? [{ rev: info.rev ?? "A", on: date, what: "First draft" }], rev = info.rev ?? history.at(-1)!.rev, set: Setup = { code, name: m.name, date, history }, why = info.why ?? b.kit?.why ?? [], items = m.items.map((i) => i.name);
   // Food and mixtures get a card and nothing else. Parts cut from cloth or card are drawn as pieces, so they have no solid part to draw, print or cut.
-  const card = m.paper === "card" && !!m.mix, cutFrom = new Set((m.flats ?? []).flatMap((f) => (f.type ? [f.type] : []))), bare = m.paper === "pattern" && !!m.flats?.length && m.items.every((i) => i.own || cutFrom.has(i.type));
+  const card = onlyCard(m), cutFrom = new Set((m.flats ?? []).flatMap((f) => (f.type ? [f.type] : []))), bare = m.paper === "pattern" && !!m.flats?.length && m.items.every((i) => i.own || cutFrom.has(i.type));
   const s = once(() => sceneOf(kernel, b)), pattern = once(() => (m.flats?.length && !m.only && !card ? patternOf(b, s().parts) : null)), full = once(() => sheaf(pattern()!)), jobs = once(() => (m.only || card ? [] : s().parts.filter((q) => q.row && !/^(buy|knit)$/.test(q.row.how) && !cutFrom.has(q.type)).map((q) => jobOf(s(), q, engine)))), cut = once(() => plan(jobs())), print = once(() => printing(jobs())), h = once(() => harness(s(), engine)), coated = once(() => (m.only || card ? [] : coats(s(), built)));
   /** Gives a run of sheets their numbers. */
   const numbered = (letter: string, folder: string, l: (Pick<Listed, "id" | "title" | "about" | "part"> & { draw: (h: Bare) => Drawing })[]): Due[] => l.map(({ draw, ...q }, i) => { const number = `${code}-${letter}${String(i + 1).padStart(letter ? 2 : 3, "0")}`; return { ...q, number, path: `${folder}/${number}-${q.id}.svg`, draw: once(() => draw({ number, at: i + 1, of: l.length })) }; });

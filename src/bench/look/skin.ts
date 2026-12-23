@@ -1,13 +1,14 @@
 // The live view's version of the same surfaces and the same lamps, quick enough to turn round by hand: three.js's own paint with our patterns put into it, soft light worked out from nine colours, and shadows that blur with distance the way a big lamp's do.
 import * as THREE from "three";
+import { AIR, air, breathe, GRAIN, type Air } from "./air";
 import type { Dressed } from "./dress";
 import { ambient, unrolled, type Sky } from "./light";
 import { half } from "./photo";
 import { KIND, pigment, SURFACE, type Paint, type Surface } from "./surface";
 
 /** Everything painted shares these, so changing the light changes all of it at once. */
-export type Shared = { uSh: { value: THREE.Vector3[] }; tNear: { value: THREE.Texture | null }; uNear: { value: number }; uLine: { value: number }; uReach: { value: number }; uGround: { value: THREE.Vector3 }; uHub: { value: THREE.Vector3 } };
-export const shared = (): Shared => ({ uSh: { value: Array.from({ length: 9 }, () => new THREE.Vector3()) }, tNear: { value: null }, uNear: { value: 0 }, uLine: { value: 50 }, uReach: { value: 1000 }, uGround: { value: new THREE.Vector3(0.03, 0.031, 0.033) }, uHub: { value: new THREE.Vector3() } });
+export type Shared = Air & { uSh: { value: THREE.Vector3[] }; tNear: { value: THREE.Texture | null }; uNear: { value: number }; uLine: { value: number }; uReach: { value: number }; uGround: { value: THREE.Vector3 }; uHub: { value: THREE.Vector3 } };
+export const shared = (): Shared => ({ ...air(), uSh: { value: Array.from({ length: 9 }, () => new THREE.Vector3()) }, tNear: { value: null }, uNear: { value: 0 }, uLine: { value: 50 }, uReach: { value: 1000 }, uGround: { value: new THREE.Vector3(0.03, 0.031, 0.033) }, uHub: { value: new THREE.Vector3() } });
 
 const SHADE = THREE.ShaderChunk.shadowmap_pars_fragment.replace(/#else(?=[^#]*float getShadow\( sampler2D shadowMap)[\s\S]*?#endif\s+#if NUM_SUN_LIGHT_SHADOWS/, "#else\n  float getShadow(sampler2D m, vec2 z, float k, float bias, float radius, vec4 c) { return mix(1., lit, k); }\n#endif\n#if NUM_SUN_LIGHT_SHADOWS");
 if (!SHADE.includes("mix(1., lit, k)")) throw new Error("three.js has moved its shadow code, so skin.ts needs another look.");
@@ -24,9 +25,24 @@ const SOFT = /* glsl */ `
   #endif
   }
 #endif`;
-const names = "uniform vec3 uSh[9];", shaded = (f: string) => f.replace("#include <shadowmap_pars_fragment>", AROUND + SHADE).replace("#include <lights_physical_fragment>", "#include <lights_physical_fragment>\naround(vViewPosition.z);").replace("#include <lights_fragment_maps>", SOFT).replace("#include <lights_fragment_end>", `#include <lights_fragment_end>\nreflectedLight.directSpecular *= 0.;\n#ifdef USE_CLEARCOAT\nclearcoatSpecularDirect *= 0.;\n#endif`);
+/** Where a dot is, in metres, from what three.js already knows about it. */
+const WHERE = "vec3 wAt = cameraPosition - vViewPosition * mat3(viewMatrix);";
+/** The nine colours of soft light, for paint that isn't three.js's own. Gives light falling on something that faces `w`. */
+export const GLOWING = "uniform vec3 uSh[9]; vec3 softly(vec3 w) { return max(vec3(0.), .429043 * uSh[8] * (w.x * w.x - w.y * w.y) + .743125 * uSh[6] * w.z * w.z + .886227 * uSh[0] - .247708 * uSh[6] + .858086 * (uSh[4] * w.x * w.y + uSh[7] * w.x * w.z + uSh[5] * w.y * w.z) + 1.023328 * (uSh[3] * w.x + uSh[1] * w.y + uSh[2] * w.z)); }";
+const names = `uniform vec3 uSh[9];\n${GRAIN}\n${AIR}`;
+/** three.js's own shader with our light in it, and the air between it and the eye. */
+export const shaded = (f: string) => f.replace("#include <shadowmap_pars_fragment>", AROUND + SHADE).replace("#include <fog_fragment>", "gl_FragColor.rgb = hazed(gl_FragColor.rgb, wAt);").replace("#include <lights_physical_fragment>", `#include <lights_physical_fragment>\naround(vViewPosition.z); ${WHERE} lit *= pane(wAt);`).replace("#include <lights_fragment_maps>", SOFT).replace("#include <lights_fragment_end>", `#include <lights_fragment_end>\nreflectedLight.directSpecular *= 0.;\n#ifdef USE_CLEARCOAT\nclearcoatSpecularDirect *= 0.;\n#endif`);
 /** The same lamps for something with an ordinary finish: the ground, scenery, stress colours. */
-export function underLight<T extends THREE.MeshStandardMaterial>(m: T, all: Shared): T { m.customProgramCacheKey = () => "bench-lit"; m.onBeforeCompile = (s) => { Object.assign(s.uniforms, { uSh: all.uSh, tNear: all.tNear, uNear: all.uNear }); s.fragmentShader = shaded(s.fragmentShader.replace("#include <common>", `#include <common>\n${names}`)); }; return m; }
+export function underLight<T extends THREE.MeshStandardMaterial>(m: T, all: Shared): T { m.customProgramCacheKey = () => "bench-lit"; m.onBeforeCompile = (s) => { Object.assign(s.uniforms, all); s.fragmentShader = shaded(s.fragmentShader.replace("#include <common>", `#include <common>\n${names}`)); }; return m; }
+/** The same again with more written into it: \`vertex\` moves \`transformed\` about, \`skin\` can change \`diffuseColor\`, \`rough\`, \`normal\` and \`lit\`, each at its own point. */
+export type More = { key: string; own?: Record<string, THREE.IUniform>; vars?: string; vertexVars?: string; vertex?: string; vars2?: string; color?: string; rough?: string; normal?: string; light?: string; after?: string };
+export function madeOf<T extends THREE.MeshStandardMaterial>(m: T, all: Shared, o: More): T {
+  m.customProgramCacheKey = () => `bench-${o.key}`; m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, all, o.own); const both = `varying vec3 vWorld; ${o.vars ?? ""}`;
+    s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>\n${GRAIN}\nuniform float uTime; uniform vec2 uWind; ${both}\n${o.vertexVars ?? ""}`).replace("#include <begin_vertex>", `#include <begin_vertex>\nmat4 whole = modelMatrix;\n#ifdef USE_INSTANCING\nwhole = modelMatrix * instanceMatrix;\n#endif\n${o.vertex ?? ""}\nvWorld = (whole * vec4(transformed, 1.)).xyz;`);
+    let f = s.fragmentShader.replace("#include <common>", `#include <common>\n${names}\n${both}\n${o.vars2 ?? ""}`).replace("#include <color_fragment>", `#include <color_fragment>\n${o.color ?? ""}`); if (o.rough) f = f.replace("#include <roughnessmap_fragment>", `float roughnessFactor = ${o.rough};`); if (o.normal) f = f.replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>\n${o.normal}`);
+    f = shaded(f).replace("lit *= pane(wAt);", `lit *= pane(wAt); ${o.light ?? ""}`); if (o.after) f = f.replace("vec3 totalDiffuse =", `${o.after}\nvec3 totalDiffuse =`); s.fragmentShader = f; }; return m;
+}
 function patch(m: THREE.MeshPhysicalMaterial, own: Record<string, THREE.IUniform>, all: Shared, edged: boolean, floor: boolean) {
   m.customProgramCacheKey = () => `bench${edged ? "-edged" : ""}${floor ? "-floor" : ""}`;
   m.onBeforeCompile = (s) => {
@@ -59,7 +75,8 @@ export function geometryOf(d: Dressed): THREE.BufferGeometry { const g = new THR
 
 /** Light and reflections for one sky, made ready once. */
 export type Lit = { sky: Sky; room: THREE.Texture; view: THREE.DataTexture; sh: THREE.Vector3[]; key: ReturnType<typeof ambient>["key"] };
-export function lighten(r: THREE.WebGLRenderer, sky: Sky): Lit {
-  const view = new THREE.DataTexture(half(unrolled(sky, 1024, 512)), 1024, 512, THREE.RGBAFormat, THREE.HalfFloatType); view.mapping = THREE.EquirectangularReflectionMapping; view.minFilter = view.magFilter = THREE.LinearFilter; view.wrapS = THREE.RepeatWrapping; view.needsUpdate = true; const pm = new THREE.PMREMGenerator(r), room = pm.fromEquirectangular(view).texture, a = ambient(sky); pm.dispose();
+/** `sky_` is a scene with nothing but the sky in it. Out of doors that's what's reflected, clouds and all. */
+export function lighten(r: THREE.WebGLRenderer, sky: Sky, all?: Shared, sky_?: THREE.Scene): Lit {
+  const view = new THREE.DataTexture(half(unrolled(sky, 1024, 512)), 1024, 512, THREE.RGBAFormat, THREE.HalfFloatType); view.mapping = THREE.EquirectangularReflectionMapping; view.minFilter = view.magFilter = THREE.LinearFilter; view.wrapS = THREE.RepeatWrapping; view.needsUpdate = true; const a = ambient(sky), pm = new THREE.PMREMGenerator(r); if (all) breathe(all, sky, a.key); const room = (sky.air && sky_ ? pm.fromScene(sky_, 0, 0.1, 100) : pm.fromEquirectangular(view)).texture; pm.dispose();
   return { sky, room, view, sh: Array.from({ length: 9 }, (_, i) => new THREE.Vector3(a.sh[i * 3], a.sh[i * 3 + 1], a.sh[i * 3 + 2])), key: a.key };
 }

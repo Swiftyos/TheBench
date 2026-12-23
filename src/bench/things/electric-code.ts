@@ -27,6 +27,7 @@ def wipe():
 def say(row, words):
     canvas.text(words[:${w >> 3}], (${w} - 8 * len(words[:${w >> 3}])) // 2, ${h === 64 ? "row * 11" : "4 + row * 20"}, ${on})
 def big(words):
+    words = words[:${w >> 3}] or " "
     n = min(${h === 64 ? 3 : 7}, ${w} // (8 * len(words)))
     scaled(words, (${w} - 8 * n * len(words)) // 2, ${h === 64 ? "14 + (24 - 8 * n) // 2" : "28 + (56 - 8 * n) // 2"}, n, lambda x, y, a, b: canvas.fill_rect(x, y, a, b, ${on}))
 def bar(share):
@@ -69,9 +70,12 @@ INK = (0x0000, 0xFFDF, 0xCFE6, 0xFA83, 0x9CD1)  # black, bone, lime, orange, gre
 ${LETTERS}
 def wipe():
     canvas.fill(0)
-def say(row, words):
-    scaled(words, (${w} - 16 * len(words)) // 2, 8 + row * ${Math.floor((h - 20) / 6)}, 2, lambda x, y, a, b: canvas.fill_rect(x, y, a, b, 4 if row else 1))
+def say(row, words):  # smaller letters for a long line
+    words = words[:${w >> 3}]
+    n = 2 if len(words) <= ${w >> 4} else 1
+    scaled(words, (${w} - 8 * n * len(words)) // 2, 16 - 4 * n + row * ${Math.floor((h - 20) / 6)}, n, lambda x, y, a, b: canvas.fill_rect(x, y, a, b, 4 if row else 1))
 def big(words):
+    words = words[:${w >> 3}] or " "
     n = min(10, ${w} // (8 * len(words)))
     scaled(words, (${w} - 8 * n * len(words)) // 2, ${Math.round(h * 0.42)} - 4 * n, n, lambda x, y, a, b: canvas.fill_rect(x, y, a, b, 1))
 def bar(share):
@@ -902,7 +906,7 @@ def dot(i, c):  # each LED has one colour, so only how bright matters. Squared, 
 def show():
     pass`); }
   if (post) { mods.add("requests"); parts.push(TELL); if (!lora && gets) { mods.add("json"); parts.push(INBOX(calls("send"))); } if (!lora && calls("send")) parts.push(gets ? SEND : SEND.replace(/\n    sent\.append.*\n.*$/, "")); } if (calls("mail")) parts.push(MAIL); if (packsFor(prog.code).length) parts.push(asUSB(prog.code)); if (calls("keep") || calls("kept")) { mods.add("json"); parts.push(KEEP); } if (calls("page")) { mods.add("socket"); parts.push(PAGE(prog.title.toLowerCase().replace(/[^a-z0-9]+/g, "-"))); } if (calls("log")) parts.push(LOG); if (calls("now") && !seen.has("clockchip")) { mods.add("ntptime"); parts.push(WEBTIME); }
-  if (i2c) { names.add("I2C"); parts.unshift(`i2c = I2C(0, sda=Pin(${num(chip.pool.sda!)}), scl=Pin(${num(chip.pool.scl!)}), freq=100000)`); } if (spi) { names.add("SPI"); parts.unshift(`spi = SPI(${chip.id === "pico" ? 0 : 1}, baudrate=20000000, sck=Pin(${num(chip.pool.sck!)}), mosi=Pin(${num(chip.pool.mosi!)}), miso=Pin(${num(chip.pool.miso!)}))`); } if (parts.some((x) => x.includes("analog("))) { names.add("ADC"); parts.unshift(ANALOG(chip.id === "pico")); } if (parts.some((x) => x.includes("slowly("))) parts.unshift(SLOWLY); const naps = !!prog.doze, off = !!prog.deep && !!chip.off; if (off) mods.add("json"); if (wifi) { mods.add("network"); parts.unshift(NET(naps)); }
+  if (i2c) { names.add("I2C"); parts.unshift(`i2c = I2C(0, sda=Pin(${num(chip.pool.sda!)}), scl=Pin(${num(chip.pool.scl!)}), freq=100000)`); } if (spi) { names.add("SPI"); parts.unshift(`spi = SPI(${chip.id === "pico" ? 0 : 1}, baudrate=20000000, sck=Pin(${num(chip.pool.sck!)}), mosi=Pin(${num(chip.pool.mosi!)}), miso=Pin(${num(chip.pool.miso!)}))`); } if (parts.some((x) => x.includes("analog("))) { names.add("ADC"); parts.unshift(ANALOG(chip.id === "pico")); } if (parts.some((x) => x.includes("slowly("))) parts.unshift(SLOWLY); const naps = !!prog.doze, off = !!prog.deep && !!chip.off, /* asleep it can't dim, so it stays awake while a single LED is lit */ dark = p.leds.length ? " and not any(one.duty_u16() for one in leds)" : ""; if (off) mods.add("json"); if (wifi) { mods.add("network"); parts.unshift(NET(naps)); }
   const order = ["array", "framebuf", "json", "machine", "math", "micropython", "neopixel", "network", "random", "requests", "socket", "struct", "time"], body = `${parts.join("\n")}\n${says}${naps ? "\nmachine.lightsleep(" : ""}${off ? "\njson.loads(" : ""}\ntime.ticks_ms()`, need = [...mods, ...(naps ? ["machine"] : [])].filter((m) => new RegExp(`\\b${m}\\.`).test(body)).sort((a, b) => order.indexOf(a) - order.indexOf(b) || a.localeCompare(b)), wires = [...p.got.flatMap((g) => g.use.m.pins.map(([pad]) => [g.pins[pad], `${g.use.m.name}, ${pad}`] as const)), ...p.lit.map((l) => [l.pin, `${l.l.module.name}, data in, through ${l.up ? "the level shifter and " : ""}330 Ω`] as const), ...p.leds.map((l) => [l.pin, `${l.l.as}: ${l.l.n} × ${TINTS[l.l.tint].name} LED${l.far ? ", through the transistor switch" : ""}`] as const)], gathered = [...new Set(wires.map((w) => w[0]))].map((x) => `# ${x.padEnd(6)} ${wires.filter((w) => w[0] === x).map((w) => w[1]).join("; ")}`);
   return `# ${prog.title}${o.about ? `. ${o.about}` : ""}
 # Runs on ${chip.name} with MicroPython. Save it on the board as main.py with Thonny, and it starts by itself.
@@ -923,27 +927,31 @@ ${says}
 
 # ---- round and round ----
 ${off ? `memory = machine.RTC()  # it switches itself off between looks. This scrap of memory stays on
-if memory.memory():
-    [${["t", ...prog.deep!].join(", ")}] = json.loads(memory.memory())
-else:
-    t = 0
-    time.sleep(4)  # time to press Stop in Thonny. Once it's off, the USB lead goes quiet
-while True:
-    began = time.ticks_ms()
-    wait = step(t) or ${prog.every}
-${post ? "    deliver()\n" : ""}${seen.has("player") ? "    pass_on()\n" : ""}    left = max(1, wait - time.ticks_diff(time.ticks_ms(), began))
-    if wait > 20000:
-        memory.memory(json.dumps([${["t + wait", ...prog.deep!].join(", ")}]))
-        machine.deepsleep(left)  # it wakes at the top of this program
-    time.sleep_ms(left)
-    t += time.ticks_diff(time.ticks_ms(), began)
-` : `${naps ? "time.sleep(4)  # time to press Stop in Thonny. Once it dozes, the USB lead goes quiet\n" : ""}t, before = 0, time.ticks_ms()
-while True:
-    began = time.ticks_ms()
-    t += time.ticks_diff(began, before)
-    before = began
-    ${naps ? "wait = " : ""}step(t)${naps ? ` or ${prog.every}` : ""}
-${post ? "    deliver()\n" : ""}${seen.has("player") ? "    pass_on()\n" : ""}${calls("page") ? "    answer()\n" : ""}${naps ? `    wait = max(1, wait - time.ticks_diff(time.ticks_ms(), began))
-    (machine.lightsleep if wait > 200 else time.sleep_ms)(wait)  # a long wait is a doze, on a hundredth of the current` : `    time.sleep_ms(max(1, ${prog.every} - time.ticks_diff(time.ticks_ms(), began)))`}
+def run():
+${prog.deep!.length ? `    global ${prog.deep!.join(", ")}\n` : ""}    t = 0
+    if memory.memory():
+        [${["t", ...prog.deep!].join(", ")}] = json.loads(memory.memory())
+    else:
+        time.sleep(4)  # time to press Stop in Thonny. Once it's off, the USB lead goes quiet
+    while True:
+        began = time.ticks_ms()
+        wait = step(t) or ${prog.every}
+${post ? "        deliver()\n" : ""}${seen.has("player") ? "        pass_on()\n" : ""}        left = max(1, wait - time.ticks_diff(time.ticks_ms(), began))
+        if wait > 20000${dark}:
+            memory.memory(json.dumps([${["t + wait", ...prog.deep!].join(", ")}]))
+            machine.deepsleep(left)  # it wakes at the top of this program
+        time.sleep_ms(left)
+        t += time.ticks_diff(time.ticks_ms(), began)
+run()
+` : `def run():
+${naps ? "    time.sleep(4)  # time to press Stop in Thonny. Once it dozes, the USB lead goes quiet\n" : ""}    t, before = 0, time.ticks_ms()
+    while True:
+        began = time.ticks_ms()
+        t += time.ticks_diff(began, before)
+        before = began
+        ${naps ? "wait = " : ""}step(t)${naps ? ` or ${prog.every}` : ""}
+${post ? "        deliver()\n" : ""}${seen.has("player") ? "        pass_on()\n" : ""}${calls("page") ? "        answer()\n" : ""}${naps ? `        wait = max(1, wait - time.ticks_diff(time.ticks_ms(), began))
+        (machine.lightsleep if wait > 200${dark} else time.sleep_ms)(wait)  # a long wait is a doze, on a hundredth of the current` : `        time.sleep_ms(max(1, ${prog.every} - time.ticks_diff(time.ticks_ms(), began)))`}
+run()
 `}`;
 }

@@ -63,7 +63,7 @@ describe("shaping a part of a leg", () => {
     // The page has only what the worker sent back.
     shelf.clear(); stock(d.in); expect(dressed(b, e, p).wait).toEqual([]);
   }, 180000);
-  it("shows how hard it works, shaped or not", () => { const m = swapped(b, e, [g]), id = `load-${alike(kind)}`; expect(loadStudies(b, b).map((s) => s.id)).toContain(id); const p = loadStudy(e, b, b, id), q = loadStudy(e, m, b, id); expect(p.findings[0].ok).toBe(true); expect(q.findings[0].ok).toBe(true); expect(q.findings[0].value).toBeGreaterThan(p.findings[0].value); expect(q.block!.stress.length).toBe(q.block!.cubes.n[0] * q.block!.cubes.n[1] * q.block!.cubes.n[2]); }, 60000);
+  it("shows how hard it works, shaped or not", () => { const m = swapped(b, e, [g]), id = `load-${alike(kind)}`; expect(loadStudies(b, b).map((s) => s.id)).toContain(id); const p = loadStudy(e, b, b, id), q = loadStudy(e, m, b, id); expect(p.findings[0].ok).toBe(true); expect(q.findings[0].ok).toBe(true); expect(q.findings[0].value).toBeGreaterThan(p.findings[0].value); /* One number for every corner of the little cubes. */ expect(q.block!.stress.length).toBe(q.block!.cubes.n.reduce((a, n) => a * (n + 1), 1)); }, 60000);
 });
 
 describe("shaping one with a test of its own", () => {

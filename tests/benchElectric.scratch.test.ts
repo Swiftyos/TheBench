@@ -12,11 +12,13 @@ import { trial } from "../src/bench/studio/checks";
 import type { Recipe } from "../src/bench/things";
 import { papersOf } from "../src/bench/machine/papers";
 import { faults, tools } from "./machineKit";
-const { R = "", ONLY, PICS, OUT, SAWN, LIT, FAST, W = "560" } = process.env;
+const { R = "", PICK: ONLY = process.env.ONLY, PICS, OUT, SAWN, LIT, FAST, W = "560" } = process.env;
 it.runIf(R)("the recipes asked for", async () => { const { k, e } = await tools(), out: string[] = []; for (const one of R.split(",")) {
   const [file, name] = one.split(":"), t = ((await import(`../src/bench/things/recipes/${file}.ts`)) as Record<string, Recipe>)[name ?? file], LOOK = { color: "#ece5cf", accent: "#ff501d", label: "TEST" }, all: { name: string; set: Set; look: typeof LOOK }[] = [{ name: "usual", set: settle(t, {}), look: t.ready[0]?.look ?? LOOK }];
   for (const s of t.slots) { if ("pick" in s) { for (const id of Object.keys(s.pick)) if (id !== s.usual) all.push({ name: `${s.id}-${id}`, set: settle(t, { [s.id]: id }), look: LOOK }); } else if ("yes" in s) all.push({ name: `${s.id}-${!s.usual}`, set: settle(t, { [s.id]: !s.usual }), look: LOOK }); else for (const v of [s.min, s.max]) if (v !== s.usual) all.push({ name: `${s.id}-${v}`, set: settle(t, { [s.id]: v }), look: LOOK }); }
   t.ready.forEach((r, i) => all.push({ name: `ready-${i + 1}`, set: settle(t, r.set), look: r.look })); for (const extra of (process.env.SETS ?? "").split(";").filter(Boolean)) all.push({ name: extra.replace(/[^a-z0-9]+/gi, "-"), set: settle(t, Object.fromEntries(extra.split(",").map((q) => q.split("=")))), look: LOOK });
+  // PAIRS=n: n mixes of choices that between them meet as many pairs of choices as they can, the same ones every time.
+  if (process.env.PAIRS) { all.length = 0; let r = 12345; const dice = () => (r = (r * 16807) % 2147483647) / 2147483647, vals = (s: (typeof t.slots)[number]): unknown[] => ("pick" in s ? Object.keys(s.pick) : "yes" in s ? [true, false] : [s.min, s.usual, s.max]), met = new Set<string>(); for (let i = 0; i < Number(process.env.PAIRS); i++) { let best: { set: Set; pairs: string[]; words: string } | null = null, gain = 0; for (let c = 0; c < 80; c++) { const set = settle(t, Object.fromEntries(t.slots.map((s) => { const v = vals(s); return [s.id, v[Math.floor(dice() * v.length)]]; })) as Set), l = Object.entries(set).map(([a, b]) => `${a}=${b}`), pairs = l.flatMap((a, n) => l.slice(n + 1).map((q) => `${a}&${q}`)), more = pairs.filter((q) => !met.has(q)).length; if (more > gain) { gain = more; best = { set, pairs, words: l.join(",") }; } } if (!best) break; best.pairs.forEach((q) => met.add(q)); all.push({ name: best.words, set: best.set, look: LOOK }); } }
   if (PICS) mkdirSync(PICS, { recursive: true });
   for (const w of all.filter((x) => !ONLY || new RegExp(ONLY).test(`${t.id} ${x.name}`))) {
     const t0 = Date.now(), say = (s: string) => out.push(`${t.id} ${w.name}: ${s}`); try {

@@ -3,19 +3,26 @@ import type { Kernel } from "../geometry";
 import { said } from "../machine/blocks/interview";
 import type { Value } from "../machine/family";
 import type { Engine } from "../sim/engine";
-import { off, quick, strong, trial, wired, type Check } from "./checks";
+import { misfit, off, quick, strong, trial, wired, type Check } from "./checks";
+import { firmed } from "./prints";
 import { alters, drawn, may } from "./style";
 import { wholes } from "./talk";
 import { build, knobs, measures, say, trimOf, turn, type Knob, type Made, type Measure, type Plan } from "./plan";
 
 export type Fix = { key: string; from: Value; to: Value; /** "Hip height 150 to 120 mm" */ says: string; /** What it does to the problem and to everything else, in plain words. */ gives: string; cures: boolean; left: number; plan: Plan; costs: { label: string; by: string }[]; /** What it does to the look of it, when nothing gentler would do: "shape from box to drum". */ looks?: string };
 const SKIP = /^(look|color)/;
+/** Time limits are for a Mac with nothing else to do. A busy one may get a tenth as much done in them, so a search has at least `least` goes, and four times as long for those. */
+export const spent = (t0: number, wall: number, goes: number, least = 12) => { const t = Date.now() - t0; return t > wall * 4 || (t > wall && goes >= least); };
+/** How far a search got before its time was up. "Nothing helps" is only true if it tried everything. */
+export type Tally = { tried: number; of: number };
 /** Values worth trying for one knob: a couple of steps each way, or every other choice. */
 export function near(k: Knob): Value[] {
   if ("yes" in k) return []; if ("pick" in k) return Object.keys(k.pick).filter((x) => x !== k.now).slice(0, 5);
   const now = Number(k.now), notch = Math.max(k.step, Math.min((k.max - k.min) * 0.08, Math.max(Math.abs(now) * 0.16, k.step))), snap = (v: number) => Math.round((Math.min(k.max, Math.max(k.min, v)) - k.min) / k.step) * k.step + k.min; return [...new Set([-2, -1, 1, 2, 4].map((n) => Math.round(snap(now + n * notch) * 1e6) / 1e6))].filter((v) => Math.abs(v - now) > 1e-9);
 }
 export const changeSays = (k: Knob, to: Value) => { const show = (v: Value) => ("pick" in k ? k.pick[String(v)] ?? String(v) : typeof v === "number" ? say(v, (k as { unit?: string }).unit ?? "") : v ? "yes" : "no"); return `${k.name}: ${show(k.now)} to ${show(to)}`; };
+/** More walls and filling for the printed parts that aren't strong enough: the gentlest cure there is. */
+const solidly = (e: Engine, p: Plan, was: Made): Try[] => { const f = firmed(e, p, was); return f ? [{ key: "print", from: 0, to: 1, says: f.did.map((d) => `${d.what}: ${d.pick}`).join(", and "), plan: f.plan }] : []; };
 type Try = { key: string; from: Value; to: Value; says: string; plan: Plan; looks?: string };
 /** Everything worth trying, one step of each before a second step of any, so a short search still sees every knob. `bold` gives only the changes that alter how it looks. */
 function tries(p: Plan, bold = false): Try[] {
@@ -26,10 +33,10 @@ function tries(p: Plan, bold = false): Try[] {
   const out: Try[] = [], deep = Math.max(all.length, spare.length, ...rows.map((r) => r.length)); for (let i = 0; i < deep; i++) for (const r of [all, spare, ...rows]) if (r[i]) out.push(r[i]); return out;
 }
 /** `run` also puts each promising one through the simulator, for faults only running it shows. */
-export function fixes(kernel: Kernel, e: Engine, p: Plan, was: { made: Made; checks: Check[] }, o: { most?: number; run?: boolean; solid?: boolean; wall?: number; not?: Set<string>; /** False leaves out changes that alter how it looks, even when nothing else helps. */ bold?: boolean } = {}): Fix[] {
-  const t0 = Date.now(), before = measures(was.made), bad = was.checks.filter((c) => c.state === "stop" || (c.state === "warn" && c.over > 0)), start = off(was.checks), best = new Map<string, Fix>(), late = bad.find((c) => c.group === "works")?.at, needRun = o.run ?? late !== undefined, solid = o.solid ?? bad.some((c) => c.group === "strength");
+export function fixes(kernel: Kernel, e: Engine, p: Plan, was: { made: Made; checks: Check[] }, o: { most?: number; run?: boolean; solid?: boolean; wall?: number; not?: Set<string>; /** False leaves out changes that alter how it looks, even when nothing else helps. */ bold?: boolean; /** Filled in as it goes. */ tally?: Tally; /** Where an earlier search had to stop. */ from?: number } = {}): Fix[] {
+  const t0 = Date.now(), before = measures(was.made), bad = was.checks.filter((c) => c.state === "stop" || (c.state === "warn" && c.over > 0)), start = off(was.checks), best = new Map<string, Fix>(), late = bad.find((c) => c.group === "works")?.at, needRun = o.run ?? late !== undefined, solid = o.solid ?? bad.some((c) => c.group === "strength" && !misfit(c)), /* an overlap or a loose part needs no stress study to look at again */ misfits = bad.some(misfit);
   const time = o.wall ?? (needRun ? 16000 : 9000), trim = trimOf(kernel, e, p, was.made), cures = () => [...best.values()].filter((f) => f.cures).length;
-  const judge = (plan: Plan, made: Made, ms: Measure[]): Check[] => [...quick(plan, made, ms), ...(solid ? strong(e, made) : [...was.checks.filter((c) => c.group === "strength"), ...wired(made)])];
+  const judge = (plan: Plan, made: Made, ms: Measure[]): Check[] => [...quick(plan, made, ms), ...(solid ? strong(e, made) : misfits ? strong(e, made, "fit") : [...was.checks.filter((c) => c.group === "strength"), ...wired(made)])];
   const tell = (t: Try, list: Check[], ms: Measure[], left: number): Fix => { const cured = bad.filter((c) => { const n = list.find((x) => x.id === c.id); return !n || n.state === "ok"; }), helps = bad.map((c) => list.find((x) => x.id === c.id && x.over < c.over - 0.01)).filter((x) => x !== undefined); return { key: t.key, from: t.from, to: t.to, says: t.says, cures: !list.some((c) => c.state === "stop" || (c.state === "warn" && c.over > 0)), left, plan: t.plan, ...(t.looks ? { looks: t.looks } : {}), costs: sideEffects(before, ms), gives: (t.looks ? `Changes how it looks: ${t.looks}. ` : "") + (cured.length ? `Fixes ${cured.map((c) => c.name.charAt(0).toLowerCase() + c.name.slice(1)).join(" and ")}` : helps.length ? helps.map((x) => x!.says.replace(/\.$/, "")).join(". ") : "Helps a little") }; };
   /** Builds one, checks it, and keeps it if it's better than `from` was. */
   const attempt = (t: Try, from: number) => { const had = best.get(t.key); if (o.not?.has(`${t.key}=${t.to}`) || (needRun && had?.cures)) return; try {
@@ -38,11 +45,11 @@ export function fixes(kernel: Kernel, e: Engine, p: Plan, was: { made: Made; che
     if (needRun) { if (list.some((c) => c.state === "stop" && !bad.some((y) => y.id === c.id))) return; list.push(trial(e, made, { seconds: Math.max(20, (late ?? 0) + 6), wall: 6000 }).check); left = off(list); if (left >= from - 1e-6) return; }
     const f = tell(t, list, ms, left); if (!had || f.left < had.left - 1e-6) best.set(t.key, f);
   } catch { /* couldn't be built, so not a fix */ } };
-  for (const t of tries(p)) { if (Date.now() - t0 > time) break; attempt(t, start); if (needRun && cures() >= (o.most ?? 4)) break; }
+  const from = o.from ?? 0, close = [...(solid ? solidly(e, p, was.made) : []), ...tries(p)].slice(from); let goes = 0; for (const t of close) { if (spent(t0, time, goes)) break; goes++; attempt(t, start); if (needRun && cures() >= (o.most ?? 4)) break; } if (o.tally) Object.assign(o.tally, { tried: from + goes, of: from + close.length });
   // No single change is enough? Then the two that got nearest are each tried with one more.
-  if (!cures()) { const half = [...best.values()].filter((f) => f.left < start * 0.8).sort((a, b) => a.left - b.left).slice(0, 2); for (const [i, h] of half.entries()) for (const t of tries(h.plan)) { if (Date.now() - t0 > time * (1.5 + i * 0.5) || cures() >= 3) break; if (t.key !== h.key) attempt({ key: `${h.key}+${t.key}`, from: h.from, to: `${h.to}+${t.to}`, says: `${h.says}, and ${/^.[a-z ]/.test(t.says) ? t.says.charAt(0).toLowerCase() + t.says.slice(1) : t.says}`, plan: t.plan }, h.left); } }
+  if (!cures()) { const half = [...best.values()].filter((f) => f.left < start * 0.8).sort((a, b) => a.left - b.left).slice(0, 2); for (const [i, h] of half.entries()) for (const t of tries(h.plan)) { if (spent(t0, time * (1.5 + i * 0.5), goes, 18 + i * 6) || cures() >= 3) break; goes++; if (t.key !== h.key) attempt({ key: `${h.key}+${t.key}`, from: h.from, to: `${h.to}+${t.to}`, says: `${h.says}, and ${/^.[a-z ]/.test(t.says) ? t.says.charAt(0).toLowerCase() + t.says.slice(1) : t.says}`, plan: t.plan }, h.left); } }
   // Only when nothing else will do is it allowed to look any different, and then it says so.
-  if (!cures() && o.bold !== false) { const t1 = Date.now(); for (const t of tries(p, true)) { if (Date.now() - t1 > time * 0.7) break; attempt(t, start); } }
+  if (!cures() && o.bold !== false) { const t1 = Date.now(); let more = 0; for (const t of tries(p, true)) { if (spent(t1, time * 0.7, more, 6)) break; more++; attempt(t, start); } }
   // A full cure beats a half one, so when there are any, only those are offered.
   const all = [...best.values()].sort((a, b) => Number(b.cures) - Number(a.cures) || Number(!!a.looks) - Number(!!b.looks) || a.left - b.left || a.costs.length - b.costs.length), full = all.filter((f) => f.cures); const pick = (full.length ? full : all).slice(0, o.most ?? 4); if (!trim) return pick;
   // They were built without their screws. Each one on offer is built again with them, and judged on that.
@@ -51,13 +58,13 @@ export function fixes(kernel: Kernel, e: Engine, p: Plan, was: { made: Made; che
 /** "Make it faster": tries every nearby change and keeps those that really move that number without breaking anything else. */
 export function nudges(kernel: Kernel, e: Engine, p: Plan, was: { made: Made; checks: Check[] }, goal: { id: string; better: "less" | "more" }, o: { most?: number; wall?: number } = {}): Fix[] {
   const t0 = Date.now(), trim = trimOf(kernel, e, p, was.made), before = measures(was.made), now = before.find((m) => m.id === goal.id); if (!now) return []; const start = off(was.checks), sign = goal.better === "more" ? 1 : -1, best = new Map<string, Fix & { gain: number }>();
-  for (const t of tries(p)) { if (Date.now() - t0 > (o.wall ?? 9000)) break; try {
+  let goes = 0; for (const t of tries(p)) { if (spent(t0, o.wall ?? 9000, goes++)) break; try {
     const made = build(kernel, e, t.plan, trim), ms = measures(made), v = ms.find((m) => m.id === goal.id)?.value; if (v === undefined) continue; const gain = (sign * (v - now.value)) / Math.max(1e-9, Math.abs(now.value)); if (gain < 0.03 || gain <= (best.get(t.key)?.gain ?? 0)) continue;
     const left = off([...quick(t.plan, made, ms), ...strong(e, made, false), ...wired(made)]); if (left > start + 0.02) continue;
     best.set(t.key, { ...t, cures: true, left, gain, gives: `${now.label} ${say(v, now.unit)}, was ${say(now.value, now.unit)}`, costs: sideEffects(before, ms, goal.id) });
   } catch { /* couldn't be built */ } }
   // The biggest gains first, and only those that still do their job when they're run.
-  const out: Fix[] = []; for (const f of [...best.values()].sort((a, b) => b.gain - a.gain)) { if (out.length >= (o.most ?? 4) || Date.now() - t0 > (o.wall ?? 9000) + 7000) break; try { if (trial(e, build(kernel, e, f.plan), { seconds: 20, wall: 5000, starts: 2 }).check.state !== "stop") out.push(f); } catch { /* not one to offer */ } }
+  const out: Fix[] = [], t1 = Date.now(); for (const [i, f] of [...best.values()].sort((a, b) => b.gain - a.gain).entries()) { if (out.length >= (o.most ?? 4) || spent(t1, 7000, i, 3)) break; try { if (trial(e, build(kernel, e, f.plan), { seconds: 20, wall: 5000, starts: 2 }).check.state !== "stop") out.push(f); } catch { /* not one to offer */ } }
   return out;
 }
 /** What else moves when something changes. */

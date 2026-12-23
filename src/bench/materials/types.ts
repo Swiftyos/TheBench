@@ -45,7 +45,7 @@ export const WAYS = {
 } as const;
 export type WayId = keyof typeof WAYS;
 /** One way to work a material: what you need, the settings, and how it goes wrong. `need` lists the tools it takes; inside each list any one will do. */
-export type Way = { way: WayId; name?: string; with: string; need: readonly (readonly ToolId[])[]; away?: true; set?: Readonly<Record<string, string>>; exact?: string; small?: string; bend?: string; wrong?: string; from: SourceId | "" };
+export type Way = { way: WayId; name?: string; with: string; need: readonly (readonly ToolId[])[]; away?: true; set?: Readonly<Record<string, string>>; exact?: string; small?: string; bend?: string; wrong?: string; from: SourceId | ""; /** Where the figures come from that the first page doesn't print. */ also?: readonly SourceId[] };
 export type Cur = "GBP" | "EUR" | "USD" | "CAD" | "DKK";
 /** One size a shop sells: its shape, its size, the thicknesses in mm, and what one real piece cost. */
 export type Size = { form: string; size: string; t?: readonly number[]; price?: number; cur?: Cur; buys?: string; noTax?: true; shop?: string; from: SourceId | ""; month?: string; /** The very piece the price buys, in mm: long, wide, thick (0 where the page doesn't say), and a tube's wall. */ mm?: readonly number[]; /** How many pieces the price buys, if not one. */ n?: number; /** What the pack weighs, if it's sold by weight. */ kg?: number; /** A hide's size in square metres. */ m2?: number };
@@ -58,5 +58,5 @@ export type More = {
   num: Readonly<Partial<Record<Prop, readonly Num[]>>>;
   outdoors: readonly [Outdoors, string]; food: readonly [Food, string]; conducts?: true; clear?: true; magnetic?: true; facts: readonly SourceId[];
   sizes: readonly Size[]; ways: readonly Way[]; joins: readonly string[]; wont: readonly string[]; finish: readonly string[];
-  danger: readonly string[]; never: readonly string[]; hazards: readonly HazardId[]; gaps: readonly Prop[]; /** What to do if it goes wrong: first aid, and the page that says so. */ urgent?: readonly (readonly [string, SourceId])[]; /** The small print. {key} stands for a page in sources.ts. */ small?: string;
+  danger: readonly string[]; never: readonly string[]; hazards: readonly HazardId[]; gaps: readonly Prop[]; /** What to do if it goes wrong: first aid, and the page that says so. */ urgent?: readonly (readonly [string, SourceId])[]; /** The small print. {key} stands for a page in sources.ts, here and in the lists above. */ small?: string;
 };

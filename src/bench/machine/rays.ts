@@ -40,6 +40,19 @@ export class Rays {
   near(o: Vec, d: Vec, from: number, upto: number, wide: number, skip?: (i: number) => boolean): number[] {
     const a = add(o, mul(d, from)), b = add(o, mul(d, upto)), out: number[] = []; for (let i = 0; i < this.lo.length; i++) { if (skip?.(i)) continue; const lo = this.lo[i], hi = this.hi[i]; if ([0, 1, 2].every((k) => Math.min(a[k], b[k]) - wide <= hi[k] && Math.max(a[k], b[k]) + wide >= lo[k])) out.push(i); } return out;
   }
+  private rings = new Map<string, Float64Array>();
+  /** Does part `i`, turned all the way round a line, come through a ring of space? The ring is from how far off the line to how far, and from how far along it to how far. Works on the skin alone, so something wholly inside the part doesn't count. */
+  sweeps(i: number, o: Vec, d: Vec, r0: number, r1: number, z0: number, z1: number): boolean {
+    const { p, tri } = this.world[i], key = `${i}:${[...o, ...d].map((x) => Math.round(x * 1e3)).join()}`; let q = this.rings.get(key); if (!q) { const [u, v] = square(d); q = new Float64Array(p.length); for (let k = 0; k < p.length; k += 3) { const x = p[k] - o[0], y = p[k + 1] - o[1], z = p[k + 2] - o[2]; q[k] = u[0] * x + u[1] * y + u[2] * z; q[k + 1] = v[0] * x + v[1] * y + v[2] * z; q[k + 2] = d[0] * x + d[1] * y + d[2] * z; } this.rings.set(key, q); }
+    // The nearest a flat triangle comes to the line, seen along it.
+    const edge = (ax: number, ay: number, bx: number, by: number) => { const x = bx - ax, y = by - ay, t = Math.min(1, Math.max(0, -(ax * x + ay * y) / (x * x + y * y || 1))); return Math.hypot(ax + x * t, ay + y * t); }, close = (ax: number, ay: number, bx: number, by: number, cx: number, cy: number) => { const s = ax * by - ay * bx, t = bx * cy - by * cx, w = cx * ay - cy * ax; return (s > 0 && t > 0 && w > 0) || (s < 0 && t < 0 && w < 0) ? 0 : Math.min(edge(ax, ay, bx, by), edge(bx, by, cx, cy), edge(cx, cy, ax, ay)); };
+    const hit = (ax: number, ay: number, az: number, bx: number, by: number, bz: number, cx: number, cy: number, cz: number, deep: number): boolean => {
+      if (Math.min(az, bz, cz) > z1 || Math.max(az, bz, cz) < z0) return false; const a = Math.hypot(ax, ay), b = Math.hypot(bx, by), c = Math.hypot(cx, cy); if (Math.max(a, b, c) < r0 || close(ax, ay, bx, by, cx, cy) > r1) return false;
+      if ((a >= r0 && a <= r1 && az >= z0 && az <= z1) || (b >= r0 && b <= r1 && bz >= z0 && bz <= z1) || (c >= r0 && c <= r1 && cz >= z0 && cz <= z1)) return true; if (deep > 11 || Math.max(Math.hypot(ax - bx, ay - by, az - bz), Math.hypot(bx - cx, by - cy, bz - cz), Math.hypot(cx - ax, cy - ay, cz - az)) < 0.25) return false;
+      const px = (ax + bx) / 2, py = (ay + by) / 2, pz = (az + bz) / 2, qx = (bx + cx) / 2, qy = (by + cy) / 2, qz = (bz + cz) / 2, sx = (cx + ax) / 2, sy = (cy + ay) / 2, sz = (cz + az) / 2; return hit(ax, ay, az, px, py, pz, sx, sy, sz, deep + 1) || hit(px, py, pz, bx, by, bz, qx, qy, qz, deep + 1) || hit(sx, sy, sz, qx, qy, qz, cx, cy, cz, deep + 1) || hit(px, py, pz, qx, qy, qz, sx, sy, sz, deep + 1);
+    };
+    for (let t = 0; t < tri.length; t += 3) { const a = tri[t] * 3, b = tri[t + 1] * 3, c = tri[t + 2] * 3; if (hit(q[a], q[a + 1], q[a + 2], q[b], q[b + 1], q[b + 2], q[c], q[c + 1], q[c + 2], 0)) return true; } return false;
+  }
   /** Starting points in a ring round a line. */
   round(o: Vec, d: Vec, r: number): Vec[] { const [u, v] = square(d); return RING.map((a) => add(o, add(mul(u, r * Math.cos(a)), mul(v, r * Math.sin(a))))); }
   /** What a ring of lines goes through, one part after another, for as long as each starts where the last one ends. It has to be there nearly all the way round. */

@@ -1,6 +1,7 @@
 // Anything at all, written as a list of pieces: what each one is, how big, and which side of which other piece it goes on. A model writes the list, and this makes sense of it before anything is drawn.
 import type { Vec } from "../sim/engine";
 import { STUFF, type Mat } from "../machine/stuff";
+import type { Bitty } from "./forms";
 import { STOCK } from "./parts";
 
 /** What a model may ask for. The words after each one go to the model too. */
@@ -22,10 +23,23 @@ export type Spot = (typeof SPOTS)[number];
 export const MOVES = ["fixed", "hinged", "turns", "slides", "lifts off", "loose"] as const;
 export type Moves = (typeof MOVES)[number];
 /** As a model writes it. Millimetres as it sits: wide is left to right, deep is front to back, tall is up. */
-export type Said = { name: string; does?: string; count?: number; shape: Shape; of: Of; wide: number; deep: number; tall: number; on?: string; side?: Side; spot?: Spot; moves?: Moves; color?: string };
+export type Said = { name: string; does?: string; count?: number; shape: Shape; of: Of; wide: number; deep: number; tall: number; on?: string; side?: Side; spot?: Spot; moves?: Moves; color?: string; /** Its own number, for good. */ id?: string; /** These sizes are only the dictionary's guess. */ guess?: boolean; /** Sizes somebody settled, front to back, left to right, up. Nothing changes those. */ given?: Given };
+/** Sizes somebody settled, front to back, left to right, up; null where nobody has. */
+export type Given = [number | null, number | null, number | null];
 /** One kind of piece, made sense of. `size` runs front to back, left to right, up, like everything else here. */
-export type Piece = { id: string; name: string; does: string; n: number; shape: Shape; of: Of; size: Vec; /** Which piece it goes on, by place in the list. */ on: number; side: Side; spot: Spot; moves: Moves; /** Only on the left one of a pair, or the right one. */ only?: 1 | -1; /** A pair that sits either side of the middle. */ apart?: "y" | "x"; color?: string };
-export type Whole = { pieces: Piece[]; /** Glue, paint and the like, for the shopping list. */ also: string[]; /** Hammers and scissors. */ tools: string[]; /** What had to be put right, in words. */ fixed: string[] };
+export type Piece = { id: string; name: string; does: string; n: number; shape: Shape; of: Of; size: Vec; /** Which piece it goes on, by place in the list. */ on: number; side: Side; spot: Spot; moves: Moves; /** Only on the left one of a pair, or the right one. */ only?: 1 | -1; /** A pair that sits either side of the middle. */ apart?: "y" | "x"; color?: string; /** Its size is only the dictionary's guess, so the way it goes together may change it. */ guess?: boolean; /** Sizes somebody settled. Nothing changes those. */ given?: Given;
+  /** Its job in the way the whole thing is put together. */ role?: string; /** Already theirs, or somebody wearing it: drawn and weighed, never bought or made. */ own?: boolean; /** What it weighs, when that isn't its size times its material. Kilograms. */ kg?: number; /** Put in by the bench, and why. */ added?: string;
+  /** Its own shape, drawn round the middle of its box, when one of the plain ones won't do. */ form?: (z: Vec) => Bitty[]; /** How it's held, when the way it's put together knows better than the rules for joints. */ held?: { fix: string; how: string } };
+/** Exactly where one copy of a piece goes: its middle, in millimetres. */
+export type Seat = { at: Vec; /** Its size there, if this copy isn't the usual one. */ size?: Vec; /** Degrees about straight up, after leaning. */ turn?: number; /** Degrees its top leans over towards the front. */ tip?: number; /** Degrees its top leans over to the right, before that. */ roll?: number; by?: "socket" | "through" | "around" | "pocket" | "in" | "hung" | "fill"; /** Which way it sticks out. */ way?: Vec; /** What it's held by. Whatever it touches, if this isn't said. */ on?: Piece[]; as?: Shape | "leaf" };
+/** Something that opens, turns or slides. Everything on it goes along. Degrees or millimetres, from how it's drawn. */
+export type Motion = { id: string; p: Piece; /** Which copy, when there are several. */ k?: number; joint: "hinge" | "slide"; at: Vec; axis: Vec; lo: number; hi: number; /** What somebody does: "Open the lid". */ says: string; /** Rides on this other one. */ on?: string; /** Moved by that one: this much for each of its degrees or millimetres, or, when it isn't even, where it is for each place of that one. */ by?: { id: string; ratio: number } | { id: string; table: [number, number][] } };
+export type Load = { kg: number; /** "a person", "15 books". */ says: string; on?: Piece; /** Stays there for good. */ always?: boolean };
+/** What the way it's put together has settled. */
+export type Setting = { pieces: Piece[]; seats: Map<number, Seat[]>; motions: Motion[]; bears?: Load; /** What keeps it up, when it doesn't stand by itself. */ held?: Held; said: string[] };
+/** On a wall, hung up, set in the ground, in somebody's hand, or worn. */
+export type Held = "wall" | "hung" | "ground" | "hand" | "body";
+export type Whole = { /** Puts the main pieces where they go. Asked again when something turned out too small for what goes in it. */ set?: (again: Map<number, Vec>) => Setting; pieces: Piece[]; /** Glue, paint and the like, for the shopping list. */ also: string[]; /** Hammers and scissors. */ tools: string[]; /** What had to be put right, in words. */ fixed: string[] };
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v)), int = (v: unknown, or: number) => (typeof v === "number" && Number.isFinite(v) ? v : or);
 export const ROUND = new Set<Shape>(["rod", "tube", "disc", "ring", "wheel", "hole", "cord", "spring"]), UP = new Set<Shape>(["dome", "bowl", "cup", "cone", "funnel"]), HOLLOW = new Set<Shape>(["box", "tray", "tube", "bowl", "cup", "dome", "funnel"]), SHEETS = new Set<Shape>(["board", "sheet", "disc"]), AWAY = new Set<Shape>(["hole", "slot"]);
@@ -66,18 +80,19 @@ export function tidy(said: Said[]): Whole {
   const at = list.map((p, i) => { if (!i) return -1; const want = low(p.on ?? ""), pair = into.get(want); const hit = found(list, pair?.name ?? want); if (pair && hit >= 0 && (/\b(left|right)\b/i.test(p.name) || p.wide <= 1.3 * list[hit].wide)) p.only = pair.only; return hit === i || hit < 0 ? (p.side === "ground" ? -1 : 0) : hit; });
   // Whatever something sits on has to come before it. Going round in a circle, it goes on the main piece.
   const order: number[] = [], state = new Array(list.length).fill(0), visit = (i: number, from: number[]) => { if (state[i] === 2) return; if (state[i] === 1) { const k = from.at(-1)!; at[k] = k ? 0 : -1; fixed.push(`${list[k].name}: put on the ${list[0].name}, because it was on something that sits on it`); return; } state[i] = 1; if (at[i] >= 0) visit(at[i], [...from, i]); state[i] = 2; order.push(i); }; list.forEach((_, i) => visit(i, []));
-  const place = new Map(order.map((i, k) => [i, k]));
+  const place = new Map(order.map((i, k) => [i, k])); let next = Math.max(0, ...list.map((p) => Number(/^p(\d+)$/.exec(p.id ?? "")?.[1] ?? 0))); const free = () => ++next;
   const pieces = order.map((i, k): Piece => {
-    const p = list[i], shape = p.shape, of: Of = p.of in OF ? p.of : "wood"; let s: Vec = [int(p.deep, 50), int(p.wide, 50), int(p.tall, 50)].map((v) => clamp(v, 0.5, 6000)) as Vec, side: Side = SIDES.includes(p.side as Side) ? p.side! : "top", n = clamp(Math.round(int(p.count, 1)), 1, 40);
+    const p = list[i], shape = p.shape; let of: Of = p.of in OF ? p.of : "wood", s: Vec = [int(p.deep, 50), int(p.wide, 50), int(p.tall, 50)].map((v) => clamp(v, 0.5, 6000)) as Vec, side: Side = SIDES.includes(p.side as Side) ? p.side! : "top", n = clamp(Math.round(int(p.count, 1)), 1, 40);
     if (ROUND.has(shape)) { const a = axisOf(shape, s), [u, v] = [0, 1, 2].filter((x) => x !== a), d = shape === "hole" ? Math.min(s[u], s[v]) : Math.abs(s[u] - s[v]) < 0.35 * Math.max(s[u], s[v]) ? (s[u] + s[v]) / 2 : Math.max(s[u], s[v]) > 3 * Math.min(s[u], s[v]) && shape !== "disc" && shape !== "ring" && shape !== "wheel" ? Math.min(s[u], s[v]) : Math.max(s[u], s[v]); s = [...s]; s[u] = s[v] = d; }
     if (UP.has(shape)) { const d = (s[0] + s[1]) / 2; s = [d, d, s[2]]; }
     if (shape === "ball" && Math.max(...s) < 1.25 * Math.min(...s)) { const d = (s[0] + s[1] + s[2]) / 3; s = [d, d, d]; }
     if (shape === "rod" || shape === "tube") { const a = axisOf(shape, s), flat = /\b(horizontal|lying|sideways)\b/i.test(`${p.name} ${p.does ?? ""}`), up = /\b(vertical|upright|standing)\b/i.test(`${p.name} ${p.does ?? ""}`); if (flat && a === 2 && s[2] > 1.2 * s[0]) s = /left|right/.test(`${side} ${p.spot}`) ? [s[0], s[2], s[1]] : [s[2], s[1], s[0]]; else if (up && !flat && a !== 2 && s[a] > 1.2 * s[2]) { const L = s[a], d = s[2]; s = [d, d, L]; } }
-    // Boards come in the thicknesses shops sell.
+    // Boards come in the thicknesses shops sell, and thin wood is plywood.
+    if (of === "wood" && SHEETS.has(shape) && Math.min(...s) < 9) of = "plywood";
     const m = OF[of], a = thin(s); if (m && SHEETS.has(shape)) { const stock = STOCK[m], t = s[a], room = [...s].sort((x, y) => x - y)[1]; if (stock && t < 60) s[a] = Math.min(room, stock.reduce((x, y) => (Math.abs(y - t) < Math.abs(x - t) || (y >= t && x < t) ? y : x))); else if (m === "card") s[a] = Math.min(t, 0.6); else if (m === "paper") s[a] = Math.min(t, 0.4); else if (m === "glass") s[a] = clamp(t, 2, 10); else if (m === "steel") s[a] = clamp(t, 0.8, 12); else if (m === "pla") s[a] = Math.max(t, 1.6); else if (m === "canvas") s[a] = clamp(t, 0.8, 3); }
     if (m === "clay" || m === "concrete" || m === "plaster" || m === "stone") s[a] = Math.max(s[a], m === "clay" || m === "plaster" ? 5 : 20);
     if ((side === "left and right" || side === "front and back") && n === 1) n = 2; if (side === "all four sides" && n < 4 && !HOLLOW.has(shape) && shape !== "frame") n = 4; if (at[i] < 0 && k === 0) side = "ground"; else if (side === "ground" && k > 0 && at[i] >= 0) side = "ground";
-    return { id: `p${k + 1}`, name: p.name, does: (p.does ?? "").trim(), n, shape, of, size: s, on: at[i] < 0 ? -1 : place.get(at[i])!, side, spot: SPOTS.includes(p.spot as Spot) ? p.spot! : "middle", moves: MOVES.includes(p.moves as Moves) ? p.moves! : "fixed", ...(p.only ? { only: p.only } : {}), ...(p.apart ? { apart: p.apart } : {}), ...(p.color ? { color: p.color } : {}) };
+    return { id: p.id ?? `p${free()}`, name: p.name, does: (p.does ?? "").trim(), n, shape, of, size: s, on: at[i] < 0 ? -1 : place.get(at[i])!, side, spot: SPOTS.includes(p.spot as Spot) ? p.spot! : "middle", moves: MOVES.includes(p.moves as Moves) ? p.moves! : "fixed", ...(p.only ? { only: p.only } : {}), ...(p.apart ? { apart: p.apart } : {}), ...(p.color ? { color: p.color } : {}), ...(p.guess ? { guess: true } : {}), ...(p.given ? { given: p.given } : {}) };
   });
   // A hole's name says so even when its shape doesn't.
   for (const p of pieces) if (!AWAY.has(p.shape) && p.on >= 0 && /\b(hole|cut-?out|opening|slit|window hole|notch|vent)s?$/i.test(p.name) && /^(tube|disc|rod|ring|board|block|sheet|frame)$/.test(p.shape) && (p.side === "through" || p.side === "inside" || p.side === "front" || p.side === "top" || p.side === "back")) { p.shape = ROUND.has(p.shape) ? "hole" : "slot"; }

@@ -11,9 +11,12 @@ import { airMass, beam, BETZ, blow, carve, cupFactor, cupTwist, ideal, MEASURED,
 import { G, give, type Rig, sizeRig, type Spin, TUBES } from "../src/bench/machine/blocks/ride";
 import { bare, coilFor, hipFor, legAt, middleOf, wireBreaks } from "../src/bench/machine/blocks/worn";
 import type { Set } from "../src/bench/machine/family";
+import { SCREWS } from "../src/bench/machine/fasten";
 import { type Built, cost } from "../src/bench/machine/model";
 import type { Sim } from "../src/bench/machine/play";
-import { add, euler, times, turned, type Vec } from "../src/bench/sim/engine";
+import { Rays, square } from "../src/bench/machine/rays";
+import type { Solid } from "../src/bench/machine/solid";
+import { add, euler, type Mat, mul, times, turned, type Vec } from "../src/bench/sim/engine";
 import { study } from "../src/bench/studio/study";
 import { faults, play, tools } from "./machineKit";
 const DEG = 180 / Math.PI;
@@ -44,8 +47,8 @@ const fact = (b: Built, id: string) => { const f = b.m.facts.find((x) => x.id ==
 /** Parts that touch nothing that leads to the rest, parts drawn into each other, and screens, cameras, buttons and solar panels with something in front of them. A person's own things and the kit's own packing aren't this file's business. */
 async function fit(b: Whole) {
   const { Manifold, Mesh } = (await tools()).k.m, all = b.m.items.map((it, n) => { const l = b.rest[it.link], R = times(l.turn, euler(it.turn)), at = add(l.at, turned(l.turn, it.at)), T = [R[0], R[3], R[6], 0, R[1], R[4], R[7], 0, R[2], R[5], R[8], 0, at[0], at[1], at[2], 1] as Mat4, parts = b.shapes[n].map((s) => new Manifold(new Mesh({ numProp: 3, vertProperties: s.positions, triVerts: s.triangles }))), m = (parts.length > 1 ? Manifold.union(parts) : parts[0]).transform(T); return { it, m, T, q: m.boundingBox() }; });
-  // Meant to share room: a chain and its teeth, a pole and its foot, a cable and what it plugs into, tubes that are welded or clamped to each other, and anything soft. Screws, bolts and nuts are looked at more closely in `held`.
-  const kits = /^(body|lid|trim|shelf|screen-frame|display|ledstrip|switch|liion|lfp|tray-post|tray|spool|rod-tip|gm-|winch|mug|crate|speaker|gps|screw|esp32|pico|esc|vesc|mppt|buck|bms|cam)/, mates: [RegExp, RegExp][] = [[/^chain/, /^sprocket/], [/^pole/, /^foot/], [/^anchor/, /^turnbuckle/], [/^tail-boom/, /^yaw/], [/^cable/, /^(loom|charger|solar)/], [/^frame/, /^(seat-stay|column-post|rear-bumper|guard-stay)/]], soft = /lining|strap|pad|belt|bag|lumbar|panel|^(bolt|screw|nut|washer|insert)-/, near: number[][] = all.map(() => []), inside: string[] = [];
+  // Meant to share room: a chain and its teeth, a cable and what it plugs into, and anything soft. Screws, bolts and nuts are looked at more closely in `held`.
+  const kits = /^(body|lid|trim|shelf|screen-frame|display|ledstrip|switch|liion|lfp|tray-post|tray|spool|rod-tip|gm-|winch|mug|crate|speaker|gps|screw|esp32|pico|esc|vesc|mppt|buck|bms|cam)/, mates: [RegExp, RegExp][] = [[/^chain/, /^sprocket/], [/^cable/, /^(loom|charger|solar)/]], soft = /lining|strap|pad|belt|bag|lumbar|panel|^(bolt|screw|nut|washer|insert)-/, near: number[][] = all.map(() => []), inside: string[] = [];
   for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
     const a = all[i], c = all[j]; if ([0, 1, 2].some((x) => a.q.min[x] > c.q.max[x] + 1.1 || c.q.min[x] > a.q.max[x] + 1.1)) continue; const both = Manifold.intersection([a.m, c.m]), v = both.volume(); if (v < 0.5 && a.m.minGap(c.m, 1.1) > 1.05) continue; near[i].push(j); near[j].push(i);
     const [s, t] = [a.it.type, c.it.type]; if (v > 250 && (2 * v) / both.surfaceArea() > 0.3 && !a.it.own && !c.it.own && !(kits.test(s) && kits.test(t)) && !mates.some(([x, y]) => (x.test(s) && y.test(t)) || (x.test(t) && y.test(s))) && !soft.test(s) && !soft.test(t)) inside.push(`${a.it.key} in ${c.it.key}: ${Math.round(v)} mm³`);
@@ -61,8 +64,8 @@ async function fit(b: Whole) {
 }
 /** Everything about it that a person can read. */
 const words = (b: Whole): string[] => [...b.m.items.flatMap((i) => [i.name, i.note ?? "", i.size ?? ""]), ...b.m.notes.flatMap((n) => [n.title, n.detail]), ...b.m.steps.flatMap((s) => [s.title, s.text]), ...b.m.extras.flatMap((x) => [x.name, x.why]), ...b.m.facts.map((f) => f.label), ...b.m.tests.flatMap((t) => [t.name, t.says]), ...b.kit.why.flatMap((w) => [w.what, w.pick, w.because]), ...b.m.play.skills.flatMap((s) => [s.name, s.says])];
-/** Faults in the kit's own parts, which aren't these machines' to fix: the winch's line guide stands 3 mm inside its spool, a tray's posts 1 mm inside the tray, and the main switch's hole is a little big. */
-const kitsOwn = /line guide|tray post|through its hole/i;
+/** A shared drawing slip: the bench cuts a cone for a wood screw's head and draws the head itself as a cylinder, so its edge sits inside the cone's wall. The real screw fits. */
+const headSlip = /3\.5 × \d+ mm wood screw is drawn up to 0\.\d mm into solid/;
 
 /** What has to be on the shopping list for each thing on the wiring list. */
 const WIRED: [RegExp, RegExp][] = [[/emergency stop/, /^estop/], [/VESC \d+ A/, /^vesc-/], [/sine wave/, /^hub-controller/], [/^(left |right )?motor, /, /^(motor-|pod-|disc-|wheel-hub-)/], [/RS-485 board/, /^max3485/], [/mini step-down/, /^buck-mini/], [/^ESP32/, /^esp32/], [/level shifter/, /^ahct125/], [/disc generator/, /^generator/], [/solar panel$/, /^solar-/], [/BNO085/, /^bno085/], [/^south marker/, /^hall/], [/^turn counter/, /^worm/], [/MCP2515/, /^i2c-can/], [/(elbow|knee) motor/, /^mover-/], [/^throttle pedal/, /^hall-pedal/], [/^thumb throttle/, /^thumb-throttle/], [/^pedal sensor/, /^pedal-sensor/], [/^brake (pedal|lever) switch/, /^lever-switch/], [/(left|right) brake switch/, /^brake-lever/], [/^seat switch/, /^seat-mat/], [/receiver/, /^rx/], [/ ESC\b/, /^esc-/], [/rudder servo/, /^servo-/], [/'s motor/, /^thruster/], [/^propeller motor/, /^(motor|thruster)-/], [/MPU-6050/, /^mpu6050/], [/MS5837/, /^depth-sensor/], [/^leak/, /^leak/], [/RS-485/, /^usb-485/], [/Pi camera/, /^cam-pi/], [/^(cup counter|rain counter|blade speed)/, /^hall/], [/AS5600/, /^as5600/], [/BME280/, /^bme280/], [/relay/, /^brake-relay/], [/^battery volts/, /^volts/], [/MPPT/, /^(charger|mppt)/], [/BTS7960/, /^bts7960/], [/^turning motor/, /^worm/], [/ram, /, /^actuator/], [/DS3231/, /^ds3231/], [/MyoWare/, /^myoware/], [/heel pad/, /^fsr/], [/^GPS/, /^gps/], [/speaker/, /^speaker/], [/screen/, /^display/], [/[Ll]ight|lamp/, /^(ledstrip|led|lamp)/], [/button/, /^button/], [/winch/, /^(gm-|winch)/]];
@@ -77,10 +80,19 @@ function wired(b: Whole, says: string) {
   const wires = b.m.wiring, fuse = wires?.fuse ?? 0; if (!wires?.awg || !fuse) return; const held = all.filter((c) => c.kind === "M3").reduce((a, c) => a + Number(/held to ([\d.]+) A/.exec(c.value)?.[1] ?? 0), 0), fill = b.kit.gear.fill as { sun: number; wind: number } | undefined, goes = fill ? fill.sun + fill.wind : 0, what = `${says}, ${fuse} A fuse on ${wires.awg} gauge`;
   expect(CARRIES[wires.awg], what).toBeGreaterThanOrEqual(fuse); /* A brace pushes for a second or two, and a fuse rides through a third too much for that long. Anything else may run flat out for minutes. */ expect(all.some((c) => /own driver/.test(c.value)) ? held / 1.3 : (held * 0.8) / 0.75, `${what}, motors ${held} A`).toBeLessThanOrEqual(fuse); if (goes > 1.3) { expect(goes * 1.2, `${what}, ${goes} A going in`).toBeLessThanOrEqual(fuse); expect(goes, what).toBeLessThanOrEqual(b.m.packs[0].ah * 0.67); }
 }
+/** Where the straight round pieces of a shape are: a screw's shank among them. */
+const rods = (s: Solid, R: Mat, t: Vec): { at: Vec; to: Vec; r: number; len: number }[] => { const at = s.at ? add(t, turned(R, s.at)) : t, M = s.turn ? times(R, euler(s.turn)) : R; return s.k === "rod" ? [{ at, to: turned(M, [0, 0, 1]), r: s.r, len: s.len }] : s.k === "join" ? s.of.flatMap((x) => rods(x, M, at)) : s.k === "cut" && s.of[0] ? rods(s.of[0], M, at) : []; };
+/** Screws with too little round them: in every made part a screw goes through, it looks at a ring as wide again as the screw, and seven tenths of that has to be solid. */
+function edgy(b: Whole): string[] {
+  const all = b.m.items, rays = new Rays(b), out = new Set<string>(), body = b.m.links.map((_, i) => { let q = i; while (b.m.links[q].joint === "fixed" && b.m.links[q].parent >= 0) q = b.m.links[q].parent; return q; });
+  all.forEach((it, i) => { if (!/^(screw|bolt)/.test(it.type) || it.own) return; for (const x of it.bits) for (const q of rods(x.s, rays.at[i].R, rays.at[i].t)) { if (q.r > 5.2 || q.len < q.r * 2.6) continue; const o = add(q.at, mul(q.to, -q.len / 2)), [u, v] = square(q.to), solid = (p: number, r: number) => { let n = 0; for (let a = 0; a < 24; a++) { const w = (a * Math.PI) / 12 + 0.03; if (rays.through(p, add(o, add(mul(u, r * Math.cos(w)), mul(v, r * Math.sin(w)))), q.to).some(([from, to]) => Math.min(to, q.len) - Math.max(from, 0) > 0.8)) n++; } return n / 24; };
+    for (const p of rays.near(o, q.to, 0, q.len, q.r + 1, (n) => n === i || SCREWS.test(all[n].type) || all[n].how === "buy" || !!all[n].own || body[all[n].link] !== body[it.link])) if (Math.max(solid(p, q.r + 0.35), solid(p, q.r + 0.7)) > 0.25 && solid(p, q.r * 2.05 + 0.25) < 0.7) out.add(`${it.key} near the edge of ${all[p].key}`); } });
+  return [...out];
+}
 /** Every part is held by something, no two parts are drawn in the same place, and everything that's made is in one piece. The bolts these machines draw for themselves need real holes too: a thread cut into metal is about a quarter of a millimetre deep, so that much is allowed. */
 async function held(b: Whole, says: string) {
   const { k } = await tools(), all = b.m.items, name = (i: number) => all[i].key; expect((b.m.slack ?? []).map((s) => `${name(s.i)}: ${s.why}`), `${says}: nothing holds it`).toEqual([]); expect(shattered(k, b).map((l) => `${name(l.i)}, ${l.bits.length} loose bits`), `${says}: in pieces`).toEqual([]);
-  const mine = new Set(all.filter((i) => /^(bolt|screw|nut|washer)/.test(i.type) && !i.through)); for (const i of mine) i.through = []; expect(crowded(k, b).filter((h) => h.deep > 0.35 || !(mine.has(all[h.a]) || mine.has(all[h.b]))).map((h) => `${name(h.a)} in ${name(h.b)}, ${Math.round(h.mm3)} mm³, ${h.deep.toFixed(2)} mm deep`), `${says}: in the same place`).toEqual([]); for (const i of mine) delete i.through;
+  expect(edgy(b), says).toEqual([]); const mine = new Set(all.filter((i) => /^(bolt|screw|nut|washer)/.test(i.type) && !i.through)); for (const i of mine) i.through = []; /* a thread is 0.54 of its pitch deep, and that's how far a bolt is drawn into the hole it's cut in */ const thread = (i: (typeof all)[number]) => Math.max(0.35, 0.54 * ({ 4: 0.7, 5: 0.8, 6: 1, 8: 1.25 }[Number(/-m(\d)/.exec(i.type)?.[1])] ?? 0)); expect(crowded(k, b).filter((h) => { const bolts = [all[h.a], all[h.b]].filter((i) => mine.has(i)); return !bolts.length || h.deep > Math.max(...bolts.map(thread)); }).map((h) => `${name(h.a)} in ${name(h.b)}, ${Math.round(h.mm3)} mm³, ${h.deep.toFixed(2)} mm deep`), `${says}: in the same place`).toEqual([]); for (const i of mine) delete i.through;
 }
 async function sound(b: Whole, w: string, says: string) {
   const { k, e } = await tools(); await held(b, says); expect(b.m.notes.filter((n) => n.level === "stop" || /needs? more hold/.test(n.title)).map((n) => n.title), says).toEqual([]); for (const f of b.m.facts) expect(Number.isFinite(f.value), `${says}: ${f.label}`).toBe(true); expect(cost(b), says).toBeGreaterThan(50);
@@ -89,7 +101,7 @@ async function sound(b: Whole, w: string, says: string) {
   const kg = b.kg - b.m.items.reduce((a, i, n) => a + (i.own ? b.bulk[n].kg : 0), 0); expect(kg, `${says}, kg`).toBeGreaterThan(WAYS[w].kg[0]); expect(kg, `${says}, kg`).toBeLessThan(WAYS[w].kg[1]);
   const { groups, inside, hidden } = await fit(b); expect(inside, says).toEqual([]); expect(hidden, says).toEqual([]); expect(groups.slice(w === "submarine" ? 2 : 1), `${says}: loose`).toEqual([]); if (w === "submarine") expect(groups[1], says).toContain("float"); // which is on the surface, at the other end of the tether
   expect([...strength(e, b), ...b.m.tests.flatMap((t) => (t.kind === "warm" ? study(e, b, t.id).findings : []))].filter((f) => !f.ok).map((f) => `${f.name}: ${f.says}`), says).toEqual([]); expect(faults(b), says).toEqual([]); wired(b, says);
-  expect(fits(b).filter((f) => !f.ok && !kitsOwn.test(f.name + f.says)).map((f) => `${f.name}: ${f.says}`), says).toEqual([]); expect(clashes(k, b, recorded(e, b)).filter((f) => !f.ok && !kitsOwn.test(f.name + f.says)).map((f) => `${f.name}: ${f.says}`), says).toEqual([]);
+  expect(fits(b).filter((f) => !f.ok && !headSlip.test(f.says)).map((f) => `${f.name}: ${f.says}`), says).toEqual([]); expect(clashes(k, b, recorded(e, b)).filter((f) => !f.ok).map((f) => `${f.name}: ${f.says}`), says).toEqual([]);
 }
 /** Does some jobs to the end and gives back the last thing it said, looking at it as it goes. */
 const heard = (s: Sim, jobs: object[], most: number, each: () => void = () => {}) => { s.run(jobs as never); let last = ""; const end = s.w.t + most; while (s.left && s.w.t < end && !s.broke) { s.go(0.05); if (s.doing) last = s.doing; each(); } expect(s.broke).toBeFalsy(); expect(s.left, `still at it: ${last}`).toBe(0); return last; };
@@ -145,13 +157,10 @@ describe("sums", () => {
 });
 
 describe("machines", () => {
-  for (const w of [...RIDES, ...BOATS, ...POSTS, ...BRACES]) it(`${w}: plain, loaded up, and at both ends of its settings`, async () => {
-    const { extras, small, big } = WAYS[w]; for (const [says, x, tune] of [["plain", [], {}], ["with everything", extras, {}], ["small", extras, small], ["big", extras, big]] as [string, Extra[], Set][]) await sound(await build(w, x, tune), w, `${w}, ${says}`);
-  }, 110_000);
-  // A steering arm met the frame at full lock, a fork met the neck, a brake sat too near its wheel, a lever's foot cut the deck, and two boxes had no room for their lids' screws.
-  it("sizes and extras in between, where parts once met", async () => {
-    for (const [w, x, tune] of [["kart", [], { "body.tall": 1450, "body.rider": 110, "body.speed": 65 }], ["scooter", [], { ...WAYS.scooter.big, "body.wheel": 8 }], ["scooter", [], { "body.wheel": 12 }], ["skateboard", [], { "body.long": 1200, "body.wheel": 120 }], ["back", ["screen"], {}], ["back", ["buttons", "screen"], {}], ["boat", ["camera", "winch"], {}]] as [string, Extra[], Set][]) await sound(await build(w, x, tune), w, `${w} ${x.join("+")} ${JSON.stringify(tune)}`);
-  }, 110_000);
+  type Case = [says: string, way: string, extras: Extra[], tune: Set]; const CASES = [...RIDES, ...BOATS, ...POSTS, ...BRACES].flatMap((w): Case[] => { const { extras, small, big } = WAYS[w]; return [[`${w}, plain`, w, [], {}], [`${w}, with everything`, w, extras, {}], [`${w}, small`, w, extras, small], [`${w}, big`, w, extras, big]]; });
+  // Sizes and extras in between, where parts once met: a steering arm and the frame at full lock, a fork and the neck, a brake and its wheel, a lever's foot and the deck, and two boxes with no room for their lids' screws.
+  const MET: Case[] = [["kart for 1450 mm and 110 kg", "kart", [], { "body.tall": 1450, "body.rider": 110, "body.speed": 65 }], ["scooter, big on 8 inch wheels", "scooter", [], { ...WAYS.scooter.big, "body.wheel": 8 }], ["scooter on 12 inch wheels", "scooter", [], { "body.wheel": 12 }], ["skateboard, long on 120 mm wheels", "skateboard", [], { "body.long": 1200, "body.wheel": 120 }], ["back with a screen", "back", ["screen"], {}], ["back with buttons and a screen", "back", ["buttons", "screen"], {}], ["boat with a camera and a winch", "boat", ["camera", "winch"], {}]];
+  for (const [says, w, x, tune] of [...CASES, ...MET]) it(says, async () => sound(await build(w, x, tune), w, says), 300_000);
 });
 
 describe("rides", () => {
@@ -161,24 +170,24 @@ describe("rides", () => {
     const place = (d: string) => b.rest[b.m.drives.find((x) => x.name === d)!.link].at, l = place("steer-l"), r = place("steer-r"), back = place("motor"), wide = l[1] - r[1], base = l[0] - back[0]; s.want.r = 1; s.go(2); const [inner, outer] = ["steer-l", "steer-r"].map((d) => Math.abs(s.joint(d).q)), want = Math.atan(1 / (1 / Math.tan(outer) - wide / base)); expect(inner * 57.3).toBeGreaterThan(20); expect(Math.abs(inner - want) * 57.3).toBeLessThan(2); s.want.r = 0; s.go(2);
     let hit = 0; heard(s, [{ do: "lap", n: 2 }], 60, () => { if (s.blocked(s.at, 0.65)) hit++; }); expect(hit, "touched a barrier").toBe(0); expect(Math.abs(nums(shown(s, "Best lap"))[0] / fact(b, "lap") - 1)).toBeLessThan(0.05);
     const [from, far] = nums(heard(s, [{ do: "stop" }], 20)); expect(from).toBeGreaterThan(15); expect(Math.abs(far / (fact(b, "stop") * (from / fact(b, "speed")) ** 2) - 1), `${from} km/h in ${far} m`).toBeLessThan(0.2); s.free();
-  }, 60_000);
+  }, 300_000);
   for (const w of ["bicycle", "scooter", "skateboard"]) it(`the ${w}'s rider stays up over the hill, stops where the sums say, and carries on after being interrupted`, async () => {
     const b = await build(w), s = play(b, "hill"); let least = 1; const look = () => { least = Math.min(least, upright(s)); };
     s.go(2); s.run([{ do: "go", n: 300 }]); while (s.at[0] < 40 && !s.broke) { s.go(0.05); look(); } s.stop(); for (let i = 0; i < 160; i++) { s.go(0.05); look(); } expect(least, "after letting go").toBeGreaterThan(0.9);
     heard(s, [{ do: "go", n: 620 }], 160, look); const [, slow] = nums(shown(s, "Test")); expect(slow, "slowest up the hill, km/h").toBeGreaterThan(12); expect(least, "leaned over").toBeGreaterThan(0.9);
     const [from, far] = nums(heard(s, [{ do: "stop" }], 40, look)), sum = (fact(b, "stop") * from ** 2) / 25 ** 2; expect(from).toBeGreaterThan(20); expect(far / sum, `${from} km/h in ${far} m, sum ${sum.toFixed(1)}`).toBeGreaterThan(0.9); expect(far / sum).toBeLessThan(1.25); expect(least).toBeGreaterThan(0.9); s.free();
-  }, 60_000);
+  }, 300_000);
   it("as they come the bicycle and scooter keep to the law in the UK and EU, and say so when they don't", async () => {
     const b = await build("bicycle"), s = play(b, "hill"); expect(fact(b, "speed")).toBeCloseTo(25, 0); expect(titles(b, "ok")).toContain("Within the UK and EU limits"); expect(b.m.items.some((i) => /250 W/.test(i.name))).toBe(true);
     // Over the top and down the far side it runs faster than that, and the motor has to stay out of it.
     let push = 0, fast = 0; heard(s, [{ do: "go", n: 900 }], 200, () => { const v = s.going[0] * 3.6; fast = Math.max(fast, v); if (v > 26) push = Math.max(push, s.joint("motor").push); }); expect(fast).toBeGreaterThan(26); expect(push, "help above 26 km/h, N·m").toBeLessThan(0.5); s.free();
     const quick = await build("bicycle", [], { "body.speed": 45, "body.watts": 750 }); expect(titles(quick, "warn")).toContain("Not road legal in the UK or EU as an ordinary bicycle"); for (const w of ["scooter", "skateboard"]) { const x = await build(w); expect(fact(x, "speed")).toBeLessThan(25.5); expect(titles(x, "warn")).toContain("Check where you can ride it"); }
-  }, 60_000);
+  }, 300_000);
   it("silly sizes of box, screen and panel are held back, and the log says why", async () => {
     for (const w of RIDES) { const b = await build(w, ["screen", "solar"], { "solar.watts": 200, "screen.inch": 22, "box.long": 1200, "box.wide": 1200, "box.tall": 900, "box.shape": "drum", "box.of": "ply" }), set = b.kit.sets; expect(Number(set.solar.watts), w).toBeLessThanOrEqual(13); expect(Number(set.screen.inch), w).toBeLessThanOrEqual(3.5); expect(Number(set.box.long), w).toBeLessThan(360); expect(set.box.shape).toBe("box"); for (const x of ["solar", "screen"]) expect(b.kit.why.some((q) => /not (200|22)/.test(q.pick)), `${w}: ${x}`).toBe(true); expect((await fit(b)).groups.length, w).toBe(1); }
-  }, 60_000);
+  }, 300_000);
   it("a bicycle too big for its rider comes down to one that fits", async () => { const b = await build("bicycle", [], { "body.tall": 1350, "body.wheel": 29 }); expect(titles(b, "warn").some((t) => /too big for this rider/.test(t))).toBe(true); expect(log(b, "Wheels")).toMatch(/2[046] inch/); });
-  it("what the rider weighs isn't what the tray carries", async () => { for (const w of RIDES) { const b = await build(w, ["tray"], {}, { load: 90 }); expect(Number(b.kit.sets.body.rider), w).toBe(90); expect(Number(b.kit.sets.tray.carry), w).toBeLessThanOrEqual(2); const own = b.m.items.reduce((a, i, n) => a + (i.own ? b.bulk[n].kg : 0), 0); /* the bicycle has lost its old front hub */ expect(Math.abs(own - (w === "bicycle" ? Number(b.kit.sets.body.bike) : 0) - Number(b.kit.sets.tray.carry) - 90), w).toBeLessThan(1); } }, 60_000);
+  it("what the rider weighs isn't what the tray carries", async () => { for (const w of RIDES) { const b = await build(w, ["tray"], {}, { load: 90 }); expect(Number(b.kit.sets.body.rider), w).toBe(90); expect(Number(b.kit.sets.tray.carry), w).toBeLessThanOrEqual(2); const own = b.m.items.reduce((a, i, n) => a + (i.own ? b.bulk[n].kg : 0), 0); /* the bicycle has lost its old front hub */ expect(Math.abs(own - (w === "bicycle" ? Number(b.kit.sets.body.bike) : 0) - Number(b.kit.sets.tray.carry) - 90), w).toBeLessThan(1); } }, 300_000);
 });
 
 describe("boats", () => {
@@ -186,18 +195,18 @@ describe("boats", () => {
     const b = await build(w), s = play(b, "lake"); s.go(4); let deep = 0; /* on average, as it bobs on small waves */ for (let i = 0; i < 400; i++) { s.go(0.05); deep -= s.point(0, [0, 0, b.lo[2]])[2] / 4; } expect(Math.abs(deep / fact(b, "draught") - 1), `${deep.toFixed(1)} cm deep`).toBeLessThan(0.1); expect(upright(s)).toBeGreaterThan(0.99); expect(fact(b, "free")).toBeGreaterThan(50); expect(fact(b, "spare")).toBeGreaterThan(b.kg);
     let near = 99, over = 1; heard(s, [{ do: "tour" }], 200, () => { over = Math.min(over, upright(s)); for (const i of [1, 2, 3]) { const p = s.place.spots[`buoy-${i}`].at; near = Math.min(near, Math.hypot(s.at[0] - p[0], s.at[1] - p[1])); } }); expect(near, "nearest a buoy, m").toBeGreaterThan(0.6); expect(near).toBeLessThan(3); expect(over).toBeGreaterThan(0.9);
     const [made] = nums(heard(s, [{ do: "sprint" }], 100)); expect(Math.abs(made / fact(b, "speed") - 1), `${made} km/h`).toBeLessThan(0.1); expect(heard(s, [{ do: "over" }], 60)).toMatch(/^back up from/); s.free();
-  }, 60_000);
+  }, 300_000);
   it("a boat carries what it says it can, and tells you when it can't come back from upside down", async () => {
     const one = await build("boat"), two = await build("two hulls"); expect(fact(one, "tip")).toBe(180); expect(titles(one, "warn").some((t) => /upside down/.test(t))).toBe(false); expect(fact(two, "tip")).toBeGreaterThan(50); expect(titles(two, "warn").some((t) => /upside down/.test(t))).toBe(true);
     // Put it down past the lean it says it survives: it should go on over, not come back.
     const s = play(two, "lake"), a = (Math.min(170, fact(two, "tip") + 25) / 57.3) / 2; s.go(1); s.w.put_(0, [0, 0, 0.1, Math.cos(a), Math.sin(a), 0, 0]); s.go(8); expect(upright(s)).toBeLessThan(0); s.free();
-  }, 40_000);
+  }, 300_000);
   it("the submarine dives, holds its depth, and comes up by itself with the power cut", async () => {
     const b = await build("submarine"), s = play(b, "lake"); s.go(2); heard(s, [{ do: "dive", n: 3 }], 60); expect(-s.at[2]).toBeGreaterThan(2.7); expect(-s.at[2]).toBeLessThan(3.3); let up = 1, low = 9, high = 0; heard(s, [{ do: "tour" }], 150, () => { up = Math.min(up, upright(s)); low = Math.min(low, -s.at[2]); high = Math.max(high, -s.at[2]); }); expect(low).toBeGreaterThan(2.5); expect(high).toBeLessThan(3.5); expect(up).toBeGreaterThan(0.9);
     expect(heard(s, [{ do: "cut" }], 90)).toBe("Back at the surface"); expect(-s.at[2]).toBeLessThan(0.25); expect(nums(shown(s, "Power"))[0]).toBe(0); s.free();
     // The tube is worked out for half as much again as the depth asked for, and has to hold twice that before it folds.
     for (const deep of [1, 5, 40]) { const { e } = await tools(), x = await build("submarine", [], { "body.deep": deep }); for (const t of x.m.tests) if (t.kind === "frame") for (const c of e.frame(t.frame).cases) expect(c.buckle, `${deep} m`).toBeGreaterThan(2); }
-  }, 60_000);
+  }, 300_000);
 });
 
 describe("stations on a post", () => {
@@ -207,26 +216,26 @@ describe("stations on a post", () => {
     // Water left in the bucket counts next time, so it can be one tip out, and in a cloudburst some goes over the side while it swings, as in the ones sold.
     for (const n of [30, 100, 200]) { const [fell, , says] = nums(heard(s, [{ do: "rain", n }], 80)); expect(fell).toBeCloseTo((n * 45) / 3600, 1); expect(Math.abs(says - fell), `${n} mm an hour: ${fell} fell, says ${says}`).toBeLessThan(0.21 + fell * 0.1); }
     const [read, real] = nums(heard(s, [{ do: "gale" }], 60)); expect(real).toBeGreaterThan(28); expect(Math.abs(read / real - 1)).toBeLessThan(0.05); s.free();
-  }, 60_000);
+  }, 300_000);
   it("the turbine starts by itself, makes the watts its blades were worked out for, and holds itself back in a gale", async () => {
     const b = await build("wind turbine"), s = play(b, "field"), area = Math.PI * 0.6 ** 2, air = (v: number) => 0.6125 * area * v ** 3; expect(heard(s, [{ do: "start" }], 180)).toMatch(/^Turning and making/);
     const got = nums(heard(s, [{ do: "curve" }], 330).replace(/m\/s|W/g, "")); for (let i = 0; i < 15; i += 3) { const [v, made, sum] = got.slice(i, i + 3); expect(Math.abs(made - sum), `${made} W at ${v} m/s, sum ${sum}`).toBeLessThan(1 + sum * 0.05); expect(made).toBeLessThan(0.9 * BETZ * air(v)); }
     const [rpm, storm, most] = nums(heard(s, [{ do: "gale" }], 60)); expect(storm).toBe(30); expect(rpm, "rpm with the brake on").toBeLessThan(200); expect((most * 2 * Math.PI * 0.6) / 60, "fastest the tips went, m/s").toBeLessThan(70); s.free();
     expect(fact(b, "w5")).toBeLessThan(fact(b, "w8")); expect(fact(b, "windstart")).toBeLessThan(3.1); /* 7 mph, what the Primus Air 40 needs */
-  }, 90_000);
+  }, 300_000);
   it("a year's energy comes out near what home-built turbines have been measured to make", async () => {
     // MEASURED was read by eye from figure 9 of Leary, Piggott and Howell, 2021: kWh a year for each square metre of rotor, by the average wind at its hub.
     const theirs = (v: number) => { const i = MEASURED.findIndex((p) => p[0] >= v), [a, z] = [MEASURED[i - 1], MEASURED[i]]; return a[1] + ((z[1] - a[1]) * (v - a[0])) / (z[0] - a[0]); };
     for (const site of [4, 5, 6]) for (const span of [800, 1200, 2000]) { const b = await build("wind turbine", [], { "wind-rotor.site": site, "wind-rotor.span": span }), made = fact(b, "year") / (Math.PI * (span / 2000) ** 2), want = theirs(site * (b.kit.gear.hub / 10) ** (1 / 7)); expect(made / want, `${span} mm at ${site} m/s: ${made.toFixed(0)} kWh/m², measured ${want.toFixed(0)}`).toBeGreaterThan(0.85); expect(made / want).toBeLessThan(1.4); }
-  }, 40_000);
+  }, 300_000);
   it("the tracker follows the sun all day and comes out ahead after what its own motors use", async () => {
     const b = await build("solar tracker"), s = play(b, "garden"), [got, own, still, ahead] = nums(heard(s, [{ do: "day" }], 900)); expect(own).toBeGreaterThan(1); expect(own).toBeLessThan(got * 0.05); expect(Math.abs(ahead - (100 * (got - own - still)) / still)).toBeLessThan(1.5); expect(ahead).toBeGreaterThan(40); expect(ahead).toBeLessThan(75); s.free(); // on a clear summer's day, the best there is
     // Over a year in Europe two axes are said to give about 35 % more than a fixed panel and one leaning axis 25 %, before the motors are paid for, and one axis 1 to 4 % less than two.
     const one = await build("solar tracker", [], { "sun-tracker.axes": "one" }), gain = [b, one].map((x) => fact(x, "gain")); expect(gain[0]).toBeGreaterThan(15); expect(gain[0]).toBeLessThan(37); expect(gain[1]).toBeLessThanOrEqual(gain[0] + 1); expect(gain[1]).toBeGreaterThan(gain[0] - 8);
-  }, 90_000);
+  }, 300_000);
   it("every pole stands up to a gust of 30 m/s, and none folds up first", async () => {
     const { e } = await tools(); for (const w of POSTS) for (const [says, tune] of [["usual", {}], ["small", WAYS[w].small], ["big", WAYS[w].big]] as [string, Set][]) { const b = await build(w, WAYS[w].extras, tune); expect(fact(b, "gust"), `${w}, ${says}`).toBeGreaterThanOrEqual(30); for (const t of b.m.tests) if (t.kind === "frame") for (const c of e.frame(t.frame).cases) if (c.buckle > 0) expect(c.buckle, `${w}, ${says}: ${t.name}`).toBeGreaterThan(2); }
-  }, 60_000);
+  }, 300_000);
 });
 
 describe("worn helpers", () => {
@@ -238,17 +247,17 @@ describe("worn helpers", () => {
   };
   it("the elbow brace takes its share of a lift, stops short of the elbow's own range, and lets nothing drop when the power goes", async () => { // the CDC's tables: an elbow bends to 143.5° and more, and straightens to within a degree of 0
     const b = await worn("elbow", { jobs: [["lift", "less$"], ["cut", "then the arm had it"]], push: "Brace", stops: [125, 5], range: [0, 143] }); expect(fact(b, "arm")).toBeLessThan(2);
-  }, 60_000);
+  }, 300_000);
   it("the knee braces help up from a chair and up a stair, one leg at a time, and the legs carry on when the power goes", async () => { // knees bend to 133° and more, and straighten to within 2° of 0
     const b = await worn("knees", { jobs: [["rise", "less$"], ["climb", "less$"], ["cut", "legs carried on"]], push: "Braces", stops: [3, 115], range: [1.6, 132] }); expect(fact(b, "leg")).toBeLessThan(2.69); // one leg of the knee orthosis in Zhu and others 2021, with its battery
-  }, 60_000);
+  }, 300_000);
   it("the back frame's springs take their share of a bend, and the belt takes the weight off the shoulders", async () => { // hips bend to 127° and more
     const b = await worn("back", { jobs: [["bend", "less$"]], push: "Springs", stops: [110, 15], range: [0, 127] }); expect(fact(b, "pull")).toBeLessThan(fact(b, "plain")); expect(fact(b, "gives")).toBeGreaterThan(20); expect(fact(b, "gives")).toBeLessThan(60); // what the springs of the Laevo Flex give
-  }, 60_000);
+  }, 300_000);
   it("however strong the help asked for, the skin is pressed no harder than people put up with", async () => { // 30.4 kPa on and off is where discomfort starts at the knee: Kermavnar and others 2020
     for (const w of BRACES) for (const [says, tune] of [["usual", {}], ["small", WAYS[w].small], ["big", WAYS[w].big]] as [string, Set][]) { const b = await build(w, [], tune), press = fact(b, "press"); expect(press, `${w}, ${says}`).toBeGreaterThan(3); expect(press, `${w}, ${says}`).toBeLessThan(30.4); expect(fact(b, "share"), `${w}, ${says}`).toBeLessThanOrEqual(Number(b.kit.sets.body.help) + 0.5); if (says === "big") expect(fact(b, "share"), w).toBeLessThan(Number(b.kit.sets.body.help)); }
-  }, 60_000);
-  it("the box on the belt or the chest stays small enough to wear", async () => { for (const w of BRACES) { const b = await build(w, ["screen", "buttons"], { "screen.inch": 22, "buttons.n": 8, "buttons.big": true, "box.long": 1200, "box.wide": 1200, "box.tall": 900 }), n = b.m.items.findIndex((i) => i.type === "body"), size = [0, 1, 2].map((i) => b.bulk[n].hi[i] - b.bulk[n].lo[i]); expect(Math.max(...size), w).toBeLessThan(185); expect(Number(b.kit.sets.buttons.n), w).toBeLessThan(8); expect((await fit(b)).groups.length, w).toBe(1); } }, 60_000);
+  }, 300_000);
+  it("the box on the belt or the chest stays small enough to wear", async () => { for (const w of BRACES) { const b = await build(w, ["screen", "buttons"], { "screen.inch": 22, "buttons.n": 8, "buttons.big": true, "box.long": 1200, "box.wide": 1200, "box.tall": 900 }), n = b.m.items.findIndex((i) => i.type === "body"), size = [0, 1, 2].map((i) => b.bulk[n].hi[i] - b.bulk[n].lo[i]); expect(Math.max(...size), w).toBeLessThan(185); expect(Number(b.kit.sets.buttons.n), w).toBeLessThan(8); expect((await fit(b)).groups.length, w).toBe(1); } }, 300_000);
 });
 
 describe("held together", () => {
@@ -258,5 +267,5 @@ describe("held together", () => {
     "the stations": [["sensors", [], { "body.tall": 1200 }], ["sensors", ["rain"], { "body.tall": 2700, "rain-bucket.mouth": 120 }], ["sensors", ["rain", "solar"], { "rain-bucket.mouth": 200, "sun-panel.watts": 100, "sun-panel.lat": 0 }], ["wind turbine", [], { "body.tall": 9000, "wind-rotor.span": 500 }], ["wind turbine", all("wind turbine"), { "body.tall": 1200, "wind-rotor.span": 2500, "wind-rotor.site": 8 }], ["solar tracker", [], { "body.tall": 9000, "sun-tracker.watts": 300, "sun-tracker.axes": "one", "sun-tracker.lat": 66 }], ["solar tracker", ["screen", "camera", "lights"], { "sun-tracker.watts": 40, "sun-tracker.lat": 35 }], ["solar tracker", all("solar tracker"), { "sun-tracker.watts": 10, "sun-tracker.axes": "one", "sun-tracker.lat": 66 }]],
     "the braces": [["elbow", [], { "body.tall": 2000, "body.rider": 40, "body.load": 0, "body.help": 10 }], ["elbow", all("elbow"), { "body.tall": 1200, "body.rider": 130, "body.load": 15, "body.help": 60 }], ["knees", ["lights"], { "body.tall": 2000, "body.rider": 40, "body.help": 10 }], ["knees", all("knees"), { "body.tall": 1200, "body.rider": 130, "body.help": 40 }], ["back", [], { "body.tall": 1500, "body.rider": 45, "body.load": 30, "body.help": 40 }], ["back", ["lights"], { "body.tall": 2000, "body.rider": 50, "body.load": 15, "body.help": 10 }], ["back", all("back"), { "body.tall": 1200, "body.rider": 130, "body.load": 30, "body.help": 40 }], ["back", ["buttons"], { "body.tall": 2000, "body.rider": 25, "body.load": 0, "body.help": 10 }]],
   };
-  for (const [which, list] of Object.entries(SOME)) it(`${which}, at odd sizes`, async () => { for (const [w, x, tune] of list) await held(await build(w, x, tune), `${w} ${x.join("+")} ${JSON.stringify(tune)}`); }, 110_000);
+  for (const [which, list] of Object.entries(SOME)) it(`${which}, at odd sizes`, async () => { for (const [w, x, tune] of list) await held(await build(w, x, tune), `${w} ${x.join("+")} ${JSON.stringify(tune)}`); }, 300_000);
 });

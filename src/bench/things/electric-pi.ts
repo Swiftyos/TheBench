@@ -31,7 +31,7 @@ def tone(hz):  # 0 is quiet
 def spin(on):
     fan.value = bool(on)` }),
   camera: () => ({ from: ["os", "picamera2:Picamera2", "libcamera:controls"], apt: ["python3-picamera2 --no-install-recommends"], code: "" }),
-  hdmi7: () => SCREEN, hdmi35: () => SCREEN,
+  hdmi7: () => SCREEN, hdmi35: () => SCREEN, oled13: () => OLED("sh1106"), oled: () => OLED("ssd1306"),
 };
 const ALBUM = r`ALBUM = os.path.expanduser("~/pictures")
 os.makedirs(ALBUM, exist_ok=True)
@@ -60,7 +60,13 @@ def write(words, y, tall, ink):
 def wipe():
     screen.fill(DARK)
 def say(row, words):  # five rows, 0 at the top
-    write(words, WIDE * (0.05 + row * 0.1125), WIDE * 0.08, DIM if row else INK)
+    y = int(WIDE * (0.05 + row * 0.1125))
+    plain = tuple(screen.get_at((4, y)))[:3] == DARK
+    if not plain:  # on top of a picture, words get a dark band behind them
+        band = pygame.Surface((WIDE, int(WIDE * 0.085)))
+        band.set_alpha(165)
+        screen.blit(band, (0, int(y - WIDE * 0.0425)))
+    write(words, y, WIDE * 0.08, DIM if row and plain else INK)
 def big(words):
     write(words, HIGH * 0.42, min(WIDE * 0.42, WIDE * 1.6 / max(1, len(words))), INK)
 def bar(share):
@@ -68,6 +74,25 @@ def bar(share):
     pygame.draw.rect(screen, HOT, (WIDE * 0.04, HIGH * 0.74, WIDE * 0.92 * min(1, max(0, share)), WIDE * 0.025))
 def done():
     pygame.display.flip()` };
+/** The little one on the two sensor wires. */
+const OLED = (chip: string): Piece => ({ from: ["luma.core.interface.serial:i2c", `luma.oled.device:${chip}`, "PIL:Image", "PIL:ImageDraw", "PIL:ImageFont"], apt: ["python3-luma.oled", "fonts-dejavu-core"], code: r`oled = ${chip}(i2c(port=1, address=0x3C))
+SMALL, LARGE = [ImageFont.truetype("DejaVuSans-Bold.ttf", n) for n in (10, 26)]
+def wipe():
+    global sheet, pen
+    sheet = Image.new("1", (128, 64))
+    pen = ImageDraw.Draw(sheet)
+def write(words, y, face):
+    pen.text((64, y), words, fill=1, font=face, anchor="mm")
+def say(row, words):  # five rows, 0 at the top
+    write(words[:20], 6 + row * 13, SMALL)
+def big(words):
+    write(words, 32, LARGE)
+def bar(share):
+    pen.rectangle((4, 52, 123, 61), outline=1)
+    pen.rectangle((4, 52, 4 + int(119 * min(1, max(0, share))), 61), fill=1)
+def done():
+    oled.display(sheet)
+wipe()` });
 const PICTURE = r`sheets = {}
 def picture(name, share=1):  # fills the screen with one, or lays it over the last one so far
     if name not in sheets:
@@ -186,16 +211,29 @@ def forecaster():  # asks Open-Meteo every half hour. It's free, and needs no ke
 threading.Thread(target=forecaster, daemon=True).start()
 def weather():  # degrees now, the day's lowest and highest, chance of rain in %, and a word for it. None until it has asked
     return outside` };
-const RADIO: Piece = { from: ["subprocess"], apt: ["mpd", "mpc"], code: r`def mpc(*words):  # the music player that runs beside this one
-    return subprocess.run(["mpc", *words], capture_output=True, text=True).stdout.strip()
-def play(address):
-    mpc("clear")
-    mpc("add", address)
-    mpc("play")
+const RADIO: Piece = { from: ["re", "socket", "subprocess"], apt: ["mpv"], code: r`with open("/proc/asound/cards") as f:  # the little amplifier, and not the HDMI socket
+    CARD = next((c for c in re.findall(r"\[(\w+) *\]", f.read()) if not c.startswith("vc4")), "0")
+player, volume_now = None, 60
 def silence():
-    mpc("stop")
+    global player
+    if player:
+        player.terminate()
+        player.wait()
+        player = None
+def play(address):  # a station, or any sound on the web. mpv does the work, beside this program
+    global player
+    silence()
+    player = subprocess.Popen(["mpv", "--no-video", "--really-quiet", "--audio-device=alsa/plughw:CARD=%s,DEV=0" % CARD, "--volume=%d" % volume_now, "--input-ipc-server=/tmp/mpv", address])
 def loudness(share):  # 0 to 1
-    mpc("volume", str(int(share * 100)))` };
+    global volume_now
+    volume_now = int(share * 100)
+    if player:
+        try:
+            with socket.socket(socket.AF_UNIX) as s:
+                s.connect("/tmp/mpv")
+                s.sendall(b'{"command": ["set_property", "volume", %d]}\n' % volume_now)
+        except OSError:
+            pass  # it's still starting up` };
 const CORE: Piece = { code: r`def core():  # how hot the Pi's own chip is, degrees
     with open("/sys/class/thermal/thermal_zone0/temp") as f:
         return int(f.read()) / 1000` };
@@ -256,18 +294,21 @@ ${out.map((x) => x.code).join("\n\n")}
 ${says}
 
 # ---- round and round ----
-began = time.monotonic_ns()
-while True:
-    t = (time.monotonic_ns() - began) // 1000000
-    wait = step(t) or ${prog.every}
-${screen ? "    pygame.event.pump()  # lets the screen know it's still alive\n" : ""}    time.sleep(max(1, wait - (time.monotonic_ns() - began) // 1000000 + t) / 1000)
+def run():
+    began = time.monotonic_ns()
+    while True:
+        t = (time.monotonic_ns() - began) // 1000000
+        wait = step(t) or ${prog.every}
+${screen ? "        pygame.event.pump()  # lets the screen know it's still alive\n" : ""}        time.sleep(max(1, wait - (time.monotonic_ns() - began) // 1000000 + t) / 1000)
+run()
 `;
   const setup = `#!/bin/sh
 # Run this once on the Pi, in your home folder: sh setup.sh
 # It fetches what main.py needs, and starts it by itself whenever the power comes on.
 sudo apt update
-${apt.length ? `sudo apt install -y ${apt.map((x) => x.replace(/ .*/, "")).join(" ")}${apt.some((x) => / /.test(x)) ? " --no-install-recommends" : ""}\n` : ""}${ids.has("speaker") ? `# the little amplifier, on the sound pins
-grep -q hifiberry-dac /boot/firmware/config.txt || echo "dtoverlay=hifiberry-dac" | sudo tee -a /boot/firmware/config.txt\n` : ""}${(o.more ?? []).map((l) => `${l}\n`).join("")}(crontab -l 2>/dev/null | grep -v main.py; echo "@reboot sleep 15 && cd $HOME && python3 main.py") | crontab -
+${apt.length ? `sudo apt install -y ${apt.map((x) => x.replace(/ .*/, "")).join(" ")}${apt.some((x) => / /.test(x)) ? " --no-install-recommends" : ""}\n` : ""}${p.got.some((g) => g.net.SDA) ? `sudo raspi-config nonint do_i2c 0  # switches the two sensor wires on\n` : ""}${ids.has("speaker") ? `# the little amplifier, on the sound pins
+sudo sed -i 's/^dtparam=audio=on/#&/' /boot/firmware/config.txt
+grep -q max98357a /boot/firmware/config.txt || echo "dtoverlay=max98357a,no-sdmode" | sudo tee -a /boot/firmware/config.txt\n` : ""}${(o.more ?? []).map((l) => `${l}\n`).join("")}(crontab -l 2>/dev/null | grep -v main.py; echo "@reboot sleep 15 && cd $HOME && python3 main.py") | crontab -
 echo "Done. Now type: sudo reboot"
 `;
   return { main, setup };

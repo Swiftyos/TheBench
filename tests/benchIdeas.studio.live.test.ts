@@ -1,5 +1,5 @@
 // Runs asks through the real studio with a real model and keeps everything: what it understood, who chose what and why, every check, the run, the numbers and a picture.
-// BENCH_URL=http://127.0.0.1:9942/v1 SET=projects|unseen|turns|blind|swaps|learn OUT=folder [FILE=asks.json] [ONLY=regex] [PART=0/2] [LANES=2] [ASKS="ask|ask"] [ROUTE=studio] npx vitest run tests/benchIdeas.studio.live.test.ts
+// BENCH_URL=http://127.0.0.1:9942/v1 SET=projects|unseen|turns|blind|swaps|learn OUT=folder [FILE=asks.json] [ONLY=regex] [PART=0/2] [LANES=2] [ASKS="ask|ask"] [ROUTE=studio] [RESUME=1] npx vitest run tests/benchIdeas.studio.live.test.ts
 // Which way an ask goes is settled by `route`, the same function the page uses. ROUTE=studio skips the small gadgets, as the toolbox does.
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { it } from "vitest";
@@ -70,9 +70,9 @@ it.skipIf(!env.BENCH_URL)("the studio, with a real model", async () => {
     writeFileSync(`${out}/score-${part[0]}.json`, JSON.stringify(all, null, 1)); tell(`${all.filter((x) => x.good).length} of ${all.length}`); return;
   }
   const set: Unseen[] = env.ASKS ? env.ASKS.split("|").map((ask) => [...PROJECTS, ...UNSEEN].find((x) => x.ask === ask) ?? { ask, kind: [] }) : env.SET === "unseen" ? UNSEEN : env.SET === "unseen2" ? UNSEEN2 : env.SET === "blind" ? blindAsks(env.FILE!) : env.SET === "learn" ? (JSON.parse(readFileSync(env.FILE!, "utf8")) as { ask: string; kind?: string[] }[]).map((x) => ({ ask: x.ask, kind: x.kind ?? [] })) : PROJECTS, scores: (Score & { ask: string })[] = [];
-  await lanes(set.filter((x) => only.test(x.ask)).filter((_, i) => i % part[1] === part[0]), async (w) => { const r = await page(w.ask), known = w.kind.length || w.refuse || w.never, s = judge(w, r, GADGETS[w.ask]); if (known) scores.push({ ask: w.ask, ...s }); picture(r, `${out}/${slug(w.ask)}.png`); writeFileSync(`${out}/${slug(w.ask)}.json`, JSON.stringify({ ...r, ...(known ? { score: s } : {}) }, null, 1)); tell(show(r, known ? s : undefined)); });
+  await lanes(set.filter((x) => only.test(x.ask)).filter((_, i) => i % part[1] === part[0]), async (w) => { /* RESUME=1 goes on with a run that was stopped: what's already in the folder is judged again and not made again. */ const file = `${out}/${slug(w.ask)}.json`, had = env.RESUME && existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as Run) : null, r = had ?? (await page(w.ask)), known = w.kind.length || w.refuse || w.never, s = judge(w, r, GADGETS[w.ask]); if (had) { if (known) scores.push({ ask: w.ask, ...s }); tell(show(r, known ? s : undefined)); return; } if (known) scores.push({ ask: w.ask, ...s }); picture(r, `${out}/${slug(w.ask)}.png`); writeFileSync(`${out}/${slug(w.ask)}.json`, JSON.stringify({ ...r, ...(known ? { score: s } : {}) }, null, 1)); tell(show(r, known ? s : undefined)); });
   writeFileSync(`${out}/score-${part[0]}.json`, JSON.stringify(scores, null, 1)); tell(tally(scores));
-}, 3_000_000);
+}, 4 * 3_600_000);
 /** Did the change do what was asked, and leave everything else alone? */
 function turned(t: Turn, was: Run, now: Run, look: (r: Run) => Look): { good: boolean; why: string[] } {
   const why: string[] = [], may = new Set<string>(t.may ?? []); if (t.want === null) { if (!now.refused) why.push(now.plan ? "did something instead of saying it can't" : `nothing came back${now.failed ? ": " + now.failed : ""}`); return { good: !why.length, why }; }

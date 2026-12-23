@@ -24,7 +24,7 @@ export const PRINTS: Record<string, More> = {
       grows: [[101, "m", "uconn", "printed, along the bead. Across it: 102"]],
       drinks: [[0.43, "m", "bambuLab", "until full, in damp air (55%), not under water"], [0.51, "m", "polymakerPolylite", "until full, in damp air"]],
     },
-    outdoors: ["no", "Sun breaks it down, and it goes soft at about 60 °C, which a dark part or a parked car can reach"], food: ["care", "The plastic itself is thought safe, but germs live in the grooves between layers. The makers advise against plates and cups"], facts: ["prusa3d3", "alloys", "uconn"],
+    outdoors: ["no", "Sun breaks it down, and it goes soft at about 60 °C {prusa3d3}, which a dark part or a parked car can reach"], food: ["care", "The plastic itself is thought safe, but germs live in the grooves between layers. The makers advise against plates and cups"], facts: ["prusa3d3", "alloys", "uconn"],
     sizes: [
       { form: "spool of filament", size: "1.75 or 2.85 mm thick, 1 kg", t: [1.75, 2.85], price: 18, cur: "GBP", buys: "1 kg spool of 1.75 mm ecoPLA, black", shop: "3DJake UK", from: "n3djake", month: "2026-12", kg: 1 },
       { form: "spool of filament", size: "1.75 mm thick, 1 kg", t: [1.75], price: 28.04, cur: "EUR", buys: "1 kg spool of Prusament PLA, Galaxy Black", shop: "Prusa Research", from: "prusa3d2", month: "2026-12", kg: 1 },
@@ -40,7 +40,7 @@ export const PRINTS: Record<string, More> = {
     danger: ["Snaps into sharp pieces instead of bending", "Hot nozzle and bed"],
     never: ["Never let it hold a person or anything over people", "Never leave a loaded part in a hot car or in the sun", "Never pull across the layers if you can turn the part round"],
     hazards: ["printfumes"], gaps: ["holds"],
-    small: "The first number under each strength is the careful one. Bars pulled across the layers hold between about half and nine tenths of the along figure, by maker. For a load that comes and goes, plan on about 4 MPa at most: the fatigue paper's rule for nine in ten bars surviving 2 million pulls is a tenth of the pulled strength. Bambu dries its bars in an oven first; Forward AM keeps them in ordinary damp air, which is closer to home.",
+    small: "The first number under each strength is the careful one. Bars pulled across the layers hold between about half and nine tenths of the along figure, depending on the maker. Some makers dry their bars in an oven before the test, and a print at home is never that dry. If a part flexes all day, stay under about 4 MPa: nine bars in ten should last 2 million pulls at that {whiterose}.",
   },
   petg: {
     what: "Tougher than PLA and it bends before it snaps. Fine in a warm room, and outdoors for a season or two.", grade: "Ordinary PETG filament (UltiMaker, Bambu PETG HF and Basic, Prusament, PolyLite)", standard: "none for the filament. Bars to ISO 527, ISO 178 and ISO 75", uk: "PETG filament, 1.75 mm", eu: "PETG (PET-G), copolyester filament", us: "PETG filament, 1.75 mm", words: "PETG, PET-G, PETG filament, 3D printer filament, copolyester, filament, 3D print",
@@ -65,7 +65,7 @@ export const PRINTS: Record<string, More> = {
       carries: [[0.198, "p", "mdpi2", "printed disc, 100% solid"]],
       drinks: [[0.4, "m", "botland", "until full, in damp air (55%), not under water"], [0.54, "m", "polymakerPolylite2", "until full, in damp air"]],
     },
-    outdoors: ["short", "Prusa calls it fine for most outdoor jobs that stay below 80 °C, but no maker here promises it stands up to sun. Use ASA for years outside"], food: ["care", "The plastic itself is thought safe, but germs live between the layers. Prusa advises against printed dishes of any kind"], clear: true, facts: ["prusa3d4", "ultimaker", "polymakerPolylite2"],
+    outdoors: ["short", "Prusa calls it fine for most outdoor jobs that stay below 80 °C {prusa3d4}, but no maker here promises it stands up to sun. Use ASA for years outside"], food: ["care", "The plastic itself is thought safe, but germs live between the layers. Prusa advises against printed dishes of any kind"], facts: ["prusa3d4", "ultimaker", "polymakerPolylite2"],
     sizes: [
       { form: "spool of filament", size: "1.75 mm thick, 1 kg", t: [1.75], price: 11.7, cur: "GBP", buys: "1 kg spool of eSUN PETG-Basic, black", shop: "3DJake UK", from: "n3djake2", month: "2026-12", kg: 1 },
     ],
@@ -78,13 +78,13 @@ export const PRINTS: Record<string, More> = {
     wont: ["Acetone doesn't smooth or weld it"],
     finish: ["Sand, prime, then paint"],
     danger: ["Hot nozzle and bed", "Dichloromethane, sold for smoothing it, is poisonous"],
-    never: ["Never let it hold a person or anything over people", "Never use it above about 60 °C under load"],
+    never: ["Never let it hold a person or anything over people", "Never use it above about 60 °C under load {botland}"],
     hazards: ["printfumes"], gaps: ["nu", "holds", "grows"],
-    small: "Lines matter as well as layers: one paper pulled flat bars whose lines ran across the pull and they held only 12 MPa, against 42 along them. Clear only when the filament is sold as clear: Polymaker gives 90% light through, but printed layers scatter it. Two Bambu sheets and Polymaker differ by almost half in strength. The first number under each strength is the careful one. Softening runs from 66 to 81 °C because PETG recipes differ.",
+    small: "The first number under each strength is the careful one, because makers differ by almost half. Lines matter as well as layers: flat bars whose lines ran across the pull held only 12 MPa, against 42 along them {mdpi3}. Recipes differ, so it softens anywhere from 66 to 81 °C. Clear filament lets 90% of the light through, but printed layers scatter it.",
   },
   asa: {
     what: "The outdoor print. It takes sun and heat, but wants a closed printer and fresh air.", grade: "ASA filament (BEDROCK 3D, Stratasys, Bambu, Prusament, Polymaker)", standard: "none for the filament. Bars to ISO 527 or ASTM D638, ISO 75 or ASTM D648", uk: "ASA filament, 1.75 mm", eu: "ASA (acrylonitrile styrene acrylate) filament", us: "ASA filament, 1.75 mm", words: "ASA, ASA filament, outdoor filament, UV-proof filament, 3D printer filament",
-    seen: { rho: "General properties, filament density, ISO 1183-1", e: "Tensile properties, Young's modulus, XY", nu: "General properties, Poisson number, ISO 527", pulled: "Tensile results, ASA, tensile strength", hot: "Thermal properties, hdt at 1.80 MPa" },
+    seen: { rho: "General properties, filament density, ISO 1183-1", e: "Tensile properties, Young's modulus, XY", nu: "General properties, Poisson number, ISO 527", pulled: "Tensile results, ASA, tensile strength", hot: "Thermal properties, HDT at 1.80 MPa" },
     num: {
       rho: [[1080, "m", "stratasys", "printed, solid"], [1070, "m", "prusamentAsa", "the plastic itself"], [1130, "m", "polymakerAsa", "the plastic itself. The odd one out"]],
       e: [[2.14, "m", "stratasys", "printed bar on its edge, pulled along the layers, trade printer"], [2.45, "m", "additiveX2", "printed bar, 100% solid, dried in an oven before the test, lying flat, pulled along the layers", "far"], [2.379, "m", "polymakerAsa", "printed bar, 100% solid, lying flat, pulled along the layers", "far"], [1.423, "p", "mdpi5", "printed bar, 100% solid, lines at ±45°, trade printer"]],
@@ -120,11 +120,11 @@ export const PRINTS: Record<string, More> = {
     danger: ["Gives off styrene fumes while printing: open a window or run a filter", "Acetone catches fire very easily"],
     never: ["Never let it hold a person or anything over people", "Never count on the layers: without a warm box they hold a third as much as the plastic does"],
     hazards: ["printfumes"], gaps: ["squeezed", "holds"],
-    small: "Strength across the layers depends on how warm the printer's box is: 12 MPa without one, about 30 in a hot chamber. Bambu cut its own figures between sheets (52 to 37 along). The first number under each strength is the careful one.",
+    small: "The first number under each strength is the careful one. Strength across the layers depends on how warm the printer's box is: 12 MPa without one {n1233d2}, about 30 in a hot chamber {stratasys} {polymakerAsa}. Even one maker's figures moved between sheets, from 52 down to 37 MPa along the lines.",
   },
   nylon: {
     what: "Nylon full of chopped carbon: the stiffest print here, and good in heat. Dry it first and fit a hardened nozzle.", grade: "Carbon-fibre nylon filament: PAHT-CF, PA6-CF20 and PA12-CF10 (10 to 20% short carbon fibre)", standard: "none for the filament. Bars to ISO 527, ISO 178 and ISO 75", uk: "PA6-CF, PA12-CF or PAHT-CF filament, carbon nylon", eu: "PA6-CF, PA12-CF, PAHT-CF", us: "carbon fiber nylon filament, PA6-CF, PA12-CF", words: "PA6-CF, PA12-CF, PAHT-CF, PA-CF, carbon fibre nylon, nylon carbon fibre filament, CF nylon",
-    seen: { rho: "Physical properties, density, ISO 1183", e: "Tensile properties, Young's modulus, conditioned, XY", pulled: "Mechanical properties, wet, tensile strength (X-Y)", hot: "Thermal properties, hdt a, 1.8 MPa, conditioned" },
+    seen: { rho: "Physical properties, density, ISO 1183", e: "Tensile properties, Young's modulus, conditioned, XY", pulled: "Mechanical properties, wet, tensile strength (X-Y)", hot: "Thermal properties, HDT A, 1.8 MPa, conditioned" },
     num: {
       rho: [[1203, "m", "forwardAm", "PAHT with 15% carbon, measured on the filament"], [1060, "m", "polymakerFiberon2", "long-chain nylon with 10% carbon"], [1060, "m", "uwaterloo", "PA12-based, carbon content not given"]],
       e: [[2.508, "m", "polymakerFiberon", "PA6 with 20% carbon, printed bar soaked to 5.3% water, lying flat, pulled along the layers"], [8.637, "m", "polymakerFiberon", "PA6 with 20% carbon, printed bar bone dry and annealed, lying flat, pulled along the layers"], [3.132, "m", "polymakerFiberon2", "10% carbon, printed bar soaked to 2.92% water, lying flat, pulled along the layers"], [3.86, "m", "uwaterloo", "PA12-based, printed bar, 100% solid, dried in an oven before the test, lying flat, pulled along the layers"]],
@@ -158,7 +158,7 @@ export const PRINTS: Record<string, More> = {
     danger: ["Sanding or breaking it frees carbon splinters: wear a mask and gloves, and work wet", "Smells and gives off fine particles while printing: open a window"],
     never: ["Never let it hold a person or anything over people", "Never design with the dry figures: a part at home takes water from the air", "Never pull across the layers: carbon doesn't bridge them"],
     hazards: ["printfumes"], gaps: ["squeezed", "tires", "holds", "gives"],
-    small: "Three different nylons share the name, so check yours: PA6 drinks most and loses most, PA12 types least. Damp figures come first under each strength because parts at home are never bone dry. Bambu's older V2.0 sheet gave 64 MPa across the layers; V3.0 gives 47.",
+    small: "Three different nylons are sold under this name, so check yours: PA6 drinks the most and loses the most, PA12 types the least. The damp figures come first under each strength, because parts at home are never bone dry. Across the layers one maker's two sheets give 64 and 47 MPa: count on the lower.",
   },
   lwpla: {
     what: "It swells as it prints, so a part comes out at under half the weight. For model aircraft skins, not for loads.", grade: "Foaming light PLA: colorFabb LW-PLA, Spectrum UltraFoam, PolyLite LW-PLA, Bambu PLA Aero", standard: "none", uk: "LW-PLA, lightweight foaming PLA", eu: "LW-PLA (leichtes, schäumendes PLA)", us: "LW-PLA, lightweight PLA, PLA Aero", words: "LW-PLA, LWPLA, light PLA, lightweight PLA, foaming PLA, PLA Aero, RC plane filament",
@@ -178,7 +178,7 @@ export const PRINTS: Record<string, More> = {
       turns: [[55, "m", "colorfabb", "", "softens"], [59, "m", "polymakerPolylite3", "", "softens"], [153, "m", "bambuLab2", "", "melts"]],
       drinks: [[0.45, "m", "bambuLab2", "until full, in damp air (55%), not under water"], [0.4, "m", "polymakerPolylite3", "until full, in damp air"]],
     },
-    outdoors: ["no", "It's PLA with bubbles in it: sun breaks it down and it goes soft near 55 °C. Fine for a day's flying, not to live outside"], food: ["no", "Open bubbles hold water and germs, and it can't be scrubbed clean"], facts: ["prusa3d3", "matterhackers", "bambuLab2"],
+    outdoors: ["no", "It's PLA with bubbles in it: sun breaks it down and it goes soft near 55 °C {matterhackers}. Fine for a day's flying, not to live outside"], food: ["no", "Open bubbles hold water and germs, and it can't be scrubbed clean"], facts: ["prusa3d3", "matterhackers", "bambuLab2"],
     sizes: [
       { form: "spool of filament", size: "1.75 mm thick, 750 g", t: [1.75], price: 29, cur: "GBP", buys: "750 g spool of colorFabb LW-PLA, black", shop: "3DJake UK", from: "n3djake5", month: "2026-12", kg: 0.75 },
       { form: "spool of filament", size: "1.75 mm thick, 1 kg", t: [1.75], price: 50.92, cur: "EUR", buys: "1 kg spool of Prusament PLA Lightweight, natural", shop: "Prusa Research", from: "prusa3d9", month: "2026-12", kg: 1 },
@@ -194,7 +194,7 @@ export const PRINTS: Record<string, More> = {
     danger: ["Hot nozzle and bed", "Snaps without warning"],
     never: ["Never let it hold a person or anything over people", "Never use it for a part that takes a hard knock or a bolt", "Never use the strength of solid PLA for it: foamed it has a quarter, and a tenth across the layers"],
     hazards: ["printfumes"], gaps: ["nu", "squeezed", "tires", "carries", "holds", "grows", "gives"],
-    small: "Weight, stiffness and strength all move with nozzle heat and flow, so weigh a test cube. The first pulled, stretch and stiffness numbers are for a fully foamed print. Bending, heat and Bambu's and Polymaker's figures come from bars printed cool and nearly solid: a foamed part holds a good deal less. No maker gives strength across the layers for foamed bars: the 4.3 MPa is CNC Kitchen's own test.",
+    small: "Weight, stiffness and strength all move with nozzle heat and flow, so weigh a test cube. The first pulled, stretch and stiffness numbers are for a fully foamed print. The bending and heat figures come from bars printed cool and nearly solid, and a foamed part holds a good deal less. Across the layers a foamed bar held only 4.3 MPa.",
   },
   tpu: {
     what: "Prints like firm rubber. For feet, bumpers, belts and hinges.", grade: "TPU, Shore 95A filament (UltiMaker, Forward AM Ultrafuse, Bambu, PolyFlex)", standard: "none for the filament. Bars to ISO 527 or ISO 37", uk: "TPU 95A filament, flexible filament", eu: "TPU 95A (thermoplastic polyurethane)", us: "TPU 95A filament", words: "TPU, TPU 95A, flexible filament, rubber filament, printed rubber, 3D printer filament, rubbery print",
@@ -225,7 +225,7 @@ export const PRINTS: Record<string, More> = {
     danger: ["Hot nozzle and bed", "Fumes when it's overheated: open a window"],
     never: ["Never hang a load on it across the layers", "Never use it as a safety strap or a climbing part"],
     hazards: ["printfumes"], gaps: ["nu", "squeezed", "bent", "tires", "carries", "holds", "grows", "bentAcross", "gives"],
-    small: "Stiffness differs seven times between makers, from 9 to 67 MPa. Rubber has no straight part to its curve, so the answer depends on how far they stretched it. For small bends trust Forward AM and UltiMaker. Forward AM gives its cold point (glass transition) as −25 °C: below that it goes stiff. It stays squashed by 38% after a long squeeze at 23 °C and by 90% at 70 °C.",
+    small: "Makers print anything from 9 to 67 MPa for its stiffness {bambuLab3} {ultimaker2}. Rubber has no straight part to its curve, so the answer depends on how far they stretched it: for small bends trust Forward AM and UltiMaker. Below about -25 °C it goes stiff. After a long squeeze it stays squashed by 38% at 23 °C and by 90% at 70 °C {forwardAm2}.",
   },
   abs: {
     what: "Tough, takes heat, and acetone smooths and welds it. It warps and smells, so print it in a closed box.", grade: "Ordinary ABS filament (BEDROCK 3D, PolyLite, Bambu, Stratasys ABS-M30)", standard: "none for the filament. Bars to ISO 527, ISO 178 and ISO 75, or ASTM D638 and D648", uk: "ABS filament, 1.75 mm", eu: "ABS (acrylonitrile butadiene styrene) filament", us: "ABS filament, 1.75 mm", words: "ABS, ABS filament, 3D printer filament, 3D printed ABS, printed part",
@@ -265,7 +265,7 @@ export const PRINTS: Record<string, More> = {
     danger: ["Gives off styrene fumes while printing: open a window or run a filter", "Acetone catches fire very easily"],
     never: ["Never let it hold a person or anything over people", "Never leave a loaded part out in the sun", "Never pull across the layers if you can turn the part round"],
     hazards: ["printfumes"], gaps: ["nu", "tires", "holds"],
-    small: "The first number under each strength is the careful one. Bars pulled across the layers hold about 60 to 90% of the along figure, and a warm box makes the difference. Bambu's stiffness of 3.8 GPa doesn't fit its own bending figure or anyone else's, so plan on about 2. The squeezed figure comes from one paper and leans on the test rig. Two papers on ABS fatigue gave no figure fit to use.",
+    small: "The first number under each strength is the careful one. Bars pulled across the layers hold about 60 to 90% of the along figure, and a warm box makes the difference. One maker's stiffness of 3.8 GPa doesn't fit its own bending figure or anyone else's, so plan on about 2.",
   },
   pc: {
     what: "The strongest plain print, and good to nearly 100 °C. Hard to print: it wants a hot, closed printer.", grade: "Polycarbonate filament (PolyLite, PolyMax, Bambu, Stratasys PC)", standard: "none for the filament. Bars to ISO 527, ISO 178 and ISO 75, or ASTM D638 and D648", uk: "PC filament, polycarbonate filament", eu: "PC (polycarbonate) filament", us: "PC filament, polycarbonate filament", words: "PC, polycarbonate filament, PC filament, 3D printed polycarbonate, 3D printer filament",
@@ -288,7 +288,7 @@ export const PRINTS: Record<string, More> = {
       grows: [[49.2, "m", "stratasys4", "printed, along the layers. Through them: 51.6 (−50 to 30 °C)"]],
       drinks: [[0.253, "m", "polymaker2", "until full, in damp air (70%), not under water"], [0.25, "m", "additiveX4", "until full, in damp air (55%)"]],
     },
-    outdoors: ["short", "None of these makers says how long it lasts in the sun, so don't count on years outside"], food: ["no", "No maker here says it's fit for food"], clear: true, facts: ["polymakerPolylite4", "stratasys4"],
+    outdoors: ["short", "None of these makers says how long it lasts in the sun, so don't count on years outside"], food: ["no", "No maker here says it's fit for food"], facts: ["polymakerPolylite4", "stratasys4"],
     sizes: [
       { form: "spool of filament", size: "1.75 mm thick, 1 kg", t: [1.75], price: 31.5, cur: "GBP", buys: "1 kg spool of PolyLite PC, transparent", shop: "3DJake UK", from: "n3djake8", month: "2026-12", kg: 1 },
     ],
@@ -300,14 +300,14 @@ export const PRINTS: Record<string, More> = {
     joins: ["Bolts with washers", "Brass inserts pushed in hot"],
     wont: ["Smooth PEI beds", "Printing in the open"],
     finish: ["Leave it, or sand and paint"],
-    danger: ["The nozzle runs near 280 °C", "Give it air while it prints: it smells a little"],
+    danger: ["The nozzle runs near 280 °C {additiveX4}", "Give it air while it prints: it smells a little"],
     never: ["Never let it hold a person or anything over people", "Never trust a clear one as eye or face protection", "Never pull across the layers if you can turn the part round"],
     hazards: ["printfumes"], gaps: ["nu", "squeezed", "hard", "holds"],
-    small: "The first number under each strength is the careful one. PC filaments differ a lot: under load they bend anywhere from 99 °C to 142 °C, so look up your brand. PolyMax trades strength and heat for toughness. Clear ones pass 89% of light as plastic, but printed layers scatter it.",
+    small: "The first number under each strength is the careful one. Filaments sold as PC differ a lot: under load they bend anywhere from 99 to 142 °C {polymaker2} {stratasys4}, so look up your brand. Tough kinds, such as PolyMax, give up strength and heat for toughness. Clear ones pass 89% of the light as plastic {polymakerPolylite4}, but printed layers scatter it.",
   },
   tpusoft: {
     what: "Softer than TPU 95A, like the sole of a shoe. For grips, seals and soft feet. Very slow to print.", grade: "Soft TPU, Shore 85A filament (BEDROCK 3D TPU 85A, NinjaFlex)", standard: "none for the filament. Bars to ISO 527 or ASTM D638", uk: "TPU 85A filament, soft flexible filament", eu: "TPU 85A (thermoplastic polyurethane)", us: "TPU 85A filament, NinjaFlex", words: "TPU 85A, soft TPU, flexible filament, rubber filament, NinjaFlex, 3D printer filament",
-    seen: { rho: "General properties, specific gravity, ASTM D792", e: "Mechanical properties, tensile modulus, ASTM D638", pulled: "Mechanical properties, tensile strength, ultimate, ASTM D638", hot: "Thermal properties, hdt at 66 psi, 0.45 MPa, ASTM D648" },
+    seen: { rho: "General properties, specific gravity, ASTM D792", e: "Mechanical properties, tensile modulus, ASTM D638", pulled: "Mechanical properties, tensile strength, ultimate, ASTM D638", hot: "Thermal properties, HDT at 66 psi, 0.45 MPa, ASTM D648" },
     num: {
       rho: [[1114, "m", "rsOnline", "measured on the filament"]],
       e: [[0.02, "m", "rsOnline", "BEDROCK 85A, printed bar, lying flat, pulled along the layers", "far"]],
@@ -336,11 +336,11 @@ export const PRINTS: Record<string, More> = {
     danger: ["Hot nozzle and bed", "Fumes when it's overheated: open a window"],
     never: ["Never hang a load on it, least of all across the layers", "Never use it as a safety strap or a climbing part"],
     hazards: ["printfumes"], gaps: ["nu", "squeezed", "bent", "tires", "carries", "holds", "grows", "bentAcross"],
-    small: "The 50% stretch figures matter most for seals, grips and springs: that's where these parts live. Stiffness is a poor guide, since rubber has no straight part to its curve. It stays soft in the cold down to about −35 °C (NinjaTek) or −44 °C (BEDROCK). Squeezed for a long time, BEDROCK's stays squashed by 26% at 23 °C and by 52% at 70 °C. BEDROCK's passed a cell test and a skin-irritation test, which is no promise about food.",
+    small: "For seals, grips and springs go by the 50% stretch figures, because that's where these parts live. Stiffness is a poor guide, since rubber has no straight part to its curve. It stays soft in the cold down to about -35 °C, some kinds to -44. After a long squeeze it stays squashed by 26% at 23 °C and by 52% at 70 °C {rsOnline}.",
   },
   pa: {
     what: "Slippery and tough: it bends a long way before it breaks. For gears, clips and hinges. Damp air makes it softer.", grade: "Plain nylon filament without fibre: Ultrafuse PA, PolyMide CoPA, UltiMaker Nylon and PA12", standard: "none for the filament. Bars to ISO 527, ISO 178 and ISO 75, or ASTM D638 and D648", uk: "nylon filament, PA6, PA6/66, PA12", eu: "PA-Filament (PA6, PA66, PA12, polyamide)", us: "nylon filament, PA6, PA12", words: "nylon, nylon filament, PA6, PA12, polyamide, 3D printed nylon, 3D printer filament",
-    seen: { rho: "Physical properties, density, ISO 1183", e: "Conditioned specimens, Young's modulus, XY, ISO 527", pulled: "Conditioned specimens, tensile strength, XY, ISO 527", hot: "Thermal properties, hdt a, ISO 75-2, 1.8 MPa" },
+    seen: { rho: "Physical properties, density, ISO 1183", e: "Conditioned specimens, Young's modulus, XY, ISO 527", pulled: "Conditioned specimens, tensile strength, XY, ISO 527", hot: "Thermal properties, HDT A, ISO 75-2, 1.8 MPa" },
     num: {
       rho: [[1115, "m", "matterhackers3", "Ultrafuse PA, printed"], [1140, "m", "ultimaker3", "UltiMaker Nylon"], [1010, "m", "stratasys5", "PA12, a lighter nylon"]],
       e: [[0.724, "m", "polymaker3", "PolyMide CoPA, printed bar soaked two days in warm water, lying flat, pulled along the layers"], [1.51, "m", "stratasys5", "PA12, printed bar on its edge, pulled along the layers, trade printer"], [2.419, "m", "matterhackers3", "Ultrafuse PA, printed bar, oven dry, lying flat, pulled along the layers"], [2.703, "m", "polymaker3", "PolyMide CoPA, printed bar, annealed and dry, lying flat, pulled along the layers"]],
@@ -375,7 +375,7 @@ export const PRINTS: Record<string, More> = {
     danger: ["Smells strongly while printing: open a window or run a filter"],
     never: ["Never let it hold a person or anything over people", "Never plan on the oven-dry figures: at home it's never dry", "Never pull across the layers if you can turn the part round"],
     hazards: ["printfumes"], gaps: ["nu", "squeezed", "carries", "holds"],
-    small: "Damp nylon is a different material: after three days in ordinary air Ultrafuse PA is six times less stiff than oven-dry, and holds half as much. The damp figures come first for that reason. Ultrafuse PA's sheet warns that glass filling wears nozzles, though it's sold as plain nylon and its stiffness fits plain nylon. The two growth figures differ twofold: Stratasys measured PA12 from −50 to 10 °C, the paper a printed nylon right up to 150 °C.",
+    small: "Damp nylon is a different material. After three days in ordinary air it's six times less stiff than oven-dry and holds half as much, so the damp figures come first. The two growth figures differ twofold because one was measured from -50 to 10 °C and the other right up to 150 °C.",
   },
   petgcf: {
     what: "PETG that comes out matt, flatter and stiffer. No stronger, and it needs a hardened nozzle.", grade: "PETG filament with short carbon fibre (Bambu, Prusament, Siraya Fibreheart Pro)", standard: "none for the filament. Bars to ISO 527, ISO 178 and ISO 75, or ASTM D638", uk: "PETG-CF filament, carbon fibre PETG", eu: "PETG-CF, PETG mit Kohlefaser", us: "carbon fiber PETG filament, PETG-CF", words: "PETG-CF, carbon fibre PETG, carbon fiber PETG, PETG carbon, 3D printer filament, matt black filament",
@@ -411,9 +411,9 @@ export const PRINTS: Record<string, More> = {
     wont: ["Acetone does nothing to it", "A brass nozzle for long"],
     finish: ["Leave it: the matt black hides the layers"],
     danger: ["Sanding or breaking it frees carbon splinters: wear a mask and gloves, and work wet", "Hot nozzle and bed"],
-    never: ["Never let it hold a person or anything over people", "Never plan on the maker's 59 MPa: a university got 38 from the same filament", "Never pull across the layers: carbon doesn't bridge them"],
+    never: ["Never let it hold a person or anything over people", "Never plan on the maker's 59 MPa {bambuLab4}: a university got 38 from the same filament", "Never pull across the layers: carbon doesn't bridge them"],
     hazards: ["printfumes"], gaps: ["nu", "tires", "carries", "holds", "grows"],
-    small: "The first number under each strength is the careful one. Carbon makes PETG stiffer along the lines, not across the layers. Bambu's blurb for it says PLA, a slip: its own composition line says PETG. Prusa's sheet gives stiffness of 1.7 GPa where Siraya gives 3.4, partly down to how much carbon is in it, which only Siraya states (10%).",
+    small: "The first number under each strength is the careful one. Carbon makes PETG stiffer along the lines, not across the layers. Makers' stiffness runs from 1.7 to 3.4 GPa. That's partly down to how much carbon is in it, and only one of them says (10%).",
   },
   placf: {
     what: "Matt PLA that hides its layers. It snaps sooner than plain PLA and is no better in heat.", grade: "PLA filament with short carbon fibre (Bambu PLA-CF, PolyLite PLA-CF)", standard: "none for the filament. Bars to ISO 527, ISO 178 and ISO 75", uk: "PLA-CF filament, carbon fibre PLA", eu: "PLA-CF, PLA mit Kohlefaser", us: "carbon fiber PLA filament, PLA-CF", words: "PLA-CF, carbon fibre PLA, carbon fiber PLA, PLA carbon, 3D printer filament, matt filament",
@@ -432,7 +432,7 @@ export const PRINTS: Record<string, More> = {
       turns: [[62, "m", "polymaker4", "", "softens"], [63, "m", "bambuLab5", "", "softens"], [165, "m", "bambuLab5", "", "melts"]],
       drinks: [[0.38, "m", "polymaker4", "until full, in damp air (70%), not under water"], [0.42, "m", "bambuLab5", "until full, in damp air (55%)"]],
     },
-    outdoors: ["no", "It's PLA: sun breaks it down, and it goes soft at about 50 °C under load, which a parked car can reach"], food: ["no", "Loose carbon fibres and open layers make it unfit for food"], facts: ["prusa3d8", "prusa3d3", "bambuLab5"],
+    outdoors: ["no", "It's PLA: sun breaks it down, and it goes soft at about 50 °C under load {polymaker4}, which a parked car can reach"], food: ["no", "Loose carbon fibres and open layers make it unfit for food"], facts: ["prusa3d8", "prusa3d3", "bambuLab5"],
     sizes: [
       { form: "spool of filament", size: "1.75 mm thick, 1 kg", t: [1.75], price: 25, cur: "GBP", buys: "1 kg spool of eSUN PLA-CF, black", shop: "3DJake UK", from: "n3djake13", month: "2026-12", kg: 1 },
     ],
@@ -446,7 +446,7 @@ export const PRINTS: Record<string, More> = {
     danger: ["Sanding or breaking it frees carbon splinters: wear a mask and gloves, and work wet", "Hot nozzle and bed"],
     never: ["Never let it hold a person or anything over people", "Never leave a loaded part in a hot car or in the sun", "Never pull across the layers: carbon doesn't bridge them"],
     hazards: ["printfumes"], gaps: ["nu", "squeezed", "tires", "hard", "carries", "holds", "grows", "gives"],
-    small: "It's weaker than plain PLA and no stiffer: buy it for the matt look, not to hold more. The first number under each strength is the careful one. PolyLite's bars split between layers at 15 MPa, half of Bambu's 26, so plan on 15. No maker here says how much carbon is in it.",
+    small: "It's weaker than plain PLA and no stiffer: buy it for the matt look, not to hold more. The first number under each strength is the careful one. One maker's bars split between the layers at 15 MPa and another's at 26 {polymaker4}, so plan on 15. No maker here says how much carbon is in it.",
   },
   resinstd: {
     what: "For fine detail: figures, models, and masters to make moulds from. Brittle, and sunlight makes it worse.", grade: "Prusament Resin Basic, an ordinary 405 nm resin for home printers. Elegoo Standard and Formlabs Clear V5 for comparison", standard: "none for the resin. Bars to ISO 527, ISO 178 and ISO 75, or ASTM D638, D790 and D648", uk: "standard UV resin, 405 nm printing resin", eu: "Standard-Resin, 405-nm-Harz", us: "standard resin, UV printing resin", words: "resin, UV resin, standard resin, printing resin, photopolymer, MSLA resin, resin print",
@@ -479,13 +479,13 @@ export const PRINTS: Record<string, More> = {
     wont: ["Acetone: a week in it breaks it apart", "Anything that gets warm"],
     finish: ["Sand it wet, prime, then paint"],
     danger: ["Liquid resin irritates skin and can set off an allergy: wear nitrile gloves and goggles, and open a window", "Waste resin and used alcohol are hazardous waste: never down the drain"],
-    never: ["Never let it hold a person or anything over people", "Never eat or drink from it", "Never leave a loaded part anywhere warm: Prusa's bars bend at 35 °C", "Never touch a part that's still sticky with bare hands"],
+    never: ["Never let it hold a person or anything over people", "Never eat or drink from it", "Never leave a loaded part anywhere warm: Prusa's bars bend at 35 °C {botland2}", "Never touch a part that's still sticky with bare hands"],
     hazards: ["uvresin"], gaps: ["eAcross", "pulledAcross", "bentAcross", "nu", "gives", "squeezed", "tires", "shrinks"],
-    small: "Brands differ more than twofold: Prusa's bars broke at 23 MPa and bent at 35 °C, Formlabs's at 51 and 49 °C. Prusa's figures come first, because most home resins publish nothing. None of these makers tests across the layers. Formlabs Clear gets stiffer and more brittle the longer it's cured. Clear ones exist: 2 mm of Formlabs Clear lets 85% of light through.",
+    small: "Brands differ more than twofold: Prusa's bars broke at 23 MPa and bent at 35 °C {botland2}, Formlabs's at 51 MPa and 49 °C {formlabs}. The lower comes first, because most home resins publish nothing. No maker here tests across the layers. Formlabs Clear gets stiffer and more brittle the longer it's cured, and 2 mm of it lets 85% of the light through {formlabs}.",
   },
   resintough: {
     what: "Resin detail with some give. For cases, clips and parts that get used.", grade: "Tough, ABS-like UV resin: Formlabs Tough 2000 V2 and FormFutura Engineering LCD Impact 71D", standard: "none for the resin. Bars to ASTM D638, D790 and D648", uk: "tough resin, ABS-like resin", eu: "ABS-ähnliches Resin, zähes Resin", us: "tough resin, ABS-like resin", words: "tough resin, ABS-like resin, engineering resin, UV resin, resin print, printing resin",
-    seen: { rho: "Other properties, bulk density, ASTM D792", e: "Physical properties after post curing, Young's modulus (pull)", pulled: "Tensile properties, ultimate tensile strength, post-cured, ASTM D638", hot: "Physical properties after post curing, hdt B" },
+    seen: { rho: "Other properties, bulk density, ASTM D792", e: "Physical properties after post curing, Young's modulus (pull)", pulled: "Tensile properties, ultimate tensile strength, post-cured, ASTM D638", hot: "Physical properties after post curing, HDT B" },
     num: {
       rho: [[1180, "m", "formfuturaEngineering", "Impact 71D, cured"]],
       e: [[1.8, "m", "formlabs4", "Tough 2000 V2, printed bar, cured 12 minutes at 70 °C", "far"]],
@@ -514,7 +514,7 @@ export const PRINTS: Record<string, More> = {
     danger: ["Liquid resin irritates skin and can set off an allergy: wear nitrile gloves and goggles, and open a window", "Waste resin and used alcohol are hazardous waste: never down the drain"],
     never: ["Never let it hold a person or anything over people", "Never eat or drink from it", "Never leave a loaded part in the sun or a hot car", "Never touch a part that's still sticky with bare hands"],
     hazards: ["uvresin"], gaps: ["eAcross", "pulledAcross", "bentAcross", "nu", "squeezed", "tires", "carries", "holds", "turns", "shrinks", "gives"],
-    small: "ABS-like is a shop's word: they stretch at least as far as printed ABS but go soft long before it, at 42 to 57 °C against 84 to 100 °C. None of these makers tests across the layers. If a part sits against skin, Formlabs Tough 1500 V2 passed the ISO 10993 cell, irritation and allergy tests, but only when washed and cured as the maker says.",
+    small: "ABS-like is a shop's word. These stretch at least as far as printed ABS but go soft long before it, at 42 to 57 °C {formlabs4} {formfuturaEngineering} against 84 to 100. No maker here tests across the layers. For a part that sits against skin choose one that's been tested for it: Formlabs Tough 1500 V2 passed, but only washed and cured as the maker says.",
   },
   resinflex: {
     what: "Fine-detailed rubber: grips, seals, small bellows. It tears easily.", grade: "Rubbery UV resin, about Shore 80A: Formlabs Flexible 80A V2, Prusament Resin Flex80 and FormFutura Flex 82A", standard: "none for the resin. Bars to ISO 527 or ASTM D412", uk: "flexible resin, rubber-like resin", eu: "Flex-Resin, gummiartiges Resin", us: "flexible resin, elastomer resin", words: "flexible resin, rubber resin, elastic resin, UV resin, resin print, printed gasket",
@@ -544,6 +544,6 @@ export const PRINTS: Record<string, More> = {
     danger: ["Liquid resin irritates skin and can set off an allergy: wear nitrile gloves and goggles, and open a window", "Waste resin and used alcohol are hazardous waste: never down the drain"],
     never: ["Never hang a load on it", "Never use it as a strap, a safety part or a seal under pressure", "Never put it in your mouth or use it with food", "Never leave it in the sun"],
     hazards: ["uvresin"], gaps: ["eAcross", "pulledAcross", "bent", "nu", "gives", "squeezed", "tires", "hot", "turns", "carries", "holds", "grows", "shrinks", "bentAcross"],
-    small: "Stiffness differs more than fourfold between Prusa (18 MPa) and FormFutura (80 MPa), since rubber has no straight part to its curve: judge them by the Shore number. Formlabs's stays rubbery down to about −49 °C. Squeezed for 22 hours, it stays squashed by 32% at 23 °C and 85% at 70 °C, so it makes a poor seal somewhere warm. None of these makers tests across the layers.",
+    small: "Stiffness runs from 18 to 80 MPa between makers {botland3} {formfuturaEngineering2}, since rubber has no straight part to its curve: judge them by the Shore number. One stays rubbery down to about -49 °C {goengineer}. After a 22 hour squeeze it stays squashed by 32% at 23 °C and by 85% at 70 °C {goengineer}, so it makes a poor seal somewhere warm. No maker here tests across the layers.",
   },
 };

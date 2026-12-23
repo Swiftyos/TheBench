@@ -1,6 +1,6 @@
 // The words that go under a design's name: never a job it has no part for, never a number that isn't its own.
 import { describe, expect, it } from "vitest";
-import { amounts, fits } from "../src/bench/studio/brief";
+import { amounts, figures, fits, mustOf } from "../src/bench/studio/brief";
 import { plainLine, untrue } from "../src/bench/studio/talk";
 import { build, knobs, wish, type Measure, type Plan } from "../src/bench/studio/plan";
 import { said } from "../src/bench/machine/blocks/interview";
@@ -33,4 +33,15 @@ describe("times in days", () => {
   const ready = m("ready", "Ready in", 7, "days");
   it("knows a week and five days are the same kind of number as days", () => { for (const [w, v] of [["bacon that's ready in 5 days", 7200], ["bacon that's ready in a week or less, say 1 week", 10080]] as [string, number][]) { const a = amounts(w).find((x) => x.dim === "time")!; expect(a.value, w).toBe(v); expect(fits(a, [ready], []).map((x) => x.id)).toEqual(["ready"]); } });
   it("lets a line say days when it lasts days", () => { expect(untrue("Waters itself for days.", plan("thing", "planter"), ["Water in the tank: 9 days"])).toBeNull(); expect(untrue("Runs for days on end.", DOG, so)).toMatch(/for days/); });
+});
+describe("numbers said in words", () => {
+  const all = (t: string) => amounts(t).map((a) => `${Math.round(a.value * 1000) / 1000} ${a.dim}${a.top ? ` to ${a.top}` : ""}${a.op ?? ""}`).join(", ");
+  it.each([
+    ["flies for two and a half hours", "150 time"], ["runs for an hour and a half", "90 time"], ["runs for a couple of hours", "120 time"], ["a quarter of an hour", "15 time"], ["three quarters of an hour", "45 time"], ["seventy five minutes", "75 time"], ["twenty-five minutes", "25 time"], ["1 hour 20 minutes", "80 time"], ["2 hours and 15 mins", "135 time"], ["1h30", "90 time"], ["1½ hours", "90 time"], ["for a few hours", "180 time~"], ["3/4 of an hour", "45 time"], ["8 to 10 hours", "480 time to 600"], ["lasts a week", "10080 time"], ["lasts a fortnight", "20160 time"], ["half an hour", "30 time"],
+    ["a hundred and twenty grams", "0.12 mass"], ["carries a kilo and a half", "1.5 mass"], ["between two and three kilos", "2 mass to 3"], ["under 2 kg", "2 mass<="], ["under two hundred dollars", "200 money<="], ["for two thousand five hundred dollars", "2500 money<="], ["under a grand", "1000 money<="], ["a couple hundred quid", "200 money<="], ["about eighty dollars", "80 money~"], ["costs £1,200", "1200 money<="],
+    ["six foot two tall", "1879.6 length"], ["5'10\" long", "1778 length"], ["half inch plywood", "12.7 length"], ["three-eighths of an inch", "9.525 length"], ["1/2 inch", "12.7 length"], ["2 1/2 inches", "63.5 length"], ["a 10 in screen", "254 length"], ["ninety centimetres wide", "900 length"], ["half a litre", "500 volume"], ["two pints", "1136 volume"], ["a dozen eggs", "12 count"],
+  ])("%s", (w, want) => expect(all(w)).toBe(want));
+  it.each(["feeds my cat at 7 in the morning", "opens at seven in the evening", "feeds the fish twice a day", "goes round once a week", "open 7 days a week", "runs 24 hours a day", "24/7", "the blue one", "a stand for my grand piano", "the third day", "a quarter turn valve", "a bird in the hand"])("isn't taken for a size or a time: %s", (w) => expect(amounts(w).filter((a) => a.dim !== "count")).toEqual([]));
+  it("quotes people as they said it", () => { expect(amounts("It should run for Two and a Half Hours on a charge")[0].raw).toBe("Two and a Half Hours"); expect(amounts("a robot under £1,200, please")[0].raw).toBe("£1,200"); expect(amounts("with twenty-four LEDs")[0].raw).toBe("twenty-four LEDs"); expect(figures("the blue one").t).toBe("the blue one"); });
+  it("holds a range to its kinder end", () => { const one = (w: string, x: ReturnType<typeof m>) => { const a = amounts(w)[0]; return mustOf(a, fits(a, [x], [])[0]); }; expect(one("2 to 3 kg", { ...m("kg", "Weighs", 2, "kg"), better: "less" })).toMatchObject({ op: "<=", value: 3 }); expect(one("2 to 3 hours", { ...m("minutes", "Runs for", 60, "min"), better: "more" })).toMatchObject({ op: ">=", value: 120 }); });
 });

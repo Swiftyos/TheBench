@@ -1,7 +1,7 @@
 // Fatigue, creep, cracks, drops and the everyday hand sums, each held to a worked example somebody else published. Set LIFE_TABLE to a path to have the comparison written out.
 import { writeFileSync } from "node:fs";
 import { afterAll, expect, it } from "vitest";
-import { crack, creep, drop, fatigue, feel, growth, holdsFor, ktCorner, ktHole, ktStep, life, okOf, plaBreaks, rainflow, safeties, span, tally, tiredness, WEAR } from "../src/bench/lab/life";
+import { crack, creep, drop, fatigue, feel, growth, holdsFor, ktCorner, ktHole, ktStep, life, okOf, plaBreaks, rainflow, safeties, span, steadyOf, tally, tiredness, warm, WEAR } from "../src/bench/lab/life";
 import { BALL, beam, bearing, belt, bent, bolt, boltGroup, clampStiff, column, gear, hertz, key, lapPeak, leadScrew, METHODS, pipe, pressFit, section, shaft, snapFit, spring, squeeze, thread, twistSpring, vessel, weld, whip, work } from "../src/bench/lab/hand";
 import { STUFF, type Mat } from "../src/bench/machine/stuff";
 const IN = 25.4, LBF = 4.4482216, KPSI = 6.894757, LBIN = 0.1129848, KG = 0.45359237, PSI = KPSI / 1000;
@@ -9,6 +9,7 @@ const SH = "Shigley, solutions to the 10th edition, problem ", HU = "Hashemite U
 /** What it says, what we get, and how many per cent apart they may be. One, unless there's a reason. */
 type Row = [check: string, published: number, got: number, allow?: number, why?: string];
 const table: Record<string, unknown>[] = [];
+/** Nothing gets built from these, so they have no strength here. */ const EATEN: Mat[] = ["bread", "food", "mixture"];
 const held = (source: string, ...rows: Row[]) => { for (const [check, published, got, allow = 1, why] of rows) { const off = published ? (got / published - 1) * 100 : got; table.push({ source, check, published, got: Number(got.toPrecision(5)), off: Number(off.toFixed(2)), allow, why }); expect.soft(Math.abs(off), `${source}, ${check}: ${got} where it says ${published}`).toBeLessThanOrEqual(allow); } };
 afterAll(() => { if (process.env.LIFE_TABLE) writeFileSync(process.env.LIFE_TABLE, JSON.stringify(table, null, 1)); });
 
@@ -60,7 +61,7 @@ it("stays on the safe side of real tests of printed and moulded plastic", () => 
   const plain = 6.86, notch = [[3, 1.55, 6.7], [1, 2.31, 4.4], [0.15, 5.53, 4.1]]; for (const [rad, kt, least] of notch) expect(plain / (1 + feel("pla", rad, 42.9) * (kt - 1))).toBeLessThan(least * 1.01);
 });
 it("sees less life across the layers, in small corners, and when it's warm", () => {
-  const i = { mat: "pla" as Mat, top: 6, perDay: 100, years: 5 }, n = (x: object) => fatigue({ ...i, ...x }).n.years; expect(n({ way: "across" })).toBeLessThan(n({}) / 50); expect(n({ corner: 0.5, thick: 5 })).toBeLessThan(n({ corner: 5, thick: 5 })); expect(n({ temp: 40 })).toBeLessThan(n({}) / 5); expect(n({ temp: 60 })).toBeLessThan(0.01); expect(n({})).toBeLessThan(fatigue(i).n.middle);
+  const i = { mat: "pla" as Mat, top: 6, perDay: 100, years: 5 }, n = (x: object) => fatigue({ ...i, ...x }).n.years; expect(n({}) / n({ way: "across" }) / STUFF.pla.across ** -5.5, "its tests fall on a slope of one in 5.5, so half the strength is a forty-fifth of the life").toBeCloseTo(1, 1); expect(n({ corner: 0.5, thick: 5 })).toBeLessThan(n({ corner: 5, thick: 5 })); expect(n({ temp: 40 })).toBeLessThan(n({}) / 5); expect(n({ temp: 60 })).toBeLessThan(0.01); expect(n({})).toBeLessThan(fatigue(i).n.middle);
   expect(fatigue({ mat: "steel", top: 100, low: -100, perDay: 1e4 }).n.years).toBe(Infinity); expect(fatigue({ mat: "al", top: 100, low: -100, perDay: 1e4 }).n.years).toBeLessThan(1000);
   const small = Array.from({ length: 200 }, (_, k) => (k === 0 ? 400 : k % 2 ? -60 : 60)); expect(life(small, { mat: "steel", dt: 1, uts: 700, sy: 600 }).n.damage).toBeGreaterThan(life(small.slice(0, 2), { mat: "steel", dt: 1, uts: 700, sy: 600 }).n.damage * 1.0001);
 });
@@ -86,6 +87,16 @@ it("sags the way long tests did", () => {
   const extra = growth("pla", 3, 10, 25) - 1; expect(extra).toBeGreaterThan(0.068 / 33 / (10 / 2400)); expect(extra).toBeLessThan((0.068 / 25 / (10 / 2400)) * 1.1);
   // Moulded PLA at 65 MPa broke in a little over half an hour and at 50 MPa in a little over a day. The line is within about two times of both, which is as good as it gets when 13 MPa is ten times the life.
   const h = (s: number) => { let a = 1e-3, b = 1e5; for (let k = 0; k < 60; k++) { const m = Math.sqrt(a * b); if (plaBreaks(m, 25) > s) a = m; else b = m; } return a; }; expect(h(65)).toBeGreaterThan(0.5); expect(h(65)).toBeLessThan(1.1); expect(h(50)).toBeGreaterThan(10); expect(h(50)).toBeLessThan(26);
+});
+it("holds a load that never comes off to the material library's figure as well as to the tests", () => {
+  held("The material library: a tenth of a printed bar's strength, from Ticona's design guide", ["PETG for good, MPa", 3.4, steadyOf("petg")], ["ASA", 3.17, steadyOf("asa")], ["PA-CF nylon", 5.47, steadyOf("nylon")]);
+  // A tenth would be 3.9 MPa for printed PLA. By Engels and others' tests it breaks at that in about four years, and in months somewhere warm, so what it may carry has to follow the tests and the warmth.
+  expect(holdsFor("pla", 3.9) / 8766).toBeGreaterThan(3); expect(holdsFor("pla", 3.9) / 8766).toBeLessThan(6); expect(holdsFor("pla", 3.9, 30) / 8766).toBeLessThan(1); expect(steadyOf("pla")).toBeLessThan(1.5); for (const c of [22, 30, 40]) expect(holdsFor("pla", steadyOf("pla", "along", c) * 1.5, c) / 8766, `with half as much again in hand, years at ${c} °C`).toBeGreaterThan(9.9);
+  const over = creep({ mat: "petg", stress: 5, years: 10 }), under = creep({ mat: "petg", stress: 3, years: 10 }), daily = creep({ mat: "petg", stress: 5, years: 10, hours: 8 }); expect([over.ok, under.ok, daily.ok]).toEqual([false, true, true]); expect(over.margin).toBeCloseTo(3.4 / 5, 3); expect(over.says).toMatch(/should carry no more than 3\.4 when the load never comes off\. Make it thicker, or use a metal bracket\.$/); expect(over.fixes!.some((f) => f.change.grow && f.margin >= 1)).toBe(true);
+  expect(creep({ mat: "wax", stress: 0.01, years: 1 }).says).toMatch(/shouldn't carry anything when the load never comes off/); expect(creep({ mat: "steel", stress: 100, years: 10 }).says).not.toMatch(/bracket/); const always = fatigue({ mat: "petg", top: 5, low: 4.5, perDay: 10, years: 3 }); expect(always.ok).toBe(false); expect(always.n.bears).toBeCloseTo(3.4, 2);
+});
+it("weakens with warmth as the material library says", () => {
+  for (const mat of ["steel", "al", "pla", "pine", "bread"] as Mat[]) expect(warm(mat), `${mat} at room warmth`).toBe(1); expect(warm("al", 90)).toBeCloseTo(0.9, 6); expect(warm("steel", 200)).toBeLessThan(0.72); expect(warm("steel", 200)).toBeGreaterThan(0.66); for (const mat of Object.keys(STUFF) as Mat[]) { let last = 1; for (let c = 20; c < 2000; c += 10) { const w = warm(mat, c); expect(w, `${mat} at ${c} °C`).toBeLessThanOrEqual(last + 1e-9); expect(w).toBeGreaterThan(0); last = w; } expect(last, mat).toBeLessThan(0.7); }
 });
 it("says when a part mustn't carry a load all day", () => {
   const bad = creep({ mat: "pla", stress: 8, years: 1 }); expect(bad.ok).toBe(false); expect(bad.says).toMatch(/Don't leave this loaded all day/); expect(bad.fixes!.some((f) => f.margin >= 1)).toBe(true); expect(creep({ mat: "al", stress: 60, years: 10 }).ok).toBe(true); expect(creep({ mat: "pla", stress: 2, sag: 1, may: 100, temp: 50 }).says).toMatch(/soft/);
@@ -184,6 +195,32 @@ it("keeps every promise it makes about what would help", () => {
   for (const m of METHODS) { const r = work(m.id, m.usual); if (r.ok) expect(r.fixes, m.id).toBeUndefined(); }
 });
 it("knows how every material in the shop lasts, or says it doesn't", () => {
-  for (const mat of Object.keys(STUFF) as Mat[]) { const w = WEAR[mat]; if (!w) { expect(mat).toBe("nylonskirt"); expect(() => fatigue({ mat, top: 1, perDay: 1 })).toThrow(/no lasting figures/); continue; } expect(w.sy).toBeLessThanOrEqual(w.uts); expect(okOf(mat), mat).toBeLessThan(w.uts); expect(w.from.tiring, mat).toBeTruthy(); const r = fatigue({ mat, top: okOf(mat) / 4, perDay: 10 }); expect(r.says.length).toBeGreaterThan(20); expect(creep({ mat, stress: okOf(mat) / 10 }).n.growth).toBeGreaterThanOrEqual(1); }
+  for (const mat of Object.keys(STUFF) as Mat[]) { const w = WEAR[mat]; if (!w) { expect(EATEN).toContain(mat); expect(() => fatigue({ mat, top: 1, perDay: 1 })).toThrow(/has no strength worth working out/); continue; } expect(w.sy).toBeLessThanOrEqual(w.uts); expect(okOf(mat), mat).toBeLessThan(w.uts); expect(w.from.tiring, mat).toBeTruthy(); const r = fatigue({ mat, top: okOf(mat) / 4, perDay: 10 }); expect(r.says.length).toBeGreaterThan(20); expect(creep({ mat, stress: okOf(mat) / 10 }).n.growth).toBeGreaterThanOrEqual(1); }
   expect(span(5)).toBe("5 years"); expect(span(1 / 365.25)).toBe("24 hours"); expect(span(0.02)).toBe("7.5 days"); expect(span(1e9)).toBe("more than 1,000 years");
+});
+
+// ---- every material there is ----
+const ALL = Object.keys(STUFF) as Mat[], LIMP: Mat[] = ["nylonskirt", "canvas", "cotton", "felt", "fleece", "leather", "yarn", "rope"], clean = (r: { says: string; sums?: [string, string][]; limits?: string; source?: string; fixes?: { says: string }[] }, what: string) => { for (const t of [r.says, r.limits, r.source, ...(r.sums ?? []).flat(), ...(r.fixes ?? []).map((x) => x.says)]) if (t) expect(t, what).not.toMatch(/NaN|undefined|Infinity|null/); };
+it("puts every material through every sum, and never crashes", () => {
+  let n = 0; for (const mat of ALL.filter((m) => !EATEN.includes(m))) for (const m of METHODS) for (const key of Object.keys({ ...m.needs, ...m.may }).filter((k) => /^(mat2?|mateMat|hub|shaft)$/.test(k) && !/spring/.test(m.id))) { const r = work(m.id, { ...m.usual, [key]: mat }), what = `${m.id} with ${key} ${mat}`; expect(Number.isFinite(r.margin), what).toBe(true); clean(r, what); n++; }
+  expect(n).toBeGreaterThan(900); for (const mat of EATEN) expect(() => work("beam", { ...METHODS.find((m) => m.id === "beam")!.usual, mat })).toThrow(/has no strength worth working out/);
+}, 60000);
+it("has figures for each that hang together", () => {
+  for (const mat of ALL.filter((m) => !EATEN.includes(m))) {
+    const w = WEAR[mat]!, ok = STUFF[mat].ok / 1e6; expect(w, mat).toBeDefined(); expect(ok, `${mat}: what it may carry is under what breaks it`).toBeLessThan(w.uts * 0.75); expect(w.sy, mat).toBeLessThanOrEqual(w.uts); if (w.crush) expect(w.crush, mat).toBeGreaterThan(w.uts * 3);
+    const t = tiredness({ mat }), line = [1e2, 1e4, 1e6, 1e8].map((n) => t.stress(n)); for (let i = 1; i < 4; i++) expect(line[i], `${mat} tires`).toBeLessThanOrEqual(line[i - 1]); for (const x of [1e3, 1e6]) expect(t.stress(x), `${mat}, cautious under middle`).toBeLessThanOrEqual(t.stress(x, { mid: true }) * 1.0001);
+    if (w.holds) for (const [a, b] of [[1, 1e3], [1e3, 87660]]) expect(w.holds(b), `${mat} holds less for longer`).toBeLessThanOrEqual(w.holds(a)); for (const p of ["strength", "tiring"] as const) expect(w.from[p] ?? (w.crack ? "metal" : undefined), `${mat}: where ${p} comes from`).toBeDefined();
+  }
+});
+it("knows what each kind is good for", () => {
+  const strut = (mat: Mat, off?: number) => column({ mat, shape: "bar", wide: 60, tall: 60, length: 300, load: 9000, off }), plank = (mat: Mat) => beam({ mat, shape: "bar", wide: 200, tall: 30, how: "shelf", length: 600, load: 300 });
+  // Concrete, stone and brick: hard to squash, easy to snap, and easy to pull apart when the load sits off to one side.
+  for (const mat of ["concrete", "stone", "firebrick"] as Mat[]) { expect(strut(mat).ok, `${mat} post: ${strut(mat).says}`).toBe(true); const off = strut(mat, 25); expect(off.ok, mat).toBe(false); expect(off.says).toMatch(/one side is pulled/); } expect(plank("concrete").ok).toBe(false); expect(plank("oak").ok).toBe(true);
+  // Rope and cloth only ever pull.
+  for (const mat of LIMP) { const r = work("beam", { ...METHODS.find((m) => m.id === "beam")!.usual, mat }); expect(r.ok).toBe(false); expect(r.says).toMatch(/can only pull/); } expect(work("fatigue", { mat: "rope", top: 2, perDay: 10 }).says).not.toMatch(/can only pull/);
+  // Wood takes a wood screw by Eurocode 5's rule, and is cut the other way round, not turned on a print bed. Copper and brass weld and tap like the metals they are.
+  for (const mat of ["oak", "walnut", "bamboo", "softwood", "cedar", "pine"] as Mat[]) { expect(thread({ mat, size: 4, into: "self", deep: 25, pull: 200 }).how, mat).toMatch(/wood screws/); const f = fatigue({ mat, way: "across", top: 1, perDay: 100 }); for (const x of f.fixes ?? []) expect(x.says, mat).not.toMatch(/print bed/); }
+  for (const mat of ["copper", "brass"] as Mat[]) { expect(crack({ mat, swing: 20, start: 1, perDay: 10 }).says).not.toMatch(/This sum is for metals/); expect(fatigue({ mat, top: 20, perDay: 100 }).limits).toMatch(/Rust, scratches and welds/); } expect(creep({ mat: "glass", stress: 5 }).source).not.toMatch(/Metals/);
+  // C16 and D30 timber at their weakest twentieth, and wood left outside sags more while concrete doesn't.
+  expect([WEAR.softwood!.uts, WEAR.oak!.uts]).toEqual([16, 30]); expect(growth("softwood", 87660, 1, 22, "outside")).toBeGreaterThan(growth("softwood", 87660, 1, 22)); expect(growth("concrete", 438300, 1, 22, "outside")).toBe(growth("concrete", 438300)); expect(growth("concrete", 438300)).toBeCloseTo(3, 0);
 });

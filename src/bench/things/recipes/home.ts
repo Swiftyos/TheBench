@@ -6,6 +6,7 @@ import { candlestick } from "./candlestick";
 import { cutout } from "./cutout";
 import { timepiece } from "./timepiece";
 import { diorama } from "./diorama";
+import { figure } from "./figure";
 import { frame } from "./frame";
 import { hook } from "./hook";
 import { rack } from "./rack";
@@ -14,6 +15,7 @@ import { shade } from "./shade";
 import { sign } from "./sign";
 import { stand } from "./stand";
 import { tray } from "./tray";
+import { utensil } from "./utensil";
 import { vessel } from "./vessel";
 
-export const HOME: Recipe[] = [bottle, box, stand, rack, tray, vessel, frame, cutout, candlestick, shade, hook, riser, timepiece, sign, diorama];
+export const HOME: Recipe[] = [bottle, box, stand, rack, tray, vessel, frame, cutout, candlestick, shade, hook, riser, timepiece, sign, diorama, figure, utensil];

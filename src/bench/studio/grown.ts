@@ -1,12 +1,15 @@
 // Parts shaped by their own loads. A plan keeps only a small recipe for each kind of part, and the shape is grown again whenever a number changes.
 // The loads are the part's own strength tests, if it came with any, and what the machine itself can do to it. It's held by the screws on the side it hangs from, and pushed through whatever is fixed to its far side: as hard as the servos there can turn, with the machine's weight on it and a knock from the side.
 import type { Kernel, Shape } from "../geometry";
-import { BOND, grow, lightest, type Growth, type Grown, type Loads } from "../machine/grow";
+import { grow, lightest, type Growth, type Grown } from "../machine/grow";
 import type { Built, Item, Machine } from "../machine/model";
 import type { Solid } from "../machine/solid";
 import { PRINTED, STUFF, type Mat } from "../machine/stuff";
-import { add, euler, flip, mul, Press, sub, times, turned, type Engine, type Grip, type Mat as Turn, type Room, type Vec } from "../sim/engine";
+import { add, euler, flip, mul, sub, times, turned, type Engine, type Grip, type Mat as Turn, type Vec } from "../sim/engine";
 import { finding } from "../lab/finding";
+import { bondOf, cubed, laid, madeOf, okFor, pressed, SPOT, type Loads } from "../lab/pressed";
+import { firmly, mpa, sideBySide, tested, upOf, type Way } from "../lab/strength";
+import { madeWith, pairOf } from "../machine/inside";
 import type { Check } from "./checks";
 import { say, type Made, type Plan } from "./plan";
 import type { Result, Study } from "./study";
@@ -35,7 +38,7 @@ export function cleanGrown(raw: unknown): Record<string, Recipe> {
 // ---- what a part has to take ----
 type Push = Loads["push"];
 /** One load: where it's held, how it's pushed and the most it may bend, mm. */
-export type Case = Loads & { sag?: number };
+export type Case = Way;
 /** Every load a part has to take, one at a time. The first `told` are its own strength tests. The rest are worked out from the machine, and `back` has those from the other side, in the same order. */
 export type Load = { cases: Case[]; back: Case[]; told: number; says: string; /** The same, one at a time. */ list: string[] };
 type Spot = { p: Vec; d: Vec; on: number[] };
@@ -71,7 +74,7 @@ const over = (t: Twin, p: Vec): Vec => p.map((v, a) => (a === t.k ? t.by[a] - v 
 /** Everything this part has to take, or null if nothing says. Its shape has nothing to do with it. */
 export function loadOf(b: Built, i: number): Load | null {
   const it = b.m.items[i], { mat } = it; if (it.how !== "print" || !mat || !PRINTED.includes(mat) || mat === "tpu" || it.own) return null; const twin = twinOf(b, i), first = twin && loadOf(b, twin.of); if (first) return { ...first, cases: first.cases.map((c) => mirrored(twin!, c)), back: first.back.map((c) => mirrored(twin!, c)) }; const own = fromMachine(b, i), told = testsOf(b.m, it.type); if (!told.length) return own && { ...own, told: 0, says: sentence(own.list) };
-  const list = [...told.map((t) => t.says.replace(/^./, (c) => c.toLowerCase())), ...(own ? ["its motors stalling and a knock from either side, wherever the plain one can"] : [])]; return { cases: [...told.map(({ held, push, sag }) => ({ held, push, sag })), ...(own?.cases ?? [])], back: own?.back ?? [], told: told.length, says: sentence(list), list };
+  const list = [...told.map((t) => t.says.replace(/^./, (c) => c.toLowerCase())), ...(own ? ["its motors stalling and a knock from either side, wherever the plain one can"] : [])]; return { cases: [...told.map(({ held, push, sag, rare }) => ({ held, push, sag, rare })), ...(own?.cases ?? [])], back: own?.back ?? [], told: told.length, says: sentence(list), list };
 }
 /** What the machine can do to a part that moves: an arm, a leg, a gripper's palm. A cover or a cap that's screwed on and stays put has nothing to say here. */
 function fromMachine(b: Built, i: number): Pick<Load, "cases" | "back" | "list"> | null {
@@ -113,17 +116,8 @@ export const keyFor = (x: Item, l: Load, how: Recipe) => JSON.stringify([/* Goes
 const PROP = 0.15;
 /** In the words the print sheets go by. */
 const LAY = ["the right way up", "upside down", "on its side", "on its side", "on its front", "on its back"];
-/** Cubes for checking a shape: five across its usual wall, or as many as there's time for. Any coarser and the bending of a thin strut averages out. */
-function cubed(e: Engine, s: Shape, most = 2e5): { r: Room; fill: Float32Array } {
-  const { volume: V, area, lo, hi } = e.bulk(s), size = hi.map((v, k) => v - lo[k]), wall = (2 * V) / area; let h = wall / 5; while ((V / h ** 3) * (1 + h / wall) > most) h *= 1.04; const slim = Math.min(...size); h = slim / Math.max(1, Math.round(slim / h)); const r: Room = { n: size.map((v) => Math.max(1, Math.ceil(v / h - 1e-6))) as Vec, h, lo }; return { r, fill: e.share(s, r).map((v) => (v < 0.04 ? 0 : v)) };
-}
-/** Bends a shape under one load after another. `see` gets the solver while the load is on, for whatever it wants to look at. */
-function pushed<T>(e: Engine, s: Shape, mat: Mat, ways: Loads[], see: (p: Press, r: Room, /** It holds together and it's held where it should be. */ firm: boolean) => T, most?: number): T[] {
-  const { r, fill } = cubed(e, s, most), stuff = STUFF[mat], M = (g: Grip) => ({ ...g, lo: g.lo.map((v, k) => (v - r.lo[k]) / 1000) as Vec, hi: g.hi.map((v, k) => (v - r.lo[k]) / 1000) as Vec });
-  return ways.map(({ held, push }) => { const p = new Press(e, { n: r.n, h: r.h / 1000, lo: O }, stuff, fill); try { const on = held.every((g) => p.hold(M(g))); p.loose(); const ok = on && push.every((q) => p.push(M(q), q.force)); return see(p, r, ok && p.solve(1e-4, 250).left < 1e-3); } finally { p.free(); } });
-}
 /** The hardest-worked spot under each load, for layers lying across x, y and z, and how far it bends. */
-export const hardest = (e: Engine, s: Shape, mat: Mat, ways: Loads[], most?: number) => pushed(e, s, mat, ways, (p, _, firm) => { if (!firm) return { pa: [1e12, 1e12, 1e12], mm: 1e6 }; const q = p.hurt(BOND, 0.002); return { pa: q.worst as number[], mm: q.far * 1000 }; }, most);
+export const hardest = (e: Engine, s: Shape, mat: Mat, ways: Loads[], most?: number) => pressed(e, cubed(e, s, null, most), mat, ways, (p, wrong) => { if (wrong) return { pa: [1e12, 1e12, 1e12], mm: 1e6 }; const q = p.hurt(bondOf(mat), SPOT); return { pa: q.worst as number[], mm: q.far * 1000 }; });
 function joined(kernel: Kernel, l: Shape[]): Shape {
   if (l.length < 2) return l[0]; const { Manifold, Mesh } = kernel.m as any, bin: { delete(): void }[] = [], keep = <T extends { delete(): void }>(x: T): T => { bin.push(x); return x; };
   try { const all = keep(Manifold.union(l.map((s) => keep(new Manifold(new Mesh({ numProp: 3, vertProperties: Float32Array.from(s.positions), triVerts: Uint32Array.from(s.triangles) })))))) as any, g = all.getMesh(); return { positions: new Float32Array(g.vertProperties), triangles: new Uint32Array(g.triVerts) }; } finally { for (const x of bin) x.delete(); }
@@ -188,7 +182,6 @@ export function growAll(kernel: Kernel, e: Engine, plain: Made, kinds: string[],
 const cap = (t: string) => t.replace(/^./, (c) => c.toUpperCase());
 /** What growing a part came to, for the list of checks. */
 export const grownChecks = (l: Grew[]): Check[] => l.map((g) => (g.ok ? { id: `grown-${g.kind}`, group: "strength", name: `${g.name}, shaped to its loads`, state: "ok", says: `It works at ${mpa(g.pa)} MPa at most and bends ${say(Math.round(g.bends * 10) / 10, "mm")}, under ${g.load}.`, over: 0 } : { id: `grown-${g.kind}`, group: "strength", name: `${g.name} is back to the plain one`, state: "warn", says: `It can't be shaped to its loads any more. ${g.says}`, over: 0 }));
-const mpa = (pa: number) => (pa / 1e6 >= 10 ? String(Math.round(pa / 1e6)) : (pa / 1e6).toFixed(1));
 /** Strength tests this one answers more carefully: the same loads, but counting how much weaker a print is between its layers. */
 export type Careful = Study & { over?: string[] };
 /** The loads this looks at, in words: a part's own tests where it has them, and what the machine does to it where it hasn't. */
@@ -197,9 +190,9 @@ const looked = (l: Load) => cap(l.told ? sentence(l.list.slice(0, l.told)) : l.s
 export const loadStudies = (b: Made, plain: Made): Careful[] => { const seen = new Set<string>(); return growable(plain).flatMap((g) => { const id = alike(g.kind), l = loadOf(plain, g.i)!, over = b.m.tests.flatMap((t) => (t.kind === "block" && alike(kindOf(b.m.items.find((x) => x.key === t.item)?.type ?? "")) === id ? [t.id] : [])); if (seen.has(id)) return []; seen.add(id); return [{ ...(over.length ? { over } : {}), id: `load-${id}`, group: "strength" as const, name: g.name.replace(/, second kind$/, ""), says: looked(l), takes: 3 }]; }); };
 /** Puts every load on a part as it stands in `b`, shaped or not, and colours the worst of them. */
 export function loadStudy(e: Engine, b: Made, plain: Made, id: string): Result {
-  const g = growable(plain).find((x) => `load-${alike(x.kind)}` === id); if (!g) return { findings: [] }; const l = loadOf(plain, g.i)!, x = b.m.items[g.i], mat = x.mat!, stuff = STUFF[mat], grew = x.fill === 1, ways = [...l.cases, ...l.back].filter((_, k) => !l.told || k < l.told);
-  const all = pushed(e, b.shapes[g.i][0], mat, ways, (p, r, firm) => { if (!firm) return null; const q = p.hurt(BOND, 0.002); return { by: [...q.worst] as number[], mm: q.far * 1000, r, felt: ([0, 1, 2] as const).map((u) => p.felt(BOND, u)) }; }).filter((q) => q !== null); if (!all.length) return { findings: [] };
-  // Lying on the printer whichever way suits it best.
-  const most = (u: number) => Math.max(...all.map((q) => q.by[u])), up = ([0, 1, 2] as const).reduce((a, u) => (most(u) < most(a) ? u : a)), top = all.reduce((a, q) => (q.by[up] > a.by[up] ? q : a)), pa = top.by[up], bends = Math.max(...all.map((q) => q.mm)), stress = Float64Array.from(top.felt[up]);
-  return { block: { cubes: { n: top.r.n, h: top.r.h, lo: top.r.lo, count: stress.length, on: new Uint8Array(0) }, stress, moves: new Float64Array(0), item: g.i }, findings: [finding({ id, name: g.name, value: pa / 1e6, limit: stuff.ok / 1e6, unit: "MPa", better: "less", says: `The ${g.name.split(",")[0].toLowerCase()} works at ${mpa(pa)} MPa at its hardest, counting the pull across its layers, and ${stuff.name} may have ${mpa(stuff.ok)}. It bends ${say(Math.round(bends * 10) / 10, "mm")}.`, how: `Held by its screws on one side and pushed through what's fixed to the other. ${looked(l)}`, limits: `${grew ? "" : "Worked out as if it were printed solid. A fifth full, most of its strength is still in the skin, but it bends further. "}It says nothing about being dropped.` })] };
+  const g = growable(plain).find((x) => `load-${alike(x.kind)}` === id); if (!g) return { findings: [] }; const l = loadOf(plain, g.i)!, x = b.m.items[g.i], s = b.shapes[g.i][0], mat = x.mat!, stuff = STUFF[mat], inside = madeOf(x), bond = bondOf(mat), up = upOf(e, x, s), ways = [...l.cases, ...l.back].filter((_, k) => !l.told || k < l.told), c = cubed(e, s, inside);
+  const all = pressed(e, c, mat, ways, (p, wrong, k) => (wrong ? null : { ...p.across(bond, SPOT, up), paint: p.paint(bond, up), ok: okFor(mat, ways[k].rare) })).filter((q) => q !== null); if (!all.length) return { findings: [] };
+  const top = all.reduce((a, q) => (q.worst / q.ok > a.worst / a.ok ? q : a)), pa = top.worst, { ok } = top, once = ok > stuff.ok ? " for something that hardly ever happens" : "", bends = Math.max(...all.map((q) => q.far)) * 1000;
+  const strong = ok / Math.max(1, pa), [is, may] = sideBySide(pa, ok), kin = strong < 1 && inside ? tested(e, b).find((q) => q.kind === pairOf(x.type)) : undefined, fixes = strong < 1 && inside ? firmly(e, x, s, kin ? [...ways, ...kin.ways] : ways, Math.min(kin?.margin ?? strong, strong)) : undefined;
+  return { block: { cubes: c.r, stress: top.paint, item: g.i }, findings: [finding({ id, name: g.name, value: pa / 1e6, limit: ok / 1e6, unit: "MPa", better: "less", says: `The ${g.name.split(",")[0].toLowerCase()} works at ${is} MPa at its hardest${top.layers ? ", from the pull between its layers" : ""}, and ${stuff.name} may have ${may}${once}. It bends ${say(Math.round(bends * 10) / 10, "mm")}.`, how: `Held by its screws on one side and pushed through what's fixed to the other. ${looked(l)}`, sums: [["Material", stuff.name], ["Printed", `${inside ? madeWith(inside) : "solid"}, ${laid(up)}`], ["Cubes", `${c.count.toLocaleString("en-GB")} of ${c.r.h.toFixed(1)} mm`]], ...(fixes ? { fixes } : {}), limits: "It says nothing about being dropped." })] };
 }

@@ -2,16 +2,23 @@ import { defineConfig } from "vitest/config";
 import type { Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import { resolve, join } from "node:path";
-import { readdirSync, readFileSync, writeFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync, statSync } from "node:fs";
 import { createHash } from "node:crypto";
 
-/** Emit a content-hashed service worker after the build, precaching every file in dist. */
+/** The Bench's number, read from the one place it's kept. */
+const VERSION = /\bv: "([\d.]+)"/.exec(readFileSync(resolve(import.meta.dirname, "src/bench/version.ts"), "utf8"))?.[1] ?? "";
+
+/** Emit a content-hashed service worker after the build, precaching every file in the folder it was built into. */
 function serviceWorker(): Plugin {
+  let outDir = resolve(import.meta.dirname, "dist");
   return {
     name: "palware-service-worker",
     apply: "build",
+    // So a page left open can say which version is ready.
+    transformIndexHtml: (html, x) => (x.path.endsWith("bench.html") ? html.replace("</head>", `  <meta name="bench-version" content="${VERSION}" />\n  </head>`) : html),
+    configResolved(config) { outDir = resolve(config.root, config.build.outDir); },
     closeBundle() {
-      const outDir = resolve(import.meta.dirname, "dist");
+      if (!existsSync(outDir)) return; // the build itself went wrong, and its own message says how
       const files: string[] = [];
       const walk = (dir: string, rel = "") => {
         for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
@@ -40,8 +47,9 @@ self.addEventListener('install',event=>event.waitUntil((async()=>{
  await self.skipWaiting();
 })()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
- const keys=await caches.keys();
- await Promise.all(keys.filter(key=>key.startsWith(prefix)&&key!==version).map(key=>caches.delete(key)));
+ // The one before this stays, for pages that were left open while it changed and haven't fetched all their files yet.
+ const old=(await caches.keys()).filter(key=>key.startsWith(prefix)&&key!==version);
+ await Promise.all(old.slice(0,-1).map(key=>caches.delete(key)));
  await self.clients.claim();
 })()));
 self.addEventListener('fetch',event=>{
@@ -49,7 +57,7 @@ self.addEventListener('fetch',event=>{
  if(req.method!=='GET'||!req.url.startsWith(self.registration.scope))return;
  event.respondWith((async()=>{
   const cache=await caches.open(version);
-  return await cache.match(req,{ignoreSearch:true})||fetch(req);
+  return await cache.match(req,{ignoreSearch:true})||await caches.match(req,{ignoreSearch:true})||fetch(req);
  })());
 });
 `;

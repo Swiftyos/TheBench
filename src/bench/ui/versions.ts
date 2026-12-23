@@ -33,8 +33,3 @@ export function strip<P extends { log: Entry[] }, C>(h: { l: Version<P, C>[]; n:
 export function asBuilt(log: Entry[], why?: Omit<Entry, "who">[]): Entry[] { const left = new Map((why ?? []).map((x) => [x.what, x])), out = [...log]; for (let i = out.length - 1; i >= 0 && left.size; i--) { const x = out[i].who === "bench" ? left.get(out[i].what) : undefined; if (x) { left.delete(x.what); if (x.pick !== out[i].pick || x.because !== out[i].because) out[i] = { who: "bench", ...x }; } } return out; }
 /** Without a model it's the bench that chose, and the log should say so. */
 export const alone = (e: Entry): Entry => (e.who === "model" ? { ...e, who: "bench", because: /^It gave no clear answer/.test(e.because) || !e.because ? "The usual one. No model was asked" : e.because } : e);
-/** The keys everybody tries first. While something's being typed they belong to the words. */
-export function useUndoKeys(undo?: () => void, redo?: () => void) {
-  const f = useRef({ undo, redo }); f.current = { undo, redo };
-  useEffect(() => { const key = (x: KeyboardEvent) => { if (!(x.metaKey || x.ctrlKey) || x.key.toLowerCase() !== "z" || (x.target as HTMLElement).closest?.("input:not([type=range]):not([type=checkbox]),textarea")) return; const go = x.shiftKey ? f.current.redo : f.current.undo; if (go) { x.preventDefault(); go(); } }; addEventListener("keydown", key); return () => removeEventListener("keydown", key); }, []);
-}

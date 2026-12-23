@@ -9,14 +9,12 @@ import { coin, gadget, led5, lumens5, M2FLAT, noticed, ohms, TINTS, type Gadget 
 import { lettered } from "../letters";
 import { along, bent, boxOf, grown, smooth } from "../parts";
 import { make, type Look, type Recipe, type Thing } from "../thing";
+import { around, depth, soft } from "./electric-parts";
 
 const { round: R, max, min, abs, hypot, sin, cos, atan2, PI } = Math, TAU = PI * 2, INKY = "#1f2023", IVORY = "#f4f1e6", COPPER = "#c8773a", K = "#1b1c1e";
 type Kind = "ornament" | "pin" | "pendant" | "card" | "throwie"; type Shape = "heart" | "star" | "tree" | "flower" | "moon" | "snowflake" | "round" | "name"; type Does = "still" | "blink" | "flicker" | "colours";
 
 // ---- the shapes: each one's edge, anticlockwise from the top ----
-const around = (n: number, f: (a: number, i: number) => V2): V2[] => Array.from({ length: n }, (_, i) => f((i / n) * TAU, i));
-/** Rounds every corner off a little. */
-const soft = (line: V2[], r: number): V2[] => line.flatMap((p, i) => { const n = line.length, to = (q: V2): V2 => { const f = min(r / (hypot(q[0] - p[0], q[1] - p[1]) || 1), 0.45); return [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f]; }, s = to(line[(i + n - 1) % n]), e = to(line[(i + 1) % n]); return [0, 0.25, 0.5, 0.75, 1].map((t): V2 => [(1 - t) ** 2 * s[0] + 2 * t * (1 - t) * p[0] + t * t * e[0], (1 - t) ** 2 * s[1] + 2 * t * (1 - t) * p[1] + t * t * e[1]]); });
 const FIR: V2[] = [[0, 1.5], [-0.46, 0.74], [-0.27, 0.74], [-0.76, 0], [-0.5, 0], [-1, -0.8], [-0.2, -0.8], [-0.2, -1.08]], /* one side of one arm of a snowflake, from the middle out */ ARM: V2[] = [[0.12, 0.46], [0.12, 0.548], [0.295, 0.649], [0.225, 0.771], [0.12, 0.71], [0.12, 0.93], [0, 1]];
 const EDGE: Record<Shape, (w: number) => V2[]> = {
   heart: (w) => around(96, (a) => [(-16 * sin(a) ** 3 * w) / 32, ((13 * cos(a) - 4 * cos(2 * a) - cos(3 * a) - 0.5 * cos(4 * a) + 1.5) * w) / 32]),
@@ -28,8 +26,6 @@ const EDGE: Record<Shape, (w: number) => V2[]> = {
   round: (w) => around(96, (a) => [(-w / 2) * sin(a), (w / 2) * cos(a)]),
   name: (w) => { const h = max(40, w * 0.46) / 2; return soft([[w / 2, h], [-w / 2, h], [-w / 2, -h], [w / 2, -h]], 9); },
 };
-/** How far inside the edge a place is, mm. Less than nothing is outside. */
-const depth = (line: V2[], [x, y]: V2): number => { let d = Infinity, inside = false; line.forEach((a, i) => { const b = line[(i + 1) % line.length], dx = b[0] - a[0], dy = b[1] - a[1], t = max(0, min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1))); d = min(d, hypot(x - a[0] - dx * t, y - a[1] - dy * t)); if (a[1] > y !== b[1] > y && x < a[0] + ((y - a[1]) / (b[1] - a[1])) * dx) inside = !inside; }); return inside ? d : -d; };
 /** Places evenly spaced along a closed line. */
 const paced = (line: V2[], n: number, from: number): V2[] => { const l = [...line, line[0]], legs = l.slice(1).map((q, i) => hypot(q[0] - l[i][0], q[1] - l[i][1])), all = legs.reduce((a, b) => a + b, 0); return Array.from({ length: n }, (_, j) => { let s = ((j + from) / n) * all, i = 0; while (i < legs.length - 1 && s > legs[i]) s -= legs[i++]; const f = s / (legs[i] || 1); return [l[i][0] + (l[i + 1][0] - l[i][0]) * f, l[i][1] + (l[i + 1][1] - l[i][1]) * f] as V2; }); };
 /** Where the lights go in each shape. */
@@ -132,7 +128,7 @@ export const badge: Recipe = {
   slots: [
     { id: "kind", name: "Kind", says: "what sort of thing it is", pick: { ornament: "an ornament that hangs on a tree or in a window", pin: "a brooch or badge that pins on a coat", pendant: "a pendant on a cord round the neck", card: "a folded card with lights in its picture, wired with copper tape", throwie: "an LED taped to a coin cell and a magnet, to stick on anything steel" }, usual: "ornament" },
     { id: "shape", name: "Shape", says: "the shape or picture", pick: { star: "a star", heart: "a heart", tree: "a fir tree", flower: "a flower", moon: "a crescent moon", snowflake: "a snowflake", round: "a plain round one", name: "a name or a word on a plate" }, usual: "star", can: (v) => (v.kind === "throwie" ? ["round"] : ["star", "heart", "tree", "flower", "moon", "snowflake", "round", "name"]) },
-    { id: "size", name: "Size", says: "how wide it is", unit: "mm", min: 50, max: 140, step: 5, usual: 90, usually: (v) => ({ ornament: 90, pin: 70, pendant: 60, card: 75, throwie: 50 })[v.kind as Kind] ?? 90 },
+    { id: "size", name: "Size", says: "how wide it is", unit: "mm", min: 50, max: 140, step: 5, usual: 90, usually: (v) => ({ ornament: 90, pin: 70, pendant: 60, card: 75, throwie: 50 })[v.kind as Kind] ?? 90, most: (v) => (v.kind === "ornament" ? 130 : 140) },
     { id: "lights", name: "Lights", says: "how many LEDs", min: 1, max: 6, step: 1, usual: 5, usually: (v) => (v.kind === "throwie" ? 1 : v.kind === "pendant" ? 3 : v.kind === "card" ? 3 : v.shape === "heart" ? 4 : v.shape === "name" ? 4 : 5) },
     { id: "does", name: "What they do", says: "what the lights do", pick: { still: "stay on", blink: "blink by themselves", flicker: "flicker like a candle", colours: "slide slowly through every colour" }, usual: "still" },
     { id: "colour", name: "Colour", says: "the colour of the LEDs", pick: { amber: "amber", red: "red", green: "green", blue: "blue", white: "white", pink: "pink" }, usual: "amber" },

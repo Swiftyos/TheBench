@@ -8,7 +8,7 @@ import { BODY, type Fits } from "../sizes";
 import { make as start, type Thing } from "../thing";
 
 const TAU = Math.PI * 2, { min, max, abs, round, hypot, sin, cos, sqrt } = Math;
-const minus = (a: Vec, b: Vec): Vec => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a: Vec, b: Vec): Vec => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+export const minus = (a: Vec, b: Vec): Vec => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a: Vec, b: Vec): Vec => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const kept = new Map<string, unknown>();
 /** The same sums are only done once. */
 export const once = <T>(key: string, f: () => T): T => { if (!kept.has(key)) { if (kept.size > 300) kept.clear(); kept.set(key, f()); } return kept.get(key) as T; };
@@ -87,8 +87,8 @@ export const onto = (on: Solid, shape: Solid, t = 0.6, way: Vec = [1, 0, 0]): So
 export const filler = (k: Thing, name: string, kg: number, price: number, at: Vec, r: number, o: { size?: string; search?: string; note?: string; fix?: string } = {}) => k.buy(k.root, { ...part("cushion-filling", name, kg, Math.round(price * 10) / 10, [bit(ball(r, at), "#f4f1ea", "cloth")], { size: o.size, search: o.search, note: o.note }), fix: o.fix ?? "inside, and held by the cover" });
 
 // ---- edges that meet ----
-/** Sewing patterns go wrong where two edges that are sewn together aren't the same length. Every pair is measured off the outlines. `ease` is how much longer the first may be on purpose, because it's gathered or stretched in. */
-export function meets(pairs: [says: string, a: number, b: number, ease?: number][]): Finding { const off = pairs.map(([, a, b, e = 0]) => abs(a - b * (1 + e))), i = off.indexOf(max(...off)), [says, a, b, e = 0] = pairs[i]; return finding({ id: "meets", name: "Edges that meet", value: off[i], limit: 1.5, unit: "mm", better: "less", says: `${says[0].toUpperCase()}${says.slice(1)}: ${round(a)} mm goes to ${round(b)} mm${e ? `, ${e > 0 ? "gathered" : "stretched"} in on purpose` : ""}. ${pairs.length > 2 ? `All ${pairs.length} seams match` : pairs.length > 1 ? "Both seams match" : "They match"} to within ${off[i] < 0.1 ? "a tenth of a millimetre" : `${off[i].toFixed(1)} mm`}.`, how: "The length of each edge along its stitching line, measured off the pattern", sums: pairs.map(([n, x, y, z = 0]) => [n, `${x.toFixed(1)} and ${y.toFixed(1)} mm${z ? `, ${round(abs(z) * 100)}% ${z > 0 ? "gathered" : "stretched"}` : ""}`] as [string, string]) }); }
+/** Sewing patterns go wrong where two edges that are sewn together aren't the same length. Every pair is measured off the outlines. `ease` is how much longer the first may be on purpose, because it's gathered or stretched in; `why` says so in words when it's neither, such as a fold. */
+export function meets(pairs: [says: string, a: number, b: number, ease?: number, why?: string][]): Finding { const off = pairs.map(([, a, b, e = 0]) => abs(a - b * (1 + e))), i = off.indexOf(max(...off)), [says, a, b, e = 0, why] = pairs[i]; return finding({ id: "meets", name: "Edges that meet", value: off[i], limit: 1.5, unit: "mm", better: "less", says: `${says[0].toUpperCase()}${says.slice(1)}: ${round(a)} mm goes to ${round(b)} mm${e ? `, ${why ? `and ${why}` : `${e > 0 ? "gathered" : "stretched"} in on purpose`}` : ""}. ${pairs.length > 2 ? `All ${pairs.length} seams match` : pairs.length > 1 ? "Both seams match" : "They match"} to within ${off[i] < 0.1 ? "a tenth of a millimetre" : `${off[i].toFixed(1)} mm`}.`, how: "The length of each edge along its stitching line, measured off the pattern", sums: pairs.map(([n, x, y, z = 0, w]) => [n, `${x.toFixed(1)} and ${y.toFixed(1)} mm${z ? `, ${w ?? `${round(abs(z) * 100)}% ${z > 0 ? "gathered" : "stretched"}`}` : ""}`] as [string, string]) }); }
 
 // ---- bodies to show it on ----
 /** How tall people are, mm. Nominal. */
@@ -128,6 +128,10 @@ export const roll = (path: Vec[], r: (t: number) => number, n = 18, squash = 1, 
 // ---- drawing small soft things ----
 /** One colour part of the way to another. */
 export const tint = (a: string, b: string, t: number): string => { const p = (h: string) => { const x = h.replace("#", ""), l = x.length === 3 ? [...x].map((c) => c + c).join("") : x; return [0, 2, 4].map((i) => parseInt(l.slice(i, i + 2), 16)); }, u = p(a), v = p(b); return `#${u.map((c, i) => Math.round(c + (v[i] - c) * t).toString(16).padStart(2, "0")).join("")}`; };
+/** How bright a colour is, 0 to 1, as the web's contrast rule counts it (WCAG 2). */
+const bright = (c: string) => { const [r, g, b] = [1, 3, 5].map((i) => { const x = parseInt(tint(c, c, 0).slice(i, i + 2), 16) / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+/** A colour that shows on another: the one asked for if it does already, or else that one lightened or darkened until it stands out `least` to 1. */
+export const legible = (c: string, on: string, least = 2.2): string => { const L = bright(on), to = L > 0.2 ? "#15161a" : "#fffaf0"; for (let t = 0; t < 1; t += 0.1) { const q = tint(c, to, t), l = bright(q); if ((max(l, L) + 0.05) / (min(l, L) + 0.05) >= least) return q; } return to; };
 /** An outline that's the same on both sides, from its right half: bottom middle first, up the right, to the top middle. */
 export const mirrored = (half: V2[]): V2[] => [...half, ...half.filter(([x]) => abs(x) > 1e-6).reverse().map(([x, y]): V2 => [-x, y])];
 /** The same outline bigger or smaller about 0, 0. */ export const scaled = (l: V2[], by: number, up = by): V2[] => l.map(([x, y]): V2 => [x * by, y * up]);
@@ -261,7 +265,7 @@ export function make(...a: Parameters<typeof start>): ReturnType<typeof start> {
   const k = start(...a), done = k.done, low = (t: string) => t[0].toLowerCase() + t.slice(1), line = (type: string, c: string) => `${type.replace(/[-_]?\d.*$/, "")} ${c.toLowerCase()}`;
   return Object.assign(k, { done(o?: Parameters<typeof done>[0]) {
     const names = new Map<string, string[]>(); for (const it of k.m.items) for (const b of it.bits) if (b.called) names.set(line(it.type, b.c), [...new Set([...(names.get(line(it.type, b.c)) ?? []), b.called])]);
-    for (const it of k.m.items) it.bits.forEach((b, i) => { const l = names.get(line(it.type, b.c)); if (l && (i || b.called)) b.called = l.length > 3 ? `${l[0]}, ${low(l[1])} and more` : l.map((t, j) => (j ? low(t) : t)).join(", ").replace(/, ([^,]*)$/, " and $1"); });
+    for (const it of k.m.items) it.bits.forEach((b, i) => { const l = names.get(line(it.type, b.c)); if (l && (i || b.called)) b.called = l.length > 3 ? `${l[0]}, ${low(l[1])} and more` : l.length > 1 ? `${[l[0], ...l.slice(1, -1).map(low)].join(", ")} and ${low(l[l.length - 1])}` : l[0]; });
     return done(o);
   } });
 }

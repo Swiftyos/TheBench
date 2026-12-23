@@ -15,7 +15,7 @@ export type Resting = {
 const DEG = 180 / Math.PI;
 /** How far something leans before it goes over, in degrees: the nearest edge of what it stands on against how high its weight is. */
 export function leans(b: Built): { deg: number; edge: number; high: number } {
-  const all = points(b), low = Math.min(...all.map((p) => p[2])), base = hullOf(all.filter((p) => p[2] < low + 1.2).map((p) => [p[0], p[1]])), c = b.com.map((v) => v * 1000); let edge = Infinity;
+  const all = points(b), low = all.reduce((m, p) => Math.min(m, p[2]), Infinity), base = hullOf(all.filter((p) => p[2] < low + 1.2).map((p) => [p[0], p[1]])), c = b.com.map((v) => v * 1000); let edge = Infinity;
   base.forEach((p, i) => { const q = base[(i + 1) % base.length], d = [q[0] - p[0], q[1] - p[1]], l = Math.hypot(d[0], d[1]); if (l > 1e-6) edge = Math.min(edge, (d[0] * (c[1] - p[1]) - d[1] * (c[0] - p[0])) / l); });
   const high = c[2] - low; if (!Number.isFinite(edge)) edge = 0; return { deg: Math.atan2(edge, high) * DEG, edge, high };
 }
@@ -29,7 +29,7 @@ export function hullOf(list: [number, number][]): [number, number][] {
 }
 /** Little balls where it can touch the ground: right round the bottom, and out at every side for when it's lying down. */
 function skin(b: Built, m: Machine) {
-  if (m.feet.length || m.wheels.length) return; const all = points(b), low = Math.min(...all.map((p) => p[2])), base = hullOf(all.filter((p) => p[2] < low + 0.6).map((p) => [p[0], p[1]])), step = Math.max(1, Math.floor(base.length / 12)), r = 1.5, list: Vec[] = base.filter((_, i) => i % step === 0).map(([x, y]): Vec => [x, y, low]);
+  if (m.feet.length || m.wheels.length) return; const all = points(b), low = all.reduce((m, p) => Math.min(m, p[2]), Infinity), base = hullOf(all.filter((p) => p[2] < low + 0.6).map((p) => [p[0], p[1]])), step = Math.max(1, Math.floor(base.length / 12)), r = 1.5, list: Vec[] = base.filter((_, i) => i % step === 0).map(([x, y]): Vec => [x, y, low]);
   for (let i = 0; i < 40; i++) { const z = 1 - (2 * (i + 0.5)) / 40, a = i * 2.39996, s = Math.sqrt(1 - z * z), d: Vec = [s * Math.cos(a), s * Math.sin(a), z]; let best = all[0], far = -Infinity; for (const p of all) { const v = p[0] * d[0] + p[1] * d[1] + p[2] * d[2]; if (v > far) { far = v; best = p; } } list.push(best); }
   const mid = b.com.map((v) => v * 1000), seen: Vec[] = []; for (const p of list) { if (seen.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) < 3)) continue; seen.push(p); const d = [mid[0] - p[0], mid[1] - p[1]], l = Math.hypot(d[0], d[1]) || 1; m.feet.push({ link: 0, at: [p[0] + (d[0] / l) * Math.min(r, l), p[1] + (d[1] / l) * Math.min(r, l), p[2] + (p[2] > mid[2] ? -r : r)], r, mu: 0.5 }); }
 }

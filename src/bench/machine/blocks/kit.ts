@@ -3,6 +3,7 @@ import { add, clamp, euler, EYE, flip, mul, times, turned, type Engine, type Mat
 import { settle, type Set, type Slot } from "../family";
 import { eulerOf } from "../limbs";
 import { airIn, areaOf, FAN, SKIN, settled, wastes, type Case } from "../../lab/heat";
+import type { Prints } from "../inside";
 import { Maker, type Bit, type Built, type Item, type Machine } from "../model";
 import type { Arg, Brain, Job, Play, Sim, Skill, Stick, Task, Want } from "../play";
 import type { Place, Thing } from "../place";
@@ -31,10 +32,11 @@ export type Kind = {
   /** Smallest body it can live with, and how much of the inside it uses up behind each face. */ least?(v: Set, k: Kit): Vec; takes?(v: Set, k: Kit): Partial<Record<Side, number>>;
   /** Room it takes on top of the body at a place of its own, from the body's middle: back, front, right, left. */ tops?(v: Set, k: Kit, size: Vec): [number, number, number, number][]; /** A wall that's shut up to some height by what stands behind it, all but a gap in the middle. */ shuts?(v: Set, k: Kit, size: Vec): Partial<Record<Side, { to: number; gap: number }>>;
   /** It brings feet of its own to a curved back. */ feet?: boolean; /** Why it can't go on this machine, if it can't: a title and a reason. */ unfit?(v: Set, k: Kit): [string, string] | undefined;
+  /** The body form it has to have instead of the one asked for, and why. */ form?(v: Set, k: Kit): [string, string] | undefined; /** Told the size the body has come to, the size it needs. */ wants?(v: Set, k: Kit, size: Vec): Vec;
   /** Boards it carries itself, by type, so the body needs no room for them. Its build finds them in `k.kept` and says where they go. */ keeps?(v: Set, k: Kit): RegExp;
   need?(v: Set, k: Kit): Need; build(k: Kit, s: Spot, v: Set, b: Block): Face | void;
 };
-export type Order = { name: string; blocks: Block[]; color: string; accent: string; label: string; sort: string; way: string; lives: string; plug: boolean; minutes: number; load?: number };
+export type Order = { name: string; blocks: Block[]; color: string; accent: string; label: string; sort: string; way: string; lives: string; plug: boolean; minutes: number; load?: number; prints?: Prints };
 /** What a block adds to the way the machine behaves. */
 export type Act = (s: Sim) => { tick?(dt: number, want: Want): void; hud?(): [string, string][]; skills?: Record<string, (arg: Arg) => Job>; paint?: Brain["paint"]; eye?(): Vec; down?(): string; up?(): void };
 export type Decision = { what: string; pick: string; because: string };
@@ -78,6 +80,7 @@ export class Kit {
     this.m = new Maker("kit", o.name, o.color, o.accent, undefined as never); this.wall = o.blocks.some((b) => b.kind === "legs") && o.blocks.some((b) => b.kind === "case" && Math.max(Number(b.set?.long ?? 160), Number(b.set?.wide ?? 120), Number(b.set?.tall ?? 60)) < 256) ? 1.8 : 2.4; /* legs have to carry every gram */ this.kg = was?.kg ?? 0.4; // starts light, so the first motors that suit are the smallest
     for (const b of o.blocks) this.sets[b.id] = settle({ slots: KINDS[b.kind].slots }, b.set);
     for (const b of o.blocks) { const no = KINDS[b.kind].unfit?.(this.sets[b.id], this); if (no) { this.m.note("stop", ...no); this.log(KINDS[b.kind].name, "Left out", no[1]); o = this.o = { ...o, blocks: o.blocks.filter((x) => x.id !== b.id) }; } }
+    for (const b of o.blocks) { const to = KINDS[b.kind].form?.(this.sets[b.id], this); if (to) { this.sets[o.blocks[0].id].shape = to[0]; this.log("Body shape", to[0] === "box" ? "Box" : to[0], to[1]); } }
     /* The last draft had no wall free for the switch, or no room for the lid's screws? Then leave some behind the back wall. */ const b4 = was && (was as { kit?: Kit }).kit?.gear; this.gear.roomy = !!(b4?.roomy || b4?.cramped);
     this.gather(); this.power(); this.layout();
     for (const [i, b] of o.blocks.entries()) { if (!KINDS[b.kind]) throw new Error(`There is no block called ${b.kind}`); const s = i ? this.spot(b) : ({ link: this.m.link("body"), at: [0, 0, 0], R: EYE, room: [0, 0], on: "world", side: "top", face: { link: 0, at: [0, 0, 0], size: [0, 0, 0] } } as Spot); if (i) this.plinth(b, s); const f = KINDS[b.kind].build(this, s, this.sets[b.id], b); if (f) { this.faces[b.id] = f; if (!i) { this.body = f; this.bodyId = b.id; } } }
@@ -88,15 +91,17 @@ export class Kit {
   has(...kinds: string[]) { return this.o.blocks.some((b) => kinds.includes(b.kind)); }
   // ---- what it all needs ----
   private gather() { const n = this.needs; for (const b of this.o.blocks) { const x = KINDS[b.kind].need?.(this.sets[b.id], this); if (!x) continue; this.loads.push({ watts: x.watts ?? 0, wires: x.wires ?? [] }); n.watts! += x.watts ?? 0; n.peak! += x.peak ?? x.watts ?? 0; n.brain = Math.max(n.brain!, x.brain ?? 0); n.volts = Math.max(n.volts!, x.volts ?? 5); n.wires!.push(...(x.wires ?? [])); if (x.inside) this.boards.push(x.inside); } } private boards: ((k: Kit) => Bought[])[] = []; /** What each block uses, and through which wires. */ private loads: { watts: number; wires: Wire[] }[] = [];
+  /** Picks the servos and motors again for the volts it turned out to have, and keeps what each block uses pointing at the same wires. */
+  private refit() { const n = this.needs, had = n.wires!, now = fitted(had, this.volts), of = new Map(had.map((w, i) => [w, now[i]])); n.wires = now; for (const l of this.loads) l.wires = l.wires.map((w) => of.get(w) ?? w); }
   private power() {
     const n = this.needs, o = this.o; this.brain = n.brain!; const b = BRAINS[this.brain], watts = n.watts! + b.watts; this.volts = n.volts!; if (this.brain) this.log("Computer", b.name, this.brain > 3 ? "It has to run an AI model or a full desktop" : this.brain === 3 ? "It has to see, so it needs a small Linux computer" : this.brain === 2 ? "It needs Wi-Fi, sound or a colour screen" : "Simple sensors and motors are all it handles");
     if (this.brain) this.inside.push(b.make()); let series: number | undefined;
-    if (o.plug) { this.volts = soldFor(this.volts); n.wires = fitted(n.wires!, this.volts); this.log("Power", `${this.volts} V plug-in supply`, `It uses about ${Math.round(watts)} W and stays in one place`); }
+    if (o.plug) { this.volts = soldFor(this.volts); this.refit(); this.log("Power", `${this.volts} V plug-in supply`, `It uses about ${Math.round(watts)} W and stays in one place`); }
     else {
       // The pack is settled first, because its volts decide the motors, the converters and the charger. A big one is LiFePO4, which is far harder to set alight. One cell, on a board that makes 5 V from it, does for small things: that board gives 3 A.
       // Six cells for 24 V, not seven: seven are 29.4 V when full, and the cheap motor drivers switch off above 27.
       const want = this.volts, wh = (watts * o.minutes) / 60 / 0.85, big = wh > 180, one = !big && want <= 5 && n.peak! <= 12 && fiveAt(n.wires!, this.brain) <= 2.9, s = (series = big ? (want > 26 ? 12 : want > 13 ? 8 : 4) : one ? 1 : want <= 8 ? 2 : want <= 13 ? 3 : want <= 26 ? 6 : 10);
-      this.volts = one ? 5 : Math.round(s * (big ? 3.2 : 3.7) * 10) / 10; n.wires = fitted(n.wires!, this.volts); const most = worst(n.wires, one ? 3.7 : this.volts, this.brain, n.peak! + b.watts);
+      this.volts = one ? 5 : Math.round(s * (big ? 3.2 : 3.7) * 10) / 10; this.refit(); const most = worst(n.wires!, one ? 3.7 : this.volts, this.brain, n.peak! + b.watts);
       if (big) { const ah = [6, 10, 12, 20, 30].find((a) => a * s * 3.2 >= wh && a * 5 >= most) ?? 30; this.battery = lfp(s, ah); this.mah = ah * 1000; this.m.pack({ name: this.battery.name, chem: "lfp", cells: s, ah, ohm: (0.02 * s) / ah * 3 }); this.gear.wh = s * 3.2 * ah; }
       else { const p = Math.max(1, Math.ceil(wh / (s * 3.6 * 3)), Math.ceil(most / 15)); // a good 18650 gives 15 A for a few seconds
         this.battery = cells(s, p); this.mah = p * 3000; this.m.pack({ name: this.battery.name, chem: "li", cells: s, ah: p * 3, ohm: (0.03 * s) / p }); this.gear.wh = s * p * 3 * 3.6; }
@@ -148,6 +153,7 @@ export class Kit {
       // A rounded body narrows toward its ends, so everything is tried against its walls at its own height. If something would poke out, the body grows by whatever adds the least air.
       if (FORMS[form]) { const shape = form, was: Vec = [L, W, H], fits = (any: boolean) => grownFor([any, t, fit.st, at, room, was, shape, high, l.map((x) => x.foot)], was, (q) => { const inner = q.map((n) => n - 2 * t) as Vec; return goesIn(l, fit.st, room, t + (q[2] * (1 - high)) / 2, (x, y, z) => Math.abs(y + at[1]) + /* the lid's lip runs round the inside */ 2.2 < halfOf(shape, inner, x + at[0], z - t), any); }), best = fits(false) ?? fits(true); if (best) [L, W, H] = best; }
       this.trays = { l, st: fit.st, at, floor: t + (H * (1 - high)) / 2, room, t, wood, r: v.shape === "box" ? Math.max(0, Math.min(L, W, 60) * 0.22 - t) : 0 }; } else H = Math.max(H, (skin(L) * 2 + 5.5 + d.top + d.bottom) / high);
+    for (const b of this.o.blocks.slice(1)) { const q = KINDS[b.kind].wants?.(this.sets[b.id], this, [L, W, H]); if (q) { [L, W, H] = [L, W, H].map((n, i) => Math.max(n, q[i])); if (form === "drum") L = W = Math.max(L, W); } }
     [v.long, v.wide, v.tall] = [L, W, H].map((x) => Math.ceil(x)); if ([v.long, v.wide, v.tall].some((x, i) => (x as number) > asked[i] * 1.04 + 1)) this.log("Body size", `${v.long} × ${v.wide} × ${v.tall} mm`, `Asked for ${asked.map(Math.round).join(" × ")}. It grew so everything fits`);
   }
   private trays?: { l: Load[]; st: Stack; at: [number, number]; floor: number; room: [number, number]; t: number; wood: boolean; r: number }; /** The main switch, which goes through the wall. */ private panel?: Bought;
@@ -199,9 +205,9 @@ export class Kit {
   }
   private sizeIn(b: Bought): Vec { const s = b.bits[0].s; return s.k === "box" ? s.size : [30, 20, 12]; }
   /** How high up the lid starts. */
-  capOf(shape: string, H: number, t: number, printed: boolean) { return FORMS[shape] ? H * FORMS[shape].lid : H - (printed ? Math.max(t, Math.min(/* a dog's hips reach nearly to the top, but an arm's base hangs down further */ boxy(this) && !this.has("arm") ? 6 : 9, H * 0.14)) : t) - 0.01; }
+  capOf(shape: string, H: number, t: number, printed: boolean) { return FORMS[shape] ? H * FORMS[shape].lid : H - (printed ? Math.max(t, Math.min(/* a dog's hips reach nearly to the top, but an arm's base hangs down further */ boxy(this) && !this.has("arm", "pantilt") ? 6 : 9, H * 0.14)) : t) - 0.01; }
   /** How tall the coloured ring under a printed lid is. The drawn robots do without. */
-  ringOf(H: number, printed: boolean): number { return printed && H > 34 && !boxy(this) && !/^(person|sprout|duck)$/.test(String(styleOf(this))) ? 2.6 : 0; }
+  ringOf(H: number, printed: boolean): number { return printed && H > 34 && !boxy(this) && !/^(person|sprout|duck|droid)$/.test(String(styleOf(this))) ? 2.6 : 0; }
   big(b: Bought): Vec { const s = b.bits[0].s, z = sizeOf(b); return z[0] ? [z[0], z[1], z[2] + (/pi5|orin|bts7960|printer-board/.test(b.type) ? 22 : 9)] : s.k === "rod" ? [s.r * 2, s.r * 2, s.len] : [60, 40, 20]; }
   /** Lowest way to lay something down. Batteries go on their side; boards stay flat. */
   private lying(b: Bought): { size: Vec; turn: Vec } { const [x, y, z] = this.big(b); if (!/^(liion|lfp|lipo|npf)/.test(b.type)) return { size: [x, y, z], turn: [0, 0, 0] }; const s = sizeOf(b), ways: { size: Vec; turn: Vec }[] = [{ size: s, turn: [0, 0, 0] }, { size: [s[2], s[1], s[0]], turn: [0, 90, 0] }, { size: [s[0], s[2], s[1]], turn: [90, 0, 0] }]; return ways.sort((p, q) => p.size[2] - q.size[2])[0]; }

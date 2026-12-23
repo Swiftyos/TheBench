@@ -26,7 +26,7 @@ const and = (l: string[]) => (l.length < 2 ? l.join("") : `${l.slice(0, -1).join
 /** What it would take to do one way with these tools: which of theirs, and the cheapest they lack. */
 export function takes(w: Way, tools: readonly ToolId[]): { with: ToolId[]; get: ToolId[]; cost: number } { const mine: ToolId[] = [], get: ToolId[] = []; for (const any of w.need) { const have = any.find((t) => tools.includes(t)) ?? any.find((t) => get.includes(t)); if (have) { if (!get.includes(have)) mine.push(have); } else get.push([...any].sort((x, y) => toolCost(x) - toolCost(y))[0]); } return { with: [...new Set(mine)], get: [...new Set(get)], cost: get.reduce((s, t) => s + toolCost(t), 0) }; }
 /** Hand tools that do a machine's job: what a way says when it's about them, and what it says when it's about the machine. */
-const BYHAND: Partial<Record<ToolId, [RegExp, RegExp]>> = { hacksaw: [/hacksaw/i, /band ?saw|chop saw/i], copingsaw: [/coping|fret/i, /band ?saw|jigsaw/i], panelsaw: [/panel saw|hand ?saw/i, /table saw|circular|mitre saw|band ?saw/i] };
+const BYHAND: Partial<Record<ToolId, [RegExp, RegExp]>> = { hacksaw: [/hacksaw/i, /band ?saw|chop saw/i], copingsaw: [/coping|fret/i, /band ?saw|jigsaw/i], handsaw: [/panel saw|hand ?saw/i, /table saw|circular|mitre saw|band ?saw/i] };
 /** The hand tool they'd use, when the settings are for a machine that does the same job faster. */
 export const byHand = (w: Way, picked: readonly ToolId[]): ToolId | undefined => picked.find((t) => { const x = BYHAND[t]; return !!x && !x[0].test(w.with) && x[1].test(w.with); });
 /** Can they make a part of it that way, with these tools? "yes", "buy" (or borrow) something first, "send" it out, or "no": nobody works it like that. */

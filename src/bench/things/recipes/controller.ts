@@ -67,10 +67,10 @@ def step(t):
     if turned:
         share = max(0, min(1, share + turned / (TURNS * CLICKS)))
         control(SLIDER, share)
-    if pressed() and not was:  # press it to go back to the middle
+    if pushed() and not was:  # press it to go back to the middle
         share = 0.5
         control(SLIDER, share)
-    was = pressed()
+    was = pushed()
     for i in range(3):
         dot(i, dim((255, 255, 255), max(0.08, min(1, share * 3 - i))))
     show()` } };
@@ -83,11 +83,11 @@ def step(t):
     last += turned
     for _ in range(abs(turned)):
         ${act}(UP if turned > 0 else DOWN)
-    if pressed() and not was:
+    if pushed() and not was:
         ${act}(PRESS)
-    if turned or pressed():
+    if turned or pushed():
         lively = t
-    was = pressed()
+    was = pushed()
     for i in range(3):  # it glows while you use it, and dozes when you don't
         dot(i, dim((255, 255, 255), max(0.15, 1 - (t - lively) / 1500)))
     show()` } }; }

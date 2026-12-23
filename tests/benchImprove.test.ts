@@ -4,6 +4,7 @@ import type { Kernel } from "../src/bench/geometry";
 import type { Engine } from "../src/bench/sim/engine";
 import { improve, free, type Better } from "../src/bench/studio/improve";
 import { build, knobs, measures, type Made, type Plan } from "../src/bench/studio/plan";
+import { change } from "../src/bench/studio/change";
 import { quick, strong, worst } from "../src/bench/studio/checks";
 import { resized } from "../src/bench/studio/talk";
 import { tools } from "./machineKit";
@@ -27,6 +28,16 @@ describe("searching for a better version", () => {
   }, 120000);
   it("still meets every number it was given", () => {
     const p = plan("robot", "four legs", [], [["price", "less"]]), first = build(k, e, p), tall = now(first, "tall"), held = { ...p, brief: { ...p.brief, musts: [{ id: "tall", label: "Height", op: ">=" as const, value: tall * 0.98, unit: "mm", words: "that tall" }] } }, [r] = search(held, { tries: 50 }); for (const v of r.list) expect(now(build(k, e, v.plan), "tall")).toBeGreaterThanOrEqual(tall * 0.979);
+  }, 120000);
+  it("keeps what it looks like, and goes further only when nothing that looks the same is better", () => {
+    const table = (goal: string) => plan("furniture", "table", [], [[goal, "less"]], { locked: ["body.legs"] }), [far] = search(table("kg"), { tries: 8 }), [near] = search(table("kg"), { tries: 8, bold: false }), [cheap] = search(table("price"), { tries: 8 });
+    expect(near.list).toEqual([]); expect(far.list.length).toBeGreaterThan(0); for (const v of far.list) { expect(v.looks).toMatch(/^top from birch plywood to /); expect(v.says).toMatch(/^It won't look the same: top from birch plywood to /); }
+    expect(cheap.list.length).toBeGreaterThan(0); for (const v of cheap.list) { expect(v.looks).toBeUndefined(); expect(v.says).not.toMatch(/look the same/); }
+  }, 120000);
+  it("never picks a style, which is somebody's taste", () => { for (const way of ["drone", "plane", "rocket"]) expect(free(plan("aircraft", way, [], []), true).map((x) => x.key), way).not.toContain("style"); });
+  it("says what would make it lighter, and doesn't do it, when that changes how it looks", async () => {
+    const q = plan("furniture", "table", [], []), p = { ...q, locked: knobs(q).map((x) => x.key).filter((x) => x !== "body.of") }, said: string[] = []; let done = false; for await (const x of change({ kernel: k, e, mind: { name: "nobody", ask: async () => { throw new Error("no model"); } } }, p, "make it lighter")) { if (x.kind === "refused") said.push(x.says); if (x.kind === "done") done = true; }
+    expect(done).toBe(false); expect(said.join()).toMatch(/^Nothing nearby makes that better without changing how it looks, so it stays as it is: weighs? [\d.]+ kg\. What would help: top from birch plywood to .+\. That gives [\d.]+ kg\. Ask for it and it's done\.$/i);
   }, 120000);
   it("gives the same answer twice", () => { const p = plan("robot", "two wheels", [], [["price", "less"]]), [a] = search(p, { tries: 40 }), [b] = search(p, { tries: 40 }); expect(b.list.map((v) => v.plan.tune)).toEqual(a.list.map((v) => v.plan.tune)); }, 120000);
   it("has nothing to do when everything is held", () => { const p = plan("robot", "two wheels", [], [["price", "less"]]), all = { ...p, locked: knobs(p).map((x) => x.key) }, [r] = search(all); expect(r.tried).toBe(0); expect(r.list).toEqual([]); });

@@ -4,7 +4,7 @@ import { members, templates } from "./made";
 import { lying, used, type Board } from "./nest";
 import { boundsOf, fair, type Run } from "./outline";
 import { esc } from "../../sheet";
-import { blankOf, flatOf, layerOf, masonry, stencilOf, type Job, type Pocket } from "./part";
+import { blankOf, flatOf, layerOf, madeFrom, masonry, stencilOf, type Job, type Pocket } from "./part";
 import { STUFF } from "../stuff";
 
 export type Ink = { /** Outline first, then its holes. */ loops: V2[][]; at?: V2; /** Cut part way through, each on a layer named for its depth. */ pockets?: Pocket[]; /** Lines that aren't cut: stitching, folds and marks, each on a layer of its own. */ lines?: { layer: string; pts: V2[]; shut?: boolean }[] };
@@ -39,7 +39,7 @@ function flowed(list: { name: string; loops: V2[][]; w: number; h: number }[]): 
 const atZero = (loops: V2[][]) => { const b = boundsOf(loops[0]); return { loops: loops.map((l) => l.map(([x, y]): V2 => [x - b.x0, y - b.y0])), w: b.x1 - b.x0, h: b.y1 - b.y0 }; };
 /** The cutting file each part's sheet promises, by the same name. */
 export function partCuts(j: Job, file: string): Record<string, string> {
-  const { how } = j.item, f = how === "cut" && !masonry(j.item) ? flatOf(j) ?? blankOf(j) : null; if (f) return { [`cut/${file}.dxf`]: dxf([{ loops: f.loops, pockets: "pockets" in f ? (f.pockets as Pocket[]) : [] }]) };
+  const { how } = j.item, f = how === "cut" && !masonry(j.item) && !madeFrom(j.item) ? flatOf(j) ?? blankOf(j) : null; if (f) return { [`cut/${file}.dxf`]: dxf([{ loops: f.loops, pockets: "pockets" in f ? (f.pockets as Pocket[]) : [] }]) };
   const s = stencilOf(j); if (s) return { [`cut/${file}-template.svg`]: svg([{ loops: s.loops }], [], s.w, s.h), [`cut/${file}-template.dxf`]: dxf([{ loops: s.loops }]) };
   const t = templates(j); if (t.length) { const l = flowed(t.map((q) => ({ name: `${q.name} at ${Math.round(q.at * 10) / 10}`, loops: [q.line], w: q.w, h: q.h }))); return { [`cut/${file}-templates.dxf`]: dxf(l.ink, l.words) }; }
   if (how === "weld" || j.item.mat === "stainless") { const p = members(j).flatMap((m, i) => (m.flat ? [{ name: `${j.q.no}.${i + 1}, ${Math.round(m.flat.t * 10) / 10} mm thick`, ...atZero(m.flat.loops) }] : [])); if (p.length) { const l = flowed(p); return { [`cut/${file}-plates.dxf`]: dxf(l.ink, l.words) }; } }

@@ -1,7 +1,11 @@
 // The guardrail. A design isn't finished until everything here is met, whoever made the choices.
+import type { Kernel } from "../geometry";
 import { checkBoard } from "../lab/board";
+import { bumps, jointName, plain, type Pose } from "../lab/clash";
+import { boxed } from "../lab/heat";
 import { strength } from "../lab/strength";
 import type { Finding } from "../lab/finding";
+import { atRest, whole } from "../lab/whole";
 import { Sim, type Task } from "../machine/play";
 import type { Engine } from "../sim/engine";
 import { miss, mustSays } from "./brief";
@@ -10,7 +14,7 @@ import { measures, say, type Made, type Measure, type Plan } from "./plan";
 /** A note is something to know, such as the law or a hot nozzle. It says nothing against the design. */
 export type State = "ok" | "note" | "warn" | "stop";
 /** Warnings about the design itself. Every other warning a design carries is care to take. */
-const FAULT = /^(About|Reaches|Wobbles|Tight|The motor will get hot|Not much lift|It'll need|Heavy for|Longer than|Could tip)/;
+const FAULT = /^(About|Reaches|Wobbles|Tight|The motor will get hot|Not much lift|It'll need|Heavy for|Longer than|Could tip|The lid needs|The trays need|No room for|The computer is out of pins)/;
 export type Check = { id: string; group: "asked" | "rules" | "strength" | "wiring" | "works"; name: string; state: State; says: string; /** How far over, as a share of the limit. 0 or less is fine. */ over: number; finding?: Finding; /** Seconds into the run when it went wrong. */ at?: number; /** Short of it, but only because the same thing gets counted two ways. Not worth spoiling the design over. */ near?: boolean };
 /** Looks worth checking at once: what was asked for, and what the rules say. Cheap enough to run on every try. */
 export function quick(p: Plan, b: Made, ms: Measure[] = measures(b)): Check[] {
@@ -27,8 +31,16 @@ export function wired(b: Made): Check[] {
   if (!b.m.comps.length) return []; const key = JSON.stringify([b.m.comps, b.m.wiring?.awg]), had = seen.get(key); if (had) return had;
   const out = checkBoard(b.m.comps as never, { awg: b.m.wiring?.awg }).map((f) => from(f, "wiring")); if (seen.size > 60) seen.delete(seen.keys().next().value!); seen.set(key, out); return out;
 }
-/** Everything that takes sums: what holds, and what the wiring can take. `solid` false leaves out the slow ones. */
-export const strong = (e: Engine, b: Made, solid = true): Check[] => [...(b.m.finds?.(b, e) ?? []).map((f) => from(f, "strength")), ...strength(e, b, solid).map((f) => from(f, "strength")), ...(solid ? wired(b) : [])];
+/** The solid modeller a machine was built with, for the checks that cut one part with another. */
+const kernelOf = (b: Made) => (b as Made & { kernel?: Kernel }).kernel;
+/** Is it put together properly? A part drawn inside another, in loose bits, or held by nothing always stops a design. Each counts the same however bad it is, or the search would chase tenths of a millimetre. */
+const together = (b: Made): Check[] => whole(b, kernelOf(b)).map((f) => (f.ok ? { ...from(f, "rules"), over: 0 } : { ...from(f, "strength"), state: "stop", over: 0.5 }));
+/** Does anything shut in a case get too hot? However little over its limit it is, that's a stop. */
+const warm = (e: Engine, b: Made): Check[] => b.m.tests.flatMap((t): Check[] => { if (t.kind !== "warm") return []; const f = boxed(e, t).finding; return [f.ok ? { ...from(f, "rules"), over: 0 } : { ...from(f, "strength"), state: "stop" }]; });
+/** Is it a fault in how it's put together or cooled? Those take no stress study to look at again. */
+export const misfit = (c: Check) => /^(same|bits|slack|idle|loose|bare|heat)-/.test(c.id);
+/** Everything that takes sums: what holds, how it goes together, how hot it gets, and what the wiring can take. `solid` false leaves out the slow ones, and "fit" only the stress studies, which are the slowest by far. */
+export const strong = (e: Engine, b: Made, solid: boolean | "fit" = true): Check[] => [...(b.m.finds?.(b, e) ?? []).map((f) => from(f, "strength")), ...strength(e, b, solid === true).map((f) => from(f, "strength")), ...(solid ? [...together(b), ...warm(e, b), ...wired(b)] : [])];
 
 export type Trial = { check: Check; went: number; seconds: number; end: string };
 /** Runs it for real in the simulator, doing its own job, and says how that went. */
@@ -37,13 +49,17 @@ export function trial(e: Engine, b: Made, o: { tasks?: Task[]; place?: string; s
   for (let i = 1; i < starts; i++) { const r = run(e, b, { ...o, wall }, i); done++; if (r.check.state === "stop") return { ...r, check: { ...r.check, says: `It was fine in ${done - 1} of ${done} tries. In the other, ${r.check.says.charAt(0).toLowerCase()}${r.check.says.slice(1)}` } }; }
   return { ...one, check: { ...one.check, says: `${one.check.says} Then ${done - 1} more from different starts, with no falls.` } };
 }
+/** Seconds of a run it takes to tell whether something moves. */ const SHOWS = 8;
+const soon = (t: number) => (t < 1 ? "in the first second" : t < 1.5 ? "after a second" : `after ${t.toFixed(0)} seconds`);
 function run(e: Engine, b: Made, o: { tasks?: Task[]; place?: string; seconds?: number; wall?: number }, start0: number): Trial {
-  const s = new Sim(e, b, o.place, start0 ? { seed: start0 + 1 } : undefined), tasks = o.tasks ?? b.m.play.self, most = o.seconds ?? 20, t0 = Date.now(), pause = (start0 * 0.83) % 3; let went = 0, was = [...s.at], fell = false, said = "", busy = 0;
+  const s = new Sim(e, b, o.place, start0 ? { seed: start0 + 1 } : undefined), tasks = o.tasks ?? b.m.play.self, most = o.seconds ?? 20, t0 = Date.now(), pause = (start0 * 0.83) % 3, k = start0 ? undefined : kernelOf(b), poses: Pose[] = [], when: number[] = []; let went = 0, was = [...s.at], fell = false, said = "", busy = 0;
   try {
     while (s.w.t < pause && !s.broke) s.go(0.05); was = [...s.at];
-    s.run(tasks); const start = s.w.t; while (s.w.t - start < most && !s.broke && Date.now() - t0 < (o.wall ?? 9000)) { s.go(0.05); const at = s.at; went += Math.hypot(at[0] - was[0], at[1] - was[1], at[2] - was[2]); was = [...at]; if (s.doing) { said = s.doing; busy++; } if (s.brain.down?.()) { fell = true; break; } if (!at.every(Number.isFinite)) { s.broke = "It flew apart"; break; } }
-    const secs = s.w.t - start, bad = s.broke || (fell ? "It fell over" : ""), moves = !!(b.m.legs || b.m.wheels.length || b.m.rotors.length || b.m.jets.length), idle = !bad && moves && tasks.length > 0 && went < 0.05 && busy > 0 && !b.m.play.start?.toString().includes("held");
-    return { went, seconds: secs, end: bad || said, check: { id: "works", group: "works", name: "Doing its job in the simulator", state: bad ? "stop" : idle ? "warn" : "ok", over: bad ? 1 / (1 + secs / 10) + 0.2 : 0, at: bad ? secs : undefined, says: bad ? `${bad} after ${secs.toFixed(0)} seconds${said ? `, while it was busy with: ${said.toLowerCase()}` : ""}.` : idle ? "It was told to move and hardly did." : `Ran for ${secs.toFixed(0)} seconds${went > 0.2 ? `, moved ${went.toFixed(1)} m` : ""}${said ? `. Last thing it did: ${said.charAt(0).toLowerCase()}${said.slice(1)}` : ""}.` } };
+    s.run(tasks); const start = s.w.t, wall = o.wall ?? 9000, /* a busy Mac gets longer, so a run is never cut off before it shows anything */ late = () => { const t = Date.now() - t0; return t > wall * 4 || (t > wall && s.w.t - start >= SHOWS); }; while (s.w.t - start < most && !s.broke && !late()) { s.go(0.05); const at = s.at; went += Math.hypot(at[0] - was[0], at[1] - was[1], at[2] - was[2]); was = [...at]; if (s.doing) { said = s.doing; busy++; } if (s.brain.down?.()) { fell = true; break; } if (!at.every(Number.isFinite)) { s.broke = "It flew apart"; break; } if (k) { poses.push(b.m.links.map((_, i) => ({ at: s.w.place(i), turn: s.w.turn(i) }))); when.push(s.w.t - start); } }
+    const secs = s.w.t - start, hit = k && !s.broke && !fell && b.m.links.length > 1 ? bumps(k, b, poses, atRest(k, b)).sort((p, q) => p.first - q.first)[0] : undefined; if (hit) { const [p, q] = [plain(b.m.items[hit.a]), plain(b.m.items[hit.b])], t = when[hit.first], j = [hit.a, hit.b].map((i) => b.m.items[i].link).find((l) => b.m.links[l].parent >= 0 && b.m.links[l].joint !== "free");
+      return { went, seconds: secs, end: "Parts hit each other", check: { id: "works", group: "works", name: "Doing its job in the simulator", state: "stop", over: 1 / (1 + t / 10) + 0.2, at: t, says: `${p === q ? `Two of the same, the ${p}s,` : `The ${p} and the ${q}`} ran into each other ${soon(t)}, ${Math.max(0.1, hit.deep).toFixed(1)} mm deep${j === undefined ? "" : `, as the ${jointName(b.m.links[j].name)} moved`}. Give them more room, or stop it going that far.` } }; }
+    const bad = s.broke || (fell ? "It fell over" : ""), moves = !!(b.m.legs || b.m.wheels.length || b.m.rotors.length || b.m.jets.length), idle = !bad && moves && tasks.length > 0 && went < 0.05 && busy > 0 && secs >= Math.min(SHOWS, most) - 0.1 && !b.m.play.start?.toString().includes("held");
+    return { went, seconds: secs, end: bad || said, check: { id: "works", group: "works", name: "Doing its job in the simulator", state: bad ? "stop" : idle ? "warn" : "ok", over: bad ? 1 / (1 + secs / 10) + 0.2 : 0, at: bad ? secs : undefined, says: bad ? `${bad} ${soon(secs)}${said ? `, while it was busy with: ${said.toLowerCase()}` : ""}.` : idle ? "It was told to move and hardly did." : `Ran for ${secs.toFixed(0)} seconds${went > 0.2 ? `, moved ${went.toFixed(1)} m` : ""}${said ? `. Last thing it did: ${said.charAt(0).toLowerCase()}${said.slice(1)}` : ""}.` } };
   } finally { s.free(); }
 }
 export const worst = (list: Check[]): State => (list.some((c) => c.state === "stop") ? "stop" : list.some((c) => c.state === "warn") ? "warn" : "ok");

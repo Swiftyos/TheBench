@@ -185,10 +185,13 @@ fn floats<'a>(p: *const f32, n: usize) -> &'a [f32] { if n == 0 { &[] } else { u
 #[no_mangle] pub extern "C" fn press_loose(p: &mut Press) -> usize { p.loose() }
 #[no_mangle] pub extern "C" fn press_solve(p: &mut Press, tol: f64, most: usize) -> usize { let (n, left) = p.solve(tol, most); give(vec![n as f64, left]) }
 #[no_mangle] pub extern "C" fn press_hurt(p: &Press, bond: f64, spread: f64) -> usize { let u = p.hurt(bond, spread); let mut o = vec![u.far, u.give, u.worst[0], u.worst[1], u.worst[2], u.peak[0], u.peak[1], u.peak[2]]; for a in &u.at { o.extend([a.x, a.y, a.z]); } o.push(p.live() as f64); give(o) }
+/// The same for layers lying across any direction, of length one: [far, give, worst, peak, where, cubes].
+#[no_mangle] pub extern "C" fn press_across(p: &Press, bond: f64, spread: f64, x: f64, y: f64, z: f64) -> usize { let u = p.hurt_across(bond, spread, v3(x, y, z)); let a = u.at[0]; give(vec![u.far, u.give, u.worst[0], u.peak[0], a.x, a.y, a.z, p.live() as f64, u.layers as u8 as f64]) }
 #[no_mangle] pub extern "C" fn press_bow(p: &mut Press, need: f64, tol: f64, most: usize) -> usize { let (n, at, it) = p.bow(need, tol, most); give(vec![n, at.x, at.y, at.z, it as f64]) }
 #[no_mangle] pub extern "C" fn press_felt(p: &Press, bond: f64, up: usize) -> usize { put(&p.felt_by(bond, up)) }
 /// The same at every corner, for colouring. Then how each corner moved, three numbers each.
 #[no_mangle] pub extern "C" fn press_points(p: &Press, bond: f64, up: usize) -> usize { put(&p.points(bond, up)) }
+#[no_mangle] pub extern "C" fn press_paint(p: &Press, bond: f64, x: f64, y: f64, z: f64) -> usize { put(&p.points_across(bond, v3(x, y, z))) }
 #[no_mangle] pub extern "C" fn press_moves(p: &Press) -> usize { give(p.moves()) }
 #[no_mangle] pub extern "C" fn press_squeeze(p: &Press, reach: f64) -> usize { put(&p.squeeze(reach)) }
 #[no_mangle] pub extern "C" fn press_lighten(p: &mut Press, there: *const f32, stay: *const u8, deep: *const f32, thin: f64, keep: f64, rounds: usize, from: *const f32) -> usize { let n = p.n[0] * p.n[1] * p.n[2]; match p.lighten(floats(there, n), raw(stay, n), floats(deep, n), thin as f32, keep, rounds, if from.is_null() { None } else { Some(floats(from, n)) }, |_, _| ()) { Ok(d) => put(&d), Err(e) => oops(e) } }

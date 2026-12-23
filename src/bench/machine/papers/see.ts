@@ -5,26 +5,26 @@ import type { Mat, Vec } from "../../sim/engine";
 import { stride } from "./outline";
 
 /** A shape somewhere in the machine. `id` is whatever the caller wants back when it asks what is at a point. */
-export type Body = { s: Shape; R: Mat; at: Vec; id: number; /** Cloth, stuffing and dough: only sharp folds show. */ soft?: boolean };
+export type Body = { s: Shape; R: Mat; at: Vec; id: number; /** Cloth, stuffing and dough: only sharp folds show. A part shaped to its loads is "rough": all small facets, on which the folds between its flat faces show too. */ soft?: boolean | "rough" };
 /** A piece of an edge on the page, in model millimetres. `c` holds the two handles of a curve, `ends` the corners it runs between (-1 where something cut it short). */
 export type Piece = { id: number; p: [number, number, number, number]; c?: [number, number, number, number]; ends: [number, number] };
 export type Picture = { view: View; box: Box2; seen: Piece[]; hidden: Piece[]; /** What the eye meets at a point: a body's id, or -1 for paper. */ who(x: number, y: number): number; /** The middle of the biggest patch of each body still in view. */ spots(): Map<number, { x: number; y: number; room: number }> };
 
 /** What is true of a shape wherever you stand: which edges are folds and which only join the facets of something round. */
 type Skin = { p: Float32Array; t: Uint32Array; n: Float32Array; edges: number; a: Int32Array; b: Int32Array; f: Int32Array; g: Int32Array; /** 1 joins facets of a round thing, 2 is a real fold. */ kind: Uint8Array; /** Corners that sit on a real fold. */ firm: Uint8Array; /** The four points of an edge that's drawn as a curve, from its first corner. */ bows: Map<number, number[]>; /** Size of the outline this edge belongs to, mm. */ loop: Float32Array };
-const skins = new WeakMap<Shape, Skin>(), softs = new WeakMap<Shape, Skin>(), deg = (d: number) => Math.cos((d * Math.PI) / 180);
+const skins = [0, 1, 2].map(() => new WeakMap<Shape, Skin>()), deg = (d: number) => Math.cos((d * Math.PI) / 180);
 /** A face turned less than this towards you is seen edge on. It hides nothing, and the outline runs along its near side. */
 const SIDEWAYS = 1e-3;
 const FLAT = deg(0.05), LEVEL = deg(0.6), FAINT = deg(4), SOFT = deg(12), GENTLE = deg(33), STEEP = deg(36), ROUND = deg(50), CREASE = deg(64), NOSE = deg(112);
 
-function skinOf(s: Shape, soft = false): Skin {
-  const kept = soft ? softs : skins, had = kept.get(s); if (had) return had;
+function skinOf(s: Shape, soft: Body["soft"] = false): Skin {
+  const kept = skins[soft === "rough" ? 2 : soft ? 1 : 0], had = kept.get(s); if (had) return had;
   // Corners that sit in the same place are one corner.
   const src = s.positions, count = src.length / 3, size = 2 ** Math.ceil(Math.log2(count * 2 + 2)), slots = new Int32Array(size).fill(-1), same = new Int32Array(count), P = new Float32Array(src.length); let nv = 0;
   for (let i = 0; i < count; i++) { const x = Math.round(src[i * 3] * 1e4), y = Math.round(src[i * 3 + 1] * 1e4), z = Math.round(src[i * 3 + 2] * 1e4); let h = (Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791)) & (size - 1); for (;;) { const k = slots[h]; if (k < 0) { slots[h] = nv; same[i] = nv; P[nv * 3] = src[i * 3]; P[nv * 3 + 1] = src[i * 3 + 1]; P[nv * 3 + 2] = src[i * 3 + 2]; nv++; break; } if (Math.round(P[k * 3] * 1e4) === x && Math.round(P[k * 3 + 1] * 1e4) === y && Math.round(P[k * 3 + 2] * 1e4) === z) { same[i] = k; break; } h = (h + 1) & (size - 1); } }
   const T0 = s.triangles, keep: number[] = []; for (let i = 0; i < T0.length; i += 3) { const a = same[T0[i]], b = same[T0[i + 1]], c = same[T0[i + 2]]; if (a !== b && b !== c && a !== c) keep.push(a, b, c); }
-  const t = new Uint32Array(keep), nt = t.length / 3, n = new Float32Array(nt * 3), thin: number[] = [];
-  for (let i = 0; i < nt; i++) { const a = t[i * 3] * 3, b = t[i * 3 + 1] * 3, c = t[i * 3 + 2] * 3, ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, l = Math.hypot(x, y, z), long = Math.max(Math.hypot(ux, uy, uz), Math.hypot(vx, vy, vz), Math.hypot(ux - vx, uy - vy, uz - vz)); if (l < long * 2e-4) thin.push(i); n[i * 3] = x / (l || 1); n[i * 3 + 1] = y / (l || 1); n[i * 3 + 2] = z / (l || 1); }
+  const t = new Uint32Array(keep), nt = t.length / 3, n = new Float32Array(nt * 3), broad = new Float32Array(nt), thin: number[] = [];
+  for (let i = 0; i < nt; i++) { const a = t[i * 3] * 3, b = t[i * 3 + 1] * 3, c = t[i * 3 + 2] * 3, ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, l = Math.hypot(x, y, z), long = Math.max(Math.hypot(ux, uy, uz), Math.hypot(vx, vy, vz), Math.hypot(ux - vx, uy - vy, uz - vz)); if (l < long * 2e-4) thin.push(i); broad[i] = l / 2; n[i * 3] = x / (l || 1); n[i * 3 + 1] = y / (l || 1); n[i * 3 + 2] = z / (l || 1); }
   // Pair up the two sides of every edge.
   const head = new Int32Array(nv).fill(-1), next = new Int32Array(nt * 3), twin = new Int32Array(nt * 3).fill(-1), to = (h: number) => t[h % 3 === 2 ? h - 2 : h + 1]; for (let h = 0; h < nt * 3; h++) { next[h] = head[t[h]]; head[t[h]] = h; }
   for (let h = 0; h < nt * 3; h++) if (twin[h] < 0) for (let k = head[to(h)]; k >= 0; k = next[k]) if (twin[k] < 0 && to(k) === t[h]) { twin[h] = k; twin[k] = h; break; }
@@ -47,7 +47,9 @@ function skinOf(s: Shape, soft = false): Skin {
   // Where two round things run smoothly into each other, as a tube does into its rounded end, the fold is no bigger than the steps between their own facets. That isn't an edge anyone would see.
   const step = new Map<number, number>(); for (let e = 0; e < ne; e++) if (kind[e] === 1 && C[e] < deg(3)) for (const i of [root(F[e]), root(G[e])]) step.set(i, Math.max(step.get(i) ?? 0, turn(e)));
   for (const e of doubt) if (kind[e] === 2) { const a = step.get(root(F[e])), b = step.get(root(G[e])); if (a && b && turn(e) < Math.min(0.6, Math.max(a, b) * 1.25)) kind[e] = 1; }
-  if (soft) for (let e = 0; e < ne; e++) if (kind[e] === 2 && G[e] >= 0 && C[e] > CREASE) kind[e] = 1;
+  if (soft) { const face = new Float32Array(nt); if (soft === "rough") for (let i = 0; i < nt; i++) face[root(i)] += broad[i]; for (let e = 0; e < ne; e++) if (kind[e] === 2 && G[e] >= 0 && C[e] > CREASE && !(face[root(F[e])] > 12 && face[root(G[e])] > 12)) kind[e] = 1;
+    // On a shaped part a gentle fold that comes to a loose end is only the bit of it that happened to be flat on both sides.
+    if (soft === "rough") { const at = new Map<number, number[]>(); for (let e = 0; e < ne; e++) if (kind[e] === 2) for (const v of [A[e], B[e]]) { const l = at.get(v); if (l) l.push(e); else at.set(v, [e]); } const left = (v: number) => at.get(v)!.filter((e) => kind[e] === 2), ends = [...at.keys()].filter((v) => left(v).length === 1); for (let v = ends.pop(); v !== undefined; v = ends.pop()) { const [e] = left(v); if (e === undefined || C[e] <= CREASE) continue; kind[e] = 1; const w = A[e] === v ? B[e] : A[e]; if (left(w).length === 1) ends.push(w); } } }
   // One strong fold between two weaker ones that fade away on both sides is the nose of a wing. Facets may be split by a seam that hardly bends.
   const strong: number[] = []; for (let e = 0; e < ne; e++) if (kind[e] === 2 && C[e] < STEEP && C[e] > NOSE) strong.push(e);
   if (strong.length) { const all = new Map<number, number[]>(); for (let e = 0; e < ne; e++) if (C[e] > NOSE) for (const i of [root(F[e]), root(G[e])]) { const l = all.get(i); if (l) l.push(e); else all.set(i, [e]); }
@@ -94,7 +96,7 @@ function skinOf(s: Shape, soft = false): Skin {
   let whole = 0; { const a: Vec = [1e9, 1e9, 1e9], b: Vec = [-1e9, -1e9, -1e9]; for (let i = 0; i < nv; i++) for (let k = 0; k < 3; k++) { a[k] = Math.min(a[k], P[i * 3 + k]); b[k] = Math.max(b[k], P[i * 3 + k]); } whole = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); }
   const loop = new Float32Array(ne); for (let e = 0; e < ne; e++) { const r = top(A[e]) * 3; loop[e] = kind[e] === 2 ? Math.hypot(hi[r] - lo[r], hi[r + 1] - lo[r + 1], hi[r + 2] - lo[r + 2]) : whole; }
   const firm = new Uint8Array(nv); for (let e = 0; e < ne; e++) if (kind[e] === 2) firm[A[e]] = firm[B[e]] = 1;
-  const made: Skin = { p: P.subarray(0, nv * 3), t, n, edges: ne, a: Int32Array.from(A), b: Int32Array.from(B), f: Int32Array.from(F), g: Int32Array.from(G), kind, firm, bows, loop }; skins.set(s, made); return made;
+  const made: Skin = { p: P.subarray(0, nv * 3), t, n, edges: ne, a: Int32Array.from(A), b: Int32Array.from(B), f: Int32Array.from(F), g: Int32Array.from(G), kind, firm, bows, loop }; kept.set(s, made); return made;
 }
 
 /** Where one part runs into another. Neither has an edge there, but the eye sees a line. */
@@ -202,16 +204,22 @@ export function see(bodies: Body[], v: View, o: { hidden?: boolean; least?: numb
   };
   /** Turns `spans` into the clear stretches and the covered ones. */
   const split = (long: number) => { spans.sort((p, q) => p[0] - q[0]); const gap = Math.min(0.2, 2e-3 / long); let from = 0; const clear: [number, number][] = [], dark: [number, number][] = []; for (const [p, q] of spans) { if (p > from + gap) clear.push([from, p]); const last = dark.at(-1); if (last && p <= last[1] + gap) last[1] = Math.max(last[1], q); else dark.push([p, q]); if (q > from) from = q; } if (from < 1 - gap) clear.push([from, 1]); return { clear, dark }; };
+  /** Leaves out the specks on a shaped part or on cloth: rows of joined pieces that all lie within a couple of millimetres. On a shaped part they stay if there's a true fold among them, and on cloth if they close on themselves, as a button does. */
+  const sure = new Set<Piece>(), swept = (l: Piece[], from: number, rough: boolean) => { const speck = rough ? Math.max(2.5, least) : Math.min(w, h) * 0.012, ends = new Map<number, number>(); const own = l.splice(from), up = own.map((_, i) => i), root = (i: number) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; }, at = new Map<number, number>(), size = new Map<number, number[]>(); own.forEach((q, i) => { for (const v of q.ends) if (v >= 0) { ends.set(v, (ends.get(v) ?? 0) + 1); const o = at.get(v); if (o === undefined) at.set(v, i); else up[root(i)] = root(o); } });
+    // A whisker or a thread comes in many short bits that all but touch. They count as one line.
+    if (!rough) { const R = speck * 0.4, tips = new Map<number, [number, number, number][]>(), key = (x: number, y: number) => Math.floor(x / R) * 1000003 + Math.floor(y / R); own.forEach((q, i) => { for (const [x, y] of [[q.p[0], q.p[1]], [q.p[2], q.p[3]]]) { for (let m = 0; m < 9; m++) for (const [s, t, j] of tips.get(key(x + ((m % 3) - 1) * R, y + (Math.floor(m / 3) - 1) * R)) ?? []) if (Math.hypot(s - x, t - y) < R) up[root(i)] = root(j); const c = key(x, y), had = tips.get(c); if (had) had.push([x, y, i]); else tips.set(c, [[x, y, i]]); } }); }
+    own.forEach((q, i) => { const r = root(i), s = size.get(r) ?? [Infinity, Infinity, -Infinity, -Infinity], far = sure.has(q) ? 1e6 : 0; size.set(r, [Math.min(s[0], q.p[0], q.p[2]) - far, Math.min(s[1], q.p[1], q.p[3]), Math.max(s[2], q.p[0], q.p[2]), Math.max(s[3], q.p[1], q.p[3])]); }); const open = new Set<number>(); own.forEach((q, i) => { if (q.ends.some((v) => v < 0 || ends.get(v) === 1)) open.add(root(i)); }); own.forEach((q, i) => { const s = size.get(root(i))!; if (Math.hypot(s[2] - s[0], s[3] - s[1]) > speck || (!rough && !open.has(root(i)))) l.push(q); }); };
   on.forEach(({ b, k }, i) => {
-    const f = first[i], g = firstT[i], rim: number[] = []; for (let e = 0; e < k.edges; e++) if (k.kind[e] === 1 && k.g[e] >= 0 && NZ[g + k.f[e]] > SIDEWAYS !== NZ[g + k.g[e]] > SIDEWAYS) rim.push(e); const round = bowed(k, rim, X, Y, f, (p) => { const w = [0, 3, 6].map((r, i) => b.R[r] * p[0] + b.R[r + 1] * p[1] + b.R[r + 2] * p[2] + b.at[i]); return [v.r, v.u].map((a) => a[0] * w[0] + a[1] * w[1] + a[2] * w[2]) as Point2; });
+    const f = first[i], g = firstT[i], was = [seen.length, hidden.length], rim: number[] = []; for (let e = 0; e < k.edges; e++) if (k.kind[e] === 1 && k.g[e] >= 0 && NZ[g + k.f[e]] > SIDEWAYS !== NZ[g + k.g[e]] > SIDEWAYS) rim.push(e); const round = bowed(k, rim, X, Y, f, (p) => { const w = [0, 3, 6].map((r, i) => b.R[r] * p[0] + b.R[r + 1] * p[1] + b.R[r + 2] * p[2] + b.at[i]); return [v.r, v.u].map((a) => a[0] * w[0] + a[1] * w[1] + a[2] * w[2]) as Point2; });
     for (let e = 0; e < k.edges; e++) {
       const n0 = NZ[g + k.f[e]], n1 = k.g[e] < 0 ? -n0 : NZ[g + k.g[e]], s0 = n0 > SIDEWAYS, s1 = n1 > SIDEWAYS; if (!(k.kind[e] === 2 ? s0 || s1 || o.hidden : s0 !== s1) || k.loop[e] < least) continue;
       const a = f + k.a[e], c = f + k.b[e], xa = X[a], ya = Y[a], za = Z[a], xb = X[c], yb = Y[c], zb = Z[c], long = Math.hypot(xb - xa, yb - ya); if (long < 1e-4) continue; spans = []; if (s0 || s1) trace(xa, ya, za, xb, yb, zb); else spans.push([0, 1]); const { clear, dark } = split(long);
       const z = k.bows.get(e), R = b.R; let curve: number[] | null = round.get(e) ?? null;
       if (z) { const c = [0, 3, 6, 9].flatMap((i) => { const x = R[0] * z[i] + R[1] * z[i + 1] + R[2] * z[i + 2], y = R[3] * z[i] + R[4] * z[i + 1] + R[5] * z[i + 2], w = R[6] * z[i] + R[7] * z[i + 1] + R[8] * z[i + 2]; return [xa + v.r[0] * x + v.r[1] * y + v.r[2] * w, ya + v.u[0] * x + v.u[1] * y + v.u[2] * w]; }); /* Seen edge on it's a straight line. */ if ([0, 2, 4, 6].some((i) => Math.abs((c[i] - xa) * (yb - ya) - (c[i + 1] - ya) * (xb - xa)) > 0.004 * long)) curve = c; }
-      const emit = (to: Piece[], [p, q]: [number, number]) => { const ends: [number, number] = [p <= 1e-9 ? a : -1, q >= 1 - 1e-9 ? c : -1]; if (curve) { const s = part(curve, p, q); to.push({ id: b.id, p: [s[0], s[1], s[6], s[7]], c: [s[2], s[3], s[4], s[5]], ends }); } else to.push({ id: b.id, p: [xa + (xb - xa) * p, ya + (yb - ya) * p, xa + (xb - xa) * q, ya + (yb - ya) * q], ends }); };
+      const emit = (to: Piece[], [p, q]: [number, number]) => { const ends: [number, number] = [p <= 1e-9 ? a : -1, q >= 1 - 1e-9 ? c : -1], now = to.length; if (curve) { const s = part(curve, p, q); to.push({ id: b.id, p: [s[0], s[1], s[6], s[7]], c: [s[2], s[3], s[4], s[5]], ends }); } else to.push({ id: b.id, p: [xa + (xb - xa) * p, ya + (yb - ya) * p, xa + (xb - xa) * q, ya + (yb - ya) * q], ends }); if (b.soft === "rough" && k.kind[e] === 2) sure.add(to[now]); };
       for (const c of clear) emit(seen, c); if (o.hidden) for (const d of dark) emit(hidden, [Math.max(0, d[0]), Math.min(1, d[1])]);
     }
+    if (b.soft) { swept(seen, was[0], b.soft === "rough"); swept(hidden, was[1], b.soft === "rough"); }
   });
   if (o.cross?.length) { const here = new Set(bodies.map((b) => b.id)), flat = (p: Vec): Vec => [v.r[0] * p[0] + v.r[1] * p[1] + v.r[2] * p[2], v.u[0] * p[0] + v.u[1] * p[1] + v.u[2] * p[2], v.t[0] * p[0] + v.t[1] * p[1] + v.t[2] * p[2]]; for (const c of o.cross) { if (c.size < least || !here.has(c.ids[0]) || !here.has(c.ids[1])) continue; const p = flat(c.a), q = flat(c.b), long = Math.hypot(q[0] - p[0], q[1] - p[1]); if (long < 1e-4) continue; spans = []; trace(...p, ...q); for (const [s, e] of split(long).clear) seen.push({ id: c.ids[1], p: [p[0] + (q[0] - p[0]) * s, p[1] + (q[1] - p[1]) * s, p[0] + (q[0] - p[0]) * e, p[1] + (q[1] - p[1]) * e], ends: [-1, -1] }); } }
   // A coarse picture of which body is where, for placing leaders.
@@ -263,22 +271,31 @@ export function tidy(list: Piece[], over: Piece[] = [], near = 0): Piece[] {
     for (const m of merged) out.push({ id: m.id, p: [l.x + l.ux * m.a, l.y + l.uy * m.a, l.x + l.ux * m.b, l.y + l.uy * m.b], ends: m.ends });
   }
   const had = new Set<string>(), name = (p: Piece) => { const q = p.p.map((v) => Math.round(v * 30)), a = q[0] + "," + q[1], b = q[2] + "," + q[3]; return a < b ? a + "|" + b : b + "|" + a; }; for (const p of over) if (p.c) had.add(name(p)); for (const p of list) if (p.c) { const k = name(p); if (!had.has(k)) { had.add(k); out.push(p); } }
-  return near ? apart(out, near) : out;
+  return near ? apart(out, near, over) : out;
 }
-/** Two lines closer than a pen's width print as one blot, so an outline that runs beside a longer one all the way goes. Whole outlines only: half of one would look like a dashed line. A line no longer than it is wide prints as a speck and goes too, unless it's part of something bigger, such as a small ring in pieces. A short piece between the ends of two others stays if it fills a gap: an outline can pass from one body to the next. Small loops side by side are a row of holes and all stay; one inside another goes. */
-function apart(list: Piece[], near: number): Piece[] {
+/** Two lines closer than a pen's width print as one blot, so an outline that runs beside a longer one all the way goes. Whole outlines only: half of one would look like a dashed line. A line no longer than it is wide prints as a speck and goes too, unless it's part of something bigger, such as a small ring in pieces, or runs on from a line that's drawn already. A short piece between the ends of two others stays if it fills a gap: an outline can pass from one body to the next. Small loops side by side are a row of holes and all stay; one inside another goes. */
+function apart(list: Piece[], near: number, over: Piece[] = []): Piece[] {
   const cell = near * 6, SNAP = near * 0.15, grid = new Map<number, number[]>(), long = (p: Piece) => Math.hypot(p.p[2] - p.p[0], p.p[3] - p.p[1]), runs = strokes(list).map((r) => ({ r, l: r.reduce((a, p) => a + long(p), 0), s: r[0].p.slice(0, 2), e: r.at(-1)!.p.slice(2) })).sort((a, b) => b.l - a.l), kept: Piece[] = [], rings: (Box2 | null)[] = [], at = (x: number, y: number) => Math.floor(x / cell) * 1000003 + Math.floor(y / cell), out: Piece[] = [];
   let loop: Box2 | null = null; const tips = new Map<number, number[]>(), tip = (x: number, y: number, i = 0, j = 0) => (Math.round(x / SNAP) + i) * 1000003 + Math.round(y / SNAP) + j; runs.forEach(({ s, e }, i) => { for (const [x, y] of [s, e]) { const k = tip(x, y), had = tips.get(k); if (had) had.push(i); else tips.set(k, [i]); } });
   // The other lines that end within `k` snaps of a point.
   const ends = (own: number, [x, y]: number[], k: number) => { const l: number[] = []; for (let i = -k; i <= k; i++) for (let j = -k; j <= k; j++) for (const q of tips.get(tip(x, y, i, j)) ?? []) if (q !== own) l.push(q); return l; };
-  const speck = (i: number) => { let all = 0; const met = new Set([i]), next = [i]; while (next.length) { const n = next.pop()!, q = runs[n]; if ((all += q.l) > near * 2.5) return false; for (const p of [q.s, q.e]) for (const j of ends(n, p, 4)) if (!met.has(j)) { met.add(j); next.push(j); } } return true; };
+  const drawn = new Set(over.flatMap(({ p }) => [tip(p[0], p[1]), tip(p[2], p[3])])), runsOn = ([x, y]: number[]) => { if (drawn.size) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) if (drawn.has(tip(x, y, i, j))) return true; return false; };
+  const speck = (i: number) => { let all = 0; const met = new Set([i]), next = [i]; while (next.length) { const n = next.pop()!, q = runs[n]; if ((all += q.l) > near * 2.5 || runsOn(q.s) || runsOn(q.e)) return false; for (const p of [q.s, q.e]) for (const j of ends(n, p, 4)) if (!met.has(j)) { met.add(j); next.push(j); } } return true; };
   const beside = (x: number, y: number, ux: number, uy: number, over: number) => { for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (const j of grid.get(at(x + dx * cell, y + dy * cell)) ?? []) { const ring = rings[j]; if (loop && ring && !((loop.x0 + loop.x1) / 2 > ring.x0 && (loop.x0 + loop.x1) / 2 < ring.x1 && (loop.y0 + loop.y1) / 2 > ring.y0 && (loop.y0 + loop.y1) / 2 < ring.y1)) continue; const [a, b, c, d] = kept[j].p, m = Math.hypot(c - a, d - b) || 1, vx = (c - a) / m, vy = (d - b) / m, s = (x - a) * vx + (y - b) * vy; if (Math.abs(vx * ux + vy * uy) > 0.9 && s > -over && s < m + over && Math.abs(-vy * (x - a) + vx * (y - b)) < near) return true; } return false; };
   const shared = (r: Piece[], step: number, over: number) => { let hit = 0; if (kept.length) for (const p of r) { const [x0, y0, x1, y1] = p.p, q = long(p), n = Math.max(1, Math.ceil(q / step)); for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; if (beside(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, (x1 - x0) / (q || 1), (y1 - y0) / (q || 1), over)) hit += q / n; } } return hit; };
+  const keep = (r: Piece[]) => { for (const p of r) { out.push(p); kept.push(p); rings.push(loop); const [x0, y0, x1, y1] = p.p, n = Math.max(1, Math.ceil(long(p) / cell)); for (let i = 0; i <= n; i++) { const c = at(x0 + ((x1 - x0) * i) / n, y0 + ((y1 - y0) * i) / n), h = grid.get(c); if (h) { if (h.at(-1) !== kept.length - 1) h.push(kept.length - 1); } else grid.set(c, [kept.length - 1]); } } };
+  /** A stroke's straight or gently curved stretches, from one sharp corner to the next. */
+  const sides = (r: Piece[]) => { const l: Piece[][] = []; r.forEach((p, i) => { const q = r[i - 1], [a, b] = [q, p].map((v) => v && [v.p[2] - v.p[0], v.p[3] - v.p[1]]); if (q && a[0] * b[0] + a[1] * b[1] > 0.87 * Math.hypot(...a) * Math.hypot(...b)) l.at(-1)!.push(p); else l.push([p]); }); return l; };
   for (const [i, { r, l, s, e }] of runs.entries()) {
     const open = Math.hypot(e[0] - s[0], e[1] - s[1]) > Math.min(SNAP, l / 2); if (open && l < near * 1.2 && speck(i)) continue;
     const [u, v] = [0, 1].map((i) => r.map((p) => p.p[i])); loop = !open && l < cell ? { x0: Math.min(...u), x1: Math.max(...u), y0: Math.min(...v), y1: Math.max(...v) } : null;
-    if (l > 0 && shared(r, cell, near) > l * 0.93 && !(open && l < cell && ends(i, s, 1).length && ends(i, e, 1).length && l - shared(r, near / 4, near / 10) > near * 0.4)) continue;
-    for (const p of r) { out.push(p); kept.push(p); rings.push(loop); const [x0, y0, x1, y1] = p.p, n = Math.max(1, Math.ceil(long(p) / cell)); for (let i = 0; i <= n; i++) { const c = at(x0 + ((x1 - x0) * i) / n, y0 + ((y1 - y0) * i) / n), h = grid.get(c); if (h) { if (h.at(-1) !== kept.length - 1) h.push(kept.length - 1); } else grid.set(c, [kept.length - 1]); } }
+    const hit = l > 0 ? shared(r, cell, near) : 0, all = (q: Piece[]) => q.reduce((a, p) => a + long(p), 0); if (hit > l * 0.93 && !(open && l < cell && [s, e].every((v) => runsOn(v) || ends(i, v, 1).length) && l - shared(r, near / 4, near / 10) > near * 0.4)) {
+      // A frame's mitre may hang on the end of an edge that isn't worth a line of its own. It is worth one.
+      if (r.length > 1) for (const q of sides(r)) { const m = all(q); if (m > near * 4 && m < l * 0.5 && shared(q, near, near) < m * 0.3) keep(q); }
+      continue;
+    }
+    // One long side of an outline can run beside another line while the rest of it doesn't.
+    keep(r.length > 1 && hit > near * 12 ? sides(r).filter((q) => { const m = all(q); return m < near * 12 || shared(q, cell, near) < m * 0.97; }).flat() : r);
   }
   return out;
 }

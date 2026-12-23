@@ -5,7 +5,7 @@ import { esc } from "../../sheet";
 import type { V2 } from "../solid";
 import { STUFF, type Mat } from "../stuff";
 import { BED, seated, upright } from "./bed";
-import { bare, colourOf } from "./coat";
+import { bare, colourOf, twinned } from "./coat";
 import { fitted, spun, type Blank } from "./nest";
 import { boundsOf, shadow } from "./outline";
 import { filled, fileOf, jointsOf, lookAt, setOf, turnedOver, walled, wayUp, type Job } from "./part";
@@ -29,7 +29,7 @@ export function prints(jobs: Job[]): Prints {
     splits.push({ part: j.q, pieces: cut.shapes.length, where: cut.where, pins: cut.pins, bare: cut.bare, other: turnedOver(j) }); cut.shapes.forEach((s, i) => add(s, `${base}-${i + 1}of${cut.shapes.length}`, `${j.q.name}, piece ${i + 1} of ${cut.shapes.length}`));
   }
   // One roll of filament to a plate. Two greys that nobody could tell apart are one roll.
-  const plates: Plate[] = [], rolls: Roll[] = [], groups: Print[][] = [], rgb = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) || 0), near = (a: string, b: string) => rgb(a).reduce((n, v, i) => n + Math.abs(v - rgb(b)[i]), 0) < 60; for (const p of list) { const g = groups.find((q) => q[0].mat === p.mat && near(q[0].color, p.color)); if (g) g.push(p); else groups.push([p]); }
+  const plates: Plate[] = [], rolls: Roll[] = [], groups: Print[][] = []; for (const p of list) { const g = groups.find((q) => q[0].mat === p.mat && twinned(q[0].color, p.color)); if (g) g.push(p); else groups.push([p]); }
   const area = (l: Print[]) => l.reduce((n, p) => n + p.size[0] * p.size[1] * p.qty, 0), alike = (m: Mat) => groups.filter((g) => g[0].mat === m), whole = (m: Mat) => area(alike(m).flat());
   const tint = ([{ mat, color }]: Print[]) => (alike(mat).length > 1 || !bare(mat, color) ? colourOf(color) : ""), twins = (l: Print[]) => alike(l[0].mat).some((g) => g !== l && tint(g) === tint(l));
   for (const l of groups.sort((a, b) => whole(b[0].mat) - whole(a[0].mat) || area(b) - area(a))) {

@@ -2,8 +2,10 @@
 // It's about a megabyte of facts, so load it when somebody opens it: `await import("./materials")`. STUFF needs only main.ts, which is small.
 import { GROUPS, IDS, MAINS, left, type GroupId, type Main, type MaterialId } from "./main";
 import { RULES, limits } from "./rules";
+import { HAZARDS } from "./safety";
 import { SOURCES, type SourceId } from "./sources";
 import { KINDS, PROPS, type Cur, type More, type Num, type Prop, type Size } from "./types";
+import { job } from "./usual";
 import { PRINTS } from "./prints"; import { WOODS } from "./woods"; import { BOARDS } from "./boards"; import { METALS } from "./metals"; import { SOFTMETALS } from "./softmetals"; import { PLASTICS } from "./plastics"; import { FIBRES } from "./fibres"; import { FOAMS } from "./foams"; import { RUBBERS } from "./rubbers"; import { CLOTHS } from "./cloths"; import { LEATHERS } from "./leathers"; import { PAPERS } from "./papers"; import { CLAYS } from "./clays"; import { STONES } from "./stones"; import { CASTS } from "./casts";
 export { GROUPS, IDS, left, leftFrom, short, type GroupId, type MaterialId } from "./main";
 export { SOURCES, type SourceId } from "./sources";
@@ -11,6 +13,7 @@ export { KINDS, PROPS, WAYS, type Num, type Prop, type Size, type Way, type WayI
 export { RULES } from "./rules";
 export { TOOLS, type ToolId } from "./tools";
 export { HAZARDS, type HazardId } from "./safety";
+export { usual } from "./usual";
 
 /** `limit` is what it may carry in MPa: `day` for a load that comes and goes, `long` for one that never comes off. Null when nobody prints a strength to work from. */
 export type Material = Main & More & { id: MaterialId; limit: { day: number | null; long: number | null } };
@@ -25,9 +28,11 @@ const MAINKEYS = ["rho", "e", "nu", "gives", "pulled", "bent", "squeezed", "hot"
 export const rows = (m: Material, p: Prop): readonly Num[] => { const first = (MAINKEYS as readonly Prop[]).includes(p) ? m[p as (typeof MAINKEYS)[number]] : undefined, rest = m.num[p] ?? []; return first ? [first, ...rest] : rest; };
 /** Title and link of a page, or nothing for a number we set ourselves. */
 export const source = (id: SourceId | ""): { title: string; url: string } | undefined => (id ? { title: SOURCES[id][0], url: SOURCES[id][1] } : undefined);
-/** Every page an entry leans on, once each: the main numbers first, then the rest, the shops and the ways to work it. */
+/** What we wrote about it in our own words. {key} in any of it stands for a page. */
+export const own = (m: Material): string[] => [m.small ?? "", ...m.joins, ...m.wont, ...m.finish, ...m.never, ...m.danger, m.outdoors[1], m.food[1]];
+/** Every page an entry leans on, once each: the main numbers first, then the rest, the shops, the ways to work it, its dangers and our own words. */
 export function sourcesOf(m: Material): SourceId[] {
-  const all: (SourceId | "")[] = [...(["rho", "e", "nu", "gives", "pulled", "bent", "squeezed", "day", "long", "heated", "hot", "cost"] as const).flatMap((k) => (m[k] ? [m[k][2]] : [])), ...RULES[m.rule].from, ...Object.values(m.num).flatMap((l) => l.map((r) => r[2])), ...m.facts, ...m.sizes.map((s) => s.from), ...m.ways.map((w) => w.from), ...(m.urgent ?? []).map((u) => u[1])];
+  const all: (SourceId | "")[] = [...(["rho", "e", "nu", "gives", "pulled", "bent", "squeezed", "day", "long", "heated", "hot", "cost"] as const).flatMap((k) => (m[k] ? [m[k][2]] : [])), ...RULES[m.rule].from, ...Object.values(m.num).flatMap((l) => l.map((r) => r[2])), ...m.facts, ...m.sizes.map((s) => s.from), ...m.ways.flatMap((w) => [w.from, ...(w.also ?? [])]), ...(m.urgent ?? []).map((u) => u[1]), ...m.hazards.flatMap((h) => HAZARDS[h].from), ...[...own(m).join(" ").matchAll(/\{(\w+)\}/g)].map((x) => x[1] as SourceId)];
   return [...new Set(all.filter((x): x is SourceId => !!x))];
 }
 /** How sure we are of its strength, in a few words. */
@@ -70,12 +75,17 @@ const WISH: [RegExp, (m: Material) => boolean, string][] = [
   [/\bmagnetic\b/, (m) => !!m.magnetic, "steel galv tinplate"], [/\bconductive\b|\bconducts\b/, (m) => !!m.conducts, "copper al brass"], [/\b(weather|rot)[ -]?proof\b|\boutdoors?\b|\boutside\b/, (m) => m.outdoors[0] === "yes", "cedar al galv stainless asa"], [/\bfood[ -]?safe\b/, (m) => m.food[0] === "yes", "stainless beech glass"],
   [/\b(heat|fire|flame)[ -]?proof\b|\bheat[ -]?resistant\b/, (m) => (m.hot?.[0] ?? 0) >= 200, "firebrick insulbrick steel"], [/\bfloats?\b|\bfloating\b/, (m) => m.rho[0] < 950, "xps pine balsa"], [/\blightweight\b/, (m) => m.rho[0] < 500, "balsa xps foamcard"],
 ];
-/** Materials by any name, best first: "perspex", "2x4", "S235", "bendy plastic". Forgives a slip of the finger. */
+/** Materials by any name, best first: "perspex", "2x4", "S235", "bendy plastic", or by what they're for: "bird box". Forgives a slip of the finger. */
 export function find(words: string): Material[] {
   // "Clear plastic" is a wish and a family. "Clear pine" is a name, so if nothing fits the wish it's read as one.
   const said = plain(words), wish = WISH.filter(([r]) => r.test(said));
-  if (wish.length) { const rest = wish.reduce((t, [r]) => t.replace(new RegExp(r, "g"), " "), said), fit = (m: Material) => wish.every(([, ok]) => ok(m)), named = byName(words), others = cut(rest).some((w) => !SMALL.has(w)), l = others ? byName(rest).filter(fit) : IDS.map((id) => MATERIALS[id]).filter(fit); if (l.length) { const usual = wish[0][2].split(" "), order: string[] = others ? named.map((m) => m.id) : usual, at = (m: Material) => { const i = order.indexOf(m.id); return i < 0 ? order.length : i; }; return l.sort((a, b) => at(a) - at(b)); } }
-  return byName(words);
+  if (wish.length) { const rest = wish.reduce((t, [r]) => t.replace(new RegExp(r, "g"), " "), said), fit = (m: Material) => wish.every(([, ok]) => ok(m)), named = byName(words), others = cut(rest).some((w) => !SMALL.has(w)), l = others ? byUse(rest).filter(fit) : IDS.map((id) => MATERIALS[id]).filter(fit); if (l.length) { if (others && job(rest)) return l; const usual = wish[0][2].split(" "), order: string[] = others ? named.map((m) => m.id) : usual, at = (m: Material) => { const i = order.indexOf(m.id); return i < 0 ? order.length : i; }; return l.sort((a, b) => at(a) - at(b)); } }
+  return byUse(words);
+}
+/** "Bird box" is a thing to make, so it means what those are made of. "Oak table" names a wood as well, and then the oak comes first. */
+function byUse(words: string): Material[] {
+  const j = job(words); if (!j) return byName(words); const all = cut(words).filter((w) => !SMALL.has(w)).map(stem).join(" "), left = cut(plain(words).replace(j.said, " ")).filter((w) => !SMALL.has(w)).map(stem), known = !left.length ? [] : index().filter(({ whole }) => whole.has(all) || left.some((w) => !BROAD[w] && whole.has(w))).map((x) => x.m), named = known.length ? byName(words).filter((m) => known.includes(m)) : [];
+  return [...new Set([...named, ...j.ids.map((id) => MATERIALS[id])])];
 }
 function byName(words: string): Material[] {
   const asked = cut(words).filter((w) => !SMALL.has(w)).map(stem); if (!asked.length) return []; const all = asked.join(" ");

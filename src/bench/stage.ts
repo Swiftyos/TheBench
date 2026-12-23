@@ -13,10 +13,10 @@ function turn<T extends THREE.Object3D>(o: T, x: number, y: number, z: number) {
 const group = (...l: THREE.Object3D[]) => new THREE.Group().add(...l), V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
 export class Stage {
-  private room: Lightbox; private camera = new THREE.PerspectiveCamera(32, 1, 0.01, 60); private controls: OrbitControls; private watch: ResizeObserver; private frame = 0; private last = performance.now(); private until = 0; private drawn = "";
+  private room: Lightbox; private camera = new THREE.PerspectiveCamera(32, 1, 0.01, 60); private controls: OrbitControls; private watch: ResizeObserver; private frame = 0; /** The stage that draws the tiles stands outside the page, where nobody waits for a better picture. */ private seen = true; private last = performance.now(); private until = 0; private drawn = "";
   /** Turns the gadget's millimetres into the room's metres. */ private yard = new THREE.Group(); private root = new THREE.Group(); private lid = new THREE.Group(); /** What hangs off it on a cable and lies beside it. */ private tails = new THREE.Group();
   /** Everything that comes off: where it lives and how far it goes, mm. */ private loose: { o: THREE.Object3D; home: THREE.Vector3; go: THREE.Vector3 }[] = []; private rest = 0; private lift = 0; private explode = 0; private explodeNow = 0;
-  /** Its middle and how far it reaches from there, put together, and the same for when every part's by itself. Metres. */ private centre = V(0, 0, 0); private size = 0; private apart = { at: V(0, 0, 0), r: 0 }; private goal: { eye: THREE.Vector3; at: THREE.Vector3 } | null = null; private kept: [number, number, number, number] = [0, 0, 0, 0];
+  /** Its middle and how far it reaches from there, put together, and the same for when every part's by itself. Metres. */ private centre = V(0, 0, 0); private size = 0; private apart = { at: V(0, 0, 0), r: 0 }; /** The corners of each of its parts, put together and apart. */ private corners: [THREE.Vector3[], THREE.Vector3[]] = [[], []]; private goal: { eye: THREE.Vector3; at: THREE.Vector3 } | null = null; private kept: [number, number, number, number] = [0, 0, 0, 0];
   private outputs: Outputs = {}; private readings: Readings = {}; private spec?: Spec;
   private servo?: THREE.Object3D; private knob?: THREE.Object3D; private cap?: THREE.Object3D; private wheels: THREE.Object3D[] = []; private leds: THREE.MeshPhysicalMaterial[] = []; private lamp?: THREE.MeshPhysicalMaterial; private glow = new THREE.PointLight("#fff", 0, 0.4, 1.2);
   private screen?: { canvas: HTMLCanvasElement; texture: THREE.CanvasTexture; shown: string };
@@ -28,54 +28,62 @@ export class Stage {
   }
   private wake(ms = 300) { this.until = Math.max(this.until, performance.now() + ms); }
 
-  private resize() { const w = this.host.clientWidth, h = this.host.clientHeight; if (!w || !h) return; this.room.fit(w, h); this.camera.aspect = w / h; this.offset(); if (this.size) this.aim(this.way()); }
+  private resize() { const w = this.host.clientWidth, h = this.host.clientHeight; if (!w || !h) return; this.seen = this.host.getBoundingClientRect().right > 0; this.room.fit(w, h); this.camera.aspect = w / h; this.offset(); if (this.size) this.aim(this.way()); }
   /** Pixels that panels cover at the left, right, top and bottom, so the build sits in the middle of what's left. */
-  keep(l: number, r: number, t: number, b: number) { this.kept = [l, r, t, b]; this.offset(); }
+  keep(l: number, r: number, t: number, b: number) { if ([l, r, t, b].every((v, i) => v === this.kept[i])) return; this.kept = [l, r, t, b]; this.offset(); if (this.size) this.aim(this.way()); }
   private offset() { this.wake(); const [l, r, t, b] = this.kept, w = this.host.clientWidth, h = this.host.clientHeight; if (l || r || t || b) this.camera.setViewOffset(w, h, (r - l) / 2, (b - t) / 2, w, h); else this.camera.clearViewOffset(); this.camera.updateProjectionMatrix(); }
   private way() { return this.camera.position.clone().sub(this.controls.target).normalize(); }
   /** Its usual side. A rover's front is its other end, so it's turned round to face the lamps. */
   private home() { return (this.spec?.form === "rover" ? V(-0.75, -0.8, 0.62) : V(0.5, -1, 0.34)).normalize(); }
-  private aim(dir: THREE.Vector3) {
-    this.goal = null; this.controls.target.lerpVectors(this.centre, this.apart.at, this.explode); const w = Math.max(1, this.host.clientWidth), h = Math.max(1, this.host.clientHeight), [l, r, t, b] = this.kept;
-    const fit = (this.size + this.explode * (this.apart.r - this.size)) / Math.tan((this.camera.fov * Math.PI) / 360) / Math.min(1, this.camera.aspect) / Math.max(0.4, Math.min((h - t - b) / h, (w - l - r) / w)); this.camera.position.copy(this.controls.target).addScaledVector(dir, fit * 1.1); this.controls.minDistance = fit * 0.35; this.controls.maxDistance = fit * 3;
+  /** The spot to look at and how far back to stand, so that every part is inside what the panels leave free, and in the middle of it. */
+  private fill(dir: THREE.Vector3): { at: THREE.Vector3; far: number } {
+    const { explode: v, kept: [l, r, t, b], corners: [near, apart] } = this, w = Math.max(1, this.host.clientWidth), h = Math.max(1, this.host.clientHeight), side = V(0, 0, 1).cross(dir).normalize(), up = dir.clone().cross(side), k = Math.tan((this.camera.fov * Math.PI) / 360), ty = k * Math.max(0.35, (h - t - b) / h), tx = k * this.camera.aspect * Math.max(0.35, (w - l - r) / w), at = this.centre.clone().lerp(this.apart.at, v); let far = 0.01;
+    for (let n = 0; ; n++) {
+      const pts = near.map((p, i) => { const q = p.clone().lerp(apart[i], v).sub(at); return [q.dot(side), q.dot(up), q.dot(dir)]; }); far = Math.max(0.01, ...pts.map(([x, y, z]) => Math.max(Math.abs(x) / tx, Math.abs(y) / ty) + z)); if (n === 3 || !pts.length) return { at, far: far * 1.1 };
+      const mid = (i: 0 | 1) => { const l = pts.map((q) => q[i] / (far - q[2])); return ((Math.min(...l) + Math.max(...l)) / 2) * far; }; at.addScaledVector(side, mid(0)).addScaledVector(up, mid(1));
+    }
   }
+  private aim(dir: THREE.Vector3) { const { at, far } = this.fill(dir); this.goal = null; this.controls.target.copy(at); this.camera.position.copy(at).addScaledVector(dir, far); this.controls.minDistance = far * 0.35; this.controls.maxDistance = far * 3; }
   /** How far apart it is: 0 is put together, 1 is every part by itself. */
   setExplode(v: number) {
-    if (v === this.explode) return; const was = this.explode, eye = this.camera.position.clone(), at = this.controls.target.clone(); this.explode = v; if (!this.size) return;
-    this.aim(was && v ? this.way() : v ? (this.spec?.form === "rover" ? V(-1, -0.6, 0.5) : V(1, -0.8, 0.42)).normalize() : this.home()); this.goal = { eye: this.camera.position.clone(), at: this.controls.target.clone() }; this.camera.position.copy(eye); this.controls.target.copy(at);
+    if (v === this.explode) return; const was = this.explode, eye = this.camera.position.clone(), at = this.controls.target.clone(), /** A slider makes many small moves, and each one carries on to where the last was heading, unless they've turned it themselves. */ way = this.goal ? this.goal.eye.clone().sub(this.goal.at).normalize() : this.way(); this.explode = v; if (!this.size) return;
+    this.aim(was && v ? way : v ? (this.spec?.form === "rover" ? V(-1, -0.6, 0.5) : V(1, -0.8, 0.42)).normalize() : this.home()); this.goal = { eye: this.camera.position.clone(), at: this.controls.target.clone() }; this.camera.position.copy(eye); this.controls.target.copy(at);
   }
-  private spread(v: number) { for (const { o, home, go } of this.loose) o.position.copy(home).addScaledVector(go, v); this.root.position.y = this.rest + this.lift * v; this.room.stand(this.size + v * (this.apart.r + this.apart.at.distanceTo(this.centre) - this.size), this.centre.x, this.centre.y, this.size); this.wake(); }
+  private spread(v: number) { for (const { o, home, go } of this.loose) o.position.copy(home).addScaledVector(go, v); this.root.position.y = this.rest + this.lift * v; this.room.changed(); this.room.stand(this.size + v * (this.apart.r + this.apart.at.distanceTo(this.centre) - this.size), this.centre.x, this.centre.y, this.size); this.wake(); }
+  /** What the part at a spot on the page is called. */
+  hit(x: number, y: number): string | null { const b = this.room.renderer.domElement.getBoundingClientRect(), ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(((x - b.left) / b.width) * 2 - 1, 1 - ((y - b.top) / b.height) * 2), this.camera); let o: THREE.Object3D | null = ray.intersectObject(this.yard, true)[0]?.object ?? null; while (o && !o.userData.called) o = o.parent; return (o?.userData.called as string | undefined) ?? null; }
+  /** While a model has the graphics chip to itself. */ quiet(on: boolean) { this.room.quiet(on); }
   setState(readings: Readings, outputs: Outputs) { this.readings = readings; this.outputs = outputs; }
 
   // ---- pieces ----
   private box(w: number, h: number, d: number, color: string, as?: Stuff) { return this.room.piece(new THREE.BoxGeometry(w, h, d), color, as); }
   /** A round one, lying along y. */ private can(r: number, h: number, color: string, as?: Stuff, r2 = r) { return this.room.piece(new THREE.CylinderGeometry(r2, r, h, 40), color, as); }
   /** A round one that faces forward. */ private disc(r: number, h: number, color: string, as?: Stuff, r2 = r) { return turn(this.can(r, h, color, as, r2), Math.PI / 2, 0, 0); }
-  /** A part that comes off, and which way. */ private off<T extends THREE.Object3D>(o: T, x: number, y: number, z: number) { this.loose.push({ o, home: o.position.clone(), go: V(x, y, z) }); return o; }
+  /** A part that comes off, what it's called, and which way it goes. */ private off<T extends THREE.Object3D>(o: T, name: string, x: number, y: number, z: number) { o.userData.called = name; this.loose.push({ o, home: o.position.clone(), go: V(x, y, z) }); return o; }
 
   show(build: Build, spec: Spec) {
     const reform = !this.spec || this.spec.form !== spec.form || this.spec.name !== spec.name, rover = spec.form === "rover", L = build.layout, /** Far enough to be clear of the case. */ up = L.d + 10, { root, lid, tails } = this, { color, accent } = spec.look, piece = (n: string) => build.pieces.find((p) => p.name === n)!.shape;
     this.spec = spec; this.clear(); root.rotation.set(0, 0, 0); root.position.set(0, 0, 0); /* Stood up first, then turned round. */ this.yard.rotation.set(Math.PI / 2, 0, rover ? Math.PI : 0, "ZYX"); this.lift = rover ? 26 : 0;
-    root.add(this.room.piece(piece("body"), color, "print"), lid); lid.add(this.room.piece(piece("panel"), color, "print")); this.off(place(lid, 0, -L.tan * L.d, L.d), 0, 0, up + 82);
+    root.add(this.room.piece(piece("body"), color, "print"), lid); lid.add(this.room.piece(piece("panel"), color, "print")); this.off(place(lid, 0, -L.tan * L.d, L.d), rover ? "Lid" : "Front panel", 0, 0, up + 82); root.userData.called = "Case";
     // The engraving reads as a two-colour print in the accent colour.
-    if (L.label) lid.add(place(new THREE.Mesh(new THREE.PlaneGeometry(L.label.w, L.label.h + 1), this.room.plain({ color: accent })), 0, L.label.y, L.panel - 0.66));
-    for (const [x, y] of L.posts) lid.add(this.off(place(group(this.disc(2.8, 1.7, "#c9ccd0", "metal", 2.4), place(this.disc(1.25, 0.2, "#17181a"), 0, 0, 0.8), place(this.disc(1.45, 12, "#b9bcc0", "metal"), 0, 0, -6.8)), x, y, L.panel + 0.85), 0, 0, 24));
+    if (L.label) lid.add(place(this.box(L.label.w, L.label.h + 1, 0.04, accent), 0, L.label.y, L.panel - 0.68));
+    for (const [x, y] of L.posts) lid.add(this.off(place(group(this.disc(2.8, 1.7, "#c9ccd0", "metal", 2.4), place(this.disc(1.25, 0.2, "#17181a"), 0, 0, 0.8), place(this.disc(1.45, 12, "#b9bcc0", "metal"), 0, 0, -6.8)), x, y, L.panel + 0.85), "M3 × 10 mm screw", 0, 0, 24));
 
     const pico = group(this.box(PICO.w, PICO.h, 1, "#1b6b43"), place(this.box(7.5, 7.4, 2.7, "#c9c9c9", "metal"), PICO.w / 2 - 2.5, 0, 1.8), place(this.box(7, 7, 0.9, "#141516"), 1, 0, 0.9), place(this.box(3.6, 2.8, 1.5, "#dedcd4"), 12, 3.6, 1.2), ...[-1, 1].map((s) => place(this.box(48.6, 1.5, 1.08, "#d6b25e", "metal"), 0, s * 9.5, 0)));
-    root.add(this.off(place(pico, L.pico.x, L.pico.y, L.wall + PICO.lift + 0.5), 0, 0, up));
+    root.add(this.off(place(pico, L.pico.x, L.pico.y, L.wall + PICO.lift + 0.5), "Raspberry Pi Pico", 0, 0, up));
     if (L.battery) {
       const cells = [-1, 0, 1].map((i) => place(turn(group(place(this.can(7, 37, "#1e2022"), 0, -6.6, 0), place(this.can(7, 12, "#c88a3c", "metal"), 0, 18.1, 0), place(this.can(2.6, 1.4, "#cfd1d3", "metal"), 0, 24.7, 0)), 0, 0, i % 2 ? Math.PI / 2 : -Math.PI / 2), 0, i * 15, 8));
-      root.add(this.off(place(group(this.box(AA.w, AA.h, 3, "#17181a"), ...[-1, 1].map((s) => place(this.box(2, AA.h, 9, "#17181a"), (s * AA.w) / 2 - s, 0, 5)), ...cells), L.battery.x, L.battery.y, L.wall + 1.6), 0, 0, up));
+      root.add(this.off(place(group(this.box(AA.w, AA.h, 3, "#17181a"), ...[-1, 1].map((s) => place(this.box(2, AA.h, 9, "#17181a"), (s * AA.w) / 2 - s, 0, 5)), ...cells), L.battery.x, L.battery.y, L.wall + 1.6), "3 AA cells in a holder", 0, 0, up));
     }
-    for (const e of L.extras) { const s = PART[e.id].inside!, tall = e.id === "pump"; root.add(this.off(place(group(this.box(s.w, s.h, 1.6, "#22479c"), place(this.box(5, 6, 1.6, "#141516"), tall ? 2 : 0, 0, 1.5), ...(tall ? [-1, 1].map((k) => place(this.box(7, 10, 8.6, "#2f8f58"), (k * (s.w - 8)) / 2, 0, 5)) : [])), e.x, e.y, L.wall + 1), 0, 0, up)); }
-    for (const s of L.spots) { const p = this.proxy(s.id, spec); if (s.wall === "panel") lid.add(this.off(place(p, s.x, s.y, 0), 0, 0, -32)); else { p.rotation.x = -Math.PI / 2; root.add(this.off(place(p, s.x, L.h / 2 - L.wall, L.wall + s.y), 0, 30, 0)); } }
+    for (const e of L.extras) { const s = PART[e.id].inside!, tall = e.id === "pump"; root.add(this.off(place(group(this.box(s.w, s.h, 1.6, "#22479c"), place(this.box(5, 6, 1.6, "#141516"), tall ? 2 : 0, 0, 1.5), ...(tall ? [-1, 1].map((k) => place(this.box(7, 10, 8.6, "#2f8f58"), (k * (s.w - 8)) / 2, 0, 5)) : [])), e.x, e.y, L.wall + 1), s.name, 0, 0, up)); }
+    for (const s of L.spots) { const p = this.proxy(s.id, spec); if (s.wall === "panel") lid.add(this.off(place(p, s.x, s.y, 0), PART[s.id].name, 0, 0, -32)); else { p.rotation.x = -Math.PI / 2; root.add(this.off(place(p, s.x, L.h / 2 - L.wall, L.wall + s.y), PART[s.id].name, 0, 30, 0)); } }
     if (L.axleY != null) {
       for (const side of [-1, 1]) {
-        root.add(this.off(place(group(place(this.box(15, 10, 10, "#c4c6c8", "metal"), side * -4.5, 0, 0), place(this.box(9, 12, 10, "#c9a35a", "metal"), side * 7.5, 0, 0), place(turn(this.can(1.5, 12, "#d5d7d9", "metal"), 0, 0, Math.PI / 2), side * 17, 0, 0)), side * (L.inner.w / 2 - 12.5), L.axleY, L.wall + AXLE), 0, 0, up));
+        root.add(this.off(place(group(place(this.box(15, 10, 10, "#c4c6c8", "metal"), side * -4.5, 0, 0), place(this.box(9, 12, 10, "#c9a35a", "metal"), side * 7.5, 0, 0), place(turn(this.can(1.5, 12, "#d5d7d9", "metal"), 0, 0, Math.PI / 2), side * 17, 0, 0)), side * (L.inner.w / 2 - 12.5), L.axleY, L.wall + AXLE), "N20 gearmotor", 0, 0, up));
         const w = group(turn(this.can(WHEEL.d / 2, WHEEL.w, "#1b1b1a", "rubber"), 0, 0, Math.PI / 2), turn(this.can(WHEEL.d / 2 - 7, WHEEL.w + 0.6, accent), 0, 0, Math.PI / 2)); for (const a of [0, 1, 2]) w.add(turn(this.box(WHEEL.w + 1.2, 25, 3, "#1b1b1a"), (a * Math.PI) / 3, 0, 0));
-        this.wheels.push(w); root.add(this.off(place(w, side * (L.w / 2 + WHEEL.w / 2 + 1.5), L.axleY, L.wall + AXLE), side * 34, 0, 0));
+        this.wheels.push(w); root.add(this.off(place(w, side * (L.w / 2 + WHEEL.w / 2 + 1.5), L.axleY, L.wall + AXLE), "Wheel", side * 34, 0, 0));
       }
-      const skid = this.room.piece(piece("skid"), accent, "print"); skid.rotation.x = Math.PI; root.add(this.off(place(skid, 0, -L.h / 2 + 14, 0), 0, 0, -22));
+      const skid = this.room.piece(piece("skid"), accent, "print"); skid.rotation.x = Math.PI; root.add(this.off(place(skid, 0, -L.h / 2 + 14, 0), "Skid", 0, 0, -22));
     }
     this.glow = new THREE.PointLight("#fff", 0, 0.4, 1.2); lid.add(place(this.glow, 0, 0, 40));
 
@@ -84,9 +92,9 @@ export class Stage {
     const out = (y: number, x: number) => V(x, y, L.wall + 18).applyMatrix4(root.matrix); if (L.cableY != null) spec.parts.filter((id) => PART[id].cable).forEach((id, i) => {
       // Beside it on the floor, at the end of a cable: a probe lies flat, a pump stands on its foot.
       const a = out(L.cableY!, -L.w / 2 + 4), b = out(L.cableY! + 2, -L.w / 2 - 11), x = -L.w / 2 - 38 - i * 34, z = b.z + 6, flat = id === "soil", path = flat ? [a, b, V(x + 13, 9, z - 48), V(x + 2, 2.6, z - 62), V(x, 2.4, z - 50)] : [a, b, V((b.x + x) / 2, b.y + 9, z), V(x, 46, z), V(x, 33, z)];
-      tails.add(this.room.piece(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(path), 48, 1.5, 10), "#1d1d1c", "rubber")); if (flat) tails.add(place(this.box(22, 1.6, 98, "#1c1d1f"), x, 0.8, z), place(this.box(20, 1.7, 1, "#e8e6df"), x, 0.83, z - 14), place(this.box(10, 5, 7, "#e8e6df"), x, 3.4, z - 45), place(this.box(5, 1.4, 5, "#111213"), x, 2.2, z - 32)); else tails.add(place(this.can(12, 30, "#eceae1"), x, 15, z), place(this.can(4, 5, "#eceae1"), x, 32, z));
+      const tail = new THREE.Group(); tail.userData.called = PART[id].name; tails.add(tail); tail.add(this.room.piece(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(path), 48, 1.5, 10), "#1d1d1c", "rubber")); if (flat) tail.add(place(this.box(22, 1.6, 98, "#1c1d1f"), x, 0.8, z), place(this.box(20, 1.7, 1, "#e8e6df"), x, 0.83, z - 14), place(this.box(10, 5, 7, "#e8e6df"), x, 3.4, z - 45), place(this.box(5, 1.4, 5, "#111213"), x, 2.2, z - 32)); else tail.add(place(this.can(12, 30, "#eceae1"), x, 15, z), place(this.can(4, 5, "#eceae1"), x, 32, z));
     });
-    this.room.shade(this.yard); const had = this.size, was = this.centre.clone(), ends = [1, 0].map((v) => { this.spread(v); this.yard.updateMatrixWorld(true); const q = new THREE.Box3().setFromObject(this.yard); return { at: q.getCenter(V(0, 0, 0)), r: q.getSize(V(0, 0, 0)).length() / 2 }; }); this.apart = ends[0]; this.centre = ends[1].at; this.size = ends[1].r; this.spread(this.explodeNow);
+    this.room.shade(this.yard); const had = this.size, was = this.centre.clone(), ends = [1, 0].map((v) => { this.spread(v); this.yard.updateMatrixWorld(true); const q = new THREE.Box3().setFromObject(this.yard), of = (o: THREE.Object3D) => { const b = new THREE.Box3().setFromObject(o); return [0, 1, 2, 3, 4, 5, 6, 7].map((i) => V(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z)); }; return { at: q.getCenter(V(0, 0, 0)), r: q.getSize(V(0, 0, 0)).length() / 2, pts: [root.children[0], ...this.loose.map((x) => (x.o === lid ? lid.children[0] : x.o)), ...tails.children].flatMap(of) }; }); this.apart = ends[0]; this.corners = [ends[1].pts, ends[0].pts]; this.centre = ends[1].at; this.size = ends[1].r; this.spread(this.explodeNow);
     /* A new colour is no reason to move somebody's view. */ if (reform || !had || Math.abs(this.size - had) > 1e-4 || was.distanceTo(this.centre) > 1e-4) this.aim(reform || !had ? this.home() : this.way()); this.wake(600);
   }
 
@@ -122,7 +130,7 @@ export class Stage {
     if (this.lamp) { this.lamp.emissive.set("#ff3a14"); this.lamp.emissiveIntensity = ((o.lamp?.value ?? 0) / 100) * 2.4; } const color = LIGHT[o.lights?.verb ?? "red"], bright = (o.lights?.value ?? 0) / 100; for (const m of this.leds) { m.color.set(bright ? color : "#f4f4ee"); m.emissive.set(color); m.emissiveIntensity = bright * 1.6; }
     this.glow.color.set(this.leds.length ? color : "#ff5a2a"); this.glow.intensity = this.leds.length ? bright * 0.5 : (o.lamp?.value ?? 0) * 0.0014; if (this.screen && spec) this.paint(this.screen, spec);
     // Drawn again only when something has moved or lit up. Otherwise the last picture stands, and it costs the Mac nothing.
-    const state = [this.explodeNow.toFixed(3), this.servo?.rotation.z.toFixed(3), this.knob?.rotation.z, this.cap?.position.z, drive?.value ? now : 0, this.lamp?.emissiveIntensity, color, bright, this.screen?.shown].join(); if (controls.update() || this.goal || state !== this.drawn) this.wake(); this.drawn = state; if (now < this.until) this.room.show(this.camera);
+    const state = [this.explodeNow.toFixed(3), this.servo?.rotation.z.toFixed(3), this.knob?.rotation.z, this.cap?.position.z, drive?.value ? now : 0, this.lamp?.emissiveIntensity, color, bright, this.screen?.shown].join(); if (state !== this.drawn) this.room.changed(); if (controls.update() || this.goal || state !== this.drawn) this.wake(); this.drawn = state; if (now < this.until) this.room.show(this.camera); else if (this.seen) this.room.dwell(this.yard, this.camera, dt);
   }
 
   private paint(s: NonNullable<Stage["screen"]>, spec: Spec) {

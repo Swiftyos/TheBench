@@ -5,6 +5,7 @@ import { Sim, type Skill, type Task } from "../machine/play";
 import type { MachineView } from "../machine/view";
 import type { Engine } from "../sim/engine";
 import type { Made } from "../studio/plan";
+import { quietFor } from "./away";
 import { cap, Card, Fold, low } from "./bits";
 
 /** Whether anything on it moves, or it's meant to go somewhere. */
@@ -19,12 +20,14 @@ export function useDrive(b: Made | null, e: Engine | null, view: RefObject<Machi
     const v = view.current; if (!b || !e || !v) return; let s: Sim; try { s = new Sim(e, b, place || undefined); } catch (x) { setBroke(x instanceof Error ? x.message : "It couldn't be set down here."); return; }
     v.enter(s); setSim(s); setBroke(""); setDown(""); setTodo(""); setDid(""); job.current = ""; const was: Record<string, boolean> = {};
     v.onFrame = (dt) => {
+      // Left alone for three minutes with nothing to do, it waits where it is. The first touch and it carries on.
+      const away = quietFor() > 180000 && !s.auto && !keys.current.size && !Object.keys(pad.current).length; v.asleep = away; if (away) return;
       // Any key takes the wheel back from whatever it was doing by itself.
       for (const k of b.m.play.sticks) { const n = (keys.current.has(k.keys[0]) ? 1 : 0) - (keys.current.has(k.keys[1]) ? 1 : 0) || pad.current[k.id] || 0; if (n && job.current) job.current = ""; if (n && s.auto) { s.stop(); setTodo(""); } if (s.auto) continue; const main = k.at === "x" || k.at === "y" || k.at === "z" || k.at === "r"; if (k.stays) { if (n) { const to = Math.min(1, Math.max(-1, (main ? s.want[k.at as "x"] : s.want.extra[k.at] ?? 0) + n * dt * 0.8)); if (main) s.want[k.at as "x"] = to; else s.want.extra[k.at] = to; } } else if (n || was[k.id]) { if (main) s.want[k.at as "x"] = n; else s.want.extra[k.at] = n; } was[k.id] = !!n; }
       s.go(dt * pace.current);
     };
     const t = setInterval(() => { const words = s.said ? `“${s.said}”` : s.doing; setHud(s.brain.hud?.() ?? []); setDoing(words); setBroke(s.broke); const at = told.current.length - s.left, t = told.current[at]; /* Tidying up afterwards isn't how it came out. */ if (s.auto && t) setNow((was) => ({ says: b.m.play.skills.find((x) => x.id === t.do)?.says ?? "", n: at + 1, of: told.current.length, end: /^Standing it up/.test(words) ? was.end : words })); const d = s.brain.down?.() ?? ""; setDown(d); if (d && s.auto) s.stop(); if (!s.auto && !s.left) { setTodo(""); if (job.current && !d && !s.broke) setDid(job.current); job.current = ""; } }, 150);
-    return () => { clearInterval(t); v.onFrame = undefined; setSim(null); o.off(); s.free(); };
+    return () => { clearInterval(t); v.onFrame = undefined; v.asleep = false; setSim(null); o.off(); s.free(); };
   }, [b, e, place, turn]); // eslint-disable-line
   useEffect(() => { if (!b) return; const typing = (x: KeyboardEvent) => x.target instanceof HTMLInputElement || x.target instanceof HTMLSelectElement || x.metaKey || x.ctrlKey, map: Record<string, string> = { ArrowUp: "w", ArrowDown: "s", ArrowLeft: "a", ArrowRight: "d" }, down = (x: KeyboardEvent) => { if (typing(x)) return; const k = map[x.key] ?? x.key.toLowerCase(); if (map[x.key]) x.preventDefault(); keys.current.add(k); }, up = (x: KeyboardEvent) => keys.current.delete(map[x.key] ?? x.key.toLowerCase()), none = () => keys.current.clear(); addEventListener("keydown", down); addEventListener("keyup", up); addEventListener("blur", none); return () => { removeEventListener("keydown", down); removeEventListener("keyup", up); removeEventListener("blur", none); none(); }; }, [b]);
   /** False if there was nothing in the list it knows how to do. */

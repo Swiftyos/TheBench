@@ -1,0 +1,58 @@
+[
+ {
+  "name": "printer",
+  "ask": "a 3D printer",
+  "sort": "bedmachine",
+  "way": "printer",
+  "extras": []
+ },
+ {
+  "name": "mill",
+  "ask": "a small CNC mill for wood",
+  "sort": "bedmachine",
+  "way": "mill",
+  "extras": []
+ },
+ {
+  "name": "plotter",
+  "ask": "a drawing machine",
+  "sort": "bedmachine",
+  "way": "plotter",
+  "extras": []
+ },
+ {
+  "name": "belt",
+  "ask": "a conveyor belt that sorts by colour",
+  "sort": "handler",
+  "way": "belt",
+  "extras": []
+ },
+ {
+  "name": "feeder",
+  "ask": "an automatic cat feeder",
+  "sort": "handler",
+  "way": "dropper",
+  "extras": []
+ },
+ {
+  "name": "pills",
+  "ask": "a pill dispenser for my gran",
+  "sort": "handler",
+  "way": "dropper",
+  "extras": []
+ },
+ {
+  "name": "launcher",
+  "ask": "a tennis ball launcher for my dog",
+  "sort": "handler",
+  "way": "launcher",
+  "extras": []
+ },
+ {
+  "name": "flaps",
+  "ask": "a machine that folds t-shirts",
+  "sort": "handler",
+  "way": "flaps",
+  "extras": []
+ }
+]

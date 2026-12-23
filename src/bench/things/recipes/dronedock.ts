@@ -9,12 +9,14 @@ import type { Vec } from "../../sim/engine";
 import { make, type Recipe } from "../thing";
 
 const { round: R, sin, cos, PI, hypot, atan2, max, min, abs } = Math, G = 9.81, RAD = PI / 180, INK = "#1f2023", GREY = "#b9bdc0", pair = [1, -1];
-type Fits = "6" | "9" | "11";
+/** How far up it goes in the demonstration, in metres. */
+const HIGH = 3;
+type Fits = "small" | "medium" | "big";
 /** The drones it can keep, as the Bench builds them, with their arms out: how far out the motors are, propeller, height, weight and battery. */
 const DRONES: Record<Fits, { says: string; x: number; y: number; prop: number; tall: number; kg: number; cells: number; ah: number }> = {
-  6: { says: "one that weighs under 250 g, with 6 inch propellers", x: 79, y: 108, prop: 152, tall: 84, kg: 0.24, cells: 2, ah: 2.15 },
-  9: { says: "a folding camera drone with 9 inch propellers", x: 119, y: 156, prop: 229, tall: 97, kg: 0.68, cells: 4, ah: 3.6 },
-  11: { says: "a big folding camera drone with 11 inch propellers, for inspections", x: 145, y: 186, prop: 279, tall: 109, kg: 1.1, cells: 4, ah: 6.7 },
+  small: { says: "a small drone, under 250 g with 6 inch propellers", x: 79, y: 108, prop: 152, tall: 84, kg: 0.24, cells: 2, ah: 2.15 },
+  medium: { says: "a folding camera drone, with 9 inch propellers", x: 119, y: 156, prop: 229, tall: 97, kg: 0.68, cells: 4, ah: 3.6 },
+  big: { says: "a big inspection drone, folding, with 11 inch propellers", x: 145, y: 186, prop: 279, tall: 109, kg: 1.1, cells: 4, ah: 6.7 },
 };
 /** Room left round it for landing a little off the mark, mm. Satellite corrections put it within 20 to 30. */
 const SPARE = 45;
@@ -30,9 +32,9 @@ const SNOW = 40, WIND = 12;
 export const dronedock: Recipe = {
   id: "dronedock", name: "Drone dock", how: ["machine", "gadget"], what: "a dock that a drone lives in: a weatherproof box with a powered lid, which it takes off from, lands in and charges in by itself",
   like: "drone dock docking station drone in a box drone-in-a-box drone nest hangar landing pad landing station charging station charging pad base station unattended", not: /\b(boat|phone|laptop|tablet|switch|steam deck|ipod|toy|vacuum|mower)\b/,
-  hears: [[/under 2[45]\d ?g|mini|tiny|small/, { fits: "6" }], [/matrice|inspection|thermal|infrastructure|public safety|patrol|site|big/, { fits: "11" }], [/snow|frost|cold|freez|winter|arctic|mountain/, { cold: true }]],
+  hears: [[/under 2[45]\d ?g|mini|tiny|small/, { fits: "small" }], [/matrice|inspection|thermal|infrastructure|public safety|patrol|site|big/, { fits: "big" }], [/snow|frost|cold|freez|winter|arctic|mountain/, { cold: true }]],
   slots: [
-    { id: "fits", name: "Drone", says: "the drone that lives in it", pick: { 6: DRONES[6].says, 9: DRONES[9].says, 11: DRONES[11].says }, usual: "11" },
+    { id: "fits", name: "For", says: "the drone that lives in it", pick: { small: DRONES.small.says, medium: DRONES.medium.says, big: DRONES.big.says }, usual: "big" },
     { id: "rate", name: "Charging speed", says: "how hard it charges. Faster wears the battery out sooner", pick: { gentle: "gently, in about an hour and a half", brisk: "in about forty minutes", fast: "in under half an hour" }, usual: "brisk" },
     { id: "cold", name: "For cold places", says: "lined with foam, with a bigger heater", yes: true, usual: false },
   ],
@@ -90,9 +92,9 @@ export const dronedock: Recipe = {
     k.buy(body, part("rain-heated", "Heated rain sensor", 0.05, 22, [bit(put(join(box(50, 40, 6), box(42, 32, 1, [0, 0, 3.4], 0)), [0, 0, 0], [0, 25, 0]), "#e6e3da"), bit(box(16, 16, 14, [0, 0, -9]), INK)], { size: "50 × 40 mm", note: "Heated, so dew doesn't count as rain and it dries by itself", fix: "an M5 bolt into a T-nut" }), [mx, 0, top + 36.5]);
     k.buy(body, camera("pi"), [mx + 14.5, 60, top + 10]); k.buy(body, part("shield-temp", "Shaded thermometer, SHT31", 0.05, 12, [bit(join(...[0, 1, 2, 3].map((i) => cone(24, 18, 8, "z", [0, 0, i * 11])), rod(8, 40, "z", [0, 0, 16])), "#f2efe4")], { fix: "an M5 bolt into the mast" }), [mx + 34.5, 0, zc + 200]);
     // ---- the drone that lives in it, and the feet it charges through ----
-    const per = amps / 2 > 5 ? 2 : 1, spots = per > 1 ? [-3.4, 3.4] : [0], legs: V2[] = pair.flatMap((a) => pair.map((b): V2 => [a * d.x, b * d.y])), arm = zt + 1 + 34; k.made(body, "drone", "Your drone", join(box(d.prop * 0.72, 74 * (d.prop / 279), d.tall * 0.55, [0, 0, arm + d.tall * 0.12], 8), ...legs.map(([x, y]) => hull(rod(5, 9, "z", [x * 0.35, y * 0.16, arm + 5]), rod(6, 9, "z", [x, y, arm + 5]))), ...legs.map(([x, y]) => rod(9, 14, "z", [x, y, arm + 16.5]))), "nylon", { own: true, kg: d.kg, color: "#8e9296", more: legs.map(([x, y]) => bit(rod(d.prop / 2, 1, "z", [x, y, arm + 25]), "#cfd3d6", "glass")) });
-    for (const [x, y] of legs) k.made(body, "charge-foot", "Clip-on charging foot", cut(join(cone(per > 1 ? 8.6 : 7, 9, 32, "z", [x, y, zt + 1 + 18]), rod(9, 2, "z", [x, y, arm - 0.1])), ...spots.map((q) => rod(3.1, 60, "z", [x + q, y, arm - 20]))), "nylon", { fill: 0.5, color: INK, fix: "two cable ties round the drone's arm", note: "Wide apart, so a crooked landing can't put a foot on the wrong plate" });
-    for (const [x, y] of legs) for (const q of spots) k.buy(body, part("pogo-5a", "Spring contact, 5 A", 0.002, 1.2, [metal(rod(3, 30, "z", [0, 0, 15]), "#d0a840")], { size: "⌀6 × 30 mm", fix: "a press fit in its foot" }), [x + q, y, zt + 1]);
+    const per = amps / 2 > 5 ? 2 : 1, spots = per > 1 ? [-3.4, 3.4] : [0], legs: V2[] = pair.flatMap((a) => pair.map((b): V2 => [a * d.x, b * d.y])), arm = zt + 1 + 34, /* It only goes where the demonstration takes it, straight up and down, so it has no travel of its own in the sums. */ guest = k.link("drone", { on: body, joint: "slide", axis: [0, 0, 1], at: [0, 0, 0], q: 0, lo: -4e-7, hi: 4e-7 }); k.made(guest, "drone", "Your drone", join(box(d.prop * 0.72, 74 * (d.prop / 279), d.tall * 0.55, [0, 0, arm + d.tall * 0.12], 8), ...legs.map(([x, y]) => hull(rod(5, 9, "z", [x * 0.35, y * 0.16, arm + 5]), rod(6, 9, "z", [x, y, arm + 5]))), ...legs.map(([x, y]) => rod(9, 14, "z", [x, y, arm + 16.5]))), "nylon", { own: true, kg: d.kg, color: "#8e9296", more: legs.map(([x, y]) => bit(rod(d.prop / 2, 1, "z", [x, y, arm + 25]), "#cfd3d6", "glass")) });
+    for (const [x, y] of legs) k.made(guest, "charge-foot", "Clip-on charging foot", cut(join(cone(per > 1 ? 8.6 : 7, 9, 32, "z", [x, y, zt + 1 + 18]), rod(9, 2, "z", [x, y, arm - 0.1])), ...spots.map((q) => rod(3.1, 60, "z", [x + q, y, arm - 20]))), "nylon", { fill: 0.5, color: INK, fix: "two cable ties round the drone's arm", note: "Wide apart, so a crooked landing can't put a foot on the wrong plate" });
+    for (const [x, y] of legs) for (const q of spots) k.buy(guest, part("pogo-5a", "Spring contact, 5 A", 0.002, 1.2, [metal(rod(3, 30, "z", [0, 0, 15]), "#d0a840")], { size: "⌀6 × 30 mm", fix: "a press fit in its foot" }), [x + q, y, zt + 1]);
     // ---- the circuit ----
     const m = k.m, g: [string, string] = ["GND", "GND"], v24: [string, string] = ["VIN", "24V_F"]; m.comps.length = 0;
     k.comp("X", "module", `24 V ${supply} A supply, bought and approved`, [["+", "24V"], ["-", "GND"]]); k.comp("F", "F", `${supply} A`, [["1", "24V"], ["2", "24V_F"]]); k.comp("S", "SW", "Stop button on the front, opens to stop the lids", [["1", "24V_F"], ["2", "24V_RAM"]]); k.comp("C", "C", "1000 µF 50 V", [["+", "24V_RAM"], ["-", "GND"]]);
@@ -106,7 +108,7 @@ export const dronedock: Recipe = {
     k.buy(body, part("bme280", "BME280 weather sensor", 0.002, 5, [bit(box(16, 12, 1.4), "#4b2a7d"), metal(box(2.5, 2.5, 1, [0, 0, 1.2]))], { fix: "an M2 screw" }), [0.36 * ix, 0.3 * iy, zb + 12]);
     k.extra("Corner bracket for 20 mm slot, with two M5 screws and T-nuts", 26, 0.9, "One at each end of every rail"); k.extra("M5 × 10 mm button screw and T-nut", 90, 0.22, "Hold the sheets to the frame"); k.extra("Rubber seal, 10 mm wide, 4 mm thick, metre", Math.ceil((ix * 4 + iy * 2) / 1000), 1.5, "Round the top rails, under the lids"); k.extra("Magnet and reed switch, sealed", 2, 3, "Tell the computer that each lid is shut"); k.extra("Cable gland and 3 m of outdoor mains lead", 1, 14, "Have an electrician connect it, behind a 30 mA breaker"); k.extra("Ideal-diode board, 20 A", 1, 6, "On the drone, between its feet and its battery, so the feet are never live in the air"); k.extra("4G stick or network cable", 1, 30, "How it talks to you"); k.extra("Balance board for the drone's battery", 1, 5, `Two wires can't even up ${d.cells} cells. This does it while they charge`);
     // ---- numbers ----
-    const secs = RAM.travel * 0.82 / RAM.speed, mins = (0.8 / C) * 60 * 1.08; k.fact("charge", "Charges from 15% to 95% in", R(mins), "min", "less"); k.fact("opens", "Opens in", R(secs), "s", "less"); k.fact("spare", "Room for an untidy landing, each way", SPARE, "mm", "more"); k.fact("draws", "Most it draws from the mains", R(need / 0.9), "W", "less");
+    const secs = RAM.travel * 0.82 / RAM.speed, mins = (0.8 / C) * 60 * 1.08; k.fact("charge", "Charge time, 15% to 95%", R(mins), "min", "less"); k.fact("opens", "Time to open", R(secs), "s", "less"); k.fact("spare", "Room for an untidy landing, each way", SPARE, "mm", "more"); k.fact("draws", "Most it draws from the mains", R(need / 0.9), "W", "less");
     k.fact("coldest", "Keeps its battery above 5 °C down to", max(-25, R(holds(heat))), "°C", "less");
     m.after = (b: Built) => { k.fact("weight", "Weight without the drone", R((b.kg - d.kg) * 10) / 10, "kg", "less"); };
     // ---- is a lid stiff enough, pushed from one end? ----
@@ -130,19 +132,20 @@ export const dronedock: Recipe = {
     return k.done({ where: ["garden", "carpark"], far: 2.1, from: [1, -0.9, 0.7], hint: "Send it on a round. The lids open, the drone goes and comes back, and it charges.", finds, self: ["round"], jobs: [{ id: "round", name: "Send it on a round", says: "open, let the drone go, take it back and charge it" }, { id: "open", name: "Open or shut", says: "work the lids" }, { id: "storm", name: "Let it blow", says: "ask it to fly in a gale" }], more: (s: Sim) => act(s) });
 
     function act(s: Sim) {
-      const st = { a: 0, b: 0, toA: 0, toB: 0, soc: 62, charging: false, wind: 3, says: "shut, and ready" }, fast = OPEN / secs; for (const l of lids) for (const x of [l.tube, l.rod]) { s.w.set("body", x, 2, -9); s.w.set("body", x, 3, 9); }
+      const st = { a: 0, b: 0, toA: 0, toB: 0, up: 0, toUp: 0, soc: 62, charging: false, wind: 3, says: "shut, and ready" }, fast = OPEN / secs; for (const l of lids) for (const x of [l.tube, l.rod, guest]) { s.w.set("body", x, 2, -9); s.w.set("body", x, 3, 9); }
       function* to(open: boolean): Job { const first = open ? "toA" : "toB", then = open ? "toB" : "toA", end = open ? OPEN : 0; st[first] = end; yield* wait(s, 2.5, open ? "Left lid first, because of its lip" : "Right lid first"); st[then] = end; const t = s.w.t; while ((abs(st.a - end) > 0.02 || abs(st.b - end) > 0.02) && s.w.t < t + secs * 1.5 + 4) yield open ? "Opening" : "Shutting"; }
+      function* fly(up: number, says: string): Job { st.toUp = up; const t = s.w.t; while (abs(st.up - up) > 0.002 && s.w.t < t + 12) yield says; }
       return {
-        tick(dt: number) { for (const [x, y, id] of [["a", "toA", "lid-a"], ["b", "toB", "lid-b"]] as const) { st[x] += max(-fast * dt, min(fast * dt, st[y] - st[x])); s.drive(id, st[x]); } lids.forEach((l, i) => { const r = reach(max(0, s.joint(i ? "lid-b" : "lid-a").q)); s.w.put_(l.tube, [r.lean]); s.w.put_(l.rod, [(r.long - RAM.rest) / 1000]); }); if (st.charging) st.soc = min(95, st.soc + (dt * 80) / 12); },
+        tick(dt: number) { /* Slower near the plate, as it would be. */ const near = 0.12 + min(1.6, st.up * 1.4); st.up += max(-near * dt, min(near * dt, st.toUp - st.up)); s.w.put_(guest, [st.up]); for (const [x, y, id] of [["a", "toA", "lid-a"], ["b", "toB", "lid-b"]] as const) { st[x] += max(-fast * dt, min(fast * dt, st[y] - st[x])); s.drive(id, st[x]); } lids.forEach((l, i) => { const r = reach(max(0, s.joint(i ? "lid-b" : "lid-a").q)); s.w.put_(l.tube, [r.lean]); s.w.put_(l.rod, [(r.long - RAM.rest) / 1000]); }); if (st.charging) st.soc = min(95, st.soc + (dt * 80) / 12); },
         hud: (): [string, string][] => [["Lids", st.a > OPEN - 0.05 && st.b > OPEN - 0.05 ? "open" : st.a + st.b < 0.05 ? "shut" : "moving"], ["Battery", `${R(st.soc)}%${st.charging ? ", charging" : ""}`], ["Dock", st.says]],
         skills: {
-          *round() { st.charging = false; st.says = "checking the weather"; yield* wait(s, 1.5, "Wind 3 m/s, no rain, battery warm: good to go"); st.says = "opening"; yield* to(true); st.says = "drone away"; st.soc = 95; yield* wait(s, 3, "The drone climbs out and flies its round"); st.soc = 15; yield* wait(s, 2, "It comes back, steered by the dock's satellite corrections"); st.says = "shutting"; yield* to(false); st.says = "charging"; st.charging = true; while (st.soc < 95) yield `Charging at ${amps} A. One second here is ${(mins / 12).toFixed(1)} minutes`; st.charging = false; st.says = "shut, and ready"; yield* wait(s, 1, `Charged. That takes ${R(mins)} minutes`); },
-          *open() { const on = st.toA === 0; st.charging = false; st.says = on ? "open" : "shut"; yield* to(on); },
+          *round() { st.charging = false; st.says = "checking the weather"; yield* wait(s, 1.5, "Wind 3 m/s, no rain, battery warm: good to go"); st.says = "opening"; yield* to(true); st.says = "drone away"; st.soc = 95; yield* fly(HIGH, "The drone climbs out and flies its round"); yield* wait(s, 2, "Out on its round"); st.soc = 15; st.says = "drone landing"; yield* fly(0, "It comes back, steered by the dock's satellite corrections"); st.says = "shutting"; yield* to(false); st.says = "charging"; st.charging = true; while (st.soc < 95) yield `Charging at ${amps} A. One second here is ${(mins / 12).toFixed(1)} minutes`; st.charging = false; st.says = "shut, and ready"; yield* wait(s, 1, `Charged. That takes ${R(mins)} minutes`); },
+          *open() { const on = st.toA === 0; st.charging = false; if (st.up > 0) yield* fly(0, "The drone lands first"); st.says = on ? "open" : "shut"; yield* to(on); },
           *storm() { st.says = "staying shut"; yield* wait(s, 3, `Wind 15 m/s. It opens in up to ${WIND}, so it stays shut and tells you why`); st.says = "shut, and ready"; },
         } };
     }
   },
-  ready: [{ ask: "a dock so a drone can inspect a site by itself, round the clock", name: "Roost", blurb: "It opens, the drone goes to work, and it's charging again before you've read the pictures.", set: { fits: "11" }, look: { color: "#d9dbd6", accent: "#ff501d", label: "" } }],
+  ready: [{ ask: "a dock so a drone can inspect a site by itself, round the clock", name: "Roost", blurb: "It opens, the drone goes to work, and it's charging again before you've read the pictures.", set: { fits: "big" }, look: { color: "#d9dbd6", accent: "#ff501d", label: "" } }],
 };
 
 /** What runs on its computer. */

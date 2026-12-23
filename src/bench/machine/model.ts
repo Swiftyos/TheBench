@@ -9,6 +9,7 @@ import type { Finding } from "../lab/finding";
 import type { Bought, Mount } from "./shelf";
 import type { Play, Sim } from "./play";
 import type { Surface } from "./families/wings";
+import { insideOf, plasticIn, reprint, pairOf, type Prints } from "./inside";
 import { shapeOf, type Solid, type V2 } from "./solid";
 import { STUFF, type Mat, type Process } from "./stuff";
 
@@ -16,7 +17,7 @@ export type Shine = "metal" | "wood" | "rubber" | "carbon" | "cloth" | "glass" |
 /** Lets light through: no shadow, no outline, drawn over what's behind it. */
 export const seeThrough = (s?: Shine) => s === "glass" || s === "clear";
 export type Bit = { s: Solid; c: string; /** The colour it was designed with, once somebody has picked another. */ was?: string; /** What people call it, when it isn't the part's own name: "Grip tape" on a deck. */ called?: string; shine?: Shine; /** Lights that change while it runs are named. */ lamp?: string };
-export type Item = { key: string; type: string; name: string; link: number; at: Vec; turn: Vec; bits: Bit[]; how: Process | "buy"; mat?: Mat; /** Share of the inside that's solid, for prints. */ fill?: number; kg?: number; price?: number; search?: string; note?: string; /** Sizes a buyer or maker needs. */ size?: string; /** Already theirs (a bicycle, a door, a person). Drawn and weighed, never bought or made. */ own?: boolean; /** What holds it on. */ fix?: string; /** How many it stands for, when it's a set of screws. */ count?: number; /** For screws the bench fitted itself: every part they go through or bite into. */ through?: number[]; mounts?: Mount[] };
+export type Item = { key: string; type: string; name: string; link: number; at: Vec; turn: Vec; bits: Bit[]; how: Process | "buy"; mat?: Mat; /** Share of the inside that's solid, for prints. */ fill?: number; kg?: number; price?: number; search?: string; note?: string; /** Sizes a buyer or maker needs. */ size?: string; /** Already theirs (a bicycle, a door, a person). Drawn and weighed, never bought or made. */ own?: boolean; /** What holds it on. */ fix?: string; /** How many it stands for, when it's a set of screws. */ count?: number; /** For screws the bench fitted itself: every part they go through or bite into. */ through?: number[]; mounts?: Mount[]; /** Which piece of a list it was drawn from, by an id that never changes. */ piece?: string };
 export type Link = { name: string; parent: number; joint: Kind; axis: Vec; at: Vec; turn: Vec; lo: number; hi: number; damping: number; friction: number; armature: number; q: number; /** Kept level by belts or rods: how far it turns about its own axis for each turn of the joints named. Only the travel check reads it. */ follows?: Record<string, number>; /** It comes off. Drawings show it where it belongs, and in the simulator it is a body of its own, held there by whichever grips are on. */ loose?: boolean };
 export type Drive = { name: string; link: number; mode: "push" | "angle" | "speed"; kp: number; kd: number; max: number; top: number; rest: number; /** Moves by counting steps, or is only a spring or a slide: there's no loop to judge. */ open?: boolean };
 export type Rotor = { name: string; link: number; at: Vec; axis: Vec; /** +1 turns anticlockwise. A fan with straightening vanes passes on only a little of its twist, so it's a fraction. */ dir: number; prop: Prop; kv: number; ohm: number; i0: number; imax: number; inertia: number; pack: number; at_n: number; hub?: number; coll?: number; /** Its own thrust and torque numbers, when it isn't a plain propeller. */ table?: ReturnType<Engine["table"]>; lag?: number };
@@ -31,7 +32,7 @@ export type Felt = { felt?: (s: Sim) => number; mat?: Mat };
 /** A strength job for the solver. Lengths in millimetres, forces in newtons, in the item's or the machine's own frame. */
 export type Test =
   | { kind: "frame"; id: string; name: string; says: string; frame: Frame; ok: number[]; /** Most it may move, mm. */ sag?: number; shakes?: { hz: number; from: string }[]; cases: string[] } & Felt
-  | { kind: "block"; id: string; name: string; says: string; item: string; held: Grip[]; push: (Grip & { force: Vec })[]; h: number; sag?: number } & Felt
+  | { kind: "block"; id: string; name: string; says: string; item: string; held: Grip[]; push: (Grip & { force: Vec })[]; h: number; sag?: number; /** Something has to jam or go wrong first, so it hardly ever happens. */ rare?: true } & Felt
   | { kind: "tunnel"; id: string; name: string; says: string; speed: number; links?: number[]; toward?: Vec; floor?: boolean; area?: number; /** Most drag the design's own sums allow for it, N. */ allow?: number }
   | { kind: "warm"; id: string; name: string; says: string; size: Vec; watts: { at: Vec; size: Vec; w: number; name: string; max: number; /** Skin it loses heat from, m². Worked out from its size if it isn't given. */ area?: number }[]; /** Fresh air going through, litres a second. */ vent: number; /** A fan pushes it, so it also blows over the boards. */ blown?: boolean; /** How much skin the shape has next to a plain box, and what the wall holds back, m²·°C/W. */ skin?: number; wall?: number; /** How much warmer than the room the air inside gets, by the quick sums. */ rise: number; room: number };
 /** A flat piece to cut out of cloth, leather, paper or card. Millimetres, as it lies on the table, right side up. */
@@ -46,7 +47,10 @@ export type Machine = {
   screens: { name: string; link: number; at: Vec; turn: Vec; w: number; h: number; px: number; bg: string }[];
   /** Slides a part along x until the whole thing balances at `x` millimetres. */ balance?: { item: string; x: number; lo: number; hi: number };
   /** Runs once everything is weighed, for numbers that depend on the real weight. */ after?: (b: Built) => void;
-  /** Only ever simulated, and why. No drawings, no kit. */ only?: string; /** The bench finds the screws for this one. */ fasten?: boolean; /** On a wall, or hung up, so it stands on nothing. */ hung?: boolean; /** What it couldn't find a way to hold. */ slack?: Slack[];
+  /** Only ever simulated, and why. No drawings, no kit. */ only?: string; /** The bench finds the screws for this one. */ fasten?: boolean; /** Printed parts that are made another way than their notes say. */ prints?: Prints; /** On a wall, or hung up, so it stands on nothing. */ hung?: boolean; /** What it couldn't find a way to hold. */ slack?: Slack[];
+  /** What it carries at the most: a cup, books, a person, or newtons. Which part it's on, when that isn't the top. `always`: it never comes off. `guess`: nobody has said, so the bench took the usual. */ bears?: { what: "nothing" | "a cup" | "books" | "a person" | number; kg?: number; says?: string; on?: string; always?: boolean; guess?: boolean };
+  /** What it's for, for the checks: what the person typed, word for word; how it works, in a sentence; and what each piece does, by `Item.piece`, or by the item's key where there's no piece. */ use?: { ask?: string; works?: string; does?: Record<string, string> };
+  /** What somebody needs on the bench to make it. */ tools?: string[];
   /** Pieces to cut from cloth, paper or leather. */ flats?: Flat[]; /** Ingredients. */ mix?: Mix; /** What's on the shopping list by the metre, sheet or ball already, so parts made from it cost nothing more. */ paid?: Mat[]; /** What kind of papers suit it, when a drawing doesn't: a recipe card, or a pattern. */ paper?: "card" | "pattern"; /** Checks only this design needs, on top of everybody's. */ finds?: (b: Built, e: Engine) => Finding[];
   comps: Comp[]; /** Which pin does what, for the firmware. */ wiring?: Wiring; extras: { name: string; qty: number; price: number; why: string }[]; steps: Step[]; code: Record<string, string>; facts: Fact[]; tests: Test[]; notes: Note[]; play: Play;
 };
@@ -81,7 +85,7 @@ export class Maker {
 }
 
 export type Bulk = { kg: number; com: Vec; spin: number[]; volume: number; area: number; lo: Vec; hi: Vec };
-export type Built = { m: Machine; shapes: Shape[][]; bulk: Bulk[]; links: { kg: number; com: Vec; spin: number[] }[]; rest: { at: Vec; turn: Turn }[]; kg: number; com: Vec; lo: Vec; hi: Vec };
+export type Built = { m: Machine; shapes: Shape[][]; bulk: Bulk[]; links: { kg: number; com: Vec; spin: number[] }[]; rest: { at: Vec; turn: Turn }[]; kg: number; com: Vec; lo: Vec; hi: Vec; /** The solid modeller it was built with, for checks that cut one part with another. */ kernel?: Kernel };
 const weighed = new WeakMap<Shape, ReturnType<Engine["bulk"]>>();
 const bulkOf = (e: Engine, s: Shape) => { let b = weighed.get(s); if (!b) weighed.set(s, (b = e.bulk(s))); return b; };
 /** Inertia as a full table, from xx yy zz xy xz yz. */
@@ -93,10 +97,11 @@ const beside = (kg: number, d: Vec): number[] => [kg * (d[1] ** 2 + d[2] ** 2), 
 export function restOf(links: Link[]): Built["rest"] { const rest: Built["rest"] = []; links.forEach((l) => { const up = l.parent < 0 ? { at: [0, 0, 0] as Vec, turn: EYE } : rest[l.parent], base = times(up.turn, euler(l.turn)); let at = add(up.at, turned(up.turn, l.at)), turn = base; if (l.joint === "hinge") turn = times(base, about(l.axis, l.q)); if (l.joint === "slide") at = add(at, turned(base, mul(l.axis, l.q * 1000))); rest.push({ at, turn }); }); return rest; }
 /** Turns a description into real shapes and weighs every part. A `rough` one is only for weighing up: nobody has worked out its screws. */
 export function assemble(kernel: Kernel, e: Engine, m: Machine, o: { rough?: boolean | ((kg: number) => boolean) } = {}): Built {
+  if (m.prints) for (const x of m.items) { const k = x.how === "print" && pairOf(x.type); if (k && Object.hasOwn(m.prints, k)) x.note = reprint(x.note, ...m.prints[k]); }
   const shapeAll = (i: Item) => i.bits.map((b, n) => { try { return shapeOf(kernel, b.s); } catch (e) { throw new Error(`${i.key}, piece ${n + 1}: ${e instanceof Error ? e.message : e}`); } }), weighOne = (item: Item, own: Shape[]): Bulk => {
     const parts = own.map((s) => bulkOf(e, s)), use = item.how === "buy" ? parts : parts.slice(0, 1), volume = use.reduce((a, p) => a + p.volume, 0), area = use.reduce((a, p) => a + p.area, 0); let kg = item.kg ?? 0;
-    // A print is a 1.2 mm skin around a part-empty middle. Everything else is solid.
-    if (item.kg === undefined) { const stuff = STUFF[item.mat!], rho = stuff.rho * 1e-9, skin = Math.min(volume, area * ("skin" in stuff ? stuff.skin : 1.2)); kg = rho * (item.how === "print" ? skin + (volume - skin) * (item.fill ?? ("fill" in stuff ? stuff.fill : 0.2)) : volume); }
+    // A print is a skin round a part-empty middle. Everything else is solid.
+    if (item.kg === undefined) { kg = STUFF[item.mat!].rho * 1e-9 * (item.how === "print" ? plasticIn(insideOf(item), volume, area) : volume); }
     const com = [0, 1, 2].map((k) => use.reduce((a, p) => a + p.volume * p.middle[k], 0) / volume) as Vec, rho = kg / volume, spin = use.reduce((a, p) => { const b = beside(p.volume, [p.middle[0] - com[0], p.middle[1] - com[1], p.middle[2] - com[2]]); return a.map((v, k) => v + p.spin[k] + b[k]); }, [0, 0, 0, 0, 0, 0]).map((v) => v * rho);
     return { kg, com, spin, volume, area, lo: [0, 1, 2].map((k) => Math.min(...parts.map((p) => p.lo[k]))) as Vec, hi: [0, 1, 2].map((k) => Math.max(...parts.map((p) => p.hi[k]))) as Vec };
   }, shapes = m.items.map(shapeAll), bulk = m.items.map((i, n) => weighOne(i, shapes[n]));
@@ -114,7 +119,7 @@ export function assemble(kernel: Kernel, e: Engine, m: Machine, o: { rough?: boo
   const lo: Vec = [1e9, 1e9, 1e9], hi: Vec = [-1e9, -1e9, -1e9];
   m.items.forEach((item, i) => { const l = rest[item.link], r = times(l.turn, euler(item.turn)), at = add(l.at, turned(l.turn, item.at)); for (let c = 0; c < 8; c++) { const p = add(at, turned(r, [c & 1 ? bulk[i].hi[0] : bulk[i].lo[0], c & 2 ? bulk[i].hi[1] : bulk[i].lo[1], c & 4 ? bulk[i].hi[2] : bulk[i].lo[2]])); for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], p[k]); hi[k] = Math.max(hi[k], p[k]); } } });
   const { kg, com } = middle(links);
-  const built: Built = { m, shapes, bulk, links, rest, kg, com, lo, hi }; m.after?.(built); return built;
+  const built: Built = { m, shapes, bulk, links, rest, kg, com, lo, hi, kernel }; m.after?.(built); return built;
 }
 export const about = (axis: Vec, a: number): Turn => { const n = Math.hypot(...axis) || 1, [x, y, z] = axis.map((v) => v / n), c = Math.cos(a), s = Math.sin(a), t = 1 - c; return [t * x * x + c, t * x * y - s * z, t * x * z + s * y, t * x * y + s * z, t * y * y + c, t * y * z - s * x, t * x * z - s * y, t * y * z + s * x, t * z * z + c]; };
 

@@ -53,7 +53,7 @@ const HOW: Record<Item["how"], string> = { buy: "Buy", print: "Print", cut: "Cut
 /** Which sheet shows how to make a part, if there is one. */
 export type Where = (no: number) => number | undefined;
 /** Rows of the parts list, bottom up as ISO 7573 has it. */
-const COLUMNS = ["Item", "Qty", "Description", "Material and size", "Supply", "Sheet"], listed = (parts: Part[], where: Where, name: number, size: number, shown?: Set<number>) => parts.map((q) => [q.no, q.qty, clip(q.name + (shown && q.items.length && !shown.has(q.no) ? " *" : ""), 2.5, name), clip(q.row ? (q.row.mat ? `${q.row.mat}, ${q.row.size}` : (q.row.size ?? "-")) : (q.extra?.why ?? "-"), 2.5, size), q.from ? `From ${q.from}` : q.row ? HOW[q.row.how] : "Buy", where(q.no) ?? "-"]);
+const COLUMNS = ["Item", "Qty", "Description", "Material and size", "Supply", "Sheet"], listed = (parts: Part[], where: Where, name: number, size: number, shown?: Set<number>) => parts.map((q) => [q.no, q.qty, clip(q.name + (shown && q.items.length && !shown.has(q.no) ? " *" : ""), 2.5, name), clip(q.row ? [q.row.mat, q.row.size].filter(Boolean).join(", ") || "-" : (q.extra?.why ?? "-"), 2.5, size), q.from ? `From ${q.from}` : q.row ? HOW[q.row.how] : "Buy", where(q.no) ?? "-"]);
 /** Parts list rows that fit above the title block beside a picture. More than that, and the list gets sheets of its own. */
 export const BESIDE = 34;
 /** How many times its own size a machine may get when it's pulled apart. */

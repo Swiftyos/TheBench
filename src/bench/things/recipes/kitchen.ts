@@ -2,6 +2,7 @@
 import type { Recipe } from "../thing";
 import { bread } from "./bread";
 import { cake } from "./cake";
+import { cast } from "./cast";
 import { colour } from "./colour";
 import { dairy } from "./dairy";
 import { dinner } from "./dinner";
@@ -12,7 +13,8 @@ import { grow } from "./grow";
 import { jars } from "./jars";
 import { meat } from "./meat";
 import { sauce } from "./sauce";
+import { science } from "./science";
 import { soap } from "./soap";
 import { sweets } from "./sweets";
 import { wax } from "./wax";
-export const KITCHEN: Recipe[] = [bread, cake, sweets, dinner, meat, sauce, jars, dairy, drinks, frozen, soap, wax, goo, colour, grow];
+export const KITCHEN: Recipe[] = [bread, cake, sweets, dinner, meat, sauce, jars, dairy, drinks, frozen, soap, wax, goo, colour, cast, science, grow];

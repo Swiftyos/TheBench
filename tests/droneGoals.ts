@@ -6,7 +6,7 @@ import { build, knobs, measures } from "../src/bench/studio/plan";
 import { quick } from "../src/bench/studio/checks";
 import { design } from "../src/bench/studio/studio";
 import { faults, tools } from "./machineKit";
-export type Real = { name: string; ask: string; frame: string; rotors: string; /** kg */ kg: number; /** How many times the real weight it may come to, 1.3 if it isn't said. */ most?: number; /** Minutes the maker claims, where the goal asks for them. */ minutes?: number; /** Things in it that the goal needs. */ has?: Record<string, unknown> };
+export type Real = { name: string; ask: string; frame: string; rotors: string; /** kg */ kg: number; /** Minutes the maker claims, where the goal asks for them. */ minutes?: number; /** Things in it that the goal needs. */ has?: Record<string, unknown> };
 export const POCKET: Real[] = [
   { name: "Neo 2", ask: "a tiny flying camera that films me and follows me around, about 151 g, with propeller guards, 4K at 60", frame: "guarded", rotors: "4", kg: 0.151 },
   { name: "Flip", ask: "a beginner's camera drone under 249 g that folds, with full propeller guards and about 31 minutes of flight", frame: "guarded", rotors: "4", kg: 0.249, minutes: 31 },
@@ -22,8 +22,7 @@ export const CAMERA: Real[] = [
   { name: "Matrice 4T", ask: "a drone with a thermal camera and laser rangefinder for search and rescue", frame: "folding", rotors: "4", kg: 1.219 },
   { name: "Inspire 3", ask: "a cinema drone for film sets with a full-frame 8K camera and two operators", frame: "tube-arms", rotors: "4", kg: 3.995 },
   { name: "Matrice 5T", ask: "a folding thermal drone for harsher conditions, with lidar for thin obstacles and up to 59 minutes of flight", frame: "folding", rotors: "4", kg: 1.219, minutes: 59, has: { eye: "cam-heat", sense: "lidar" } },
-  /* Bought tube, clamps and round cells come to more than DJI's moulded airframe, so this one is about half as heavy again. */
-  { name: "Matrice 400", ask: "a heavy-lift drone for large sensors on long inspection jobs. It carries up to 6 kg and flies up to 59 minutes", frame: "tube-arms", rotors: "4", kg: 15.8, most: 1.5, minutes: 59, has: { kit: "sensor-mount", camera: true } },
+  { name: "Matrice 400", ask: "a heavy-lift drone for large sensors on long inspection jobs. It carries up to 6 kg and flies up to 59 minutes", frame: "tube-arms", rotors: "4", kg: 15.8, minutes: 59, has: { kit: "sensor-mount", camera: true } },
 ];
 export const WORK: Real[] = [
   { name: "Agras T25P", ask: "a drone that sprays 20 litres on crops", frame: "big-arms", rotors: "4", kg: 53, has: { kit: "spray-tank" } },
@@ -46,6 +45,6 @@ export const group = (title: string, list: Real[]) => describe(title, () => {
   it.each(list.map((r) => [r.name, r] as const))("%s", async (_, r) => {
     const d = await made(t, r.ask); if (process.env.OUT) appendFileSync(process.env.OUT, `${r.name}: ${d.b.kg.toFixed(3)} kg against ${r.kg}, ${d.minutes.toFixed(1)} min, ${quoted(d.minutes).toFixed(1)} the maker's way, ${JSON.stringify(d.set)}\n`);
     expect(d.p.sort).toBe("aircraft"); expect(d.set).toMatchObject({ frame: r.frame, rotors: r.rotors, ...r.has }); expect(d.stops).toEqual([]); expect(faults(d.b)).toEqual([]);
-    expect(d.b.kg / r.kg, `${d.b.kg} kg`).toBeGreaterThan(0.7); expect(d.b.kg / r.kg, `${d.b.kg} kg`).toBeLessThan(r.most ?? 1.3); if (r.minutes) expect(quoted(d.minutes) / r.minutes).toBeGreaterThan(0.85);
+    expect(d.b.kg / r.kg, `${d.b.kg} kg`).toBeGreaterThan(0.7); expect(d.b.kg / r.kg, `${d.b.kg} kg`).toBeLessThan(1.3); if (r.minutes) expect(quoted(d.minutes) / r.minutes).toBeGreaterThan(0.85);
   }, 180000);
 });

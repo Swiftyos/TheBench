@@ -2,15 +2,15 @@
 import { finding, type Finding } from "../../lab/finding";
 import type { Bit } from "../../machine/model";
 import { bit, part } from "../../machine/shelf";
-import { ball, both, box, cut, join, plate, put, rod, type Solid, type V2 } from "../../machine/solid";
+import { ball, both, box, cut, join, put, type Solid, type V2 } from "../../machine/solid";
 import type { Vec } from "../../sim/engine";
 import { CLOTH, sewing, type ClothId } from "../cloth";
 import { smooth } from "../parts";
 import { BODY, FITS, type Fits } from "../sizes";
 import type { Recipe } from "../thing";
-import { make, bow, bust, curvy, downTo, drape, DUMMY, figure, hangs, looped, meets, mirrored, neckline, onto, patch, petal, roll, run, skinAt, sleeveOn, steps, stitches, tint, trimmed, walk, TALL } from "./soft-parts";
+import { make, bow, bust, curvy, downTo, drape, DUMMY, figure, hangs, looped, meets, mirrored, neckline, onto, patch, petal, roll, run, skinAt, sleeveOn, steps, stitches, tint, trimmed, TALL } from "./soft-parts";
 
-const R = Math.round, TAU = Math.PI * 2, { sin, cos, min, max, abs, PI, sqrt, ceil } = Math, cloth = "cloth" as const, metal = "metal" as const;
+const R = Math.round, TAU = Math.PI * 2, { sin, cos, min, max, abs, PI, sqrt } = Math, cloth = "cloth" as const, metal = "metal" as const;
 type Kind = "skirt" | "dress" | "apron" | "top" | "poncho" | "tie" | "corset" | "dog"; type Cut = "circle" | "gathered" | "panels" | "plain" | "old" | "bow"; type Trim = "none" | "band" | "pockets" | "stripes" | "fringe";
 const NAME: Record<Kind, string> = { skirt: "Skirt", dress: "Dress", apron: "Apron", top: "T-shirt", poncho: "Poncho", tie: "Necktie", corset: "Corset", dog: "Dog coat" };
 /** Shortest, longest and usual length: a skirt from the waist, a dress or shirt from the neck, an apron from its top, a poncho from the neck to its lowest corner, a tie end to end, a dog's back from collar to tail. */
@@ -19,8 +19,8 @@ const span = (kind: Kind, f: Fits): V2 | [number, number, number] => { const H =
 const wedge = (ri: number, ro: number, deg: number, n = 24): V2[] => { const arc = (r: number, a: number, b: number) => steps(a, b, n).map((q): V2 => [r * cos((q * PI) / 180), ro + r * sin((q * PI) / 180)]); return [...arc(ro, 270 - deg / 2, 270 + deg / 2), ...arc(ri, 270 + deg / 2, 270 - deg / 2)]; };
 
 export const garment: Recipe = {
-  id: "garment", name: "Clothes to sew", how: ["sewn", "costume"], what: "ordinary clothes sewn from cloth: a skirt, a sleeveless dress, an apron, a T-shirt or an old one cut down to fit, a poncho, a necktie or bow tie, a laced corset, a coat for a dog",
-  like: "clothes clothing garment skirt circle pleated dress frock gown apron pinafore top blouse shirt tshirt t-shirt tee refashion upcycle poncho shawl wrap tie necktie neckties bowtie corset bodice waistcoat dog coat jacket jumper pet sew sewing fashion dressmaking wear", not: /tie ?rack|cable ties?|zip ties?|tie-?down|railway|tie-?dy|skirting|hovercraft|shirt (print|folder|cannon|design|launcher)|(print|stencil|screen).{0,24}shirt|iron-?on|fancy dress|costume|dress.?up|doll|cape\b|dog (bed|bowl|house|lead|leash|collar|toy)|arduino|\bleds?\b|heated/,
+  id: "garment", name: "Dress, skirt, apron or other clothes", how: ["sewn", "costume"], what: "ordinary clothes sewn from cloth: a skirt, a sleeveless dress, an apron, a T-shirt or an old one cut down to fit, a poncho, a necktie or bow tie, a laced corset, a coat for a dog",
+  like: "clothes clothing garment skirt circle pleated dress frock gown apron pinafore top blouse shirt tshirt t-shirt tee t-shirt refashion shirt refashion t-shirt modification t-shirt mod upcycle poncho shawl wrap tie necktie neckties bowtie corset bodice waistcoat jacket jumper dog coat dog jacket dog jumper greyhound coat whippet coat puppy coat pet coat sew sewing fashion dressmaking wear", not: /tie ?rack|cable ties?|zip ties?|tie-?down|railway|tie-?dy|skirting|hovercraft|shirt (print|folder|cannon|design|launcher)|(print|stencil|screen).{0,24}shirt|iron-?on|fancy dress|costume|dress.?up|\bdolls?\b|\bcape\b|dog (bed|bowl|house|lead|leash|collar|toy)|arduino|\bleds?\b|heated/,
   hears: [[/corset|bodice|bustier/, { kind: "corset" }], [/apron|pinafore/, { kind: "apron" }], [/poncho|shawl|\bwrap\b/, { kind: "poncho" }], [/(dog|puppy|whippet|terrier|greyhound|\bpet\b).{0,24}(coat|jacket|jumper|sweater)|(coat|jacket|jumper|sweater).{0,24}(dog|puppy|whippet|\bpet\b)/, { kind: "dog" }], [/skirt/, { kind: "skirt" }], [/dress|frock|gown/, { kind: "dress" }], [/bow ?tie/, { kind: "tie", cut: "bow" }], [/\bties?\b|neckties?/, { kind: "tie" }], [/t-?shirt|\btee\b|shirt|\btop\b|blouse/, { kind: "top" }], [/ties\b|panels?|gores?/, { cut: "panels" }], [/circle|twirl|swing|flared/, { cut: "circle" }], [/gather|elastic|dirndl/, { cut: "gathered" }], [/old (t-?shirt|shirt|tee)|too (big|wide|baggy)|cut down|refit|boxy|resize|take in|make.{0,12}fit/, { cut: "old" }], [/pocket/, { trim: "pockets" }], [/stripe|resistor|check(ed)?\b|tartan|tweed/, { trim: "stripes" }], [/fringe|tassel/, { trim: "fringe" }], [/denim|jeans/, { cloth: "denim" }], [/leather/, { cloth: "leather" }], [/fleece|blanket/, { cloth: "fleece" }], [/felt|wool|tweed/, { cloth: "felt" }], [/canvas|workshop/, { cloth: "canvas" }]],
   slots: [
     { id: "kind", name: "Kind", says: "what it is", pick: { skirt: "a skirt", dress: "a sleeveless dress", apron: "an apron with a bib", top: "a T-shirt", poncho: "a poncho: one square with a slit for the head", tie: "a necktie or a bow tie", corset: "a corset that laces up the front", dog: "a coat for a dog" }, usual: "skirt" },

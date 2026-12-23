@@ -8,7 +8,7 @@ import { checkBoard } from "../src/bench/lab/board";
 import { settle, type Set } from "../src/bench/machine/family";
 import type { Machine } from "../src/bench/machine/model";
 import { euler, times, unturned, type Engine, type Vec } from "../src/bench/sim/engine";
-import { bright, CHIPS, DB, eaten, far, firmware, heard, lights, LOOK, lumens, ohmsUp, plan, program, readable, reading, rehearse, ring, SHELF, Stage, STRIP, use, WHEN, type Feed, type Plan, type Use } from "../src/bench/things/electric";
+import { beamed, bright, CHIPS, DB, eaten, far, firmware, heard, lights, LOOK, lumens, ohmsUp, plan, program, reaches, readable, reading, rehearse, ring, SHELF, Stage, STRIP, use, WHEN, type Feed, type Plan, type Use, works } from "../src/bench/things/electric";
 import { onPi } from "../src/bench/things/electric-pi";
 import { ELECTRIC } from "../src/bench/things/recipes/electric";
 import { make } from "../src/bench/things/thing";
@@ -54,7 +54,9 @@ class PWM:
     all = {}
     def __init__(self, pin, freq=1000, duty_u16=0): self.pin, self.duty = pin, 0; PWM.all[pin.n] = self; self.freq(freq); self.duty_u16(duty_u16)
     def freq(self, n): assert isinstance(n, int) and 8 <= n <= 40_000_000, n; self.hz = n
-    def duty_u16(self, n): assert isinstance(n, int) and 0 <= n <= 65535, n; self.duty = n
+    def duty_u16(self, n=None):
+        if n is None: return self.duty
+        assert isinstance(n, int) and 0 <= n <= 65535, n; self.duty = n
     def duty_ns(self, n): assert isinstance(n, int) and 500_000 <= n <= 2_500_000, n; self.duty = n
 class ADC:
     ATTN_0DB, ATTN_11DB = 0, 3
@@ -76,9 +78,14 @@ class RTC:
         if b is None: return RTC.kept
         RTC.kept = b.encode() if isinstance(b, str) else bytes(b); assert len(RTC.kept) <= 2048
 class SPI:
-    def __init__(self, n, baudrate=0, sck=None, mosi=None, miso=None): pass
-    def write(self, d): sent.append(("spi", bytes(d[:8])))
-    def read(self, n): d = reads.get("spi", [0] * n); return bytes(d.pop(0) if d and isinstance(d[0], list) else d[:n])
+    def __init__(self, n, baudrate=0, sck=None, mosi=None, miso=None): self.asked, self.regs, self.off_at = 0, {}, None
+    def write(self, d):
+        sent.append(("spi", bytes(d[:8])))
+        if len(d) == 1: self.asked = d[0]
+        if len(d) == 2 and d[0] & 0x80: self.regs[d[0] & 0x7F] = d[1]; self.off_at = now[0] + 370 if tuple(d) == (0x81, 0x83) else self.off_at  # a radio told to send says so when it's done, a third of a second later
+    def read(self, n):
+        if "spi" not in reads: return bytes([(8 if self.off_at is not None and now[0] >= self.off_at else 0) if self.asked == 0x12 else self.regs.get(self.asked, 0)] * n)
+        d = reads["spi"]; return bytes(d.pop(0) if d and isinstance(d[0], list) else d[:n])
 class UART:
     def __init__(self, n, baud, rx=None, tx=None): assert n in (1, 2)
     def read(self): return bytes(reads["uart"]) if "uart" in reads else None
@@ -191,13 +198,14 @@ class Wire:
     def frequency(self, v): assert isinstance(v, int) and v > 0, v
     duty = 0
 class Page:  # a sheet of dots, or a word drawn on one
-    def __init__(self, size=(1024, 600), *a): assert len(size) == 2 and all(isinstance(v, int) and v > 0 for v in size), size; self.size = size
+    def __init__(self, size=(1024, 600), *a): assert len(size) == 2 and all(isinstance(v, int) and v > 0 for v in size), size; self.size = size; self.under = (0, 0, 0)
     def get_width(self): return self.size[0]
     def get_height(self): return self.size[1]
     def get_size(self): return self.size
     def get_rect(self, center): return (center[0] - self.size[0] / 2, center[1] - self.size[1] / 2)
-    def fill(self, c): assert len(c) == 3
-    def blit(self, one, at): assert at[0] >= -1 and at[1] >= -1 and at[0] + one.size[0] <= self.size[0] + 1 and at[1] + one.size[1] <= self.size[1] + 1, ("off the screen", at, one.size, self.size)
+    def fill(self, c): assert len(c) == 3; self.under = tuple(c)
+    def get_at(self, at): assert all(isinstance(v, int) for v in at) and 0 <= at[0] < self.size[0] and 0 <= at[1] < self.size[1], at; return (*self.under, 255)
+    def blit(self, one, at): assert at[0] >= -1 and at[1] >= -1 and at[0] + one.size[0] <= self.size[0] + 1 and at[1] + one.size[1] <= self.size[1] + 1, ("off the screen", at, one.size, self.size); self.under = (0, 0, 0) if one.size == self.size else self.under
     def convert(self): return self
     def set_alpha(self, v): assert isinstance(v, int) and 0 <= v <= 255, v
 class Letters:
@@ -252,6 +260,22 @@ def web(u, data=None, headers={}, **k): assert u.startswith("https://"); assert 
 def path_(): return types.SimpleNamespace(join=lambda a, b: a + "/" + b, expanduser=lambda p: p.replace("~", "/home/pi"), exists=lambda p: base(p) in files)
 PI = dict(gpiozero=mod("gpiozero", **{n: Wire for n in ("Button", "DigitalInputDevice", "RotaryEncoder", "PWMOutputDevice", "DigitalOutputDevice", "PWMLED")}), picamera2=mod("picamera2", Picamera2=Lens), libcamera=mod("libcamera", controls=types.SimpleNamespace(AfModeEnum=types.SimpleNamespace(Manual=0, Continuous=2))), queue=mod("queue_", Queue=Line), threading=mod("threading_", Thread=Helper, Condition=__import__("threading").Condition), subprocess=mod("subprocess_", run=ran), requests=mod("requests_", get=web, put=web, post=web), http=mod("http_"), os=mod("os_", path=path_(), makedirs=lambda p, exist_ok=False: None, listdir=lambda p: [f for f in files if f != "frame.png"], remove=lambda p: files.remove(base(p))))
 PI.update({"picamera2.encoders": mod("picamera2.encoders", MJPEGEncoder=object), "picamera2.outputs": mod("picamera2.outputs", FileOutput=lambda f: f), "http.server": types.SimpleNamespace(server=types.SimpleNamespace(BaseHTTPRequestHandler=object, ThreadingHTTPServer=lambda at, how: types.SimpleNamespace(serve_forever=lambda: None)))})
+class Pen_:
+    def __init__(self, on): pass
+    def text(self, at, words, fill=0, font=None, anchor=""): assert isinstance(words, str) and anchor == "mm" and 0 <= at[1] - font / 2 and at[1] + font / 2 <= 65, ("off the screen", words, at, font)
+    def rectangle(self, r, outline=None, fill=None): assert 0 <= r[0] <= r[2] < 128 and 0 <= r[1] <= r[3] < 64, r
+class Wired:
+    def __enter__(self): return self
+    def __exit__(self, *a): pass
+    def connect(self, p): pass
+    def sendall(self, b): said_to.append(json.loads(b)["command"][1])
+class Tune:
+    def __init__(self, l): assert all(isinstance(x, str) for x in l), l; said_to.append(l[-1])
+    def terminate(self): pass
+    def wait(self): pass
+PI["subprocess"].Popen = Tune
+PI.update(PIL=mod("PIL_", Image=types.SimpleNamespace(new=lambda how, size: Page(size)), ImageDraw=types.SimpleNamespace(Draw=Pen_), ImageFont=types.SimpleNamespace(truetype=lambda name, n: n)), socket=mod("socket_", socket=lambda how: Wired(), AF_UNIX=1))
+PI.update({"luma.core.interface.serial": mod("luma_i2c", i2c=lambda port, address: address), "luma.oled.device": mod("luma_oled", **{n: lambda bus: types.SimpleNamespace(display=lambda sheet: None) for n in ("sh1106", "ssd1306")})})
 PI["pygame"] = mod("pygame", init=lambda: None, error=Bad, FULLSCREEN=1, Surface=Page, mouse=types.SimpleNamespace(set_visible=lambda v: None), display=types.SimpleNamespace(set_mode=lambda size, how: Page(), flip=lambda: None), font=types.SimpleNamespace(Font=Letters), draw=types.SimpleNamespace(rect=box), event=types.SimpleNamespace(pump=lambda: None), image=types.SimpleNamespace(load=loaded, frombuffer=lambda b, size, how: (len(b) == size[0] * size[1] * 3 and how == "RGB" and Page(size)) or 1 / 0), transform=types.SimpleNamespace(scale=lambda one, size: Page(size), smoothscale=lambda one, size: Page(size), flip=lambda one, x, y: one))
 def helpers():  # what runs beside the program gets a turn with whatever is waiting for it
     for f in list(beside):
@@ -263,7 +287,7 @@ real, linux, ALBUM = __import__, [False], ["00001.jpg", "00002.jpg", "00003.jpg"
 def imports(name, g=None, l=None, f=(), n=0): return PI[name] if linux[0] and name in PI else MODS[name] if name in MODS else real(name, g, l, f, n)
 def fresh(ok, again=False, pi=False):  # again: it only switched itself off, so the time goes on and its scrap of memory is still there
     if not again: now[0] = 0.0; RTC.kept = b""
-    reads.clear(); sent.clear(); pins_used.clear(); PWM.all.clear(); NeoPixel.all.clear(); Board.all.clear(); Pin.ok = ok; Door.n = 0; linux[0] = pi; disk.clear(); beside.clear(); said_to.clear(); files[:] = ALBUM if pi else []
+    reads.clear(); sent.clear(); pins_used.clear(); PWM.all.clear(); NeoPixel.all.clear(); Board.all.clear(); Pin.ok = ok; Door.n = 0; linux[0] = pi; disk.clear(); disk["/proc/asound/cards"] = " 0 [vc4hdmi        ]: vc4-hdmi\\n 1 [MAX98357A      ]: simple-card\\n"; beside.clear(); said_to.clear(); files[:] = ALBUM if pi else []
     import builtins
     return {"__name__": "bench", "__builtins__": {**vars(builtins), "__import__": imports, "open": opened_ if pi else lambda *a: (_ for _ in ()).throw(OSError(28)), "ptr16": "ptr16", "ptr32": "ptr32"}}
 def luck(s):
@@ -284,7 +308,7 @@ for case in job["cases"]:
     try:
         import ast
         had = {}
-        for name, text in zip(("numbers", "parts", "program"), re.split(r"# ---- .* ----\n", top)[1:]):  # no two pieces may use the same name for different things
+        for name, text in [*zip(("numbers", "parts", "program"), re.split(r"# ---- .* ----\n", top)[1:]), ("loop", loop)]:  # no two pieces may use the same name for different things
             tree = ast.parse(text)
             mine = [n.name for n in tree.body if isinstance(n, (ast.FunctionDef, ast.ClassDef))] + sorted({t.id for n in tree.body if isinstance(n, (ast.Assign, ast.AugAssign)) for t in ast.walk(ast.Tuple([*(n.targets if isinstance(n, ast.Assign) else [n.target])], ast.Load())) if isinstance(t, ast.Name)})
             for x in mine:
@@ -292,7 +316,9 @@ for case in job["cases"]:
         did = dict(rows={}, big="", bar=None, roll=None, keys="", beams=[], knobs={}, kept={}, hz=0, phone=[], web="", notes=0, typed=[], held=[], clips=[], hits=[], looped=0, volume=0.67, sent=[], pics=0, on={}, photos=[]); page = dict(rows={}, big="", bar=None, roll=None, photos=[]); state = dict(n=0, clock=9 * 3600, day=0, t=None, read="")
         dice = luck(7)
         def boot(g):
-            exec(compile(top, "main.py", "exec"), g)
+            parts, says = top.split("# ---- what it does ----"); exec(compile(parts, "main.py", "exec"), g)
+            if "random" in g: g["random"] = dice  # the simulator's own luck, from the program's first line on
+            exec(compile("\n" * parts.count("\n") + says, "main.py", "exec"), g)
             warm = g.get("WARMTH", 0); get = lambda k: (lambda: w[k])
             def day():
                 s = math.floor(state["clock"]); return s // 3600 % 24, s // 60 % 60, s % 60, (2 + state["day"]) % 7 + 1, 17 + state["day"], 6
@@ -305,8 +331,8 @@ for case in job["cases"]:
             def hear(name, does):
                 was = g.get(name)
                 if was is None: return
-                def go(*a):
-                    does(*a); return was(*a)
+                def go(*a):  # noted last: a driver may call another on its way, as playing something new first stops the old
+                    r = was(*a); does(*a); return r
                 g[name] = go
             def over(): page["rows"], page["big"], page["bar"], page["roll"], page["photos"] = {}, "", None, None, []
             def shown():
@@ -355,17 +381,17 @@ const SCRIPT: [number, Record<string, unknown>][] = [[5, { press: [true] }], [9,
 const ROOMS = JSON.parse(JSON.stringify(new Stage(program("x", [], ["def step(t):\n    pass"]), 1).world)) as Record<string, unknown>;
 /** The numbers and the program, cut out of a finished main.py. */
 const parted = (code: string) => { const between = (a: string, b: string) => code.split(a)[1].split(b)[0], count = [...(/for p, n in \((.*)\)\]/.exec(code)?.[1] ?? "").matchAll(/\(\d+, (\d+)\)/g)].reduce((s, m) => s + Number(m[1]), 0) || Number(/NeoPixel\(Pin\(\d+\), (\d+)\)/.exec(code)?.[1] ?? 0) || (/leds = \[.*for n in \(([^)]*)\)/.exec(code)?.[1].split(",").filter((x) => x.trim()).length ?? 0); return { nums: between("# ---- numbers to change ----", "# ----"), says: between("# The Bench ran exactly these lines in its simulator.", "# ----"), every: Number(/ or (\d+)\n/.exec(code)?.[1] ?? /max\(1, (\d+) - /.exec(code)?.[1]), count, most: Number(/^MOST = ([\d.]+)/m.exec(code)?.[1] ?? 1), warmth: Number(/^WARMTH = ([\d.]+)/m.exec(code)?.[1] ?? NaN), leds: /^leds = /m.test(code) }; };
-/** The same steps in the simulator's own Python, written down the same way. */
-function ours(code: string): string[] {
-  const p = parted(code), s = new Stage({ title: "x", nums: Number.isNaN(p.warmth) ? [] : [["WARMTH", p.warmth, ""]], code: `${p.nums}\n${p.says}`, every: p.every, album: ["00001.jpg", "00002.jpg", "00003.jpg"] }, p.count), out: string[] = [], num = (v: unknown): unknown => (v === null || v === undefined ? null : typeof v === "number" ? v.toFixed(9) : Array.isArray(v) ? v.map(num) : v), sorted = (v: unknown): unknown => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)).map(([a, b]) => [a, sorted(b)])) : v); let wait = 0;
-  for (let n = 0; n < STEPS; n++) { for (const [at, c] of SCRIPT) if (at === n) Object.assign(s.world, c); s.step(wait); wait = Math.max(1, s.wait); const lit = !p.count ? [] : p.leds ? s.shown.map((c) => Math.floor((Math.max(...c) ** 2 * 65535) / 65025)) : s.shown.map((c) => c.map((v) => Math.trunc(v * p.most))); out.push(JSON.stringify([s.ms, num(lit), sorted(Object.fromEntries(s.sheet.rows)), s.sheet.big, num(s.sheet.bar), num(s.sheet.roll), num(s.beams.slice(-1)), sorted(Object.fromEntries(Object.entries(s.knobs).map(([k, v]) => [k, num(v)]))), s.memory.size, num(s.hz), s.phone.slice(-1), s.phone.length, s.web, s.notes.length, s.typed.slice(-1), s.typed.length, num([...s.held].sort((a, b) => a - b)), s.clips.slice(-1), s.clips.length, s.hits.slice(-1), s.hits.length, s.looped, num(s.volume), s.sent.slice(-1), s.pics, sorted(Object.fromEntries(Object.entries(s.on).map(([k, v]) => [k, num(v)]))), (s.sheet.photos ?? []).map(([n, a]) => [n.replace(/^frame.*/, "frame"), num(a)])])); }
+/** The same steps in the simulator's own Python, written down the same way. It goes by the chip's own clock, and says so if the chip came round too soon, or later than its parts can explain. */
+function ours(code: string, at: number[]): string[] {
+  const p = parted(code), s = new Stage({ title: "x", nums: Number.isNaN(p.warmth) ? [] : [["WARMTH", p.warmth, ""]], code: `${p.nums}\n${p.says}`, every: p.every, album: ["00001.jpg", "00002.jpg", "00003.jpg"] }, p.count), out: string[] = [], slack = /^def reg\(/m.test(code) ? 400 : 100 /* ms. A radio takes a third of a second to send, and each of four keys is held for 20 ms */, num = (v: unknown): unknown => (v === null || v === undefined ? null : typeof v === "number" ? v.toFixed(9) : Array.isArray(v) ? v.map(num) : v), sorted = (v: unknown): unknown => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)).map(([a, b]) => [a, sorted(b)])) : v); let wait = 0;
+  for (let n = 0; n < STEPS; n++) { for (const [when, c] of SCRIPT) if (when === n) Object.assign(s.world, c); const late = (at[n] ?? 0) - s.ms - wait; if (late < 0 || late > slack) { out.push(`the simulator's next look is ${wait} ms after ${s.ms}, and the chip's was at ${at[n]}`); break; } s.step(wait + late); wait = Math.max(1, s.wait); const lit = !p.count ? [] : p.leds ? s.shown.map((c) => Math.floor((Math.max(...c) ** 2 * 65535) / 65025)) : s.shown.map((c) => c.map((v) => Math.trunc(v * p.most))); out.push(JSON.stringify([s.ms, num(lit), sorted(Object.fromEntries(s.sheet.rows)), s.sheet.big, num(s.sheet.bar), num(s.sheet.roll), num(s.beams.slice(-1)), sorted(Object.fromEntries(Object.entries(s.knobs).map(([k, v]) => [k, num(v)]))), s.memory.size, num(s.hz), s.phone.slice(-1), s.phone.length, s.web, s.notes.length, s.typed.slice(-1), s.typed.length, num([...s.held].sort((a, b) => a - b)), s.clips.slice(-1), s.clips.length, s.hits.slice(-1), s.hits.length, s.looped, num(s.volume), s.sent.slice(-1), s.pics, sorted(Object.fromEntries(Object.entries(s.on).map(([k, v]) => [k, num(v)]))), (s.sheet.photos ?? []).map(([n, a]) => [n.replace(/^frame.*/, "frame"), num(a)])])); }
   return out;
 }
 const PINS: Record<string, number[]> = { c3: [2, 3, 4, 5, 6, 7, 21, 20, 8, 9, 10], s3: [1, 2, 3, 4, 5, 6, 43, 44, 7, 8, 9], pico: Array.from({ length: 23 }, (_, i) => i).concat([26, 27, 28]), pi: Array.from({ length: 26 }, (_, i) => i + 2) }, chipOf = (code: string) => (/with Raspberry Pi OS/.test(code) ? "pi" : /Runs on XIAO ESP32-C3/.test(code) ? "c3" : /Runs on XIAO ESP32-S3/.test(code) ? "s3" : "pico");
 /** Runs each on the make-believe chip and in the simulator, and says where they part company. */
 function compare(cases: { name: string; code: string }[]): string[] {
   const dir = mkdtempSync(join(tmpdir(), "electric-")), wrong: string[] = []; writeFileSync(join(dir, "run.py"), RUN);
-  for (let i = 0; i < cases.length; i += 40) { const some = cases.slice(i, i + 40), back = JSON.parse(execFileSync("python3", ["-I", join(dir, "run.py")], { input: JSON.stringify({ world: ROOMS, script: SCRIPT, steps: STEPS, cases: some.map((c) => ({ code: c.code, pins: PINS[chipOf(c.code)] })) }), encoding: "utf8", maxBuffer: 1 << 30, timeout: 55000 })) as { ok: boolean; got: string[]; why?: string }[]; some.forEach((c, j) => { if (!back[j].ok) { wrong.push(`${c.name}: on the chip: ${back[j].why}`); return; } let mine: string[]; try { mine = ours(c.code); } catch (x) { wrong.push(`${c.name}: in the simulator: ${x instanceof Error ? x.message : x}`); return; } const at = mine.findIndex((l, n) => l !== back[j].got[n]); if (at >= 0) wrong.push(`${c.name}: step ${at}: simulator ${mine[at].slice(0, 300)} but chip ${back[j].got[at]?.slice(0, 300)}`); }); }
+  for (let i = 0; i < cases.length; i += 40) { const some = cases.slice(i, i + 40), back = JSON.parse(execFileSync("python3", ["-I", join(dir, "run.py")], { input: JSON.stringify({ world: ROOMS, script: SCRIPT, steps: STEPS, cases: some.map((c) => ({ code: c.code, pins: PINS[chipOf(c.code)] })) }), encoding: "utf8", maxBuffer: 1 << 30, timeout: 55000 })) as { ok: boolean; got: string[]; why?: string }[]; some.forEach((c, j) => { if (!back[j].ok) { wrong.push(`${c.name}: on the chip: ${back[j].why}`); return; } let mine: string[]; try { mine = ours(c.code, back[j].got.map((l) => JSON.parse(l)[0] as number)); } catch (x) { wrong.push(`${c.name}: in the simulator: ${x instanceof Error ? x.message : x}`); return; } const at = mine.findIndex((l, n) => l !== back[j].got[n]); if (at >= 0) wrong.push(`${c.name}: step ${at}: simulator ${mine[at].slice(0, 300)} but chip ${back[j].got[at]?.slice(0, 300)}`); }); }
   return wrong;
 }
 
@@ -433,7 +459,7 @@ def step(t):
         silence()
     if weather() and inbox() == "off":
         halt()${web ? "\n    watch()" : ""}`;
-    expect(compare([all("hdmi7", does(false)), all("hdmi35", does(false), [" small"]), all("hdmi7", does(true), [" on the web"])])).toEqual([]);
+    expect(compare([all("hdmi7", does(false)), all("hdmi35", does(false), [" small"]), all("hdmi7", does(true), [" on the web"]), all("oled13", does(false).split("\n").filter((l) => !/picture\(|view\(/.test(l)).join("\n"))])).toEqual([]);
   });
   it("changes its clocks on the right days", () => {
     // Europe: last Sundays of March and October at 01:00 in London's winter time. America: second Sunday of March and first of November, 2 o'clock on the wall. Days in 2025 and 2026 from timeanddate.com.
@@ -466,7 +492,7 @@ def step(t):
     const wrong: string[] = [], leans: [number, number][] = [[0, 0], [16, 0], [0, -14], [-10, 8], [0, 120]]; for (const sit of [[0, 0, 0], [0, 0, 90], [90, 0, 90], [20, 0, 90], [180, 0, -90]] as Vec[]) {
       const p = plan({ uses: [use("motion")], feed: "usb", only: ["c3"] }); p.got[0].sits = euler(sit); const code = firmware(p, program("x", [], ["def step(t):\n    slope()"]), { about: "" });
       const up = leans.map(([right, dip]) => unturned(times(euler([0, dip, 0]), euler([right, 0, 0])), [0, 0, 1])), feels = up.map((f) => unturned(euler(sit), f).flatMap((g) => { const n = Math.round(g * 16384) & 0xffff; return [n >> 8, n & 255]; })), want = up.map((f) => [Math.atan2(f[1], f[2]), Math.atan2(-f[0], f[2]), Math.acos(f[2])].map((a) => (a * 180) / Math.PI));
-      const got = JSON.parse(chipSays(code, `out = []\nfor d in ${JSON.stringify(feels)}:\n    reads["104:59"] = d; now[0] += 100; out.append([*g["slope"](), g["tilt"]()])\nprint(json.dumps(out))`)) as number[][]; got.forEach((g, i) => { if (g.some((v, j) => Math.abs(v - want[i][j]) > 0.15)) wrong.push(`turned ${sit}, leaning ${leans[i]}: ${g.map((v) => v.toFixed(1))}, not ${want[i].map((v) => v.toFixed(1))}`); });
+      const got = JSON.parse(chipSays(code, `out = []\nfor d in ${JSON.stringify(feels)}:\n    reads["104:59"] = d; now[0] += 100; out.append([*g["slope"](), g["tilt"]()])\nprint(json.dumps(out))`)) as number[][]; got.forEach((g, i) => { if (g.some((v, j) => Math.abs(((v - want[i][j] + 540) % 360) - 180) > 0.15)) /* half a turn one way is half a turn the other way */ wrong.push(`turned ${sit}, leaning ${leans[i]}: ${g.map((v) => v.toFixed(1))}, not ${want[i].map((v) => v.toFixed(1))}`); });
     } expect(wrong).toEqual([]);
   });
   it("read their sensors the way the makers say", () => {
@@ -479,6 +505,8 @@ def step(t):
 describe("the sums", () => {
   it("say how bright, how far, how loud and how long", () => {
     expect(bright(4 * Math.PI, "mood").value).toBeCloseTo(1, 6); /* one candela all round is 1 lux at a metre, by definition */ expect(lumens(1)).toBeCloseTo(((405 + 690 + 190) / 1000) * Math.PI, 6); expect(readable(4.654, 1).value).toBeCloseTo(1, 3); /* 16 minutes of arc at a metre */ expect(heard("beeper", 2).value).toBeCloseTo(DB.beeper - 6.02, 2);
+    // Candela for each lumen in the middle of a beam, against Carclo's own sheets: 36.3 at 8.2°, 20.5 at 11.3° and 16.7 at 12.4°.
+    for (const [deg, cd] of [[8.2, 36.3], [11.3, 20.5], [12.4, 16.7]]) expect(Math.abs(beamed(1, deg) / cd - 1), `${deg}°`).toBeLessThan(0.05); expect(works(Math.PI, 1, 1, "Reading", "").value).toBeCloseTo(1, 6); /* a flat lamp that gives π lumens is one candela straight ahead */ expect(reaches(100, 10, 1).value).toBeCloseTo(Math.sqrt(beamed(100, 10) * 4), 6);
     // A metre of 60 LEDs in white, light by light, against the sum used here.
     const per = 60, amps = (3 * 12 + 0.9) / 1000, ohm = STRIP / per; let v = 5; for (let i = 0; i < per; i++) v -= (per - i) * amps * ohm; expect(far(1, per, 1).value).toBeCloseTo(v, 1); expect(Math.abs(far(1, per, 1).value - v)).toBeLessThan(0.01);
   });

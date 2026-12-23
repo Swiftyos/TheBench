@@ -9,12 +9,13 @@ import { assemble, cost, type Built } from "../src/bench/machine/model";
 import { Sim } from "../src/bench/machine/play";
 import { FROM, png, shoot } from "../src/bench/machine/shoot";
 import { Engine, euler, turned, unit, type Vec } from "../src/bench/sim/engine";
+import type { V2 } from "../src/bench/machine/solid";
 import type { Recipe } from "../src/bench/things/thing";
 import { PAPER } from "../src/bench/things/recipes/paper";
-import { crumples, cents, folding, hz, overlap, turnOf, unfold } from "../src/bench/things/recipes/paper-parts";
+import { areaOf, crumples, cents, folding, hz, inside, noteName, overlap, scale, turnOf, unfold } from "../src/bench/things/recipes/paper-parts";
 import { head, prism, regular } from "../src/bench/things/recipes/giftbox";
 import { pleated, strips, swung } from "../src/bench/things/recipes/card";
-import { apart, balanced } from "../src/bench/things/recipes/decor";
+import { apart, balanced, cutout, decor, flake } from "../src/bench/things/recipes/decor";
 import { plane } from "../src/bench/things/recipes/papertoy";
 import { corner, fills } from "../src/bench/things/recipes/photokit";
 import { swing } from "../src/bench/things/recipes/camrig";
@@ -30,6 +31,7 @@ function tried(t: Recipe, raw: Set, look = LOOK): { b?: Built; wrong: string[] }
   const wrong: string[] = [], say = (x: string) => wrong.push(x); try {
     const m = t.build(settle(t, raw), look, e); m.name = t.name; const b = assemble(k, e, m); for (const c of crowded(k, b)) say(`${m.items[c.a].key} in ${m.items[c.b].key}, ${c.mm3.toFixed(0)} mm3, ${c.deep.toFixed(2)} deep, ${JSON.stringify(c.lo.map(Math.round))} to ${JSON.stringify(c.hi.map(Math.round))}`); for (const c of shattered(k, b)) say(`${m.items[c.i].key} in ${c.bits.length + 1} bits, ${c.bits.map((x) => x.mm3.toFixed(0)).slice(0, 4)} mm3 loose, ${JSON.stringify(c.bits[0].lo.map(Math.round))}`);
     for (const f of m.finds?.(b, e) ?? []) if (!f.ok) say(`${f.name}: ${f.says} (${f.value.toPrecision(3)} against ${f.limit.toPrecision(3)} ${f.unit})`); for (const x of m.notes) if (x.level === "stop") say(`stop: ${x.title}`); if (!(b.kg > 0) || !(cost(b) >= 0) || !m.steps.length) say(`weighs ${b.kg}, costs ${cost(b)}, ${m.steps.length} steps`); m.items.forEach((i, n) => { if (!(b.bulk[n].kg > 0)) say(`${i.key} weighs nothing`); if (!i.own && i.how !== "buy" && !i.fix && m.items.length > 1 && n > 0) say(`${i.key}: nothing says how it's held`); });
+    for (const i of m.items) if (!i.own && !m.steps.some((s) => s.items?.includes(i.type))) say(`${i.name} (${i.type}) isn't in any step`);
     for (const x of m.steps) for (const id of x.items ?? []) if (!m.items.some((i) => i.type === id) && !(m.flats ?? []).some((f) => f.type === id || f.id === id)) say(`step "${x.title}" uses ${id}, which isn't there`);
     const s = new Sim(e, b); try { s.run(m.play.self); while (s.w.t < 4 && !s.broke) { s.go(0.05); if (s.brain.down?.()) { say(`fell over at ${s.w.t.toFixed(1)} s while: ${s.doing}`); break; } if (!s.at.every(Number.isFinite)) { say("flew apart"); break; } } if (s.broke) say(s.broke); } finally { s.free(); }
     return { b, wrong };
@@ -48,10 +50,20 @@ describe("paper sums", () => {
   it("knows when two shapes overlap", () => { expect(overlap([[0, 0], [10, 0], [10, 10], [0, 10]], [[5, 5], [15, 5], [15, 15], [5, 15]])).toBeCloseTo(25, 6); expect(overlap([[0, 0], [10, 0], [10, 10], [0, 10]], [[10, 0], [20, 0], [20, 10], [10, 10]])).toBeCloseTo(0, 6); /* An L with a square in its notch. */ expect(overlap([[0, 0], [20, 0], [20, 10], [10, 10], [10, 20], [0, 20]], [[10, 10], [20, 10], [20, 20], [10, 20]])).toBeCloseTo(0, 6); });
   it("folds a square in quarters without tearing it", () => { const f = folding([[0, 0], [100, 0], [100, 100], [0, 100]]).fold([50, 100], [50, 0]).fold([100, 50], [0, 50]); expect(f.ply.length).toBe(4); expect(f.torn()).toBeLessThan(1e-9); expect(f.deep()).toBe(4); /* Two mountains or valleys more than the other kind at the middle: Maekawa's rule. */ const ways = [f.creases[0], ...f.creases].map((c) => c.way); /* The first fold runs right through the middle, so it counts twice. */ expect(Math.abs(ways.filter((w) => w === "up").length - ways.filter((w) => w === "down").length)).toBe(2); });
   it("has the notes right", () => { expect(hz(69)).toBe(440); expect(hz(60)).toBeCloseTo(261.626, 3); expect(cents(880, 440)).toBeCloseTo(1200, 9); });
+  it("names every note of a scale with its own letter", () => { for (const from of [60, 62, 64, 67, 69]) for (const kind of ["major", "minor"] as const) { const names = scale(from, kind, 7).map((n) => noteName(n, kind === "major")); expect(new globalThis.Set(names.map((x) => x[0])).size, names.join(" ")).toBe(7); } expect(scale(69, "major", 7).map((n) => noteName(n, true)).join(" ")).toBe("A4 B4 C#5 D5 E5 F#5 G#5"); expect(scale(60, "minor", 7).map((n) => noteName(n)).join(" ")).toBe("C4 D4 Eb4 F4 G4 Ab4 Bb4"); });
   it("crushes a box where McKee's formula says", () => { /* 32 pounds an inch, 4 mm board, a box 1,600 mm round: 5.87 x 5.6 x root(4 x 1600) = 2,630 N. */ expect(5.87 * 5.6 * Math.sqrt(6400)).toBeCloseTo(2630, 0); expect(crumples(3, 1600)).toBeCloseTo(5.87 * 5.6 * Math.sqrt(4800), 6); });
   it("keeps every strip of a pop-up card the length it was cut", () => { const list = strips(100, 70, [{ a: -20, b: 20, at: [0, 0], d: 30, h: 30 }, { a: -10, b: 10, at: [30, 0], d: 15, h: 15 }]); expect(list.length).toBe(5); expect(pleated(list, 70, 0.3, [0, 0]).off).toBeLessThan(1e-9); });
   it("swings a pop-up lip without bending it", () => { for (const lean of [30, 45, 60]) for (const open of [0, 60, 90, 150, 180]) { const L = (lean * Math.PI) / 180, o = (open * Math.PI) / 360, a = (swung(lean, open) * Math.PI) / 180, lip: Vec = [Math.cos(a), 0, Math.sin(a)], fold: Vec = [Math.cos(L), Math.sin(L) * Math.sin(o), Math.sin(L) * Math.cos(o)]; /* The lip's middle stays the same angle from its fold on the page. */ expect(lip[0] * fold[0] + lip[2] * fold[2]).toBeCloseTo(Math.cos(L), 9); } });
   it("balances every arm of a mobile", () => { for (const a of balanced(6, 80, 0.004)) { const bar = Math.PI * 0.64 * a.L * 7.85e-6; expect(a.under * a.b + bar * (a.b - a.L / 2)).toBeCloseTo(0.004 * a.a, 9); } expect(apart([[0, 0], [10, 0], [10, 10], [0, 10]], [[25, 0], [30, 0], [30, 10], [25, 10]])).toBe(15); });
+  it("cuts a snowflake along one line that never crosses itself", () => {
+    const side = (a: V2, b: V2, c: V2) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    for (const id of ["plain", "star", "heart", "leaf"] as const) { const f = flake(100, id), l = f.wedge; let crossed = 0; for (let i = 0; i < l.length; i++) for (let j = i + 2; j < l.length; j++) { if (!i && j === l.length - 1) continue; const [a, b, c, d] = [l[i], l[(i + 1) % l.length], l[j], l[(j + 1) % l.length]]; if (side(a, b, c) * side(a, b, d) < -1e-9 && side(c, d, a) * side(c, d, b) < -1e-9) crossed++; } expect(crossed, id).toBe(0); expect(f.thin, id).toBeGreaterThan(2);
+      /* Opened out, the hole is the shape that was asked for: the same area and as far round. */ if (id !== "plain") { const want = cutout(id, id === "leaf" ? 17 : 28), round = (l: V2[]) => l.reduce((s, p, i) => s + Math.hypot(l[(i + 1) % l.length][0] - p[0], l[(i + 1) % l.length][1] - p[1]), 0); expect(areaOf(f.holes[6]) / areaOf(want), id).toBeCloseTo(1, 2); expect(Math.abs(round(f.holes[6]) / round(want) - 1), id).toBeLessThan(0.03); } }
+  });
+  it("leaves card all round every hole, and hangs shapes from above their middle", () => {
+    const middle = (l: V2[]) => { let a = 0, y = 0; l.forEach((p, i) => { const q = l[(i + 1) % l.length], c = p[0] * q[1] - q[0] * p[1]; a += c; y += (p[1] + q[1]) * c; }); return y / (3 * a); };
+    for (const kind of ["garland", "mobile"]) for (const shape of ["star", "heart", "leaf", "bat", "bird"]) for (const size of [500, 2000]) { const f = decor.build(settle(decor, { kind, shape, size }), LOOK, e).flats!.find((x) => x.id === "shape")!; for (const h of f.holes!) { const at = [0, 1].map((i) => h.reduce((s, p) => s + p[i], 0) / h.length) as V2, name = `${kind} ${shape} ${size}`; expect(inside(at, f.line), name).toBe(true); expect(apart(h, f.line), name).toBeGreaterThan(2.5); expect(at[1] - middle(f.line), name).toBeGreaterThan(3); } }
+  });
   it("folds both paper planes without tearing them", () => { for (const kind of ["dart", "glider"] as const) expect(plane(kind, 210, 297).torn).toBeLessThan(1e-6); });
   it("sees light the way textbooks do", () => {
     /* A square twice as wide as it's far away fills 55.4% of the view. A 50 mm lens sees 46.8 degrees. */ expect(fills(2, 2, 1)).toBeCloseTo(0.5541, 4); expect((corner(50) * 360) / Math.PI).toBeCloseTo(46.8, 1);
@@ -79,9 +91,9 @@ describe("paper sums", () => {
 
 /** The usual one, each other choice and both ends of each number. */
 const ways = (t: Recipe): [string, Set, typeof LOOK][] => [["usual", {}, t.ready[0]?.look ?? LOOK], ...t.slots.flatMap((s): [string, Set, typeof LOOK][] => ("pick" in s ? Object.keys(s.pick).filter((x) => x !== s.usual) : "yes" in s ? [!s.usual] : [s.min, s.max]).map((x) => [`${s.id}-${x}`, { [s.id]: x }, LOOK])), ...t.ready.map((r, i): [string, Set, typeof LOOK] => [`ready-${i + 1}`, r.set, r.look])];
-/** Every kind, and every sort of den, whistle, noise or animal's head, with each other choice and three places along each number. Versions that settle to one already here are left out. */
+/** Every kind, and every sort of den, whistle, noise, animal's head, present or quick fold, with each other choice and three places along each number. Versions that settle to one already here are left out. */
 const cross = (t: Recipe): [string, Set, typeof LOOK][] => {
-  const [first, ...rest] = t.slots, seen = new globalThis.Set<string>(), out: [string, Set, typeof LOOK][] = [], split = ["den", "way", "noise", "animal"], of = (s: Recipe["slots"][number]) => ("pick" in s ? Object.keys(s.pick) : "yes" in s ? [true, false] : [s.min, (s.min + s.max) / 2, s.max]), kinds = "pick" in first ? Object.keys(first.pick).filter((x) => !KIND || new RegExp(KIND).test(x)) : [""];
+  const [first, ...rest] = t.slots, seen = new globalThis.Set<string>(), out: [string, Set, typeof LOOK][] = [], split = ["den", "way", "noise", "animal", "gift", "quick"], of = (s: Recipe["slots"][number]) => ("pick" in s ? Object.keys(s.pick) : "yes" in s ? [true, false] : [s.min, (s.min + s.max) / 2, s.max]), kinds = "pick" in first ? Object.keys(first.pick).filter((x) => !KIND || new RegExp(KIND).test(x)) : [""];
   const put = (name: string, set: Set) => { const got = settle(t, set), id = JSON.stringify(got); if (seen.has(id) || t.slots.some((s) => "pick" in s && s.id in set && got[s.id] !== set[s.id])) return; seen.add(id); out.push([name, set, LOOK]); };
   for (const kind of kinds) { const base: Set = kind ? { [first.id]: kind } : {}, starts: [string, Set][] = [[kind, base], ...rest.filter((s) => split.includes(s.id)).flatMap((s) => of(s).map((x): [string, Set] => [`${kind} ${s.id}-${x}`, { ...base, [s.id]: x }]))]; for (const [n, from] of starts) { put(`${n} usual`, from); for (const s of rest) if (!(s.id in from)) for (const x of of(s)) put(`${n} ${s.id}-${x}`, { ...from, [s.id]: x }); } }
   return out;

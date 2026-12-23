@@ -2,7 +2,7 @@
 import { danger } from "../design";
 import { askWay, called, EXTRAS, flown, heard as partsIn, ruledOut, said, SORTS, wayIn, type Extra, type Question, type Sort } from "../machine/blocks/interview";
 import { again, cobotGoal, promised, spare } from "../machine/families/cobot-goal";
-import { droneGoal, heldTo, jobbed, leftOver } from "../machine/families/goal";
+import { droneGoal, heldTo, jobbed, kindOf, leftOver } from "../machine/families/goal";
 import type { Value } from "../machine/family";
 import type { Job, Play, Task } from "../machine/play";
 import type { Place } from "../machine/place";
@@ -10,9 +10,9 @@ import { mustSays, wishes } from "./brief";
 import { quick, strong } from "./checks";
 import { nudges, type Fix } from "./fixes";
 import { dyes, tinted } from "./dye";
-import { build, hasPart, knobs, measures, partName, partsFor, say, turn, wayWords, withPart, type Entry, type Knob, type Plan } from "./plan";
+import { build, hasPart, knobs, measures, partName, partsFor, say, turn, wayWords, whyNot, withPart, type Entry, type Knob, type Plan } from "./plan";
 import { answer, design, numbers, searched, settleDown, type Bench, type Event } from "./studio";
-import { around, askAbout, askBest, askFix, askJob, heardJobs, letter, named, resized, SIZES, sizeWord } from "./talk";
+import { amount, around, askAbout, askBest, askFix, askJob, heardJobs, letter, named, resized, SIZES, sizeWord } from "./talk";
 
 const NO = /\b(no|not|without|remove|removing|lose|get rid of|(take|leave) (off|away|out)|drop|delete|don'?t (want|need)|doesn'?t need|fewer)\b/, INSTEAD = /\binstead\b|turn (it|this) into|make (it|this) (a|an) |change (it|this) (in)?to (a|an) |swap .* for/;
 const APART = /\b(?:take|taking|leave|leaving|strip|pull)\b.{1,60}?\b(?:off|out|away)\b(?! of)/, VERB = /\b(?:add|put|fit|give|with|want|need|have|make|keep|include|install|mount|attach|use|swap|change)\b/;
@@ -38,9 +38,9 @@ export async function* change(b: Bench, was: Plan, words: string): AsyncGenerato
   const name = words.match(/\b(?:call|name|rename) (?:it|this)(?: to)? ["“']?([^"”'.,]{2,24})/i)?.[1]?.trim(); if (name) { plan = { ...plan, name: name.charAt(0).toUpperCase() + name.slice(1), look: { ...plan.look, label: name.toUpperCase().slice(0, 14) } }; yield put("you", "Name", plan.name); }
   const tint = tinted(t) ? dyes(build(b.kernel, b.e, was, { kg: 0, price: 0 }), plan, words) : null; if (tint) { plan = { ...plan, look: tint.look }; yield put("you", "Colours", tint.pick); }
   // ---- parts on and off, and another way of doing it ----
-  const way = NO.test(t) ? undefined : wayIn(t, was.sort); if (way && way !== was.way && !(was.way === "work arm" && way === "jointed arm" && !/hobby|servos/.test(t)) /* a full-size one is a robot arm too */) { plan = { ...plan, way, tune: {}, locked: [] }; yield put("you", S.ask.replace(/\?$/, ""), wayWords(plan)); }
-  const can = partsFor(plan), cant: Extra[] = [];
-  for (const { c, off } of clauses(t)) { const said = plan.sort === "aircraft" ? flown(c, partsIn(c)) : partsIn(c); for (const x of off ? [...new Set([...ruledOut(c), ...said])] : said) { if (plan.way === "work arm" && ["camera", "ai", "grip"].includes(x)) continue; /* heard below, with where each camera goes */ if (!can.includes(x)) { if (!off && !SEEN.includes(x)) cant.push(x); continue; } const on = hasPart(plan, x); if (off && on) { plan = withPart(plan, x, false); yield put("you", "Taken off", partName(plan, x)); } else if (!off && !on) { plan = withPart(plan, x, true); yield put("you", "Added", partName(plan, x)); } } }
+  const way = NO.test(t) ? undefined : wayIn(t, was.sort); if (way && way !== was.way && !(was.way === "work arm" && way === "jointed arm" && !/hobby|servos/.test(t)) /* a full-size one is a robot arm too */) { plan = { ...plan, way, tune: {}, locked: [], prints: undefined }; yield put("you", S.ask.replace(/\?$/, ""), wayWords(plan)); }
+  const can = partsFor(plan), cant: Extra[] = [], barred: { name: string; why: string }[] = [];
+  for (const { c, off } of clauses(t)) { const said = plan.sort === "aircraft" ? flown(c, partsIn(c)) : partsIn(c); for (const x of off ? [...new Set([...ruledOut(c), ...said])] : said) { if (plan.way === "work arm" && ["camera", "ai", "grip"].includes(x)) continue; /* heard below, with where each camera goes */ if (!can.includes(x)) { if (!off && !SEEN.includes(x)) cant.push(x); continue; } const on = hasPart(plan, x); if (off && on) { plan = withPart(plan, x, false); yield put("you", "Taken off", partName(plan, x)); } else if (!off && !on) { const no = whyNot(b.e, plan, x); if (no) { barred.push(no); continue; } plan = withPart(plan, x, true); yield put("you", "Added", partName(plan, x)); } } }
   // ---- numbers, sizes and named choices ----
   let rest = words; if (plan.sort === "arm" && plan.way === "work arm") {
     const told = cobotGoal(again(words), true); rest = spare(again(words), told); for (const [id, h] of Object.entries(told)) { const k = knobs(plan).find((y) => y.key === id); if (!k || (k.now === h.v && !["payload", "reach"].includes(id))) continue; plan = { ...turn(plan, { [id]: h.v }), locked: [...new Set([...plan.locked, id])] }; yield put("you", k.name, "pick" in k ? k.pick[String(h.v)] ?? String(h.v) : "yes" in k ? (h.v ? "yes" : "no") : say(Number(h.v), (k as { unit?: string }).unit ?? "")); }
@@ -61,15 +61,16 @@ export async function* change(b: Bench, was: Plan, words: string): AsyncGenerato
   const word = sizeWord(t), about = knobs(plan).some((k) => k.name.toLowerCase().split(/\W+/).some((w) => w.length > 3 && t.includes(w.replace(/s$/, "")))) || Object.values(EXTRAS).length === 0; if (word && !about && !/batter|wheel|leg|wing|prop|screen|motor|arm|head|tray|basket/.test(t)) { plan = turn(plan, resized(knobs(plan), SIZES[word])); const s0 = made.hi.map((v, i) => v - made.lo[i]), i = s0.indexOf(Math.max(...s0)), grow = SIZES[word] > 1; // and no later fix may undo it
     plan = { ...plan, brief: { ...plan.brief, musts: [...plan.brief.musts.filter((m) => !m.size), { id: ["long", "wide", "tall"][i], label: ["Length", "Width", "Height"][i], op: grow ? ">=" : "<=", value: Math.round(s0[i] * (1 + (SIZES[word] - 1) * 0.4)), unit: "mm", words: word, size: true }] } }; yield put("you", "Size", `${word} than it was`); }
   // Asked for by name and there's no place for it. Everyday things have settings with those words in them, so there it's left to the questions below.
+  if (barred.length) { if (!heard) { yield { kind: "refused", says: `${barred[0].name} can't go on this one. ${barred[0].why}` }; return null; } for (const x of barred) yield put("bench", "Left off", x.name.toLowerCase(), x.why); }
   if (cant.length && plan.sort !== "thing") { const what = list([...new Set(cant)].map((x) => partName(plan, x))); if (!heard) { yield { kind: "refused", says: `The Bench can't fit ${what} to ${called(plan.sort, plan.way)} yet.` }; return null; } yield put("bench", "Left off", what, `The Bench can't fit that to ${called(plan.sort, plan.way)} yet`); }
   // ---- wishes: options that code has measured ----
   if (!heard) {
     const want = wishes(t, ms)[0]; if (want) { yield { kind: "busy", says: `Looking for ways to make it ${t.match(/\b\w+er\b/)?.[0] ?? "better"}` }; await new Promise((go) => setTimeout(go, 0)); const checks = [...quick(plan, made, ms), ...strong(b.e, made, false)];
       // Settings pull against each other, so first they're all turned together. If that finds nothing, one at a time, with those about the job itself as well.
-      const best = yield* searched(b, plan, made, checks, { goals: [want], wide: true }), good = best.list.filter((v) => v.gain[0].by > 0.03); if (good.length) { const list = good.map((v) => ({ id: v.id, name: v.name, says: v.says, plan: { ...v.plan, log: plan.log } })), a = list.length > 1 ? await answer(b, askBest({ ...plan, ask: `${plan.ask}. Now they say: ${words}` }, list), (z) => { const i = letter(z.pick); return i >= 0 && i < list.length ? i : null; }) : { v: 0, because: "" }, i = a.v ?? 0; yield { kind: "options", title: words, list, picked: i, because: a.because }; plan = list[i].plan; yield put("model", list[i].name, list[i].says, a.because || undefined); yield put("bench", "Searched", `${best.tried} versions built, ${best.worked} worked`, `Looking for ${say(ms.find((m) => m.id === want.id)!.value, ms.find((m) => m.id === want.id)!.unit)} or better`); }
+      const best = yield* searched(b, plan, made, checks, { goals: [want], wide: true }), found = best.list.filter((v) => v.gain[0].by > 0.03), good = found.filter((v) => !v.looks) /* one that changes how it looks is said, and never just done */, odd = found.find((v) => v.looks); if (good.length) { const list = good.map((v) => ({ id: v.id, name: v.name, says: v.says, plan: { ...v.plan, log: plan.log } })), a = list.length > 1 ? await answer(b, askBest({ ...plan, ask: `${plan.ask}. Now they say: ${words}` }, list), (z) => { const i = letter(z.pick); return i >= 0 && i < list.length ? i : null; }) : { v: 0, because: "" }, i = a.v ?? 0; yield { kind: "options", title: words, list, picked: i, because: a.because }; plan = list[i].plan; yield put("model", list[i].name, list[i].says, a.because || undefined); yield put("bench", "Searched", `${best.tried} versions built, ${best.worked} worked`, `Looking for ${say(ms.find((m) => m.id === want.id)!.value, ms.find((m) => m.id === want.id)!.unit)} or better`); }
       const ways: Fix[] = good.length ? [] : nudges(b.kernel, b.e, plan, { made, checks }, want);
       if (good.length) { /* settled above */ } else if (ways.length) { const a = ways.length > 1 ? await answer(b, askFix({ ...plan, ask: `${plan.ask}. Now they say: ${words}` }, [`${want.label} is ${say(ms.find((m) => m.id === want.id)!.value, ms.find((m) => m.id === want.id)!.unit)}`], ways), (z) => { const i = letter(z.pick); return i >= 0 && i < ways.length ? i : null; }) : { v: 0, because: "" }, i = a.v ?? 0; yield { kind: "options", title: words, list: ways.map((y, j) => ({ id: String(j), name: y.says, says: [y.gives, ...y.costs.map((c) => `${c.label} ${c.by}`)].join(". "), plan: { ...y.plan, log: plan.log } })), picked: i, because: a.because }; plan = { ...ways[i].plan, log: plan.log }; yield put("model", ways[i].says, ways[i].gives, a.because || undefined); }
-      else { yield { kind: "refused", says: `Nothing nearby makes that better without breaking something else, so it stays as it is: ${want.label.charAt(0).toLowerCase()}${want.label.slice(1)} ${say(ms.find((m) => m.id === want.id)!.value, ms.find((m) => m.id === want.id)!.unit)}.` }; return null; } }
+      else { const at = (l: typeof ms) => { const m = l.find((y) => y.id === want.id)!; return say(m.value, m.unit); }; yield { kind: "refused", says: `Nothing nearby makes that better without ${odd ? "changing how it looks" : "breaking something else"}, so it stays as it is: ${want.label.charAt(0).toLowerCase()}${want.label.slice(1)} ${at(ms)}.${odd ? ` What would help: ${odd.looks}. That gives ${at(odd.ms)}. Ask for it and it's done.` : ""}` }; return null; } }
   }
   // ---- anything else: the model finds the setting it's about ----
   if (!heard) {
@@ -79,15 +80,16 @@ export async function* change(b: Bench, was: Plan, words: string): AsyncGenerato
     else if (w.v === "way") { const h = await answer(b, askWay(`${plan.ask}. Now they say: ${words}`, plan.works, plan.sort), (z) => (String(z.pick) in S.ways ? String(z.pick) : null)); if (h.v && h.v !== plan.way) { plan = { ...plan, way: h.v, tune: {}, locked: [] }; yield put("model", S.ask.replace(/\?$/, ""), wayWords(plan), h.because); } }
   }
   if (!heard) { yield { kind: "refused", says: "I couldn't tell which part of it that's about. Try naming a part, a size, a number or a colour." }; return null; }
-  made = build(b.kernel, b.e, plan); return yield* settleDown({ ...b, improve: false }, plan, made);
+  made = build(b.kernel, b.e, plan); if (plan.sort === "aircraft" && plan.way === "drone") { const kind = (p: Plan, kg: number) => kindOf(Object.fromEntries(knobs(p).map((k) => [k.key, k.now])), new Set(Object.keys(p.tune)), kg), now = kind(plan, made.kg); if (now && now.pick !== kind(was, made.kg)?.pick) yield put("bench", "Kind of drone", now.pick, now.why); }
+  return yield* settleDown({ ...b, improve: false }, plan, made);
 }
 /** Plain words to jobs the machine can do, for the simulator. Code reads what's plainly said, and the model is only asked about the rest, one short question at a time. */
 export async function jobs(b: Pick<Bench, "mind" | "signal">, words: string, name: string, play: Play, place: Place): Promise<Task[]> {
   if (!play.skills.length) return []; const all = around(place), { steps, open } = heardJobs(words, play.skills, all), out: Task[] = [], one = { mind: b.mind, signal: b.signal } as Bench;
   for (let i = 0; i <= steps.length; i++) { for (const o of open.filter((x) => x.at === i)) {
-    const r = await answer(one, askJob(words, o.clause, name, play.skills), (a) => (a.pick === "none" || play.skills.some((s) => s.id === a.pick) ? String(a.pick) : null)), s = play.skills.find((x) => x.id === r.v); if (!s) continue; if (s.needs !== "spot" && s.needs !== "thing") { out.push({ do: s.id }); continue; }
+    /* One that cleans is told to clean. Words that ask for a look round have been read by now. */ const can = play.skills.some((x) => x.id === "clean") ? play.skills.filter((x) => x.id !== "patrol") : play.skills, r = await answer(one, askJob(words, o.clause, name, can), (a) => (a.pick === "none" || play.skills.some((s) => s.id === a.pick) ? String(a.pick) : null)), s = play.skills.find((x) => x.id === r.v); if (!s) continue; if (s.needs !== "spot" && s.needs !== "thing") { const n = s.needs === "number" ? amount(o.clause, s) : undefined; out.push({ do: s.id, ...(n !== undefined ? { n } : {}) }); continue; }
     const list = (s.id === "pick" ? all.filter((x) => x.loose) : s.needs === "thing" && s.id !== "place" ? [...all.filter((x) => x.moves || x.loose), ...all.filter((x) => !x.moves && !x.loose)] : all).slice(0, 12), q = list.length ? await answer(one, askAbout(words, s, list), (a) => (a.pick === "none" || list.some((x) => x.id === a.pick) ? String(a.pick) : null)) : { v: "none" }; if (q.v && q.v !== "none") out.push({ do: s.id, at: q.v });
   } if (steps[i]) out.push(steps[i]); }
-  return out;
+  return out.filter((t, i) => !i || JSON.stringify(t) !== JSON.stringify(out[i - 1])); /* the same thing said twice */
 }
 export type { Job }; export { mustSays };

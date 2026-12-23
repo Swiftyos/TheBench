@@ -1,6 +1,8 @@
 // Full-size arms, held against the published numbers of the arms people already know.
 import { execFileSync } from "node:child_process"; import { mkdtempSync, rmSync, writeFileSync } from "node:fs"; import { tmpdir } from "node:os"; import { join } from "node:path"; import { describe, expect, it } from "vitest";
-import { crowded, shattered } from "../src/bench/lab/clash";
+import { crowded, shattered, travels } from "../src/bench/lab/clash";
+import { loopsOf } from "../src/bench/lab/control";
+import { fmea, hazards } from "../src/bench/lab/risk";
 import { said } from "../src/bench/machine/blocks/interview";
 import { IDS } from "../src/bench/machine/brains/cobot";
 import { askOf, COBOT, LIKE, loaded, sizeArm } from "../src/bench/machine/families/cobot";
@@ -49,7 +51,7 @@ describe("every size Universal Robots sells", () => {
   it.each(Object.keys(LIKE))("%s: lifts as much as far, and no joint is asked for more than its gearbox, motor and brake give", (like) => {
     const b = make(COBOT, { like, tool: "flange" }), known = LIKE[like], fact = (id: string) => Number(b.m.facts.find((f) => f.id === id)!.value), finds = b.m.finds!(b, e);
     expect(finds.filter((f) => !f.ok).map((f) => f.says)).toEqual([]); expect(finds.filter((f) => /gearbox, motor and brake/.test(f.name)).length).toBe(6); expect(b.m.notes.filter((n) => n.level === "stop").map((n) => n.title)).toEqual([]);
-    expect(planOf({ like }).payload).toBe(known.lift); expect(fact("reach")).toBeGreaterThanOrEqual(known.reach); expect(fact("reach")).toBeLessThan(known.reach * 1.1); expect(fact("arm")).toBeLessThan(known.kg * 1.05); expect(fact("arm")).toBeGreaterThan(known.kg * 0.6); expect(fact("share")).toBeLessThan(100);
+    expect(planOf({ like }).payload).toBe(known.lift); expect(fact("reach")).toBeGreaterThanOrEqual(known.reach); expect(fact("reach")).toBeLessThan(known.reach * 1.1); expect(fact("arm")).toBeLessThan(known.kg * 1.05); expect(fact("arm")).toBeGreaterThan(known.kg * 0.6); expect(fact("hardest")).toBeLessThan(100);
   }, LONG);
   it("knows each by name, the ones they've stopped selling too", () => {
     for (const [name, like, lift] of [["UR3e", "ur3e"], ["UR5e", "ur7e", 5], ["UR7e", "ur7e"], ["UR10e", "ur12e"], ["UR12e", "ur12e"], ["UR16e", "ur16e"], ["UR8 Long", "ur8"], ["UR15", "ur15"], ["UR18", "ur18"], ["UR20", "ur20"], ["UR30", "ur30"], ["UR10g-1750", "ur8", 10], ["UR17g-1300", "ur15", 17.5], ["UR18g-950", "ur18"]] as [string, string, number?][]) for (const ask of [`a robot arm like a ${name}`, `something similar to a ${name}`]) { const w = said(ask), h = cobotGoal(ask); expect(`${w.sort}/${w.way}`, ask).toBe("arm/work arm"); expect(h.like?.v, ask).toBe(like); if (lift) expect(h.payload?.v, ask).toBe(lift); }
@@ -70,6 +72,16 @@ describe("putting it together", () => {
   it.each([["everything on it", FULL], ["plain and small", { like: "ur3e" }], ["cups on a quick change", { like: "ur16e", tool: "suction", swap: "quick" }], ["big, with no hand", { like: "ur20", tool: "flange", camera: true }]] as [string, Settings][])("%s: nothing overlaps, nothing is loose, and the wiring is right", (_, set) => {
     const b = make(COBOT, set), key = (i: number) => b.m.items[i].key; expect(crowded(k, b).map((c) => `${key(c.a)} into ${key(c.b)}, ${c.mm3.toFixed(0)} mm3`)).toEqual([]); expect(shattered(k, b).map((l) => key(l.i))).toEqual([]); expect(faults(b)).toEqual([]);
     const brakes = b.m.comps.filter((c) => /brake,/.test(c.value)); expect(brakes.length).toBe(6); for (const c of brakes) expect(c.pins.find((p) => p.name === "VCC")!.net, "a brake lets go only through its relay").toBe("24V_BRAKES");
+  }, LONG);
+  it.each(Object.keys(LIKE).filter((x) => x !== "none"))("%s: joints bolt together with nothing in the same place, turn freely where they work, and settle", (like) => {
+    const b = make(COBOT, { like, ...(like === "ur20" || like === "ur12e" ? { tool: "flange" } : {}) }), key = (i: number) => b.m.items[i].key, { still, joints } = travels(k, b); expect(still.map((h) => `${key(h.a)} into ${key(h.b)}, ${h.mm3.toFixed(0)} mm3`)).toEqual([]);
+    for (const t of joints) { const l = b.m.links[t.joint]; expect(t.set, `${t.name} is allowed more than a turn, and that isn't the same as going round for ever`).toEqual([l.lo, l.hi]); expect(t.free[0], t.name).toBeLessThanOrEqual(l.q); expect(t.free[1], t.name).toBeGreaterThanOrEqual(l.q); }
+    expect(joints.find((t) => t.name === "turn")!.free, "nothing in the way of the base").toEqual([-2 * Math.PI, 2 * Math.PI]); expect(loopsOf(b).filter((f) => !f.ok).map((f) => f.says)).toEqual([]);
+  }, LONG);
+  it("warns about what an arm can really do to somebody, and not about bicycles", () => {
+    const ids = (set: Settings) => { const b = make(COBOT, set); return [...hazards(b).map((h) => h.hazard.id), ...fmea(b).map((f) => f.row.id)]; }, all = ids(FULL), bare = ids({ like: "ur3e", tool: "flange" });
+    for (const x of ["struck", "trapped", "dropped", "mains", "brake-slips", "grip-slips", "hand-drops", "camera-knocked", "wrong-thing", "cable-twists", "gear-dry"]) expect(all).toContain(x); for (const x of ["crash", "steering", "brakes", "flat-out"]) { expect(all).not.toContain(x); expect(bare).not.toContain(x); }
+    for (const x of ["struck", "trapped", "brake-slips"]) expect(bare).toContain(x); for (const x of ["dropped", "grip-slips", "hand-drops", "camera-knocked", "wrong-thing"]) expect(bare).not.toContain(x);
   }, LONG);
   it("carries a part with too much hanging off it on over several circuit sheets", () => {
     const b = make(COBOT, FULL), sheets = papersOf(b as never, { kernel: k, engine: e, ask: "an arm", date: "2026-12-23" }).circuit().map((d) => d.draw()).filter((d) => d.id.startsWith("circuit")), bus = sheets.map((d) => d.words.filter((w) => /^CAN_?[HL]$/.test(w.s))); expect(bus.filter((l) => l.length).length).toBe(2); for (const w of bus.flat()) expect(w.y1).toBeLessThan(222);

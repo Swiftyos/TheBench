@@ -1,0 +1,864 @@
+[
+{
+"name": "n-drum",
+"ask": "a robot",
+"sort": "robot",
+"way": "two wheels",
+"extras": [
+"tray",
+"gps",
+"solar"
+],
+"tune": {
+"body.shape": "drum"
+}
+},
+{
+"name": "n-pod",
+"ask": "a robot",
+"sort": "robot",
+"way": "two wheels",
+"extras": [
+"solar",
+"gps",
+"map"
+],
+"tune": {
+"body.shape": "pod"
+}
+},
+{
+"name": "n-tor",
+"ask": "a robot",
+"sort": "robot",
+"way": "two wheels",
+"extras": [
+"tray",
+"camera",
+"lights"
+],
+"tune": {
+"body.shape": "torso"
+}
+},
+{
+"name": "n-ply",
+"ask": "a robot",
+"sort": "robot",
+"way": "two wheels",
+"extras": [
+"face",
+"speaker",
+"microphone",
+"lights",
+"bump"
+],
+"tune": {
+"body.of": "ply"
+}
+},
+{
+"name": "n-mdf",
+"ask": "a robot",
+"sort": "robot",
+"way": "two wheels",
+"extras": [
+"camera",
+"map",
+"gps"
+],
+"tune": {
+"body.of": "mdf"
+}
+},
+{
+"name": "n-line",
+"ask": "a robot",
+"sort": "robot",
+"way": "two wheels",
+"extras": [
+"line",
+"grip"
+]
+},
+{
+"name": "n-ai",
+"ask": "a robot",
+"sort": "robot",
+"way": "two wheels",
+"extras": [
+"ai",
+"face",
+"speaker",
+"microphone",
+"camera"
+]
+},
+{
+"name": "n-aidrum",
+"ask": "a robot",
+"sort": "robot",
+"way": "two wheels",
+"extras": [
+"ai",
+"face",
+"speaker",
+"microphone",
+"camera",
+"bump"
+],
+"tune": {
+"body.shape": "drum"
+}
+},
+{
+"name": "n-remote",
+"ask": "a robot",
+"sort": "robot",
+"way": "two wheels",
+"extras": [
+"remote",
+"lights",
+"face"
+]
+},
+{
+"name": "n-fast",
+"ask": "a robot",
+"sort": "robot",
+"way": "two wheels",
+"extras": [
+"camera",
+"bump"
+],
+"tune": {
+"wheels.speed": 3,
+"wheels.size": 120
+}
+},
+{
+"name": "n-long",
+"ask": "a robot",
+"sort": "robot",
+"way": "two wheels",
+"extras": [
+"camera",
+"map"
+],
+"tune": {
+"minutes": 720
+}
+},
+{
+"name": "n-tail",
+"ask": "a robot",
+"sort": "robot",
+"way": "two wheels",
+"extras": [
+"tail",
+"camera"
+],
+"tune": {
+"body.shape": "pod"
+}
+},
+{
+"name": "n-tailply",
+"ask": "a robot",
+"sort": "robot",
+"way": "two wheels",
+"extras": [
+"tail",
+"camera"
+],
+"tune": {
+"body.of": "ply"
+}
+},
+{
+"name": "v-ear",
+"ask": "a robot",
+"sort": "robot",
+"way": "two wheels",
+"extras": [
+"brush",
+"map",
+"bump",
+"camera",
+"speaker",
+"microphone"
+]
+},
+{
+"name": "v-mopbox",
+"ask": "a robot",
+"sort": "robot",
+"way": "two wheels",
+"extras": [
+"mop",
+"bump",
+"map"
+],
+"tune": {
+"body.shape": "box"
+}
+},
+{
+"name": "v-mops",
+"ask": "a robot",
+"sort": "robot",
+"way": "two wheels",
+"extras": [
+"mop",
+"brush"
+],
+"tune": {
+"body.long": 260,
+"body.wide": 260,
+"wheels.size": 50
+}
+},
+{
+"name": "v-long",
+"ask": "a robot",
+"sort": "robot",
+"way": "two wheels",
+"extras": [
+"brush",
+"map",
+"bump"
+],
+"tune": {
+"minutes": 240
+}
+},
+{
+"name": "v-sun",
+"ask": "a robot",
+"sort": "robot",
+"way": "two wheels",
+"extras": [
+"brush",
+"bump",
+"solar"
+]
+},
+{
+"name": "b-tor",
+"ask": "a robot",
+"sort": "robot",
+"way": "balance",
+"extras": [
+"camera",
+"lights",
+"face"
+],
+"tune": {
+"body.shape": "torso"
+}
+},
+{
+"name": "b-drum",
+"ask": "a robot",
+"sort": "robot",
+"way": "balance",
+"extras": [
+"speaker",
+"lights"
+],
+"tune": {
+"body.shape": "drum"
+}
+},
+{
+"name": "b-ply",
+"ask": "a robot",
+"sort": "robot",
+"way": "balance",
+"extras": [
+"camera",
+"face"
+],
+"tune": {
+"body.of": "ply"
+}
+},
+{
+"name": "b-tray",
+"ask": "a robot",
+"sort": "robot",
+"way": "balance",
+"extras": [
+"tray",
+"map"
+]
+},
+{
+"name": "r-pod",
+"ask": "a robot",
+"sort": "robot",
+"way": "four wheels",
+"extras": [
+"solar",
+"map",
+"camera"
+],
+"tune": {
+"body.shape": "pod"
+}
+},
+{
+"name": "r-tor",
+"ask": "a robot",
+"sort": "robot",
+"way": "four wheels",
+"extras": [
+"tray",
+"lights"
+],
+"tune": {
+"body.shape": "torso"
+}
+},
+{
+"name": "r-drum",
+"ask": "a robot",
+"sort": "robot",
+"way": "four wheels",
+"extras": [
+"gps",
+"solar",
+"camera"
+],
+"tune": {
+"body.shape": "drum"
+}
+},
+{
+"name": "r-ply",
+"ask": "a robot",
+"sort": "robot",
+"way": "four wheels",
+"extras": [
+"arm",
+"camera",
+"lights"
+],
+"tune": {
+"body.of": "ply"
+}
+},
+{
+"name": "r-talk",
+"ask": "a robot",
+"sort": "robot",
+"way": "four wheels",
+"extras": [
+"remote",
+"face",
+"lights",
+"speaker"
+]
+},
+{
+"name": "r-heavy",
+"ask": "a robot",
+"sort": "robot",
+"way": "four wheels",
+"extras": [
+"tray",
+"gps"
+],
+"load": 60
+},
+{
+"name": "r-fast",
+"ask": "a robot",
+"sort": "robot",
+"way": "four wheels",
+"extras": [
+"camera"
+],
+"tune": {
+"wheels.speed": 4,
+"wheels.size": 150
+}
+},
+{
+"name": "r-top",
+"ask": "a robot",
+"sort": "robot",
+"way": "four wheels",
+"extras": [
+"tray",
+"map",
+"gps",
+"solar"
+]
+},
+{
+"name": "r-mic",
+"ask": "a robot",
+"sort": "robot",
+"way": "four wheels",
+"extras": [
+"microphone",
+"speaker",
+"camera",
+"bump"
+]
+},
+{
+"name": "m-ply",
+"ask": "a robot",
+"sort": "robot",
+"way": "four wheels",
+"extras": [
+"mower",
+"gps",
+"solar"
+],
+"tune": {
+"body.of": "ply"
+}
+},
+{
+"name": "m-long",
+"ask": "a robot",
+"sort": "robot",
+"way": "four wheels",
+"extras": [
+"mower",
+"gps",
+"camera"
+],
+"tune": {
+"minutes": 240
+}
+},
+{
+"name": "m-eyes",
+"ask": "a robot",
+"sort": "robot",
+"way": "four wheels",
+"extras": [
+"mower",
+"gps",
+"map",
+"bump",
+"camera"
+]
+},
+{
+"name": "t-pod",
+"ask": "a robot",
+"sort": "robot",
+"way": "tracks",
+"extras": [
+"camera",
+"map"
+],
+"tune": {
+"body.shape": "pod"
+}
+},
+{
+"name": "t-ply",
+"ask": "a robot",
+"sort": "robot",
+"way": "tracks",
+"extras": [
+"arm",
+"lights"
+],
+"tune": {
+"body.of": "ply"
+}
+},
+{
+"name": "t-tor",
+"ask": "a robot",
+"sort": "robot",
+"way": "tracks",
+"extras": [
+"camera",
+"gps"
+],
+"tune": {
+"body.shape": "torso"
+}
+},
+{
+"name": "t-tray",
+"ask": "a robot",
+"sort": "robot",
+"way": "tracks",
+"extras": [
+"tray",
+"solar",
+"lights"
+]
+},
+{
+"name": "t-long",
+"ask": "a robot",
+"sort": "robot",
+"way": "tracks",
+"extras": [
+"camera",
+"ai",
+"speaker",
+"microphone"
+],
+"tune": {
+"minutes": 600
+}
+},
+{
+"name": "h-drum",
+"ask": "a robot",
+"sort": "robot",
+"way": "air cushion",
+"extras": [
+"camera",
+"lights"
+],
+"tune": {
+"body.shape": "drum"
+}
+},
+{
+"name": "h-tor",
+"ask": "a robot",
+"sort": "robot",
+"way": "air cushion",
+"extras": [
+"camera"
+],
+"tune": {
+"body.shape": "torso"
+}
+},
+{
+"name": "h-ply",
+"ask": "a robot",
+"sort": "robot",
+"way": "air cushion",
+"extras": [
+"gps",
+"solar"
+],
+"tune": {
+"body.of": "ply"
+}
+},
+{
+"name": "d-ply",
+"ask": "a robot duck",
+"sort": "robot",
+"way": "two legs",
+"extras": [
+"camera",
+"speaker"
+],
+"tune": {
+"body.of": "ply"
+},
+"like": "duck"
+},
+{
+"name": "d-tor",
+"ask": "a robot duck",
+"sort": "robot",
+"way": "two legs",
+"extras": [
+"camera",
+"tail",
+"lights"
+],
+"tune": {
+"body.shape": "torso"
+},
+"like": "duck"
+},
+{
+"name": "d-box",
+"ask": "a robot duck",
+"sort": "robot",
+"way": "two legs",
+"extras": [
+"camera",
+"face"
+],
+"tune": {
+"body.shape": "box"
+},
+"like": "duck"
+},
+{
+"name": "d-tray",
+"ask": "a robot duck",
+"sort": "robot",
+"way": "two legs",
+"extras": [
+"tray",
+"map"
+],
+"like": "duck"
+},
+{
+"name": "d-hobbox",
+"ask": "a robot duck",
+"sort": "robot",
+"way": "two legs",
+"extras": [
+"camera",
+"speaker"
+],
+"tune": {
+"legs.servo": "hobby",
+"body.shape": "box"
+},
+"like": "duck"
+},
+{
+"name": "p-ply",
+"ask": "a humanoid robot",
+"sort": "robot",
+"way": "two legs",
+"extras": [
+"camera",
+"lights"
+],
+"tune": {
+"body.of": "ply",
+"body.shape": "box"
+},
+"like": "person"
+},
+{
+"name": "p-box",
+"ask": "a humanoid robot",
+"sort": "robot",
+"way": "two legs",
+"extras": [
+"face",
+"speaker",
+"microphone"
+],
+"tune": {
+"body.shape": "box"
+},
+"like": "person"
+},
+{
+"name": "p-drum",
+"ask": "a humanoid robot",
+"sort": "robot",
+"way": "two legs",
+"extras": [
+"camera"
+],
+"tune": {
+"body.shape": "drum"
+},
+"like": "person"
+},
+{
+"name": "p-gps",
+"ask": "a humanoid robot",
+"sort": "robot",
+"way": "two legs",
+"extras": [
+"camera",
+"gps",
+"lights"
+],
+"like": "person"
+},
+{
+"name": "g-ply",
+"ask": "a robot dog",
+"sort": "robot",
+"way": "four legs",
+"extras": [
+"camera",
+"tail",
+"lights"
+],
+"tune": {
+"body.of": "ply"
+},
+"like": "dog"
+},
+{
+"name": "g-drum",
+"ask": "a robot dog",
+"sort": "robot",
+"way": "four legs",
+"extras": [
+"map"
+],
+"tune": {
+"body.shape": "drum"
+},
+"like": "dog"
+},
+{
+"name": "g-tor",
+"ask": "a robot dog",
+"sort": "robot",
+"way": "four legs",
+"extras": [
+"tray"
+],
+"tune": {
+"body.shape": "torso"
+},
+"like": "dog"
+},
+{
+"name": "g-sun",
+"ask": "a robot dog",
+"sort": "robot",
+"way": "four legs",
+"extras": [
+"camera",
+"solar",
+"gps"
+],
+"tune": {
+"legs.tall": 300,
+"body.long": 420,
+"body.wide": 200,
+"body.tall": 130
+},
+"like": "dog"
+},
+{
+"name": "g-face",
+"ask": "a robot dog",
+"sort": "robot",
+"way": "four legs",
+"extras": [
+"face",
+"speaker"
+],
+"tune": {
+"legs.tall": 95,
+"body.long": 160,
+"body.wide": 80,
+"body.tall": 50
+},
+"like": "dog"
+},
+{
+"name": "g-hobply",
+"ask": "a robot dog",
+"sort": "robot",
+"way": "four legs",
+"extras": [
+"camera"
+],
+"tune": {
+"legs.servo": "hobby",
+"body.of": "ply"
+},
+"like": "dog"
+},
+{
+"name": "g-pod",
+"ask": "a robot dog",
+"sort": "robot",
+"way": "four legs",
+"extras": [
+"camera",
+"tail",
+"microphone",
+"speaker"
+],
+"tune": {
+"body.shape": "pod"
+},
+"like": "dog"
+},
+{
+"name": "x-ply",
+"ask": "a hexapod",
+"sort": "robot",
+"way": "six legs",
+"extras": [
+"camera",
+"lights",
+"solar"
+],
+"tune": {
+"body.of": "ply"
+}
+},
+{
+"name": "x-mdf",
+"ask": "a hexapod",
+"sort": "robot",
+"way": "six legs",
+"extras": [
+"camera",
+"map"
+],
+"tune": {
+"legs.servo": "hobby",
+"body.of": "mdf"
+}
+},
+{
+"name": "x-tail",
+"ask": "a hexapod",
+"sort": "robot",
+"way": "six legs",
+"extras": [
+"camera",
+"tail",
+"microphone"
+]
+},
+{
+"name": "x-ai",
+"ask": "a hexapod",
+"sort": "robot",
+"way": "six legs",
+"extras": [
+"ai",
+"camera",
+"speaker",
+"microphone",
+"face"
+]
+},
+{
+"name": "x-pod",
+"ask": "a hexapod",
+"sort": "robot",
+"way": "six legs",
+"extras": [
+"tray",
+"camera"
+],
+"tune": {
+"body.shape": "pod"
+}
+},
+{
+"name": "x-drum",
+"ask": "a hexapod",
+"sort": "robot",
+"way": "six legs",
+"extras": [
+"solar",
+"gps",
+"lights"
+],
+"tune": {
+"body.shape": "drum"
+}
+}
+]

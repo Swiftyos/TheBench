@@ -130,6 +130,11 @@ export function folding(line: V2[] | Ply[], o: { up?: boolean } = {}) {
     /** Most layers anywhere. */ deep(): number { return Math.max(...ply.map((p) => { const c: V2 = [p.now.reduce((a, q) => a + q[0], 0) / p.now.length, p.now.reduce((a, q) => a + q[1], 0) / p.now.length]; return ply.filter((q) => inside(c, q.now)).length; })); },
   }; return api;
 }
+/** For a model lying folded on the table: how many layers are under each of its bits. A flap with nothing under it goes up against whatever's on top of it. */
+export const layers = (ply: Ply[]): number[] => {
+  const on = ply.map((p) => ply.map((q) => p !== q && overlap(p.now, q.now) > 0.3)), high: number[] = []; ply.forEach((_, i) => { high[i] = Math.max(-1, ...high.filter((_h, j) => on[i][j])) + 1; });
+  for (let i = ply.length - 1; i >= 0; i--) if (!on[i].some((o, j) => o && j < i)) { const over = high.filter((_, j) => j > i && on[i][j]); if (over.length) high[i] = Math.max(high[i], Math.min(...over) - 1); } return high;
+};
 /** Stands a flat-folded model up. Each named part goes on its own plane, given in the flat model's x and y. Layers stack up only where they really lie on each other: `way` 1 stacks towards you, -1 away. `back` names the bits folded behind that part, which go down from whatever they lie against. */
 export function stood(ply: Ply[], t: number, on: Record<string, { on: Lie; way: 1 | -1; back?: string }>): Solid[] {
   return Object.entries(on).flatMap(([tag, w]) => {
@@ -165,18 +170,18 @@ export function boards(k: Thing, t: number, o: { mat?: Mat; color?: string; shee
 }
 
 // ---- notes ----
-const NAMES = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
-/** Cycles a second of a note by its number: 60 is middle C, 69 is the A everyone tunes to, 440. Each step is a twelfth root of two. */
-export const hz = (n: number) => 440 * 2 ** ((n - 69) / 12), noteName = (n: number) => `${NAMES[((n % 12) + 12) % 12]}${Math.floor(n / 12) - 1}`, cents = (f: number, want: number) => 1200 * Math.log2(f / want), nearest = (f: number) => R(69 + 12 * Math.log2(f / 440));
+const NAMES = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"], SHARPS = NAMES.map((x, i) => (x[1] === "b" ? `${NAMES[i - 1]}#` : x));
+/** Cycles a second of a note by its number: 60 is middle C, 69 is the A everyone tunes to, 440. Each step is a twelfth root of two. Major scales from D, E, G and A use sharps, minor ones from C, D and G flats. */
+export const hz = (n: number) => 440 * 2 ** ((n - 69) / 12), noteName = (n: number, sharp = false) => `${(sharp ? SHARPS : NAMES)[((n % 12) + 12) % 12]}${Math.floor(n / 12) - 1}`, cents = (f: number, want: number) => 1200 * Math.log2(f / want), nearest = (f: number) => R(69 + 12 * Math.log2(f / 440));
 export const SCALES = { five: [0, 2, 4, 7, 9], major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10], all: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] };
 /** This many notes of a scale, going up from one. */
 export const scale = (from: number, kind: keyof typeof SCALES, n: number) => Array.from({ length: n }, (_, i) => { const s = SCALES[kind]; return from + 12 * Math.floor(i / s.length) + s[i % s.length]; });
 /** Speed of sound in air at 20 °C, m/s, and air's weight, kg/m³. */
 export const SOUND = 343.2, AIR = 1.204;
 /** The table of notes and how far each is from true once its length is rounded to what you can mark. */
-export function tuned(list: { note: number; f: number; long: string }[], o: { how: string; source: string; limits: string; most?: number; what?: string }): Finding {
-  const off = list.map((l) => cents(l.f, hz(l.note))), worst = off.reduce((a, x) => (Math.abs(x) > Math.abs(a) ? x : a), 0);
-  return finding({ id: "tune", name: "In tune", value: Math.abs(worst), limit: o.most ?? 10, unit: "cents", better: "less", says: `The ${list.length === 1 ? `${o.what ?? "note"} is ${noteName(list[0].note)}` : `${list.length} ${o.what ?? "notes"} run from ${noteName(list[0].note)} to ${noteName(list.at(-1)!.note)}`}, and ${Math.abs(worst) < 0.5 ? "it's exactly right" : `${list.length === 1 ? "it's" : "the worst is"} ${Math.abs(worst) < 1.5 ? "a hundredth" : `${Math.abs(worst).toFixed(0)} hundredths`} of a semitone out. Most people can't hear 10`}.`, how: o.how, sums: list.map((l, i): [string, string] => [`${noteName(l.note)}, ${hz(l.note).toFixed(1)} Hz`, `${l.long}, ${off[i] >= 0 ? "+" : ""}${off[i].toFixed(0)} cents`]), source: o.source, limits: o.limits });
+export function tuned(list: { note: number; f: number; long: string }[], o: { how: string; source: string; limits: string; most?: number; what?: string; sharp?: boolean }): Finding {
+  const name = (n: number) => noteName(n, o.sharp), off = list.map((l) => cents(l.f, hz(l.note))), worst = off.reduce((a, x) => (Math.abs(x) > Math.abs(a) ? x : a), 0);
+  return finding({ id: "tune", name: "In tune", value: Math.abs(worst), limit: o.most ?? 10, unit: "cents", better: "less", says: `The ${list.length === 1 ? `${o.what ?? "note"} is ${name(list[0].note)}` : `${list.length} ${o.what ?? "notes"} run from ${name(list[0].note)} to ${name(list.at(-1)!.note)}`}, and ${Math.abs(worst) < 0.5 ? "it's exactly right" : `${list.length === 1 ? "it's" : "the worst is"} ${Math.abs(worst) < 1.5 ? "a hundredth" : `${Math.abs(worst).toFixed(0)} hundredths`} of a semitone out. Most people can't hear 10`}.`, how: o.how, sums: list.map((l, i): [string, string] => [`${name(l.note)}, ${hz(l.note).toFixed(1)} Hz`, `${l.long}, ${off[i] >= 0 ? "+" : ""}${off[i].toFixed(0)} cents`]), source: o.source, limits: o.limits });
 }
 
 // ---- pictures to print, cut out or fold up ----

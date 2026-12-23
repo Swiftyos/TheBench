@@ -11,9 +11,10 @@ import { onTheGround, itsBlades, onTheWater } from "./ground";
 import { onSomebody, withPeopleOn } from "./people";
 import { inTheHouse, thatThrows, carriedAbout } from "./home";
 import { onAPole, heatAndFit } from "./outdoors";
+import { onAnArm } from "./arms";
 
 function draft(b: Built, s: Seen, joints: Fit[]): Row[] {
-  const c = beginDraft(b, s, joints); inTheAir(c); itsBattery(c); onSomebody(c); onTheGround(c); itsBlades(c); onTheWater(c); withPeopleOn(c); inTheHouse(c); thatThrows(c); carriedAbout(c); onAPole(c); heatAndFit(c);
+  const c = beginDraft(b, s, joints); inTheAir(c); itsBattery(c); onSomebody(c); onTheGround(c); itsBlades(c); onTheWater(c); withPeopleOn(c); inTheHouse(c); thatThrows(c); carriedAbout(c); onAnArm(c); onAPole(c); heatAndFit(c);
   const { out } = c;
   return out;
 }
@@ -23,7 +24,7 @@ export function fmea(b: Built, extras: unknown = []): (Finding & { row: Ranked }
   const s = look(b), mine = s.real ? draft(b, s, fits(b).map((f) => f.fit)) : [], { good } = checkRows(extras, mine, b), swap = new Map(good.filter((r) => mine.some((x) => x.id === r.id)).map((r) => [r.id, r]));
   return [...mine.map((r) => swap.get(r.id) ?? r), ...good.filter((r) => !swap.has(r.id))].map(rank).sort(worst).map((r) => {
     const top = mostOften(r.s.n, r.d.n), left = r.after ?? [r.s.n, r.o.n, r.d.n];
-    return { ...finding({ id: `risk-${r.id}`, name: `${r.part}: ${r.fails[0].toLowerCase()}${r.fails.slice(1)}`, value: r.o.n, limit: top, unit: "of 10 for how often", better: "less", says: `${MEANS[r.priority]}. ${r.leads}. ${r.why.replace(/\.$/, "")}.`, how: "Failure modes and effects, scored from 1 to 10 for how bad, how often and how hidden",
+    return { ...finding({ advice: true, id: `risk-${r.id}`, name: `${r.part}: ${r.fails[0].toLowerCase()}${r.fails.slice(1)}`, value: r.o.n, limit: top, unit: "of 10 for how often", better: "less", says: `${MEANS[r.priority]}. ${r.leads}. ${r.why.replace(/\.$/, "")}.`, how: "Failure modes and effects, scored from 1 to 10 for how bad, how often and how hidden",
       sums: [["What it's for", r.job], ["How bad", `${r.s.n}. ${r.s.why}`], ["How often", `${r.o.n}. ${r.o.why}`], ["How hidden", `${r.d.n}. ${r.d.why}`], ["What you'd notice", r.notice], ["Priority", `${cap(r.priority)}${r.left && r.left !== r.priority ? `, ${r.left} once it's done` : ""}`], ["Old risk number", `${r.rpn} of 1,000`], ...(r.by ? [["Written by", "A language model. The scores are its own guess"] as [string, string]] : [])],
       fixes: [{ says: r.todo, change: r.after ? { bad: left[0], often: left[1], hidden: left[2] } : {}, margin: mostOften(left[0], left[2]) / left[1] }], source: "Priorities from the AIAG and VDA FMEA Handbook, 2019, as two papers print them", limits: BANDS }), row: r };
   });

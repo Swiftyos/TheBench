@@ -1,13 +1,13 @@
 // What things are made of. Strength is the working limit used by the checks: well under what the data sheets say it breaks at.
-export type Stuff = { name: string; rho: number; e: number; nu: number; /** Pa it may carry day to day. */ ok: number; hot: number; color: string; how: Process; /** $ a kilogram. */ cost: number; /** Skin of a print, mm, and how full it is inside. */ skin?: number; fill?: number; note?: string; shine?: "metal" | "wood" | "rubber" | "carbon" | "cloth" };
+export type Stuff = { name: string; rho: number; e: number; nu: number; /** Pa it may carry day to day. */ ok: number; hot: number; color: string; how: Process; /** $ a kilogram. */ cost: number; /** Skin of a print, mm, and how full it is inside. */ skin?: number; fill?: number; /** How much of a print's strength holds one layer to the next. Tests of pulled bars, cut down as `ok` is. */ across?: number; note?: string; shine?: "metal" | "wood" | "rubber" | "carbon" | "cloth" };
 export type Process = "print" | "cut" | "saw" | "turn" | "weld" | "sew" | "fold" | "knit" | "cast" | "shape" | "cook";
 export const STUFF = {
-  pla: { name: "PLA", rho: 1240, e: 2.4e9, nu: 0.35, ok: 16e6, hot: 52, color: "#ece5cf", how: "print", cost: 20, note: "Prints easily. Goes soft in a hot car." },
-  petg: { name: "PETG", rho: 1270, e: 1.8e9, nu: 0.38, ok: 14e6, hot: 68, color: "#ece5cf", how: "print", cost: 22, note: "Tougher than PLA and happy outdoors for a season or two." },
-  asa: { name: "ASA", rho: 1070, e: 1.9e9, nu: 0.38, ok: 13e6, hot: 90, color: "#23221f", how: "print", cost: 28, note: "Takes sun and heat. Print it in an enclosure with the window open." },
-  nylon: { name: "PA-CF nylon", rho: 1170, e: 5e9, nu: 0.38, ok: 30e6, hot: 120, color: "#23221f", how: "print", cost: 60, note: "Dry the filament first. Needs a hardened nozzle." },
-  lwpla: { name: "Foaming PLA", rho: 620, e: 0.9e9, nu: 0.35, ok: 5e6, hot: 52, color: "#faf8f0", how: "print", cost: 45, skin: 0.5, fill: 0.03, note: "Swells as it prints, so it comes out at half the weight. One wall, 3% infill." },
-  tpu: { name: "TPU 95A", rho: 1210, e: 5e7, nu: 0.45, ok: 5e6, hot: 70, color: "#23221f", how: "print", cost: 30, shine: "rubber", note: "Rubbery. Print it slowly." },
+  pla: { name: "PLA", rho: 1240, e: 2.4e9, nu: 0.35, ok: 16e6, hot: 52, color: "#ece5cf", how: "print", cost: 20, across: 0.5, note: "Prints easily. Goes soft in a hot car." },
+  petg: { name: "PETG", rho: 1270, e: 1.8e9, nu: 0.38, ok: 14e6, hot: 68, color: "#ece5cf", how: "print", cost: 22, across: 0.5, note: "Tougher than PLA and happy outdoors for a season or two." },
+  asa: { name: "ASA", rho: 1070, e: 1.9e9, nu: 0.38, ok: 13e6, hot: 90, color: "#23221f", how: "print", cost: 28, across: 1 / 3, note: "Takes sun and heat. Print it in an enclosure with the window open." },
+  nylon: { name: "PA-CF nylon", rho: 1170, e: 5e9, nu: 0.38, ok: 30e6, hot: 120, color: "#23221f", how: "print", cost: 60, across: 1 / 3, note: "Dry the filament first. Needs a hardened nozzle." },
+  lwpla: { name: "Foaming PLA", rho: 620, e: 0.9e9, nu: 0.35, ok: 5e6, hot: 52, color: "#faf8f0", how: "print", cost: 45, skin: 0.5, fill: 0.03, across: 1 / 3, note: "Swells as it prints, so it comes out at half the weight. One wall, 3% infill." },
+  tpu: { name: "TPU 95A", rho: 1210, e: 5e7, nu: 0.45, ok: 5e6, hot: 70, color: "#23221f", how: "print", cost: 30, across: 0.6, shine: "rubber", note: "Rubbery. Print it slowly." },
   ply: { name: "Birch plywood", rho: 680, e: 8.5e9, nu: 0.3, ok: 14e6, hot: 80, color: "#d9b27c", how: "cut", cost: 4.2, shine: "wood" },
   mdf: { name: "MDF", rho: 750, e: 2.8e9, nu: 0.3, ok: 7e6, hot: 80, color: "#b58a5a", how: "cut", cost: 1.4, shine: "wood" },
   pine: { name: "Planed pine", rho: 480, e: 9e9, nu: 0.35, ok: 9e6, hot: 80, color: "#e3c08c", how: "saw", cost: 3.5, shine: "wood" },

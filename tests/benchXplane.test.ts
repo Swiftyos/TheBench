@@ -42,8 +42,8 @@ describe("X-Plane folders", () => {
     // What the Bench's own flight computer settles on in level flight: a fifth to a quarter of its travel nose up for the jet, a little nose down for the plane.
     expect(trimmed(make(FAMILIES.jet), 23)).toBeGreaterThan(0.18); expect(trimmed(make(FAMILIES.jet), 23)).toBeLessThan(0.32); expect(trimmed(make(FAMILIES.plane), 8.9)).toBeLessThan(-0.05); expect(trimmed(make(FAMILIES.plane), 8.9)).toBeGreaterThan(-0.25); expect(trimmed(make(FAMILIES.drone), 10)).toBe(0);
   }, 60000);
-  it("gives the cockpit dials, levers and a way out of sight", () => {
-    for (const id of FLY) { const b = make(FAMILIES[id]), { folder, files } = craftFor(b, e), o = words(files[`${folder}_cockpit.obj`]()), a = read(words(files[`${folder}.acf`]())); for (const by of ["airspeed_kts_pilot", "altitude_ft_pilot", "vvi_fpm_pilot", "throttle_ratio_all"]) expect(o).toContain(by); expect(o.includes("thrust_vector_ratio")).toBe(id === "vtol"); expect(o.includes("prop_ratio_all")).toBe(id === "heli"); expect(a.num("_obja/1/_obj_flags")).toBe(1165); expect(a.get("_obja/1/_obj_hide_dataref")).toBe("sim/graphics/view/view_is_external"); }
+  it.each(FLY)("gives the %s's cockpit dials, levers and a way out of sight", (id) => {
+    const b = make(FAMILIES[id]), { folder, files } = craftFor(b, e), o = words(files[`${folder}_cockpit.obj`]()), a = read(words(files[`${folder}.acf`]())); for (const by of ["airspeed_kts_pilot", "altitude_ft_pilot", "vvi_fpm_pilot", "throttle_ratio_all"]) expect(o).toContain(by); expect(o.includes("thrust_vector_ratio")).toBe(id === "vtol"); expect(o.includes("prop_ratio_all")).toBe(id === "heli"); expect(a.num("_obja/1/_obj_flags")).toBe(1165); expect(a.get("_obja/1/_obj_hide_dataref")).toBe("sim/graphics/view/view_is_external");
   }, 60000);
   it("says plainly what can't go", () => {
     for (const id of ["rocket", "jetpack", "launcher"]) if (FAMILIES[id]) { const b = make(FAMILIES[id]); expect(grounded(b.m)).toMatch(/\.$/); expect(() => craftOf(b, e)).toThrow(grounded(b.m)!); }

@@ -1,5 +1,6 @@
 // Colours, part by part: which parts of a design belong together, what to call them, what it takes to get the colour, and painting them.
 import { euler, type Mat as Turn } from "../sim/engine";
+import { stem } from "./inside";
 import { seeThrough, type Bit, type Built, type Item } from "./model";
 import { STUFF, type Mat } from "./stuff";
 
@@ -13,11 +14,10 @@ const CLOTH: Mat[] = ["canvas", "cotton", "felt", "fleece", "leather", "yarn", "
 /** Paint near fire gives off fumes, so nothing that gets hot is offered any. */
 const HOT = /\b(?:fire|flame|burn\w*|oven|chimney|stove|grill|hearth|kiln|forge|barbecue|smoker|embers)\b/i;
 /** Bought parts that are sold in colours. */
-const SOLD = /^(?:prop(?!-blades)|strap|standoff|spinner|nose|number-panel|side-pod|urethane-wheel|disc|wheel|tube-bt|chute|stripes|button|cushion)/;
+const SOLD = /^(?:prop(?!-blades)|strap|standoff|spinner|nose|number-panel|side-pod|urethane-wheel|disc|wheel|tube-bt|chute|stripes|button|cushion|cloth-(?:shirt|jacket|tote|towel|bandana|yarn))/;
 /** What's in it when it's used, not what it's made of. */
 const POURED = /^(?:water|drink|liquid|milk|coffee|tea|soup|juice|beer|wine|soil|ground)(?:-|$)/;
-/** Legs a bit longer are still legs, so sizes aren't part of the name a colour is saved under. */
-export const stem = (type: string) => type.replace(/[-_]?\d.*$/, "") || type;
+export { stem };
 
 function dyeOf(it: Item, look: { color: string; accent: string }, hot: boolean): Dye | null {
   if (it.own || it.count || POURED.test(it.type) || /* These say which bin is which. */ /(?:^|-)label(?:-|$)/.test(it.type)) return null; if (/^(?:s\d-(?:bay|low|mid|top|cap)|cover)$/.test(it.type)) return "paint"; if (it.how === "buy") return SOLD.test(it.type) && it.bits.some((q) => [look.color, look.accent].includes(q.was ?? q.c)) ? "bought" : null; const mat = it.mat; if (!mat || BARE.includes(mat)) return null; const s = STUFF[mat] as { how: string; shine?: string };

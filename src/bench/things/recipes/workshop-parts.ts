@@ -104,8 +104,9 @@ export function gearLine(m: number, z: number, at = 0, slack = 0.05): V2[] {
 export const meshes = (z1: number, at1: number, z2: number, way: number) => way + Math.PI - Math.PI / z2 + ((way - at1) * z1) / z2;
 /** How many pairs of teeth touch at once, on average. */
 export const contact = (z1: number, z2: number) => { const c = Math.cos(20 * DEG), leg = (z: number) => Math.sqrt((z / 2 + 1) ** 2 - ((z / 2) * c) ** 2); return (leg(z1) + leg(z2) - ((z1 + z2) / 2) * Math.sin(20 * DEG)) / (Math.PI * c); };
-/** Lewis's form factor for a 20° full-depth tooth. The usual fit, 0.484 - 2.87/z, reads 6% high for small gears; this one stays within 2% of the printed table (0.32 at 20 teeth, 0.447 at 100). */
-export const lewis = (z: number) => 0.47 - 3.1 / z;
+/** Lewis's form factor for 20° full-depth teeth: rows of the table that machine design books print, with straight lines between them. */
+const LEWIS: V2[] = [[12, 0.245], [13, 0.261], [14, 0.277], [15, 0.29], [16, 0.296], [17, 0.303], [18, 0.309], [19, 0.314], [20, 0.322], [22, 0.331], [24, 0.337], [28, 0.353], [34, 0.371], [43, 0.397], [60, 0.422], [100, 0.447], [150, 0.46]];
+export const lewis = (z: number) => { const i = Math.max(1, LEWIS.findIndex(([n]) => n >= z)), [a, p] = LEWIS[i - 1], [b, q] = LEWIS[i]; return z >= 150 ? 0.46 : p + ((q - p) * (Math.max(z, 12) - a)) / (b - a); };
 /** A smooth closed outline through these points: each stretch is a Catmull-Rom curve, `n` steps long. */
 export const flow = (p: V2[], n = 5): V2[] => p.flatMap((b, i) => { const a = p[(i + p.length - 1) % p.length], c = p[(i + 1) % p.length], d = p[(i + 2) % p.length]; return Array.from({ length: n }, (_, k): V2 => { const t = k / n, f = (q: 0 | 1) => 0.5 * (2 * b[q] + (c[q] - a[q]) * t + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * t * t + (3 * b[q] - a[q] - 3 * c[q] + d[q]) * t ** 3); return [f(0), f(1)]; }); });
 /** Holds loosened links still again where they rest, so their weight is back on whatever carries them. */

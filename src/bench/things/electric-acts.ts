@@ -26,7 +26,7 @@ const SHARED: [string, string][] = [
     return (int(a[0] + (b[0] - a[0]) * k), int(a[1] + (b[1] - a[1]) * k), int(a[2] + (b[2] - a[2]) * k))`],
 ];
 /** Puts pieces together, with the shared sums they call in front. */
-export function program(title: string, nums: Num[], pieces: string[], every = 40): Program { const body = pieces.filter(Boolean).join("\n\n"), used = (n: string) => new RegExp(`\\b${n}\\(`).test(body); return { title, every, nums: nums.filter(([n], i) => new RegExp(`\\b${n}\\b`).test(body) && nums.findIndex((x) => x[0] === n) === i), code: [...SHARED.filter(([n]) => used(n)).map(([, c]) => c), body].join("\n\n") }; }
+export function program(title: string, nums: Num[], pieces: string[], every = 40): Program { const body = pieces.filter(Boolean).join("\n\n"), used = (n: string) => new RegExp(`\\b${n}\\(`).test(body); return { title, every, nums: nums.filter(([n], i) => (new RegExp(`\\b${n}\\b`).test(body) || (/^(LATITUDE|LONGITUDE)$/.test(n) && used("weather"))) /* the forecast's own lines need to know where you are */ && nums.findIndex((x) => x[0] === n) === i), code: [...SHARED.filter(([n]) => used(n)).map(([, c]) => c), body].join("\n\n") }; }
 
 // ---- what switches it on: each gives on(t) ----
 const flips = (what: string) => `lit = True

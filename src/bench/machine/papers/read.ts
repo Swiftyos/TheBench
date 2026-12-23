@@ -16,6 +16,12 @@ function whole(s: Solid, R: Mat, at: Vec): Leaf[] { const p = s.at ? add(at, tur
 /** The leaves inside a hull. */
 export const within = (l: Leaf): Leaf[] => (l.s.k === "hull" ? l.s.of.flatMap((x) => leaves(x, l.R, l.at, l.sign, "hull")) : [l]);
 
+/** The middle line of a round stick, if that's what this is: a rod, or two balls of one size with a skin round them. */
+export function stickOf(l: Leaf): { r: number; way: Vec; capped: boolean } | null {
+  if (l.s.k === "rod") return l.s.r2 === undefined || l.s.r2 === l.s.r ? { r: l.s.r, way: column(l.R, 2), capped: false } : null; if (l.s.k !== "hull") return null; const [p, q, more] = within(l); if (!q || more || p.s.k !== "ball" || q.s.k !== "ball" || p.s.squash || q.s.squash || Math.abs(p.s.r - q.s.r) > 1e-6) return null;
+  const d = q.at.map((v, i) => v - p.at[i]) as Vec, n = Math.hypot(...d); return n > p.s.r * 4 ? { r: p.s.r, way: d.map((v) => v / n) as Vec, capped: true } : null;
+}
+
 export type Feature = {
   what: string; size: string; /** Middle of its true shape, in the part's own frame. */ at: Vec; /** Looking along this you see its true shape. Points out of the open end. */ axis: Vec; /** Extent along the axis, from `at`. */ from: number; to: number; through: boolean; depth: number; /** Half its size, to keep lettering off it. */ r: number; round: boolean;
   note: string; /** How far outside the circle the design's own points go, if it's drawn as something nearly round. */ over?: number; /** More of the same in a row: how many, how far apart, which way. */ row?: { n: number; step: Vec }; /** A crowd of them, such as a grille: the middle of each, the radius of one and the least distance between two. */ patch?: { at: Vec[]; r: number; step: number; /** They stand evenly round a circle this far across. */ ring?: number }; /** Walls it goes through, if they were cut one by one. */ walls?: number; /** Where on the part its letter points, if its own middle is off it. */ near?: Vec; /** Flat faces it accounts for, as axis and place, so they aren't measured twice. */ planes: [number, number][]; /** A cone: its small radius and the angle across it, in degrees. Its axis points out of the wide end. */ taper?: { r: number; angle: number }; /** Countersunk for a screw head, on the side its axis points to. */ sunk?: boolean; /** Which way its own width runs. */ along?: Vec; w?: number; h?: number; /** Its outline, if it isn't a circle or a rectangle, level with `at`. */ loop?: Vec[]; /** The cutter that made it. */ src?: Solid; /** Points round a space to keep clear, drawn by its outline from any side. */ room?: Vec[] };
@@ -27,7 +33,7 @@ export type Reading = { list: Feature[]; rounds: Round[]; leaves: Leaf[]; /** Cu
 const segs = (r: number) => Math.max(12, Math.min(48, Math.round((6 * Math.sqrt(r + 1)) / 2) * 4)), EPS = 0.02, dot = (a: Vec, b: Vec) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], neg = (a: Vec): Vec => [-a[0], -a[1], -a[2]], scaled = (a: Vec, k: number): Vec => [a[0] * k, a[1] * k, a[2] * k];
 /** Which part axis a direction runs along, if it does. */
 export const axisOf = (d: Vec) => { const i = [0, 1, 2].findIndex((k) => Math.abs(d[k]) > 0.99995); return i; };
-const column = (R: Mat, k: number): Vec => [R[k], R[k + 3], R[k + 6]];
+export const column = (R: Mat, k: number): Vec => [R[k], R[k + 3], R[k + 6]];
 export const boxOf = (s: Shape): { lo: Vec; hi: Vec } => { const lo: Vec = [Infinity, Infinity, Infinity], hi: Vec = [-Infinity, -Infinity, -Infinity], p = s.positions; for (let i = 0; i < p.length; i += 3) for (let k = 0; k < 3; k++) { if (p[i + k] < lo[k]) lo[k] = p[i + k]; if (p[i + k] > hi[k]) hi[k] = p[i + k]; } return { lo, hi }; };
 
 /** The finished surface as seen from one leaf's own frame. */
@@ -136,7 +142,7 @@ export function read(solid: Solid, shape: Shape): Reading {
       for (const k of within(l)) corners(k);
       if (s.k === "spin" && !l.inside) for (const [r, a, b] of bores(s.line)) { const k: Leaf = { ...l, at: world(l, [0, 0, (a + b) / 2]) }; hole(k, new Skin(shape, l.R, k.at), r, r, (b - a) / 2, s.n ?? segs(Math.max(...s.line.map((p) => p[0])))); }
       if (s.k === "rod" && all.length > 1 && !l.inside && axisOf(dir(l, 2)) >= 0) { const w = wallOf(new Skin(shape, l.R, l.at), s.r, s.r2 ?? s.r, s.len / 2, s.n ?? segs(Math.max(s.r, s.r2 ?? 0)), 1); if (w.round > 0.04 && w.round <= 0.9 && w.parts.length && s.r2 === undefined) partly(l, new Skin(shape, l.R, l.at), s.r, 1, w.parts.at(-1)!.b); else if (w.round > 0.9 && w.parts.length) { const a = w.parts[0].a, b = w.parts.at(-1)!.b; put({ what: "Round boss", size: `⌀${mm(s.r * 2)}`, at: world(l, [0, 0, b]), axis: dir(l, 2), from: a - b, to: 0, through: false, depth: b - a, r: s.r, round: true, note: `${mm(b - a)} long`, planes: [] }); } }
-      if (s.k === "hull" || s.k === "ball" || s.k === "loft" || s.k === "spin" || (s.k !== "plate" && !square(l))) plain = false;
+      if (s.k === "hull" || s.k === "ball" || s.k === "loft" || s.k === "mesh" || s.k === "spin" || (s.k !== "plate" && !square(l))) plain = false;
     }
   }
   /** Radii on a box's upright edges, and round ends inside a hull. */
@@ -179,15 +185,17 @@ function stepped(list: Feature[]): Feature[] {
     out.splice(i, 1); out[out.indexOf(f)] = { ...g, size: `${f.size}, ${g.size}`, through: f.through, depth: f.depth + g.depth, planes: [...f.planes, ...g.planes], note: `${f.note}, wide part ${mm(g.depth)} deep` }; }
   return out;
 }
-/** Seven or more equal holes in a crowd, such as a grille, go down as one entry. A single line of them is left for the row below. */
+/** Seven or more equal holes in a crowd, such as a grille, go down as one entry, and so do five or more evenly round a circle, however far apart. A single line of them is left for the row below. */
 function crowded(list: Feature[]): Feature[] {
-  const out: Feature[] = [], left = [...list], from = (a: Vec, b: Vec, n: Vec): Vec => { const d: Vec = [a[0] - b[0], a[1] - b[1], a[2] - b[2]], k = dot(d, n); return [d[0] - n[0] * k, d[1] - n[1] * k, d[2] - n[2] * k]; }; while (left.length) {
-    const f = left.shift()!; if (f.what !== "Hole") { out.push(f); continue; } const kin = left.filter((g) => g.what === f.what && g.size === f.size && Math.abs(dot(g.axis, f.axis)) > 0.9999 && Math.abs(dot([g.at[0] - f.at[0], g.at[1] - f.at[1], g.at[2] - f.at[2]], f.axis)) < 12), gang = [f]; for (let i = 0; i < gang.length; i++) for (const g of kin) if (!gang.includes(g) && Math.hypot(...from(g.at, gang[i].at, f.axis)) < f.r * 6) gang.push(g);
+  const out: Feature[] = [], left = [...list], from = (a: Vec, b: Vec, n: Vec): Vec => { const d: Vec = [a[0] - b[0], a[1] - b[1], a[2] - b[2]], k = dot(d, n); return [d[0] - n[0] * k, d[1] - n[1] * k, d[2] - n[2] * k]; };
+  // If the nearest two are as far apart as an even ring puts them, they all are.
+  const evenly = (gang: Feature[], n: Vec) => { const mid = [0, 1, 2].map((k) => gang.reduce((a, g) => a + g.at[k], 0) / gang.length) as Vec, far = gang.map((g) => Math.hypot(...from(g.at, mid, n))), step = Math.min(...gang.flatMap((g, i) => gang.slice(i + 1).map((q) => Math.hypot(...from(g.at, q.at, n))))); return { mid, r: far[0], step, ring: far.every((v) => Math.abs(v - far[0]) < 0.06) && Math.abs(step - 2 * far[0] * Math.sin(Math.PI / gang.length)) < 0.06 }; };
+  const ringed = (f: Feature, gang: Feature[], q: ReturnType<typeof evenly>): Feature => ({ ...f, what: "Holes", size: `${gang.length} × ${f.size}`, at: q.mid, r: f.r + q.r, note: `${f.note}, evenly round a ⌀${mm(q.r * 2)} circle`, planes: gang.flatMap((g) => g.planes), patch: { at: gang.map((g) => g.at), r: f.r, step: q.step, ring: q.r * 2 } }); while (left.length) {
+    const f = left.shift()!; if (f.what !== "Hole") { out.push(f); continue; } const kin = left.filter((g) => g.what === f.what && g.size === f.size && Math.abs(dot(g.axis, f.axis)) > 0.9999 && Math.abs(dot([g.at[0] - f.at[0], g.at[1] - f.at[1], g.at[2] - f.at[2]], f.axis)) < 12), gang = [f];
+    if (kin.length > 3 && f.round) { const all = [f, ...kin], q = evenly(all, f.axis); if (q.ring) { for (const g of kin) left.splice(left.indexOf(g), 1); out.push(ringed(f, all, q)); continue; } }
+    for (let i = 0; i < gang.length; i++) for (const g of kin) if (!gang.includes(g) && Math.hypot(...from(g.at, gang[i].at, f.axis)) < f.r * 6) gang.push(g);
     const end = gang.reduce((a, g) => (Math.hypot(...from(g.at, f.at, f.axis)) > Math.hypot(...from(a.at, f.at, f.axis)) ? g : a)), line = scaled(from(end.at, f.at, f.axis), 1 / (Math.hypot(...from(end.at, f.at, f.axis)) || 1)); if (gang.length < 7 || gang.every((g) => { const d = from(g.at, f.at, f.axis), k = dot(d, line); return Math.hypot(d[0] - line[0] * k, d[1] - line[1] * k, d[2] - line[2] * k) < f.r * 0.5; })) { out.push(f); continue; }
-    for (const g of gang) { const i = left.indexOf(g); if (i >= 0) left.splice(i, 1); } const lo = [0, 1, 2].map((k) => Math.min(...gang.map((g) => g.at[k]))), hi = [0, 1, 2].map((k) => Math.max(...gang.map((g) => g.at[k]))), span = hi.map((v, k) => v - lo[k]).filter((_, k) => Math.abs(f.axis[k]) < 0.9).map((v) => v + f.r * 2), step = Math.min(...gang.flatMap((g, i) => gang.slice(i + 1).map((q) => Math.hypot(...from(g.at, q.at, f.axis)))));
-    // If the nearest two are as far apart as an even ring puts them, they all are.
-    const mid = [0, 1, 2].map((k) => gang.reduce((a, g) => a + g.at[k], 0) / gang.length) as Vec, far = gang.map((g) => Math.hypot(...from(g.at, mid, f.axis))), ring = far.every((v) => Math.abs(v - far[0]) < 0.06) && Math.abs(step - 2 * far[0] * Math.sin(Math.PI / gang.length)) < 0.06;
-    if (ring) { out.push({ ...f, what: "Holes", size: `${gang.length} × ${f.size}`, at: mid, r: f.r + far[0], note: `${f.note}, evenly round a ⌀${mm(far[0] * 2)} circle`, planes: gang.flatMap((g) => g.planes), patch: { at: gang.map((g) => g.at), r: f.r, step, ring: far[0] * 2 } }); continue; }
+    for (const g of gang) { const i = left.indexOf(g); if (i >= 0) left.splice(i, 1); } const lo = [0, 1, 2].map((k) => Math.min(...gang.map((g) => g.at[k]))), hi = [0, 1, 2].map((k) => Math.max(...gang.map((g) => g.at[k]))), span = hi.map((v, k) => v - lo[k]).filter((_, k) => Math.abs(f.axis[k]) < 0.9).map((v) => v + f.r * 2), round = evenly(gang, f.axis), step = round.step; if (round.ring) { out.push(ringed(f, gang, round)); continue; }
     out.push({ ...f, what: "Holes", size: `${gang.length} × ${f.size}`, at: hi.map((v, k) => (v + lo[k]) / 2) as Vec, r: f.r + Math.max(...gang.map((g) => Math.hypot(...from(g.at, hi.map((v, k) => (v + lo[k]) / 2) as Vec, f.axis)))), note: `${f.note}, ${mm(step)} apart, over ${span.map(mm).join(" × ")}`, planes: gang.flatMap((g) => g.planes), patch: { at: gang.map((g) => g.at), r: f.r, step } });
   }
   return out;

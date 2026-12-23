@@ -29,7 +29,7 @@ it.each(ready.map(([id]) => id))("%s: its parts, by names a person would use", (
 
 it("gives furniture, a kart, a rocket and a humanoid lines that make sense, all as designed", () => {
   const base = (sort: string, way: string) => ({ v: 1, ask: way, name: way, blurb: "", sort, way, extras: [], works: "", tune: {}, locked: [], look: { color: COLORS.lime, accent: COLORS.orange, label: "" }, brief: { musts: [], goals: [], loose: [] }, log: [] }) as unknown as Plan;
-  for (const [sort, way, some] of [["furniture", "table", ["Legs", "Rails", "Top"]], ["ride", "kart", ["Bodywork", "Welded frame", "Electronics box"]], ["aircraft", "space rocket", ["First stage", "Second stage"]], ["robot", "two legs", ["Body", "Head", "Feet"]]] as const) {
+  for (const [sort, way, some] of [["furniture", "table", ["Legs", "Rails", "Top"]], ["ride", "kart", ["Bodywork", "Welded frame", "Electronics box"]], ["aircraft", "space rocket", ["First stage", "Second stage"]], ["robot", "two legs", ["Body", "Head", "Shoes"]]] as const) {
     const p = base(sort, way), b = build(k, e, p, { kg: 0, price: 0 }), rows = rowsOf(b, p.look); expect(rows.map((r) => r.name)).toEqual(expect.arrayContaining([...some])); for (const r of rows) expect([r.name, r.c]).toEqual([r.name, r.was]);
   }
 }, 120000);
