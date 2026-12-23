@@ -27,10 +27,22 @@ impl Sky {
                 let mut x = self.a[self.ptr[i] + j - si];
                 x -= dot(&self.a[pi..pi + len], &self.a[pj..pj + len]);
                 let k = self.ptr[i] + j - si;
-                if i == j { if x < big * 1e-13 { return Err(i); } self.a[k] = x.sqrt(); } else { self.a[k] = x / self.a[self.ptr[j + 1] - 1]; }
+                if i == j { if !(x >= big * 1e-13) { return Err(i); } self.a[k] = x.sqrt(); } else { self.a[k] = x / self.a[self.ptr[j + 1] - 1]; }
             }
         }
         Ok(())
+    }
+    /// Every number without its sign.
+    pub fn sizes(&self) -> Sky { let mut s = self.clone(); s.a.iter_mut().for_each(|x| *x = x.abs()); s }
+    /// How many of its eigenvalues are below zero: as many as there are minus signs when it's split into L D L' (Sylvester).
+    pub fn minus(mut self) -> usize {
+        let mut d = vec![0.0; self.n]; let mut count = 0; let big = (0..self.n).map(|i| self.a[self.ptr[i + 1] - 1].abs()).fold(0.0, f64::max).max(1e-300);
+        for i in 0..self.n {
+            let si = self.start[i]; // row i holds L times D until the row is done
+            for j in si..i { let sj = self.start[j]; let s = si.max(sj); let (pi, pj) = (self.ptr[i] + s - si, self.ptr[j] + s - sj); let mut x = self.a[self.ptr[i] + j - si]; for k in 0..j - s { x -= self.a[pi + k] * self.a[pj + k]; } let k = self.ptr[i] + j - si; self.a[k] = x; }
+            let at = self.ptr[i]; let mut x = self.a[self.ptr[i + 1] - 1]; for j in si..i { let v = self.a[at + j - si]; let l = v / d[j]; x -= v * l; self.a[at + j - si] = l; }
+            if x.abs() < big * 1e-300 { x = big * 1e-16; } d[i] = x; if x < 0.0 { count += 1; }
+        } count
     }
     pub fn solve(&self, x: &mut [f64]) {
         for i in 0..self.n { let s = self.start[i]; let row = &self.a[self.ptr[i]..self.ptr[i + 1]]; let mut t = x[i]; for k in 0..i - s { t -= row[k] * x[s + k]; } x[i] = t / row[i - s]; }

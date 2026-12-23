@@ -56,8 +56,8 @@ it("stops at how far it may bend, and says so when it can't", () => {
   expect(() => go({ ...bracket, loads: { ...bracket.loads, push: [{ lo: [500, 0, 0], hi: [510, 9, 9], force: [0, 0, 1] }] } }, { how: "lighten" })).toThrow("Nothing solid joins where the part is held to where it is pushed.");
 }, LONG);
 
-it("finds the lightest one that passes", () => { // its struts are thin for its size: checked with cubes much over 0.8 mm it seems half as hard-worked as it is
-  const g = go(shelf, { how: "lighten", keep: 0.5 }), l = go(shelf, { how: "lighten" }, {}, lightest); sound(l, shelf); expect(l.kg).toBeLessThan(g.kg * 0.4); expect(l.now.worst / STUFF.pla.ok).toBeGreaterThan(0.7); expect(l.tries).toBeGreaterThan(2); expect(go(shelf, l.used).kg).toBe(l.kg);
+it("finds the lightest one that passes", () => { // its struts are thin for its size: checked with cubes much over 0.8 mm it seems half as hard-worked as it is. Keep 0.135 of it and one strut is pinched to 0.03 square mm, which works at 140 MPa, so 0.143 is as light as it gets
+  const g = go(shelf, { how: "lighten", keep: 0.5 }), l = go(shelf, { how: "lighten" }, {}, lightest); sound(l, shelf); expect(l.kg).toBeLessThan(g.kg * 0.4); expect(go(shelf, { how: "lighten", keep: l.used.keep! * 0.94 }).kg, "a little less and it has to go back to a heavier one").toBeGreaterThan(l.kg); expect(l.tries).toBeGreaterThan(2); expect(go(shelf, l.used).kg).toBe(l.kg);
 }, LONG);
 
 it("pushes a hinge with plain torque, so it gathers speed at T t / I", () => {

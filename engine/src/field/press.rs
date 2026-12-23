@@ -73,6 +73,8 @@ impl Press {
             let d = (it / 3).max(1); if it >= 3 { let (new, old) = (won[it] - won[it - d], won[it - d] - won[it.saturating_sub(2 * d)]); let k = new / old; let more = if k < 0.95 { new * k / (1.0 - k) } else { new * 20.0 }; if more < tol * whole.max(won[it]) || it >= most { whole = self.energy(); short = more / whole.max(1e-300); if short < tol || it >= most { break; } } } else if it >= most { break; }
             fresh = since >= 40;
         }
+        // Something that can swing or slide freely never settles, whatever the energy says. Then what's still pushing on it is no small thing.
+        { self.ls[0].mul(&self.cube, &self.x, &mut wide); let g = &self.ls[0]; let mut t = 0.0f64; for s in &spans { for i in s.clone() { if g.inv[i] != 0.0 { let r = self.b[i] - wide[i]; t += r * r; } } } let off = t.sqrt() / self.size; if !(whole > 0.0) || !off.is_finite() { short = 1.0; } else if off > 1e3 { short = short.max(off); } }
         (won.len() - 1, short)
     }
     /// Energy stored in the bent material, twice over: force times movement.
@@ -103,14 +105,27 @@ impl Press {
     /// How hard the hardest-worked material is working. A sharp corner reads higher the finer you look, so the worst half per cent of points is left out, unless
     /// it covers more ground than a `spread`-wide box (metres): then the average over that box counts, so a thin neck can't hide.
     pub fn hurt(&self, bond: f64, spread: f64) -> Hurt {
-        let g = &self.ls[0]; let s = self.stress(); let mut out = Hurt { far: self.far(), give: self.x.iter().zip(&self.b).map(|(x, b)| x * b).sum(), ..Default::default() }; let body = self.body(&s); let ids: Vec<usize> = (0..g.len).filter(|&i| body[i] >= 0.99).collect(); if ids.is_empty() { return out; } let r = ((spread / self.h - 1.0) * 0.5).max(0.0);
+        let g = &self.ls[0]; let s = self.stress(); let mut out = Hurt { far: self.far(), give: self.x.iter().zip(&self.b).map(|(x, b)| x * b).sum(), ..Default::default() }; let body = self.body(&s); let ids = self.counts(&body); if ids.is_empty() { return out; } let r = ((spread / self.h - 1.0) * 0.5).max(0.0);
         let all: Vec<[f32; 3]> = ids.iter().map(|&i| Press::felt(&s[i], bond as f32)).collect(); let mut w = vec![0.0f32; g.len]; for &i in &ids { w[i] = body[i]; } let w = g.blur(w, r);
         for a in 0..if bond >= 1.0 { 1 } else { 3 } { (out.peak[a], out.worst[a], out.at[a]) = self.top(&ids, all.iter().map(|x| x[a]).collect(), &body, &w, r); }
         if bond >= 1.0 { out.worst = [out.worst[0]; 3]; out.peak = [out.peak[0]; 3]; out.at = [out.at[0]; 3]; } out
     }
+    /// The points whose stress means something: those with a whole cube's worth of the part round them, and those in a neck or a web thinner than a cube.
+    /// A sliver at the edge of something solid has solid beside it. A neck carries on both ways along itself with nothing solid to either side.
+    fn counts(&self, body: &[f32]) -> Vec<usize> { (0..self.ls[0].len).filter(|&i| body[i] >= 0.99 || self.neck(body, i)).collect() }
+    fn neck(&self, body: &[f32], i: usize) -> bool {
+        if !(body[i] > 0.0 && body[i] < 0.99) { return false; } let g = &self.ls[0]; let s = [1isize, g.sx as isize, g.sy as isize]; let at = |o: isize| { let q = i as isize + o; if q < 0 || q as usize >= body.len() { 0.0 } else { body[q as usize] } };
+        (0..3).any(|d| { let (a, b) = (s[(d + 1) % 3], s[(d + 2) % 3]); at(s[d]) > 0.0 && at(-s[d]) > 0.0 && (-1..=1isize).all(|j| (-1..=1isize).all(|k| at(j * a + k * b) < 0.99)) })
+    }
+    /// How many cubes thick the part is at a point, the thinnest way through, up to `most`.
+    fn slim(&self, body: &[f32], i: usize, most: usize) -> usize { let g = &self.ls[0]; [1, g.sx, g.sy].into_iter().map(|s| { let up = (1..=most).take_while(|k| body.get(i + k * s).is_some_and(|b| *b > 0.0)).count(); let down = (1..=most).take_while(|k| i >= k * s && body[i - k * s] > 0.0).count(); up + down }).min().unwrap() }
     /// The very most of `all` (one number for each point in `ids`), the most that counts, and where that is.
     pub(super) fn top(&self, ids: &[usize], all: Vec<f32>, body: &[f32], w: &[f32], r: f64) -> (f64, f64, V3) {
         let g = &self.ls[0]; let mut e = vec![0.0f32; g.len]; for (&i, x) in ids.iter().zip(&all) { e[i] = x * body[i]; } let e = g.blur(e, r); let (at, wide) = ids.iter().map(|&i| (i, e[i] / w[i])).fold((ids[0], 0.0f32), |m, x| if x.1 > m.1 { x } else { m });
+        // Averaging over a box wider than the part is thick would hide how hard its skin works when it bends, so there the box shrinks: to a quarter of the thickness where the part is no thicker than the box, and less and less up to twice that. In a neck thinner than a cube nothing's averaged.
+        let (mut at, mut wide) = (at, wide); let across = 2.0 * r + 1.0; let most = (2.0 * across).ceil() as usize; let mut tough = vec![0.0f32; if r > 0.0 { g.len } else { 0 }]; if r > 0.0 { for (&i, x) in ids.iter().zip(&all) { tough[i] = *x; } }
+        for (&i, x) in ids.iter().zip(&all) { if *x <= wide { continue; } let mean = if body[i] < 0.99 { *x } else if r > 0.0 { let t = self.slim(body, i, most) as f64; if t >= 2.0 * across { continue; } let wide = if t <= across { 0.25 * t } else { 0.25 * across + 0.75 * (t - across) }; let r = ((wide - 1.0) * 0.5).max(0.0); let n = r.ceil() as isize; let reach = |k: isize| (r - (k.abs() - 1) as f64).clamp(0.0, 1.0) as f32;
+                let (mut top, mut all) = (0.0f32, 0.0f32); for a in -n..=n { for b in -n..=n { for c in -n..=n { let q = i as isize + a + b * g.sx as isize + c * g.sy as isize; if q < 0 || q as usize >= g.len { continue; } let q = q as usize; if tough[q] > 0.0 { let k = reach(a) * reach(b) * reach(c) * body[q]; top += k * tough[q]; all += k; } } } } top / all.max(1e-30) } else { continue }; if mean > wide { wide = mean; at = i; } }
         let mut v = all; let n = v.len(); let most = v.iter().copied().fold(0.0, f32::max); let k = ((n as f64 * 0.995) as usize).min(n - 1); let q = *v.select_nth_unstable_by(k, |a, b| a.total_cmp(b)).1; let p = at - g.at(0, 0, 0); (most as f64, q.max(wide) as f64, v3((p % g.sy % g.sx) as f64, (p % g.sy / g.sx) as f64, (p / g.sy) as f64) * self.h)
     }
     /// The same as `felt`, for layers that lie across any direction `n` (of length one).
@@ -120,7 +135,7 @@ impl Press {
     }
     /// `hurt` for a part whose layers lie across `n`, whichever way that points. All three of each are the same.
     pub fn hurt_across(&self, bond: f64, spread: f64, n: V3) -> Hurt {
-        let g = &self.ls[0]; let s = self.stress(); let mut out = Hurt { far: self.far(), give: self.x.iter().zip(&self.b).map(|(x, b)| x * b).sum(), ..Default::default() }; let body = self.body(&s); let ids: Vec<usize> = (0..g.len).filter(|&i| body[i] >= 0.99).collect(); if ids.is_empty() { return out; }
+        let g = &self.ls[0]; let s = self.stress(); let mut out = Hurt { far: self.far(), give: self.x.iter().zip(&self.b).map(|(x, b)| x * b).sum(), ..Default::default() }; let body = self.body(&s); let ids = self.counts(&body); if ids.is_empty() { return out; }
         let (k, n) = ((1.0 / bond) as f32, [n.x as f32, n.y as f32, n.z as f32]); let r = ((spread / self.h - 1.0) * 0.5).max(0.0); let mut w = vec![0.0f32; g.len]; for &i in &ids { w[i] = body[i]; } let w = g.blur(w, r); let (most, worst, at) = self.top(&ids, ids.iter().map(|&i| Press::across(&s[i], k, n)).collect(), &body, &w, r); out.peak = [most; 3]; out.worst = [worst; 3]; out.at = [at; 3];
         let q = &s[g.at((at.x / self.h).round() as usize, (at.y / self.h).round() as usize, (at.z / self.h).round() as usize)]; out.layers = Press::across(q, k, n) > 1.02 * Press::across(q, 1.0, n); out
     }

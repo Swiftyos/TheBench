@@ -131,3 +131,26 @@ fn tilt(s: &mut Sim, a: f64) { let n = 41; let h = (0..n * n).map(|k| -((k % n) 
     for k in 0..2000 { s.motors[m].target = (k as f64 * 0.002 / 3.0).min(1.0); s.step(0.002); } s.pose(); let p = s.bodies[i].p;
     known("motion", "block on a turntable turned by 1 rad, rad", p.y.atan2(p.x), 1.0, 0.02, "friction carries it round");
 }
+
+#[test] fn tumbling_keeps_its_energy() {
+    // A loose lopsided block keeps its energy and its spin for ever, however fast it goes.
+    let mut worst = [0.0f64; 2]; for w in [20.0, 150.0, 600.0] { for way in [v3(0.01, 1.0, 0.01), v3(0.6, 0.6, 0.5)] { let mut s = Sim::new(); s.env.ground = false; s.env.g = 0.0; s.add(Body::new(-1, Kind::Free, V3::Z, V3::ZERO, 0.2, V3::ZERO, M3::diag(1e-4, 2e-4, 2.8e-4))); for k in 0..3 { s.v[3 + k] = way.at(k) * w; } s.pose(); let (e0, l0) = (s.energy(), s.momentum().1.norm()); for _ in 0..10000 { s.step(0.001); } s.pose(); worst[0] = worst[0].max((s.energy() / e0 - 1.0).abs()); worst[1] = worst[1].max((s.momentum().1.norm() / l0 - 1.0).abs()); } }
+    known("motion", "energy a tumbling block gains in 10 s, %", worst[0] * 100.0, 0.0, 0.01, "energy is conserved"); known("motion", "spin a tumbling block gains in 10 s, %", worst[1] * 100.0, 0.0, 0.01, "angular momentum is conserved");
+    // A fast wheel in two rings, which twist each other.
+    let mut s = Sim::new(); s.env.ground = false; s.env.g = 0.0; let ring = M3::diag(1e-5, 1e-5, 1e-5); s.add(Body::new(-1, Kind::Hinge, V3::Z, V3::ZERO, 0.01, V3::ZERO, ring)); s.add(Body::new(0, Kind::Hinge, V3::Y, V3::ZERO, 0.01, V3::ZERO, ring)); s.add(Body::new(1, Kind::Hinge, V3::X, V3::ZERO, 0.1, V3::ZERO, M3::diag(2e-4, 1e-4, 1e-4))); s.v[2] = 600.0; s.v[0] = 1.0; s.pose(); let e0 = s.energy(); let mut far = 0.0f64; for _ in 0..5000 { s.step(0.001); s.pose(); far = far.max((s.energy() / e0 - 1.0).abs()); }
+    known("motion", "energy a wheel in two rings gains in 5 s, %", far * 100.0, 0.0, 0.5, "energy is conserved");
+}
+#[test] fn stiff_joints_hold() {
+    let turn = |friction: f64| { let mut s = Sim::new(); s.env.ground = false; let mut b = Body::new(-1, Kind::Hinge, V3::Y, V3::ZERO, 0.2, v3(0.2, 0.0, 0.0), M3::diag(1e-4, 1e-4, 1e-4)); b.friction = friction; s.add(b); for _ in 0..20000 { s.step(0.001); } s.q[0].abs() }; let load = 0.2 * G * 0.2;
+    known("motion", "arm whose joint grips 5% harder than it's pulled, rad moved in 20 s", turn(load * 1.05), 0.0, 1e-6, "dry friction holds"); assert!(turn(load * 0.95) > 0.1, "and gives way when it's pulled harder");
+}
+#[test] fn motor_never_beats_its_top_speed() {
+    let mut worst = 0.0f64; for (i, max, top) in [(1e-5, 0.2, 10.0), (2e-6, 0.15, 10.0), (1e-4, 1.5, 6.0)] { for mode in [0u8, 1, 2] { let mut s = Sim::new(); s.env.ground = false; s.env.g = 0.0; s.add(Body::new(-1, Kind::Hinge, V3::Y, V3::ZERO, 0.01, V3::ZERO, M3::diag(i, i, i))); s.motor(0, mode, if mode == 1 { 20.0 } else { 0.0 }, 0.05, max, top); s.motors[0].target = if mode == 0 { max } else { 1000.0 }; for _ in 0..1000 { s.step(0.001); worst = worst.max(s.v[0].abs() / top); } assert!(s.v[0] > top * 0.98, "and gets there: {}", s.v[0]); } }
+    known("motion", "fastest a light motor goes, of its top speed", worst, 1.0, 0.001, "push falls evenly to none at top speed");
+}
+#[test] fn nothing_jumps_through() {
+    for (r, thick) in [(0.005, 0.004), (0.01, 0.002), (0.004, 0.003)] { for v in [5.0, 20.0, 80.0] { for k in 0..20 { let mut s = Sim::new(); s.env.ground = false; s.env.g = 0.0; s.solids.push(Solid { body: -1, form: Form::Box(v3(1.0, 1.0, thick / 2.0)), p: V3::ZERO, r: M3::I, mu: 0.5, bounce: 0.0, belt: V3::ZERO, tag: 0.0, on: true }); let i = s.add(Body::new(-1, Kind::Free, V3::Z, v3(0.0, 0.0, 0.1 + v * 0.001 * k as f64 / 20.0), 0.02, V3::ZERO, M3::diag(1e-7, 1e-7, 1e-7))); s.probes.push(Probe { body: i, p: V3::ZERO, r, mu: 0.5, k: 0.0, c: 0.0, load: 0.0 }); s.v[2] = -v; for _ in 0..(0.4 / v / 0.001) as usize + 50 { s.step(0.001); } assert!(s.q[2] > 0.0 && (s.q[2] - r - thick / 2.0).abs() < 0.001, "ball {r} at {v} m/s into {thick}: {}", s.q[2]); } } }
+}
+#[test] fn heavy_rests_on_light() {
+    for ratio in [10.0, 100.0, 1000.0] { let mut s = Sim::new(); let h = v3(0.05, 0.05, 0.05); block(&mut s, v3(0.0, 0.0, 0.0501), h, 0.01, 0.6); let top = block(&mut s, v3(0.0, 0.0, 0.1502), h, 0.01 * ratio, 0.6); for _ in 0..4000 { s.step(0.001); } s.pose(); let z = s.bodies[top].p.z; assert!((z - 0.15).abs() < 0.002, "{ratio} times heavier sinks to {z}"); }
+}

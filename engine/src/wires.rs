@@ -56,6 +56,12 @@ fn pair(p: &Seg, q: &Seg, k: f64) -> [Cx; 4] {
     o
 }
 
+/// How near two wires come, and how much of their length runs along the same line.
+fn apart(w: &Wire, o: &Wire) -> (f64, f64) {
+    let to = |p: V3, a: V3, b: V3| { let d = b - a; (p - (a + d * ((p - a).dot(d) / d.dot(d)).clamp(0.0, 1.0))).norm() }; let mut gap = [to(w.a, o.a, o.b), to(w.b, o.a, o.b), to(o.a, w.a, w.b), to(o.b, w.a, w.b)].into_iter().fold(f64::INFINITY, f64::min);
+    let (d, e, f) = (w.b - w.a, o.b - o.a, w.a - o.a); let (a, b, c, g, h) = (d.dot(d), d.dot(e), e.dot(e), d.dot(f), e.dot(f)); let det = a * c - b * b; if det > 1e-9 * a * c { let (u, v) = ((b * h - c * g) / det, (a * h - b * g) / det); if u > 0.0 && u < 1.0 && v > 0.0 && v < 1.0 { gap = gap.min((w.a + d * u - (o.a + e * v)).norm()); } }
+    let t = d * (1.0 / a.sqrt()); let off = |p: V3| { let r = p - w.a; (r - t * r.dot(t)).norm() }; let same = if off(o.a).max(off(o.b)) < (w.r + o.r) * 0.999 { let (x, y) = ((o.a - w.a).dot(t), (o.b - w.a).dot(t)); (x.max(y).min(a.sqrt()) - x.min(y).max(0.0)).max(0.0) } else { 0.0 }; (gap, same)
+}
 impl Net {
     /// Cuts wires into pieces no longer than `long`. Wires that touch are joined, and so is one that ends part of the way along another.
     pub fn new(wires: &[Wire], feeds: &[Spot], loads: &[Load], ground: Ground, long: f64) -> Result<Net, String> {
@@ -65,6 +71,10 @@ impl Net {
             let d = w.b - w.a; let all = d.norm(); if !(all > near) || !(w.r > 0.0) { return Err(format!("Wire {} has no length or no thickness.", i + 1)); } if floor && (w.a.z < -near || w.b.z < -near) { return Err(format!("Wire {} goes under the ground.", i + 1)); } if floor && w.a.z < near && w.b.z < near { return Err(format!("Wire {} lies on the ground.", i + 1)); }
             let mut cuts = vec![0.0, 1.0]; for s in feeds.iter().chain(loads.iter().map(|l| &l.spot)) { if s.wire == i { cuts.push(s.at.clamp(0.0, 1.0)); } }
             for (j, o) in wires.iter().enumerate() { if i != j { for e in [o.a, o.b] { let u = (e - w.a).dot(d) / (all * all); if u > 0.0 && u < 1.0 && (w.a + d * u - e).norm() < near { cuts.push(u); } } } }
+            // Where two cross they touch, so they're joined there. Any two that overlap without meeting can't be built.
+            for (j, o) in wires.iter().enumerate() { if i == j { continue; } let (e, f) = (o.b - o.a, w.a - o.a); let (a, b, c, g, h) = (d.dot(d), d.dot(e), e.dot(e), d.dot(f), e.dot(f)); let det = a * c - b * b;
+                if det > 1e-9 * a * c { let (u, v) = ((b * h - c * g) / det, (a * h - b * g) / det); if u > 0.0 && u < 1.0 && v > 0.0 && v < 1.0 && (w.a + d * u - (o.a + e * v)).norm() < near { cuts.push(u); continue; } }
+                if j < i { let (gap, meet) = apart(w, o); let ends = [w.a, w.b].iter().any(|p| [o.a, o.b].iter().any(|q| (*p - *q).norm() < near)); if gap < (w.r + o.r) * 0.999 && gap >= near && !ends || meet > near.max(w.r + o.r) { return Err(format!("Wires {} and {} lie on top of each other.", j + 1, i + 1)); } } }
             cuts.sort_by(f64::total_cmp); cuts.dedup_by(|a, b| (*a - *b) * all < near); if let Some(l) = cuts.last_mut() { *l = 1.0; } let mut mine = vec![]; let only = cuts.len() == 2;
             for c in cuts.windows(2) { let part = (c[1] - c[0]) * all; let most = ((part / (2.5 * w.r)).floor() as usize).max(1); let n = ((part / long).ceil() as usize).clamp(1, most.max(if only { 2 } else { 1 })).max(if only { 2 } else { 1 }); let h = part / n as f64; for k in 0..n { mine.push((c[0] + k as f64 * h / all, segs.len())); segs.push(Seg { a: w.a + d * (c[0] + k as f64 * h / all), t: d * (1.0 / all), h, r: w.r, sigma: w.sigma }); from.push(i); } }
             firsts.push(mine);
@@ -108,7 +118,9 @@ impl Net {
         let mut amps = vec![[Cx::ZERO; 2]; n]; for (b, i) in self.bases.iter().zip(&b[0]) { for t in b { amps[t.0][t.1] += *i * t.2; } }
         let ports: Vec<_> = self.feeds.iter().zip(volts).map(|(t, v)| (*v, amps[t.0][t.1])).collect(); let put = ports.iter().map(|(v, i)| 0.5 * (*v * i.conj()).re).sum(); let w = 2.0 * PI * hz;
         let wire = self.segs.iter().zip(&amps).map(|(s, i)| if s.sigma > 0.0 { 0.5 * skin(hz, s.r, s.sigma).re * s.h * (i[0].sq() + i[1].sq() + (i[0] * i[1].conj()).re) / 3.0 } else { 0.0 }).sum(); let load = self.loads.iter().map(|(t, l)| 0.5 * l.ohms(w).re * amps[t.0][t.1].sq()).sum();
-        if !f64::is_finite(put) { return Err("The sums for this wire came to nothing sensible.".into()); } Ok(Lit { hz, ports, amps, put, wire, load })
+        if !f64::is_finite(put) { return Err("The sums for this wire came to nothing sensible.".into()); }
+        // Wires can't make power. When they seem to, the ground or another wire is nearer than these sums can deal with.
+        if put < 0.0 || wire + load > put * 1.02 + 1e-300 { return Err("The sums for this wire don't add up: it gives out more than goes in. Lift it further off the ground, or move its wires apart.".into()); } Ok(Lit { hz, ports, amps, put, wire, load })
     }
     /// The field far away in one direction, times the distance: up-and-down (theta) and sideways (phi) volts. Angles from straight up, and round from x.
     pub fn far(&self, l: &Lit, th: f64, ph: f64) -> [Cx; 2] {

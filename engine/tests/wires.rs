@@ -61,3 +61,11 @@ fn thin(f: impl Fn(f64) -> Cx) -> Cx { let (a, b) = (1e-30, 1e-60); let o = |r: 
     let (n, l) = dipole(0.48, 0.001, 0.0125); let d = 20.0; let (e, h) = n.near(&l, v3(d, 0.0, 0.0)); let f = n.far(&l, PI / 2.0, 0.0); known("wire antennas", "volts a metre 20 waves out, near sums over far", e, (0.5 * (f[0].sq() + f[1].sq())).sqrt() / d, 0.002, "The two have to agree"); known("wire antennas", "volts over amps in a wave", e / h, 376.73, 0.002, "The resistance of empty space");
 }
 #[test] fn says_what_is_wrong() { let bad = |w: &[Wire], f: &[Spot], g| Net::new(w, f, &[], g, 0.02).err().unwrap_or_default(); assert!(bad(&[], &[mid(0)], Ground::None).contains("no wire")); assert!(bad(&[rod(0.0, 0.5, 0.001)], &[], Ground::None).contains("feeds")); assert!(bad(&[rod(0.0, 0.5, 0.001)], &[mid(0)], Ground::Perfect).contains("under")); assert!(bad(&[rod(0.0, 0.5, 0.001)], &[Spot { wire: 0, at: 0.0 }], Ground::None).contains("loose end")); assert!(bad(&[rod(0.0, 0.5, 0.001)], &[mid(3)], Ground::None).contains("isn't there")); }
+
+#[test] fn crossed_wires_are_joined() {
+    let ghz = 0.3e9; let w = |a: V3, b: V3| Wire { a, b, r: 0.001, sigma: 0.0 }; let up = v3(0.0, 0.0, 0.235); let (l, r) = (v3(0.0, -0.1, 0.1), v3(0.0, 0.1, 0.1)); let mid = v3(0.0, 0.0, 0.1); let feed = [Spot { wire: 0, at: 0.5 }];
+    let z = |ws: &[Wire]| { let n = Net::new(ws, &feed, &[], Ground::None, 0.025).unwrap(); let l = n.light(ghz, &[Cx::ONE]).unwrap(); l.ports[0].0 * (Cx::ONE / l.ports[0].1) };
+    let (whole, split) = (z(&[w(-up, up), w(l, r)]), z(&[w(-up, up), w(l, mid), w(mid, r)])); assert!((whole - split).sq().sqrt() < 0.02 * split.sq().sqrt(), "{whole:?} {split:?}");
+    let bad = |b: Wire| Net::new(&[w(-up, up), b], &feed, &[], Ground::None, 0.025).err().expect("they overlap"); bad(w(-up, up)); bad(w(v3(0.0001, 0.0, -0.2), v3(0.0001, 0.0, 0.2))); bad(w(v3(0.0015, -0.1, 0.05), v3(0.0015, 0.1, 0.05)));
+    assert!(Net::new(&[w(-up, up), w(v3(0.01, 0.0, -0.2), v3(0.01, 0.0, 0.2))], &feed, &[], Ground::None, 0.025).is_ok(), "a centimetre apart is fine");
+}

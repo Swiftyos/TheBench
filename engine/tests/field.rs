@@ -154,3 +154,20 @@ fn bar(n: [usize; 3], h: f64, nu: f64, fill: &[f32], f: V3, all: bool) -> Press 
     // And one squashed the same way needs enough to keep its flat sides from bowing: sigma = 3.62 E (t / b)2.
     known("growing", "when a flat wall bows: stress over E (t / b)2", BOW as f64, 4.0 * PI * PI / (12.0 * (1.0 - 0.09)), 0.002, "Timoshenko and Gere, Theory of Elastic Stability, 9.2");
 }
+
+#[test] fn a_thin_neck_cannot_hide() {
+    // Two 6 mm blocks joined by a neck half a millimetre square, pulled apart with 50 N: 200 MPa, however big the cubes.
+    let mut m = block(V3::ZERO, v3(6.0, 6.0, 6.0)); for b in [block(v3(6.0, 2.75, 2.75), v3(14.0, 3.25, 3.25)), block(v3(14.0, 0.0, 0.0), v3(20.0, 6.0, 6.0))] { let n = m.v.len() as u32; m.v.extend(b.v); m.t.extend(b.t.iter().map(|t| t.map(|i| i + n))); }
+    // Where the neck meets a block it really does work harder, so it may read a bit high but never low.
+    for (h, tol) in [(2.0f64, 0.2), (1.0, 0.2), (0.25, 0.25)] { let n = [(20.0 / h) as usize, (6.0 / h) as usize, (6.0 / h) as usize]; let s = share(&m, n, h, V3::ZERO, 8); let mut p = Press::new(n, h * 1e-3, 3.5e9, 0.36, &s); p.hold(V3::ZERO, v3(0.0, 0.006, 0.006), [true; 3], V3::ZERO); p.loose(); p.push(v3(0.02, 0.0, 0.0), v3(0.02, 0.006, 0.006), v3(50.0, 0.0, 0.0)); p.solve(1e-6, 600); known("strength", &format!("neck half a millimetre wide seen with {h} mm cubes, MPa"), p.hurt(1.0, 0.002).worst[0] / 1e6, 200.0, tol, "force over area"); }
+}
+#[test] fn a_thin_pin_cannot_hide() {
+    // A pin a millimetre square and 4 mm tall on a big plate, pushed at its tip. Its root works at 6 F L / b3 and a little more at the corner.
+    for h in [0.00025, 0.000125f64] { let w = (0.001 / h).round() as usize; let (n, base, tall) = ((0.012 / h) as usize, (0.002 / h) as usize, (0.004 / h) as usize); let nz = base + tall; let a = (n - w) / 2; let mut fill = vec![0.0f32; n * n * nz]; for k in 0..nz { for j in 0..n { for i in 0..n { if k < base || (i >= a && i < a + w && j >= a && j < a + w) { fill[(k * n + j) * n + i] = 1.0; } } } }
+        let mut p = Press::new([n, n, nz], h, 3.5e9, 0.35, &fill); p.hold(V3::ZERO, v3(0.012, 0.012, 0.0), [true; 3], V3::ZERO); let top = nz as f64 * h; p.push(v3(a as f64 * h, a as f64 * h, top), v3((a + w) as f64 * h, (a + w) as f64 * h, top), v3(5.0, 0.0, 0.0)); p.solve(1e-5, 400); known("strength", "root of a thin pin on a big plate, MPa", p.hurt(1.0, 0.002).worst[0] / 1e6, 120.0, 0.15, "6 F L / b3"); println!("peak {}", p.hurt(1.0, 0.002).peak[0] / 1e6); }
+}
+#[test] fn what_swings_freely_is_not_solved() {
+    // Held along one line only, so it hangs like a gate, or held one way only, so it slides.
+    let fill = vec![1.0f32; 20 * 4 * 4]; let run = |hi: V3, ways: [bool; 3]| { let mut p = Press::new([20, 4, 4], 0.001, 2e9, 0.35, &fill); p.hold(V3::ZERO, hi, ways, V3::ZERO); p.push(v3(0.02, 0.0, 0.0), v3(0.02, 0.004, 0.004), v3(0.0, 1.0, -1.0)); p.solve(1e-4, 250).1 };
+    let gate = run(v3(0.0, 0.004, 0.0), [true; 3]); let slide = run(v3(0.0, 0.004, 0.004), [true, false, false]); let firm = run(v3(0.0, 0.004, 0.004), [true; 3]); println!("{gate} {slide} {firm}"); assert!(gate > 1e-3 && slide > 1e-3 && firm < 1e-3, "{gate} {slide} {firm}");
+}

@@ -44,3 +44,24 @@ fn wing(ar: f64, taper: f64, sweep: f64, ns: usize, nc: usize) -> Vec<Patch> { l
     known("turbine", "thrust of a 100 N class engine, N", b.thrust, 100.0, 0.05, "JetCat P100-RX-BL page"); known("turbine", "fuel flow flat out, g/s", b.fuel * 1e3, 5.2, 0.12, "JetCat P100-RX-BL page"); known("turbine", "exhaust speed flat out, m/s", b.exhaust, 1565.0 / 3.6, 0.03, "JetCat P100-RX-BL page"); assert!(b.egt > 480.0 && b.egt < 720.0);
     let fast = t.run(1.0, 60.0, 288.15, 101325.0); assert!(fast.thrust < b.thrust && t.run(0.35, 0.0, 288.15, 101325.0).thrust < 12.0);
 }
+
+#[test] fn propellers_nobody_fitted_to() {
+    // Every odd-numbered propeller in data/uiuc_apc.txt, guessed from its label, standing still. The limits are what the model manages today, rounded up. Tighten them when it gets better.
+    let (mut d, mut p, mut wide, mut unseen) = (0.0, 0.0, false, false); let mut all = [vec![], vec![]];
+    for l in include_str!("data/uiuc_apc.txt").lines() {
+        let w: Vec<&str> = l.split_whitespace().collect(); let n: Vec<f64> = w.iter().skip(1).filter_map(|x| x.parse().ok()).collect();
+        if w[0] == "P" { unseen = w[1].parse::<u32>().unwrap() % 2 == 1; wide = w[2] == "sf"; d = w[3].parse::<f64>().unwrap() * 0.0254; p = w[4].parse::<f64>().unwrap() * 0.0254; }
+        if w[0] == "S" && unseen { let r = Prop::typical(d, p, 2.0, wide).run(n[0] / 60.0, 0.0, 1.225); all[0].push((r.ct / n[1] - 1.0).abs()); all[1].push((r.cp / n[2] - 1.0).abs()); }
+    }
+    for (e, mean, worst, what) in [(&all[0], 0.09, 0.24, "thrust"), (&all[1], 0.115, 0.37, "power")] {
+        let (m, x) = (e.iter().sum::<f64>() / e.len() as f64, e.iter().cloned().fold(0.0, f64::max));
+        assert!(e.len() == 36 && m < mean && x < worst, "{what}: {} runs, out by {m:.3} on average and {x:.3} at worst", e.len());
+    }
+}
+
+#[test] fn a_tail_in_the_wings_own_plane() {
+    // No pair of surfaces can beat an even spread of lift across the widest of them, however the strips fall.
+    let pair = |x: f64, z: f64, half: f64, chord: f64, ns: usize| [1.0, -1.0].map(|s| Patch { lead: [v3(x, 0.0, z), v3(x, s * half, z)], chord: [chord; 2], twist: [0.0; 2], ns, nc: 4, flap: 0.0, channel: -1, mirror: 1.0, tip: true });
+    let floor = 1.0 / (std::f64::consts::PI * 8.0); for z in [0.0, 0.001, 0.02, 0.1] { let all: Vec<_> = [(8, 5), (14, 8), (14, 9), (14, 13), (24, 16), (31, 19)].iter().map(|&(a, b)| { let mut p = pair(0.0, 0.0, 4.0, 1.0, a).to_vec(); p.extend(pair(-4.0, z, 1.5, 0.6, b)); Lattice::new(&p, 2).unwrap().summary(V3::ZERO) }).collect();
+        for s in &all { assert!(s.2 > floor && s.2 < floor * 1.1, "drag factor {} at height {z}", s.2); assert!((s.1 + 0.698).abs() < 0.01, "balance point {} at height {z}", s.1); } }
+}
