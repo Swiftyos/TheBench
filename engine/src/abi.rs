@@ -238,6 +238,8 @@ fn floats<'a>(p: *const f32, n: usize) -> &'a [f32] { if n == 0 { &[] } else { u
     let h = if t[21] > 0.0 { b.hear() } else { Heard::default() }; let dots = &h.dots[..h.dots.len().min(t[22] as usize)]; o.extend([h.wrong, h.of as f64, h.evm.unwrap_or(-1.0), dots.len() as f64]); for d in dots { o.extend([d.re, d.im]); }
     let p = if t[23] > 0.0 { b.spectrum((t[23] as usize).next_power_of_two()) } else { vec![] }; o.push(p.len() as f64); o.extend(p); give(o)
 }
+/// Parts for a class E output stage, and what it settles to: [ohms, feed coil, across, coil, cap, watts, share, highest volts, volts as it turns on, their slope].
+#[no_mangle] pub extern "C" fn stage_design(watts: f64, volts: f64, hz: f64, on: f64, q: f64, feed: f64, coil_q: f64) -> usize { if !(watts > 0.0 && volts > 0.0 && hz > 0.0 && q > 1.8) { return oops("That isn't a stage it can design.".into()); } let (s, k) = crate::stage::design(watts, volts, hz, on, q, feed, coil_q); give(vec![s.r, s.feed, s.across, s.coil, s.cap, k.p, k.good, k.peak, k.slam, k.slope]) }
 /// Wire antennas. `t` is [hertz, longest piece, ground 0 none 1 metal 2 soil, how much it holds a field, S/m, wires, (ax ay az bx by bz radius S/m) each, feeds, (wire, share along, volts re, im) each,
 /// parts, (wire, share along, ohms, henries, farads, side by side) each, steps down, steps round, spots, (x y z) each]. Back come [pieces, feeds, watts in, lost in wire, lost in parts], each feed's volts and amps,
 /// each piece's ends, radius, wire and currents, then if there are steps [watts out, strongest, down, round] and the far field, then volts and amps a metre at each spot.

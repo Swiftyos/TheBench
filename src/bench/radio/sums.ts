@@ -46,13 +46,7 @@ export const partSay = (v: number, unit: "H" | "F" | "Ω"): string => { const [k
 /** Turns "868 MHz", "2.4GHz", "20 metres" (as in the amateur band) or a bare number into hertz. */
 export function hertz(t: string | number): number | null { if (typeof t === "number") return Number.isFinite(t) && t > 0 ? t : null; const m = t.replace(/(\d),(\d{3})\b/g, "$1$2").match(/(\d+(?:\.\d+)?)\s*(g|m|k)?(?:hz|hertz)?\b/i); return m ? Number(m[1]) * ({ g: 1e9, m: 1e6, k: 1e3 }[m[2]?.toLowerCase() ?? ""] ?? 1) : null; }
 
-// ---- a fast Fourier transform, for spectra ----
-/** In place. The length has to be a power of two. */
-export function fft(re: Float64Array, im: Float64Array, inverse = false): void {
-  const n = re.length; for (let i = 1, j = 0; i < n; i++) { let b = n >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; } }
-  for (let len = 2; len <= n; len <<= 1) { const half = len >> 1, a = ((inverse ? 2 : -2) * Math.PI) / len, c = new Float64Array(half), s = new Float64Array(half); for (let k = 0; k < half; k++) { c[k] = Math.cos(a * k); s[k] = Math.sin(a * k); } for (let i = 0; i < n; i += len) for (let k = 0; k < half; k++) { const p = i + k, q = p + half, x = re[q] * c[k] - im[q] * s[k], y = re[q] * s[k] + im[q] * c[k]; re[q] = re[p] - x; im[q] = im[p] - y; re[p] += x; im[p] += y; } }
-  if (inverse) for (let i = 0; i < n; i++) { re[i] /= n; im[i] /= n; }
-}
+// ---- searching ----
 /** The same numbers in the same order every time, so an answer never changes between runs. */
 export function dice(seed: number) { let a = seed >>> 0; const one = () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; return { one, bell: () => Math.sqrt(-2 * Math.log(1 - one())) * Math.cos(2 * Math.PI * one()), bit: () => (one() < 0.5 ? 0 : 1) }; }
 /** Finds the lowest point of something bumpy without needing its slope: Nelder and Mead's walking triangle. */

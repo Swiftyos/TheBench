@@ -22,6 +22,7 @@
 .c-round{display:grid;place-items:center}.c-round>svg{grid-area:1/1}
 .c-tip{position:absolute;z-index:4;pointer-events:none;background:#101112f5;border:1px solid var(--hair);border-radius:9px;padding:8px 11px;display:grid;gap:3px;width:max-content;max-width:270px;box-shadow:0 8px 24px #0007}.c-tip small{color:var(--dim);font-size:11.5px}.c-tip p{display:flex;align-items:center;gap:7px;margin:0;font-size:12.5px}.c-tip strong{font-weight:650;font-variant-numeric:tabular-nums}.c-tip span{color:var(--dim)}
 .c-four{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:18px 22px}.c-four figure{margin:0;min-width:0}.c-four figcaption{display:flex;justify-content:space-between;gap:10px;font-size:12.5px;margin-bottom:4px}.c-four figcaption strong{font-weight:600}.c-four figcaption span{color:var(--faint);font-size:11.5px}
+.c-same{font-size:12.5px;color:var(--u-dim,#9a9b97)}
 .stale>.c-panel,.stale>.c-stack,.stale>.c-stage,.c-four.stale{opacity:.55;transition:opacity .15s}
 .c-bad strong{font-weight:600}
 .c-bad{display:flex;gap:8px;color:var(--ink)!important;font-size:12.5px;line-height:1.45;margin:0;grid-column:1/-1}.c-bad i{font-style:normal;color:var(--bad)}

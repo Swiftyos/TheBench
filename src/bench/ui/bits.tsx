@@ -91,11 +91,11 @@ export type Space = { /** Which project it is, once it is one. */ id: string | n
 export const Notice = ({ note, close }: { note: Note; close: () => void }) => <p className={note.fine ? "u-note fine" : "u-note"} role="status"><span>{note.says}</span>{note.act && <button className="u-act" onClick={() => { close(); note.act![1](); }}>{note.act[0]}</button>}<button onClick={close} aria-label="Close">×</button></p>;
 
 /** One setting: a slider, a list or a switch. `free` lets go of one the person set, so the bench may choose it again. */
-export function KnobRow({ k, set, busy, free }: { k: Knob; set: (v: Value) => void; busy?: boolean; free?: () => void }) {
+export function KnobRow({ k, set, busy, free, says }: { k: Knob; set: (v: Value) => void; busy?: boolean; free?: () => void; /** Its value in words, where three figures are too few. */ says?: (v: number) => string }) {
   const [live, setLive] = useState<number | null>(null); useEffect(() => setLive(null), [k.now]); const name = <span title={cap(k.says)}>{k.name}{free && <button type="button" className="u-free" title="Let the Bench choose this again" onClick={(e) => { e.preventDefault(); free(); }}>set by you ×</button>}</span>;
   if ("pick" in k) return <label className="u-knob">{name}<select value={String(k.now)} disabled={busy} onChange={(e) => set(e.target.value)}>{Object.entries(k.pick).map(([id, s]) => <option key={id} value={id}>{cap(s)}</option>)}</select></label>;
   if ("yes" in k) return <label className="u-knob row">{name}<input type="checkbox" checked={k.now === true} disabled={busy} onChange={(e) => set(e.target.checked)} /></label>;
-  const v = live ?? Number(k.now), done = () => live !== null && live !== k.now && set(live); return <label className="u-knob">{name}<output>{say(v, k.unit ?? "")}</output><input type="range" min={k.min} max={k.max} step={k.step} value={v} disabled={busy} onChange={(e) => setLive(Number(e.target.value))} onPointerUp={done} onKeyUp={done} onBlur={done} /></label>;
+  const v = live ?? Number(k.now), done = () => live !== null && live !== k.now && set(live); return <label className="u-knob">{name}<output>{says ? says(v) : say(v, k.unit ?? "")}</output><input type="range" min={k.min} max={k.max} step={k.step} value={v} disabled={busy} onChange={(e) => setLive(Number(e.target.value))} onPointerUp={done} onKeyUp={done} onBlur={done} /></label>;
 }
 
 /** How close to its limit something is. The line is the limit. */

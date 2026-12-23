@@ -15,4 +15,5 @@ pub mod cx;
 pub mod wires;
 pub mod waves;
 pub mod signal;
+pub mod stage;
 pub mod abi;

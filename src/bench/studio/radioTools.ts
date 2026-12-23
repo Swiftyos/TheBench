@@ -18,7 +18,7 @@ import type { Shop } from "./tools";
 
 /** What a connected model calls each of them. */
 export const RADIO_WAYS: Record<string, { radio: RadioPlan["radio"]; says: string }> = { antenna: { radio: "antenna", says: "an antenna of wire, rods or printed copper, simulated and tuned" }, "radio transmitter": { radio: "transmitter", says: "a radio transmitter, from its chip to its antenna, checked against the law" } };
-const no = (say: string): Said => ({ say, failed: true }), silent = { name: "a connected model", ask: async () => { throw new Error("Nobody to ask"); } }, low = (s: string) => (/^[A-Z][^A-Z0-9]/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s), tidy = (v: number) => Number(v.toPrecision(6));
+const no = (say: string): Said => ({ say, failed: true }), silent = { name: "a connected model", ask: async () => { throw new Error("Nobody to ask"); } }, low = (s: string) => (/^[A-Z](?![a-z]*[A-Z0-9])/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s), tidy = (v: number) => Number(v.toPrecision(6));
 const mark = { ok: "OK", note: "Note", warn: "Careful", stop: "FAILS" } as const, lines = (cs: Check[]) => cs.map((c) => `${mark[c.state]}. ${c.name}: ${c.says}`).join("\n"), plain = (cs: Check[]) => cs.map(({ id, group, name, state, says }) => ({ id, group, name, state, says }));
 const kindOf = (p: RadioPlan) => Object.keys(RADIO_WAYS).find((k) => RADIO_WAYS[k].radio === p.radio)!;
 const bare = (s: string) => s.replace(/\.+$/, ""), same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();

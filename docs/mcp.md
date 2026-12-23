@@ -35,12 +35,13 @@ Contents:
 | `look_at_design` | A picture from any side, close up on one part, or pulled apart to see inside. |
 | `make_files` | Writes everything needed to build a finished design into a folder: a guide, the shopping list, drawings, what to print and cut, the circuit and the code. It runs every check first, and makes nothing for a design that fails one. |
 | `make_xplane` | Turns a drone, plane, jet, VTOL or helicopter into a folder X-Plane 11 can fly, with a cockpit that has working dials. |
+| `draw_antenna` | Simulates an antenna of the model's own shape, given as wires, or as copper on a board. For when none of the usual shapes will do. |
 | `share_design`, `open_shared` | Makes a link with the whole design inside it, and opens one. |
 | `list_designs` | The designs kept on this machine. |
 
 The usual order is `start_design`, `check_design`, then `find_fixes` and `change_design` until `check_design` says it works. After that, `improve_design` and `make_files`.
 
-They design more than machines: furniture, computer chips, and everyday things such as a bottle, a bag or a loaf. If `start_design` can't tell which kind is meant, it lists them all, and the model calls it again with one of them.
+They design more than machines: furniture, computer chips, antennas, radio transmitters, and everyday things such as a bottle, a bag or a loaf. If `start_design` can't tell which kind is meant, it lists them all, and the model calls it again with one of them.
 
 Some things are decided by code, whichever model is asking:
 

@@ -6,7 +6,7 @@ It runs on your own machine, with a small local model reading what you type. You
 
 ![A drone in the Bench, being changed in plain words](docs/bench.jpg)
 
-It designs drones, planes, robots, arms, furniture, gadgets, computer chips and everyday things such as a bag or a bottle.
+It designs drones, planes, robots, arms, furniture, gadgets, computer chips, antennas, radio transmitters and everyday things such as a bag or a bottle.
 
 > The simulations are models. Before anything has to hold a person up, or could hurt one, test the real thing.
 
