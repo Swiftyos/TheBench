@@ -46,6 +46,7 @@ export type Machine = {
   drags: { link: number; at: Vec; cda: Vec }[]; jets: { link: number; at: Vec; dir: Vec }[]; hulls: { link: number; at: Vec; litres: number; size: number; cda: Vec }[]; grips: { a: number; b: number; at: Vec; to: Vec; /** Holding from the start. */ on?: boolean }[];
   legs?: { base: number; list: { foot: number; sole: Vec; flat: boolean; group: number }[]; gait?: number[] };
   screens: { name: string; link: number; at: Vec; turn: Vec; w: number; h: number; px: number; bg: string }[];
+  /** The colours it comes in when nobody names any. */ wears?: { color: string; accent: string };
   /** Slides a part along x until the whole thing balances at `x` millimetres. */ balance?: { item: string; x: number; lo: number; hi: number };
   /** Runs once everything is weighed, for numbers that depend on the real weight. */ after?: (b: Built) => void;
   /** Only ever simulated, and why. No drawings, no kit. */ only?: string; /** The bench finds the screws for this one. */ fasten?: boolean; /** Joints that only ever go where another one takes them, a crank and what it pushes: by a ratio, or by a table of the one against the other. Degrees and millimetres. */ leads?: { link: number; by: number; ratio?: number; table?: [number, number][] }[]; /** Printed parts that are made another way than their notes say. */ prints?: Prints; /** On a wall, or hung up, so it stands on nothing. */ hung?: boolean; /** What it couldn't find a way to hold. */ slack?: Slack[];
