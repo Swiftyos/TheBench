@@ -8,6 +8,7 @@ pub mod aero;
 pub mod fluid;
 pub mod euler;
 pub mod mesh;
+pub mod sheet;
 pub mod tune;
 pub mod walk;
 pub mod field;

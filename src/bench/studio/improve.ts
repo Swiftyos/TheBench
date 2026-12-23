@@ -49,15 +49,17 @@ function* turning(kernel: Kernel, e: Engine, p: Plan, was: { made: Made; checks?
   // Everything it's good at now has to stay good, so a lighter one can't be one that hardly flies.
   const keep = now.filter((m) => m.better && !goals.some((g) => g.id === m.id) && !["parts", "motor"].includes(m.id) && Math.abs(m.value) > 1e-9), size = (["long", "wide", "tall"] as const).map((id) => by(now, id)!).filter(Boolean), slack = (id: string) => (id === "price" || id === "kg" ? 1.35 : 1.15);
   const seen = new Map<string, { plan: Plan; ms: Measure[]; made: Made }>(), planOf = (x: X): Plan => turn(p, Object.fromEntries(ks.map((k) => [k.key, x[k.key] as Value])));
+  // Turning one thing can quietly turn another: with a smaller propeller a farm drone needs eight motors instead of four. When nobody asked for that, it isn't a better version of the same thing.
+  const wide = (q: Plan) => knobs(q).filter((k) => WIDE[k.kind ?? ""]?.includes(k.key.split(".").pop()!) && !ks.some((x) => x.key === k.key)).map((k) => `${k.key} ${k.now}`).join(), same = wide(p);
   const job = searching({
-    vars: ks.map(varOf), goals, limits: [...p.brief.musts.map((m) => `ask-${m.id}`), "rules", "strength", "wiring", "character", "what matters"], start: [Object.fromEntries(ks.map((k) => [k.key, k.now as number | string]))], budget: o.tries ?? 150, seed: o.seed ?? 1,
+    vars: ks.map(varOf), goals, limits: [...p.brief.musts.map((m) => `ask-${m.id}`), "rules", "strength", "wiring", "character", "what matters", "the job"], start: [Object.fromEntries(ks.map((k) => [k.key, k.now as number | string]))], budget: o.tries ?? 150, seed: o.seed ?? 1,
     try: (x) => {
       const plan = planOf(x), made = build(kernel, e, plan, trim), ms = measures(made), g = goals.map((z) => by(ms, z.id)?.value ?? NaN), rules = quick(plan, made, ms).filter((c) => c.group === "rules" && (c.state === "stop" || c.state === "warn")).length * 0.4;
       const asked = p.brief.musts.map((m) => { const v = by(ms, m.id)?.value ?? by(ms, m.id.split(".").pop()!)?.value ?? (typeof plan.tune[m.id] === "number" ? (plan.tune[m.id] as number) : undefined); return v === undefined ? 0 : miss(m, v); }), hold = strong(e, made, false).map((c) => 1 / Math.max(1e-6, c.finding?.margin ?? 1) - 1), wires = wired(made).filter((c) => c.state !== "ok").length * 0.4;
       const odd = Math.max(0, ...keep.map((m) => { const v = by(ms, m.id)?.value; if (v === undefined) return 0; return m.better === "more" ? (m.value / slack(m.id) - v) / (m.value / slack(m.id)) : (v - m.value * slack(m.id)) / (m.value * slack(m.id)); }), ...size.map((m) => { const r = (by(ms, m.id)?.value ?? m.value) / m.value; return Math.max(r / held[1] - 1, held[0] / Math.max(r, 1e-6) - 1); }));
       // It may never get worse at what matters most, however much cheaper it is.
       const lost = Math.max(-1, ...wants.map((w) => { const a = by(now, w.id)!.value, b = by(ms, w.id)?.value ?? a; return (w.better === "more" ? a - b : b - a) / Math.max(1e-9, Math.abs(a)) - 0.02; }));
-      seen.set(JSON.stringify(x), { plan, ms, made }); if (seen.size > 40) seen.delete(seen.keys().next().value!); return { goals: g, limits: [...asked, rules, Math.max(-1, ...hold), wires, odd, lost] };
+      seen.set(JSON.stringify(x), { plan, ms, made }); if (seen.size > 40) seen.delete(seen.keys().next().value!); return { goals: g, limits: [...asked, rules, Math.max(-1, ...hold), wires, odd, lost, wide(plan) === same ? 0 : 1] };
     },
   });
   let step = job.next(), found: Found | undefined; for (;;) { if (step.done) { found = step.value; break; } const v = step.value, t = Date.now() - t0; yield { share: Math.min(0.9, Math.max(v.tried / v.budget, Math.min(t / wall, v.tried / least), t / (wall * 4)) * 0.9), says: `Trying other versions: ${v.tried} built, ${v.ok} ${v.ok === 1 ? "works" : "work"}` }; step = (job as Generator<typeof v, Found, boolean | undefined>).next(spent(t0, wall, v.tried, least) || (v.since > 45 && v.ok > 10)); }

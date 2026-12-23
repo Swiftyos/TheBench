@@ -39,6 +39,12 @@ export class Engine {
     const runs = flights.map(() => { const force = [...o.subarray(i, i + 3)] as Vec, twist = [...o.subarray(i + 3, i + 6)] as Vec, drag = o[i + 6], n = o[i + 7]; i += 8; const strips = Array.from({ length: n }, () => { const s = o.subarray(i, (i += 6)); return { patch: s[0], at: [s[1], s[2], s[3]] as Vec, area: s[4], lift: s[5] }; }); return { force, twist, drag, strips }; });
     return { area: o[0], slope: o[1], neutral: o[2], k: o[3], runs };
   }
+  /** Flat parts under load, bolted together through blocks. With `lighten` it also finds how big each hole may be, and the holes given are the biggest there's room for. */
+  sheets(s: Sheets): SheetsAnswer {
+    const l = s.lighten, t = [s.h, s.mirror ? 1 : 0, l?.give ?? 1, l?.least ?? 0, l?.step ?? 0.0005, l ? l.rounds ?? 16 : 0, s.sheets.length]; for (const q of s.sheets) t.push(...q.x, ...q.y, q.z, q.t, q.e, q.nu, q.rho, q.ok, q.near);
+    for (const g of [s.ties ?? [], (s.held ?? []).map((q) => ({ ...q, a: q.on, b: q.on }))]) { t.push(g.length); for (const q of g) t.push(q.a, q.b, ...q.at, ...q.size); } t.push(s.holes?.length ?? 0); for (const q of s.holes ?? []) t.push(q.on, ...q.at, q.r); t.push(s.cases.length); for (const c of s.cases) { t.push(c.length); for (const q of c) t.push(q.on, ...q.at, ...q.size, ...q.force, ...(q.twist ?? [0, 0])); }
+    const o = this.lend([t], (p) => this.out(this.x.sheet_run(p, t.length))), n = s.holes?.length ?? 0; return { r: [...o.subarray(0, n)], kg: o[n], cases: s.cases.map((_, i) => { const c = o.subarray(n + 1 + i * 8); return { solid: c[0], share: c[1], stress: c[2], on: c[3], at: [c[4], c[5]] as [number, number], bend: c[6], give: c[7] }; }) };
+  }
   /** Thrust (N), torque (Nm), and their numbers, for a propeller at `n` turns a second moving at `v`. */
   prop(p: Prop, n: number, v = 0, rho = 1.225) { const o = this.guard(() => this.out(this.x.prop_run(p.d, p.pitch, p.blades, p.wide ? 1 : 0, n, v, rho))); return { thrust: o[0], torque: o[1], ct: o[2], cp: o[3] }; }
   table(p: Prop, n: number, j0 = -0.4, dj = 0.08, count = 20) { const o = this.guard(() => this.out(this.x.prop_table(p.d, p.pitch, p.blades, p.wide ? 1 : 0, n, j0, dj, count, 1.225))); return { j0, dj, ct: [...o.subarray(0, count)], cq: [...o.subarray(count)] }; }
@@ -72,6 +78,11 @@ export class Engine {
 export type Tris = { positions: ArrayLike<number>; triangles: ArrayLike<number> };
 export type Cubes = { n: Vec; h: number; lo: Vec; count: number; on: Uint8Array };
 export type Grip = { lo: Vec; hi: Vec; ways?: number };
+type At2 = { at: [number, number]; size: [number, number] };
+/** Flat sheets, metres and pascals. `z` is the height of a sheet's middle, `ok` the stress it may carry and `near` the stress it may carry beside a hole. With `mirror` both sides of y = 0 are the same, and only one is worked out. Nothing in `held` means it flies, and what its loads leave over speeds it up. */
+export type Sheets = { h: number; mirror?: boolean; sheets: { x: [number, number]; y: [number, number]; z: number; t: number; e: number; nu: number; rho: number; ok: number; near: number }[]; /** Stiff blocks bolted between two sheets. */ ties?: ({ a: number; b: number } & At2)[]; held?: ({ on: number } & At2)[]; holes?: { on: number; at: [number, number]; r: number }[]; cases: ({ on: number; force: Vec; twist?: [number, number] } & At2)[][]; /** `give`: how many times more it may bend than with no holes. */ lighten?: { give: number; least: number; step?: number; rounds?: number } };
+/** `share` of what it may carry at its hardest-worked spot. `solid` and `give` are the work the load does on it, without its holes and with them. */
+export type SheetsAnswer = { r: number[]; kg: number; cases: { solid: number; share: number; stress: number; on: number; at: [number, number]; bend: number; give: number }[] };
 export type Prop = { d: number; pitch: number; blades: number; wide?: boolean };
 export type Patch = { in: Vec; out: Vec; chord: [number, number]; twist?: [number, number]; across: number; along: number; flap?: number; channel?: number; mirror?: number; tip?: boolean };
 export type Frame = { nodes: { at: Vec; held?: number; kg?: number; spin?: number }[]; members: { a: number; b: number; kind: "bar" | "tube" | "boxed"; size: number[]; e: number; g: number; rho: number; up?: Vec; pieces?: number }[]; cases: { felt?: Vec; loads: { node: number; force: Vec; twist?: Vec }[] }[]; modes?: number };

@@ -106,6 +106,18 @@ impl School { fn mark(&self, g: Gait) -> Marks { let mut s = self.start.sim.clon
     if nc > 0 { let s = match f.solve() { Ok(s) => s, Err(e) => return oops(e) }; for c in &cases { let a = f.load(&s, c); for u in &a.move_ { o.extend(u); } o.extend(&a.stress); o.extend(&a.axial); o.push(f.buckle(&s, &a).map_or(0.0, |b| b.0)); o.push(a.reaction.len() as f64); for (n, r, m) in &a.reaction { o.extend([*n as f64, r.x, r.y, r.z, m.x, m.y, m.z]); } } }
     if want > 0 { let r = f.ring(want); o.push(r.len() as f64); for (hz, x) in r { o.push(hz); for u in &x { o.extend(u); } } } else { o.push(0.0); } give(o)
 }
+// ---- flat parts ----
+/// Square size, halves (1) or whole, most give next to the solid one, smallest hole, step, rounds. Then each with its count first: sheets (11 numbers), ties (6), what holds it (6), holes (4), and cases of pushes (10 each). No rounds means the holes stay as they are.
+/// Gives each hole's size, the weight, and for every case the solid one's give, then share, stress, sheet, x, y, bend and give.
+#[no_mangle] pub extern "C" fn sheet_run(p: *const f64, n: usize) -> usize {
+    use crate::sheet::*; let t = list(p, n); let mut i = 0; let mut nx = || { let v = t[i]; i += 1; v }; let mut s = Sheets { h: nx(), mirror: nx() > 0.0, ..Default::default() }; let (give_, least, step, rounds) = (nx(), nx(), nx(), nx() as usize);
+    for _ in 0..nx() as usize { s.sheets.push(Sheet { x0: nx(), x1: nx(), y0: nx(), y1: nx(), z: nx(), t: nx(), e: nx(), nu: nx(), rho: nx(), ok: nx(), near: nx() }); }
+    for held in [false, true] { for _ in 0..nx() as usize { let q = Tie { a: nx() as usize, b: nx() as usize, x: nx(), y: nx(), wx: nx(), wy: nx() }; if held { s.held.push(q) } else { s.ties.push(q) } } }
+    for _ in 0..nx() as usize { s.holes.push(Hole { on: nx() as usize, x: nx(), y: nx(), r: nx() }); }
+    for _ in 0..nx() as usize { let mut c = vec![]; for _ in 0..nx() as usize { c.push(Push { on: nx() as usize, x: nx(), y: nx(), wx: nx(), wy: nx(), f: [nx(), nx(), nx(), nx(), nx()] }); } s.cases.push(c); }
+    let r = if rounds > 0 { s.lighten(give_, least, step, rounds) } else { s.solve().map(|a| (a.clone(), a)) };
+    match r { Ok((whole, a)) => { let mut o: Vec<f64> = s.holes.iter().map(|h| h.r).collect(); o.push(s.weight()); for c in 0..s.cases.len() { let w = a.worst[c]; o.extend([whole.give[c], w.0, w.1, w.2 as f64, w.3, w.4, a.far[c], a.give[c]]); } give(o) } Err(e) => oops(e) }
+}
 // ---- solid parts ----
 #[no_mangle] pub extern "C" fn block_new(nx: usize, ny: usize, nz: usize, h: f64, fill: *const u8) -> *mut Block { let mut b = Block::new(nx, ny, nz, h); for (a, f) in b.fill.iter_mut().zip(raw(fill, nx * ny * nz)) { *a = if *f > 0 { 1.0 } else { 0.0 }; } own(b) }
 #[no_mangle] pub extern "C" fn block_free(b: *mut Block) { unsafe { drop(Box::from_raw(b)) } }

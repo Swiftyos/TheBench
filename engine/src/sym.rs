@@ -1,6 +1,11 @@
 //! Symmetric matrices: a sparse one stored by rows from the first entry to the diagonal, and small dense eigenproblems.
 #[derive(Clone)]
 pub struct Sky { pub n: usize, start: Vec<usize>, ptr: Vec<usize>, a: Vec<f64> }
+/// Two rows multiplied and added up, eight at a time so the processor can work on several at once.
+#[inline] fn dot(a: &[f64], b: &[f64]) -> f64 {
+    let (mut s, n) = ([0.0; 8], a.len().min(b.len())); let (a, b) = (&a[..n], &b[..n]); let (p, q) = (a.chunks_exact(8), b.chunks_exact(8)); let rest: f64 = p.remainder().iter().zip(q.remainder()).map(|(x, y)| x * y).sum();
+    for (x, y) in p.zip(q) { for i in 0..8 { s[i] += x[i] * y[i]; } } rest + s.iter().sum::<f64>()
+}
 impl Sky {
     /// `start[i]` is the first column row `i` ever touches.
     pub fn new(start: Vec<usize>) -> Sky { let n = start.len(); let mut ptr = vec![0; n + 1]; for i in 0..n { ptr[i + 1] = ptr[i] + i - start[i] + 1; } let len = ptr[n]; Sky { n, start, ptr, a: vec![0.0; len] } }
@@ -20,7 +25,7 @@ impl Sky {
             for j in si..=i {
                 let sj = self.start[j]; let s = si.max(sj); let (pi, pj) = (self.ptr[i] + s - si, self.ptr[j] + s - sj); let len = j - s;
                 let mut x = self.a[self.ptr[i] + j - si];
-                for k in 0..len { x -= self.a[pi + k] * self.a[pj + k]; }
+                x -= dot(&self.a[pi..pi + len], &self.a[pj..pj + len]);
                 let k = self.ptr[i] + j - si;
                 if i == j { if x < big * 1e-13 { return Err(i); } self.a[k] = x.sqrt(); } else { self.a[k] = x / self.a[self.ptr[j + 1] - 1]; }
             }
