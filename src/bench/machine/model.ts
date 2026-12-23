@@ -15,9 +15,9 @@ import { STUFF, type Mat, type Process } from "./stuff";
 export type Shine = "metal" | "wood" | "rubber" | "carbon" | "cloth" | "glass" | /** Glass you look straight through, at what's in the jar. */ "clear" | "glow" | "plain";
 /** Lets light through: no shadow, no outline, drawn over what's behind it. */
 export const seeThrough = (s?: Shine) => s === "glass" || s === "clear";
-export type Bit = { s: Solid; c: string; /** The colour it was designed with, once somebody has picked another. */ was?: string; shine?: Shine; /** Lights that change while it runs are named. */ lamp?: string };
+export type Bit = { s: Solid; c: string; /** The colour it was designed with, once somebody has picked another. */ was?: string; /** What people call it, when it isn't the part's own name: "Grip tape" on a deck. */ called?: string; shine?: Shine; /** Lights that change while it runs are named. */ lamp?: string };
 export type Item = { key: string; type: string; name: string; link: number; at: Vec; turn: Vec; bits: Bit[]; how: Process | "buy"; mat?: Mat; /** Share of the inside that's solid, for prints. */ fill?: number; kg?: number; price?: number; search?: string; note?: string; /** Sizes a buyer or maker needs. */ size?: string; /** Already theirs (a bicycle, a door, a person). Drawn and weighed, never bought or made. */ own?: boolean; /** What holds it on. */ fix?: string; /** How many it stands for, when it's a set of screws. */ count?: number; /** For screws the bench fitted itself: every part they go through or bite into. */ through?: number[]; mounts?: Mount[] };
-export type Link = { name: string; parent: number; joint: Kind; axis: Vec; at: Vec; turn: Vec; lo: number; hi: number; damping: number; friction: number; armature: number; q: number };
+export type Link = { name: string; parent: number; joint: Kind; axis: Vec; at: Vec; turn: Vec; lo: number; hi: number; damping: number; friction: number; armature: number; q: number; /** Kept level by belts or rods: how far it turns about its own axis for each turn of the joints named. Only the travel check reads it. */ follows?: Record<string, number>; /** It comes off. Drawings show it where it belongs, and in the simulator it is a body of its own, held there by whichever grips are on. */ loose?: boolean };
 export type Drive = { name: string; link: number; mode: "push" | "angle" | "speed"; kp: number; kd: number; max: number; top: number; rest: number; /** Moves by counting steps, or is only a spring or a slide: there's no loop to judge. */ open?: boolean };
 export type Rotor = { name: string; link: number; at: Vec; axis: Vec; /** +1 turns anticlockwise. A fan with straightening vanes passes on only a little of its twist, so it's a fraction. */ dir: number; prop: Prop; kv: number; ohm: number; i0: number; imax: number; inertia: number; pack: number; at_n: number; hub?: number; coll?: number; /** Its own thrust and torque numbers, when it isn't a plain propeller. */ table?: ReturnType<Engine["table"]>; lag?: number };
 export type Strip = { link: number; at: Vec; fwd?: Vec; up?: Vec; area: number; slope: number; zero?: number; top: number; cd0: number; k: number; ctrl?: number; gain?: number; wash?: number; washk?: number; group?: number; from?: number; eps?: number };
@@ -41,7 +41,7 @@ export type Mix = { makes: string; serves?: number; lines: { name: string; g: nu
 export type Machine = {
   family: string; name: string; color: string; accent: string; links: Link[]; items: Item[]; drives: Drive[]; rotors: Rotor[]; strips: Strip[]; packs: Pack[]; /** Wings, tails and fins as they were drawn, for other simulators. The strips say how they fly here. */ surfaces?: { link: number; s: Surface }[];
   wheels: { link: number; at: Vec; axis: Vec; r: number; hw: number; mu: number; grip: number; crr: number }[]; feet: { link: number; at: Vec; r: number; mu: number }[]; hits: { link: number; box?: Vec; ball?: number; rod?: [number, number]; at: Vec; turn: Vec; mu: number; /** Speed of its surface, for belts, m/s. */ belt?: Vec }[]; /** Places that can pick loose things up. */ hands: { name: string; link: number; at: Vec; reach: number }[];
-  drags: { link: number; at: Vec; cda: Vec }[]; jets: { link: number; at: Vec; dir: Vec }[]; hulls: { link: number; at: Vec; litres: number; size: number; cda: Vec }[]; grips: { a: number; b: number; at: Vec; to: Vec }[];
+  drags: { link: number; at: Vec; cda: Vec }[]; jets: { link: number; at: Vec; dir: Vec }[]; hulls: { link: number; at: Vec; litres: number; size: number; cda: Vec }[]; grips: { a: number; b: number; at: Vec; to: Vec; /** Holding from the start. */ on?: boolean }[];
   legs?: { base: number; list: { foot: number; sole: Vec; flat: boolean; group: number }[]; gait?: number[] };
   screens: { name: string; link: number; at: Vec; turn: Vec; w: number; h: number; px: number; bg: string }[];
   /** Slides a part along x until the whole thing balances at `x` millimetres. */ balance?: { item: string; x: number; lo: number; hi: number };
@@ -126,7 +126,7 @@ export const tableOf = (e: Engine, p: Prop, n: number) => { const key = `${p.d},
 export function record(e: Engine, b: Built, tape: Tape, start: { at?: Vec; yaw?: number; held?: boolean } = {}) {
   const { m } = b, held = start.held ?? false;
   for (const p of m.packs) tape.pack({ chem: p.chem, cells: p.cells, ah: p.ah, ohm: p.ohm });
-  m.links.forEach((l, i) => { const g = b.links[i], root = l.parent < 0, kind: Kind = root && held ? "fixed" : l.joint, at = root ? add(M(l.at), start.at ?? [0, 0, 0]) : M(l.at), turn = root ? times(about([0, 0, 1], start.yaw ?? 0), euler(l.turn)) : euler(l.turn); tape.body({ parent: l.parent, kind, axis: l.axis, at, turn, kg: g.kg, com: g.com, spin: g.spin, lo: l.lo, hi: l.hi, damping: l.damping, friction: l.friction, armature: l.armature, q: l.q }); });
+  m.links.forEach((l, i) => { const g = b.links[i]; if (l.loose) { const yaw = about([0, 0, 1], start.yaw ?? 0), r = b.rest[i]; tape.body({ parent: -1, kind: "free", axis: l.axis, at: add(turned(yaw, M(r.at)), start.at ?? [0, 0, 0]), turn: times(yaw, r.turn), kg: g.kg, com: g.com, spin: g.spin }); return; } const root = l.parent < 0, kind: Kind = root && held ? "fixed" : l.joint, at = root ? add(M(l.at), start.at ?? [0, 0, 0]) : M(l.at), turn = root ? times(about([0, 0, 1], start.yaw ?? 0), euler(l.turn)) : euler(l.turn); tape.body({ parent: l.parent, kind, axis: l.axis, at, turn, kg: g.kg, com: g.com, spin: g.spin, lo: l.lo, hi: l.hi, damping: l.damping, friction: l.friction, armature: l.armature, q: l.q }); });
   for (const d of m.drives) tape.motor({ body: d.link, mode: d.mode, kp: d.kp, kd: d.kd, max: d.max, top: d.top, target: d.rest });
   for (const f of m.feet) tape.probe({ body: f.link, at: M(f.at), r: f.r / 1000, mu: f.mu });
   for (const w of m.wheels) tape.wheel({ body: w.link, at: M(w.at), axis: w.axis, r: w.r / 1000, hw: w.hw / 1000, mu: w.mu, grip: w.grip, crr: w.crr });
@@ -136,7 +136,7 @@ export function record(e: Engine, b: Built, tape: Tape, start: { at?: Vec; yaw?:
   for (const d of m.drags) tape.drag(d.link, M(d.at), d.cda);
   for (const j of m.jets) tape.jet(j.link, M(j.at), j.dir);
   for (const h of m.hulls) tape.hull(h.link, M(h.at), h.litres, h.size / 1000, h.cda);
-  for (const g of m.grips) tape.weld(g.a, g.b, M(g.at), M(g.to));
+  for (const g of m.grips) tape.weld(g.a, g.b, M(g.at), M(g.to), g.on);
   if (m.legs) tape.walker(m.legs.base, m.legs.list.map((l) => ({ ...l, sole: M(l.sole) })), m.legs.gait);
 }
 /** What a drive draws from the pack: heat in the windings plus the work it does. */

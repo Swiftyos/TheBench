@@ -1,0 +1,2 @@
+import { it } from "vitest"; import { writeFileSync } from "node:fs"; import { READY } from "../src/bench/ready"; import { knobs, type Plan } from "../src/bench/studio/plan";
+it.skipIf(!process.env.OUT)("lists", () => { writeFileSync(process.env.OUT!, READY.filter((r) => (r.plan as Plan).sort).map((r) => `${r.id}\n${knobs(r.plan as Plan).map((k) => `  ${k.key} = ${k.now} ${"pick" in k ? Object.keys(k.pick).join("|") : `${(k as { lo?: number }).lo}..${(k as { hi?: number }).hi}`}`).join("\n")}`).join("\n")); });

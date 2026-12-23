@@ -18,9 +18,9 @@ type Lay = "bottom" | "top" | "front" | "side" | "ends" | "long" | "bow" | "wide
 /** What a design's own note says about printing a part. It has the last word. */
 export type Asked = { walls?: number; fill?: number; lay?: Lay };
 export const LAYS = (say: string) => SAID.some(([r]) => r.test(say.toLowerCase()));
-const COUNT = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight"], SAID: [RegExp, Lay][] = [[/flat (face|side)/, "flat"], [/upside down|on its top(?! edge)/, "top"], [/on its (flat )?(bottom|base)\b|floor down|right way up/, "bottom"], [/on its front\b/, "front"], [/on its side\b/, "side"], [/\bbow up|nose up/, "bow"], [/in rings/, "long"], [/on its face\b|face down/, "face"], [/on its back\b(?! edge)/, "back"], [/\bflat\b/, "wide"], [/\bmouth|open (end|side)/, "mouth"], [/standing|on end\b/, "ends"], [/on its \w+/, "other"]];
+const COUNT = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight"], SAID: [RegExp, Lay][] = [[/flat (face|side)/, "flat"], [/upside down|on its top(?! edge)/, "top"], [/on its (flat )?(bottom|base)\b|floor down|right way up/, "bottom"], [/on its front\b/, "front"], [/on its side\b/, "side"], [/\bbow up|nose up/, "bow"], [/in rings/, "long"], [/on its face\b|face down/, "face"], [/on its back\b(?! edge)/, "back"], [/\bflat\b/, "wide"], [/\bmouth|open (end|side)|\b(hole|rim|opening) down\b/, "mouth"], [/standing|on end\b/, "ends"], [/on its \w+/, "other"]];
 export function asked(note = ""): Asked {
-  const say = note.toLowerCase(), w = /\b(one|two|three|four|five|six|seven|eight|\d+) walls?\b/.exec(say)?.[1], f = /\b(no|\d+%) infill\b/.exec(say)?.[1], print = say.split(/(?<=\.)\s+/).filter((q) => /\bprint/.test(q)).join(" ");
+  const say = note.toLowerCase(), w = /\b(one|two|three|four|five|six|seven|eight|\d+) walls?\b/.exec(say)?.[1], f = /\b(no|\d+%) infill\b/.exec(say)?.[1], print = say.split(/(?<=\.)\s+/).filter((q) => /\bprint|\b(hole|rim|opening) down\b/.test(q)).join(" ");
   return { walls: w ? (COUNT.includes(w) ? COUNT.indexOf(w) : Number(w)) : /\bvase\b/.test(say) ? 1 : undefined, fill: f ? (f === "no" ? 0 : parseInt(f) / 100) : /\bwalls, solid\b|print it solid/.test(say) ? 1 : undefined, lay: SAID.find(([r]) => r.test(print))?.[1] };
 }
 

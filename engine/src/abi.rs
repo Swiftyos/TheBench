@@ -72,8 +72,8 @@ impl World {
 /// Many rays at once: six numbers each in, distance and what was hit out.
 #[no_mangle] pub extern "C" fn world_rays(w: &World, p: *const f64, n: usize, max: f64, skip: i32) -> usize { let a = list(p, n * 6); give((0..n).flat_map(|i| { let r = &a[i * 6..]; let (d, h) = w.sim.ray(v3(r[0], r[1], r[2]), v3(r[3], r[4], r[5]).unit(), max, skip); [d, h as f64] }).collect()) }
 /// Puts a body somewhere (its joint numbers) and stops it.
-#[no_mangle] pub extern "C" fn world_put(w: &mut World, body: usize, p: *const f64, n: usize, stop: i32) { let a = list(p, n); let b = &w.sim.bodies[body]; let (q, v, k) = (b.qi, b.vi, b.kind); w.sim.q[q..q + n].copy_from_slice(a); if stop != 0 { let m = if k == Kind::Free { 6 } else { 1 }; w.sim.v[v..v + m].iter_mut().for_each(|x| *x = 0.0); } }
-#[no_mangle] pub extern "C" fn world_speed(w: &mut World, body: usize, p: *const f64, n: usize) { let v = w.sim.bodies[body].vi; w.sim.v[v..v + n].copy_from_slice(list(p, n)); }
+#[no_mangle] pub extern "C" fn world_put(w: &mut World, body: usize, p: *const f64, n: usize, stop: i32) { let a = list(p, n); let b = &w.sim.bodies[body]; let (q, v, n, m) = (b.qi, b.vi, n.min(nq(b.kind)), nv(b.kind)); /* a fixed body has no numbers of its own: without this it would write over the next one's */ w.sim.q[q..q + n].copy_from_slice(&a[..n]); if stop != 0 { w.sim.v[v..v + m].iter_mut().for_each(|x| *x = 0.0); } }
+#[no_mangle] pub extern "C" fn world_speed(w: &mut World, body: usize, p: *const f64, n: usize) { let b = &w.sim.bodies[body]; let (v, n) = (b.vi, n.min(nv(b.kind))); w.sim.v[v..v + n].copy_from_slice(&list(p, n)[..n]); }
 /// Small changes while running. what: 1 solid (0-2 place, 3 on, 4-6 belt, 7 grip), 2 motor (0 kp, 1 kd, 2 max, 3 mode), 3 probe (0 grip), 4 wheel (0 grip, 1 cornering), 5 world (0 water, 1 gravity, 2 ground grip, 3 wave, 4 air), 6 body (0 mass, 1 friction, 2 lo, 3 hi), 7 control period, 8 rotor (0 current limit, 1 diameter), 9 pack (0 charge).
 #[no_mangle] pub extern "C" fn world_set(w: &mut World, what: i32, i: usize, f: i32, x: f64) {
     let s = &mut w.sim; match (what, f) { (1, 0) => s.solids[i].p.x = x, (1, 1) => s.solids[i].p.y = x, (1, 2) => s.solids[i].p.z = x, (1, 3) => s.solids[i].on = x != 0.0, (1, 4) => s.solids[i].belt.x = x, (1, 5) => s.solids[i].belt.y = x, (1, 6) => s.solids[i].belt.z = x, (1, 7) => s.solids[i].mu = x, (2, 0) => s.motors[i].kp = x, (2, 1) => s.motors[i].kd = x, (2, 2) => s.motors[i].max = x, (2, 3) => s.motors[i].mode = x as u8,
@@ -178,13 +178,18 @@ fn floats<'a>(p: *const f32, n: usize) -> &'a [f32] { if n == 0 { &[] } else { u
 #[no_mangle] pub extern "C" fn press_new(nx: usize, ny: usize, nz: usize, h: f64, e: f64, nu: f64, fill: *const f32) -> *mut Press { own(Press::new([nx, ny, nz], h, e, nu, floats(fill, nx * ny * nz))) }
 #[no_mangle] pub extern "C" fn press_free(p: *mut Press) { unsafe { drop(Box::from_raw(p)) } }
 #[no_mangle] pub extern "C" fn press_stuff(p: &mut Press, fill: *const f32) { let n = p.n[0] * p.n[1] * p.n[2]; p.stuff(floats(fill, n)) }
+/// How much of each cube is there, when `press_stuff` was told how stiff they are.
+#[no_mangle] pub extern "C" fn press_there(p: &mut Press, share: *const f32) { let n = p.n[0] * p.n[1] * p.n[2]; p.there(floats(share, n)) }
 #[no_mangle] pub extern "C" fn press_hold(p: &mut Press, ax: f64, ay: f64, az: f64, bx: f64, by: f64, bz: f64, bits: i32) -> usize { p.hold(v3(ax, ay, az), v3(bx, by, bz), [bits & 1 != 0, bits & 2 != 0, bits & 4 != 0], V3::ZERO) }
 #[no_mangle] pub extern "C" fn press_push(p: &mut Press, ax: f64, ay: f64, az: f64, bx: f64, by: f64, bz: f64, fx: f64, fy: f64, fz: f64) -> usize { p.push(v3(ax, ay, az), v3(bx, by, bz), v3(fx, fy, fz)) }
 #[no_mangle] pub extern "C" fn press_loose(p: &mut Press) -> usize { p.loose() }
 #[no_mangle] pub extern "C" fn press_solve(p: &mut Press, tol: f64, most: usize) -> usize { let (n, left) = p.solve(tol, most); give(vec![n as f64, left]) }
-#[no_mangle] pub extern "C" fn press_hurt(p: &Press, bond: f64, spread: f64) -> usize { let u = p.hurt(bond, spread); give(vec![u.far, u.give, u.worst[0], u.worst[1], u.worst[2], u.peak[0], u.peak[1], u.peak[2], u.at.x, u.at.y, u.at.z, p.live() as f64]) }
+#[no_mangle] pub extern "C" fn press_hurt(p: &Press, bond: f64, spread: f64) -> usize { let u = p.hurt(bond, spread); let mut o = vec![u.far, u.give, u.worst[0], u.worst[1], u.worst[2], u.peak[0], u.peak[1], u.peak[2]]; for a in &u.at { o.extend([a.x, a.y, a.z]); } o.push(p.live() as f64); give(o) }
 #[no_mangle] pub extern "C" fn press_bow(p: &mut Press, need: f64, tol: f64, most: usize) -> usize { let (n, at, it) = p.bow(need, tol, most); give(vec![n, at.x, at.y, at.z, it as f64]) }
 #[no_mangle] pub extern "C" fn press_felt(p: &Press, bond: f64, up: usize) -> usize { put(&p.felt_by(bond, up)) }
+/// The same at every corner, for colouring. Then how each corner moved, three numbers each.
+#[no_mangle] pub extern "C" fn press_points(p: &Press, bond: f64, up: usize) -> usize { put(&p.points(bond, up)) }
+#[no_mangle] pub extern "C" fn press_moves(p: &Press) -> usize { give(p.moves()) }
 #[no_mangle] pub extern "C" fn press_squeeze(p: &Press, reach: f64) -> usize { put(&p.squeeze(reach)) }
 #[no_mangle] pub extern "C" fn press_lighten(p: &mut Press, there: *const f32, stay: *const u8, deep: *const f32, thin: f64, keep: f64, rounds: usize, from: *const f32) -> usize { let n = p.n[0] * p.n[1] * p.n[2]; match p.lighten(floats(there, n), raw(stay, n), floats(deep, n), thin as f32, keep, rounds, if from.is_null() { None } else { Some(floats(from, n)) }, |_, _| ()) { Ok(d) => put(&d), Err(e) => oops(e) } }
 /// `t` is [step, kind or -1, cell, tall, thinnest and thickest wall, thinnest and thickest skin, stress limit, bond between layers, which way is up, spare against buckling].
@@ -192,4 +197,16 @@ fn floats<'a>(p: *const f32, n: usize) -> &'a [f32] { if n == 0 { &[] } else { u
     let n = p.n[0] * p.n[1] * p.n[2]; let t = list(t, 12); let f = |i: usize| t[i] as f32; let j = Job { deep: floats(deep, n), pad: floats(pad, n), there: floats(there, n), wide: if wide.is_null() { None } else { Some(floats(wide, n)) }, h: f(0), kind: if t[1] < 0.0 { None } else { Some(KINDS[(t[1] as usize).min(5)]) }, cell: f(2), tall: f(3), wall: [f(4), f(5)], skin: [f(6), f(7)], limit: f(8), bond: t[9], up: t[10] as usize, spare: f(11) };
     match p.walls(&j, rounds) { Ok((mut w, s)) => { w.extend(s); put(&w) } Err(e) => oops(e) }
 }
+}
+
+#[cfg(test)]
+mod put_ {
+    use super::*;
+    /// A shelf that never moves, then a block that does. Putting the shelf somewhere must leave the block alone.
+    #[test] fn a_fixed_body_moves_nothing_else() {
+        let mut sim = Sim::new(); let still = M3::diag(0.1, 0.1, 0.1); let shelf = sim.add(Body::new(-1, Kind::Fixed, V3::Z, v3(1.0, 0.0, 0.5), 4.0, V3::ZERO, still)); let block = sim.add(Body::new(-1, Kind::Free, V3::Z, v3(0.0, 0.0, 0.3), 0.1, V3::ZERO, still)); sim.pose();
+        let (q, p) = (sim.q.clone(), sim.bodies[block].p); let mut w = World { sim, walkers: vec![], inp: vec![], tick: 0.01, next: 0.0 }; w.sim.v.iter_mut().for_each(|x| *x = 0.5); let v = w.sim.v.clone(); let to = [9.0, 9.0, 9.0, 0.0, 1.0, 0.0, 0.0];
+        world_put(&mut w, shelf, to.as_ptr(), 7, 1); world_speed(&mut w, shelf, to.as_ptr(), 6); w.sim.pose(); assert_eq!(w.sim.q, q, "the block's place was written over"); assert_eq!(w.sim.v, v, "the block's speed was written over"); assert_eq!(w.sim.bodies[block].p.x, p.x);
+        world_put(&mut w, block, to.as_ptr(), 7, 1); w.sim.pose(); assert_eq!(w.sim.bodies[block].p.x, 9.0); assert!(w.sim.v.iter().all(|x| *x == 0.0));
+    }
 }

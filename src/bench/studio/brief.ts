@@ -34,7 +34,7 @@ const stems = (s: string) => s.toLowerCase().split(/[^a-z]+/).filter((x) => x.le
 /** What an amount could be about: things measured and numbers that can be set, in the same kind of unit. */
 export function fits(a: Amount, ms: Measure[], ks: Knob[]): Fit[] {
   const same = (unit?: string) => DIMS[unit ?? ""]?.[0] === a.dim || (a.dim === "count" && !unit), out: Fit[] = [];
-  for (const k of ks) if ("min" in k && same(k.unit)) { const real = a.value / (DIMS[k.unit ?? ""]?.[1] ?? 1); if (real >= k.min * 0.5 && real <= k.max * 2) out.push({ id: k.key, label: k.name, says: k.says, unit: k.unit ?? "", knob: k }); }
+  for (const k of ks) if ("min" in k && k.key !== "limit" /* the weight itself is what gets held to it */ && same(k.unit)) { const real = a.value / (DIMS[k.unit ?? ""]?.[1] ?? 1); if (real >= k.min * 0.5 && real <= k.max * 2) out.push({ id: k.key, label: k.name, says: k.says, unit: k.unit ?? "", knob: k }); }
   for (const m of ms) if (a.dim !== "count" && same(m.unit) && !out.some((x) => x.id === m.id || x.id.endsWith("." + m.id))) out.push({ id: m.id, label: m.label, says: m.label.toLowerCase(), unit: m.unit, measure: m });
   return out;
 }
@@ -47,7 +47,7 @@ export function match(a: Amount, list: Fit[]): Fit | null {
 const HINT: Record<string, RegExp> = { minutes: /fl(y|ies|ying|ight)|batter|charge|\bruns?\b|last/, load: /carr|payload|lift|hold|load|support|deliver|weigh/, payload: /carr|payload|parcel|lift|deliver|drop/, inch: /screen|display|monitor/, prop: /prop|drone|quad/, span: /span|wing/, tall: /tall|high|height/, wide: /wide|width/, long: /long|length|deep|depth/, speed: /speed|fast|go(es)? at/, reach: /reach/ };
 export const askFit = (ask: string, a: Amount, list: Fit[]): Question => ({ id: "amount", messages: [{ role: "user", content: `Someone wants: "${ask}"\n\nWhat is "${a.raw}" about?\n${list.map((f) => `- ${f.id}: ${f.label.toLowerCase()}, ${f.says}`).join("\n")}\n- none: something else\n\nReply with JSON: {"because": "a few words", "pick": "one of the names above"}` }], schema: { type: "object", additionalProperties: false, required: ["because", "pick"], properties: { because: { type: "string", maxLength: 90 }, pick: { type: "string", enum: [...list.map((f) => f.id), "none"] } } } });
 /** An amount turned into something to hold the design to. */
-export const mustOf = (a: Amount, f: Fit): Must => ({ id: f.id, label: f.label, op: a.op ?? (f.measure?.better === "less" ? "<=" : f.measure?.better === "more" || ["minutes", "load", "payload"].includes(f.id) ? ">=" : "~"), value: Math.round((a.value / (DIMS[f.unit]?.[1] ?? 1)) * 1000) / 1000, unit: f.unit, words: a.raw });
+export const mustOf = (a: Amount, f: Fit): Must => ({ id: f.id, label: f.label, op: (a.op === "~" && ["minutes", "payload"].includes(f.id) ? ">=" /* nobody minds a bit more */ : a.op) ?? (f.measure?.better === "less" ? "<=" : f.measure?.better === "more" || ["minutes", "load", "payload"].includes(f.id) ? ">=" : "~"), value: Math.round((a.value / (DIMS[f.unit]?.[1] ?? 1)) * 1000) / 1000, unit: f.unit, words: a.raw });
 /** Is it met, and by how much? 0 or less means yes. A little slack on "about". */
 export const miss = (m: Must, v: number) => (m.op === ">=" ? (m.value - v) / Math.max(1e-9, Math.abs(m.value)) : m.op === "<=" ? (v - m.value) / Math.max(1e-9, Math.abs(m.value)) : Math.abs(v - m.value) / Math.max(1e-9, Math.abs(m.value)) - 0.08);
 export const mustSays = (m: Must) => `${m.label.toLowerCase()} ${m.op === ">=" ? "at least" : m.op === "<=" ? "at most" : "about"} ${say(m.value, m.unit)}`;

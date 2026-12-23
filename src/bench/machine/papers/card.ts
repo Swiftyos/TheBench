@@ -15,7 +15,7 @@ const grams = (v: number) => String(Number(v.toFixed(v >= 20 ? 0 : v >= 1 ? 1 : 
 export const lasting = (v: number) => (v < 100 ? `${Math.round(v)} ${Math.round(v) === 1 ? "minute" : "minutes"}` : v < 2880 ? `${Math.floor(v / 60)} h${Math.round(v % 60) ? ` ${Math.round(v % 60)} min` : ""}` : `${Math.round(v / 144) / 10} days`);
 const usd = (v: number) => `$${v.toFixed(2)}`, SIZES: [string, number][] = [["Half", 0.5], ["Double", 2], ["Four times", 4]];
 const makes = (x: Mix) => `Makes ${stop(plain(x.makes))}${x.serves ? ` Serves ${x.serves}.` : ""}`, takes = (x: Mix) => `${cap(lasting(x.work))} of work${x.wait ? ` and ${lasting(x.wait)} of waiting` : ""}.`, base = (x: Mix) => x.lines.find((l) => l.share !== undefined && Math.abs(l.share - 100) < 0.01), heats = (x: Mix) => (x.heat ?? []).map((h) => `${h.c} °C: ${plain(h.of)}${h.minutes ? `, ${lasting(h.minutes)}` : ""}.`), priced = (x: Mix) => x.lines.reduce((a, l) => a + (l.price ?? 0), 0);
-const allergens = (x: Mix, food: boolean) => (x.allergens.length ? `Contains ${and(x.allergens.map(lower))}.` : food ? "None of the common ones is on the list." : ""), food = (m: Machine) => m.items.some((i) => i.how === "cook");
+const allergens = (x: Mix, food: boolean) => (x.allergens.length ? `Contains ${and(x.allergens.map(lower))}.` : food ? "None of the common ones is on the list." : ""), food = (m: Machine) => m.items.some((i) => i.how === "cook" && !i.own);
 /** The facts that aren't on the card already. */
 const others = (m: Machine) => m.facts.filter((f) => !/^(serves|makes|ready in)\b/i.test(f.label)).map((f) => `${label(plain(f.label))}: ${amount(num(f.value), f.unit)}`);
 /** Things to know before starting: the design's own warnings and any check that failed. A plain list of allergens is on the card already. */
@@ -48,7 +48,7 @@ const batches = (x: Mix) => [table(["Grams of", "Half", "As it is", "Double", "F
 /** What goes into it, for the guide of something that has more papers than a card. */
 export const mixed = (x: Mix) => [makes(x), ...mixTables(x), ...batches(x), ...heats(x).map((t) => `- ${t}`), `Keeping it: ${stop(plain(x.keeps))}`];
 /** The card as Markdown, with everything the sheet has and the checks as well. */
-export function cardMd(s: Scene, o: { rev: string; date: string; decision: string; ask: string; findings: Finding[]; sheet?: string; picture?: string }): string {
+export function cardMd(s: Scene, o: { rev: string; date: string; ask: string; findings: Finding[]; sheet?: string; picture?: string }): string {
   const { m } = s.b, x = m.mix!, out: string[] = [], say = (...l: string[]) => { out.push(...l.filter(Boolean)); }, list = (l: string[]) => say(l.map((t) => `- ${t}`).join("\n")), warn = first(m, o.findings), hot = heats(x), extra = others(m), tips = m.notes.filter((n) => n.level === "ok" && !/^allergens?$/i.test(n.title)), tools = byHand(new Set(m.items.filter((i) => !i.own && i.how !== "buy").map((i) => i.how as never)), new Set(m.items.map((i) => i.mat)), x);
   say(`# ${plain(m.name)}`, `${makes(x)} ${takes(x)}`, o.picture ? `![${plain(m.name)}](${o.picture})` : "", allergens(x, food(m)) ? `**${allergens(x, food(m))}** Read the packets too: some are packed where nuts and milk are.` : "", o.ask ? `Asked for: "${plain(o.ask)}"` : "");
   if (warn.length) { say("## Before you start"); list(warn.map(([t, d]) => `**${t}.** ${d}`)); }

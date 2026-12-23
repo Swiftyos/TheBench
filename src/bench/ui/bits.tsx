@@ -1,11 +1,13 @@
 // Small pieces every workspace uses.
-import { useEffect, useRef, useState, type Dispatch, type FormEvent, type ReactNode, type SetStateAction } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type Dispatch, type FormEvent, type ReactNode, type SetStateAction } from "react";
+import { createPortal } from "react-dom";
 import type { Finding } from "../lab/finding";
 import type { Sheet } from "../studio/study";
 import { say, type Entry, type Knob, type Measure } from "../studio/plan";
 import type { Value } from "../machine/family";
 import type { Studio } from "../studio/client";
 import type { Mind } from "../studio/studio";
+import { RELEASES, VERSION } from "../version";
 
 export type Mode = "design" | "test" | "analyse" | "make";
 export const MODES: [Mode, string][] = [["design", "Design"], ["test", "Test"], ["analyse", "Analyse"], ["make", "Make"]];
@@ -26,14 +28,21 @@ export function Title({ name, rename, children }: { name: string; rename?: (to: 
   return <header className="u-title"><h1>{on ? <Naming name={name} done={done} /> : rename ? <button onClick={() => setOn(true)} title="Rename">{name}</button> : name}</h1>{children}</header>;
 }
 /** A name being typed. Enter or clicking away keeps it, Escape doesn't. */
+/** Which version this is, and what's new in it for whoever asks. */
+export function Version() {
+  const [open, set] = useState(false); useEffect(() => { if (!open) return; const shut = (x: Event) => { if (x instanceof KeyboardEvent ? x.key === "Escape" : !(x.target as HTMLElement).closest?.(".u-ver")) set(false); }; addEventListener("pointerdown", shut); addEventListener("keydown", shut); return () => { removeEventListener("pointerdown", shut); removeEventListener("keydown", shut); }; }, [open]);
+  return <span className="u-ver"><button aria-expanded={open} aria-label={`Version ${VERSION}. What's new`} title="What's new" onClick={() => set(!open)}>{VERSION}</button>{open && <div>{RELEASES.slice(0, 4).map((r) => <section key={r.v}><strong>New in {r.v}</strong><ul>{r.news.map((n) => <li key={n}>{n}</li>)}</ul></section>)}</div>}</span>;
+}
 export function Naming({ name, done }: { name: string; done: (to: string) => void }) { const left = useRef(false); return <input className="u-naming" aria-label="Name" autoFocus defaultValue={name} maxLength={40} onFocus={(e) => e.target.select()} onBlur={(e) => { if (!left.current) done(e.target.value); }} onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Enter" || e.key === "Escape") { left.current = true; done(e.key === "Enter" ? e.currentTarget.value : ""); } }} />; }
 
+/** A phone's prompt line holds about 37 letters, so it's given as many of the suggestions as fit. */
+export const brief = (hint: string, most = 37) => { if (hint.length <= most) return hint; const l = hint.split(/, or |, (?!then\b)/); let out = l[0]; for (let n = 2; n < l.length; n++) { const s = `${l.slice(0, n - 1).join(", ")} or ${l[n - 1]}`; if (s.length > most) break; out = s; } return out; };
 /** One line to type in. While something runs it says what, and offers to stop. */
 export function Prompt({ label, hint, busy, share, stop, send, chips, disabled, start = "" }: { label: string; hint: string; /** Words to begin with, when some were typed before and came to nothing. */ start?: string; busy?: string; share?: number; stop?: () => void; send: (words: string) => void; chips?: [string, () => void][]; disabled?: boolean }) {
   const [words, setWords] = useState(start), waited = useWaited(busy), go = (e: FormEvent) => { e.preventDefault(); const w = words.trim(); if (w && !busy) { setWords(""); send(w); } };
   return <form className={busy ? "u-prompt busy" : "u-prompt"} onSubmit={go}>
     {!busy && chips && chips.length > 0 && <div className="u-chips">{chips.map(([name, act]) => <button type="button" key={name} onClick={act}>{name}</button>)}</div>}
-    <div>{busy ? <p role="status" className="u-run"><i style={share !== undefined ? { width: `${Math.round(share * 100)}%`, animation: "none" } : undefined} />{busy}…{waited >= 10 && <small>{waited} s</small>}</p> : <input aria-label={label} value={words} placeholder={hint} maxLength={1000} autoComplete="off" disabled={disabled} onChange={(e) => setWords(e.target.value)} />}
+    <div>{busy ? <p role="status" className="u-run"><i style={share !== undefined ? { width: `${Math.round(share * 100)}%`, animation: "none" } : undefined} />{busy}…{waited >= 10 && <small>{waited} s</small>}</p> : <input aria-label={label} value={words} placeholder={matchMedia("(max-width:480px)").matches ? brief(hint) : hint} maxLength={1000} autoComplete="off" disabled={disabled} onChange={(e) => setWords(e.target.value)} />}
       {busy ? stop && <button type="button" className="u-quiet" onClick={stop}>Stop</button> : <button className="u-send" disabled={!words.trim()} aria-label="Send">↵</button>}</div>
   </form>;
 }
@@ -59,16 +68,23 @@ export function Feed({ log, live }: { log: Entry[]; live?: string }) {
   return <ol className="u-feed">{log.map((e, i) => <li key={i} className={`by-${e.who}`}><small>{WHO[e.who]}</small><strong>{e.what}: {e.pick}</strong>{e.because && <p>{e.because}</p>}</li>)}{live && <li className="live" ref={end}><strong>{live}…</strong></li>}</ol>;
 }
 const BACK = <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 3 2.5 6.5 6 10M2.5 6.5H10a3.5 3.5 0 0 1 0 7H7" /></svg>;
+/** Where Undo goes: one place in the bar at the top, whatever's open and however it's being looked at. */
+export const UndoSpot = createContext<HTMLElement | null>(null);
+/** `what` is what each of them would take back or bring back. */
+export function UndoBar({ undo, redo, what }: { undo?: () => void; redo?: () => void; what?: [string, string] }) {
+  const spot = useContext(UndoSpot), tip = (word: string, on: unknown, x?: string) => (on ? `${word}${x ? ` "${x}"` : ""}` : `Nothing to ${word.toLowerCase()}`);
+  return spot && createPortal(<><button disabled={!undo} onClick={undo} title={tip("Undo", undo, what?.[0])}>{BACK}<span>Undo</span></button><button disabled={!redo} onClick={redo} aria-label="Redo" title={tip("Redo", redo, what?.[1])}>{BACK}</button></>, spot);
+}
 /** Every decision as a strip along the bottom, the way a CAD tool keeps its history. The ones from `gone` on were undone, and can be brought back. */
-export function Timeline({ log, at, pick, gone = Infinity, undo, redo }: { log: Entry[]; at: number | null; pick: (i: number | null) => void; gone?: number; undo?: () => void; redo?: () => void }) {
+export function Timeline({ log, at, pick, gone = Infinity }: { log: Entry[]; at: number | null; pick: (i: number | null) => void; gone?: number }) {
   const box = useRef<HTMLDivElement>(null), n = Math.min(gone, log.length); useEffect(() => { const d = box.current; if (!d) return; const last = d.children[n - 1] as HTMLElement | undefined; const to = () => d.scrollTo({ left: gone < log.length && last ? last.offsetLeft - d.clientWidth / 2 : d.scrollWidth, behavior: "smooth" }); to(); const w = new ResizeObserver(to); w.observe(d); return () => w.disconnect(); }, [log.length, n]); // eslint-disable-line
-  if (!log.length) return null; return <nav className="u-time" aria-label="Every decision, oldest first">{(undo || redo) && <span><button disabled={!undo} onClick={undo} aria-label="Undo" title="Undo">{BACK}</button><button disabled={!redo} onClick={redo} aria-label="Redo" title="Redo">{BACK}</button></span>}
+  if (!log.length) return null; return <nav className="u-time" aria-label="Every decision, oldest first">
     <div ref={box}>{log.map((e, i) => <button key={i} className={`by-${e.who}${i >= gone ? " gone" : ""}`} aria-pressed={at === i} title={`${WHO[e.who]}. ${e.because}`} onClick={() => pick(at === i ? null : i)}><i />{e.what}<b>{e.pick}</b></button>)}</div></nav>;
 }
 /** Something that happened, and one thing to do about it. `fine` when it isn't trouble, `lost` when the model went away. */
 export type Note = { says: string; act?: [string, () => void]; /** Said plainly, because nothing's wrong. */ fine?: true; /** Passes at the bottom of the page. */ toast?: true; lost?: true };
 /** What the frame hands to every workspace. There's one place for notes, and whoever has something to say uses it. */
-export type Space = { studio: Studio; mind: Mind | null; mode: Mode; go: (m: Mode) => void; setup: () => void; note: Note | null; say: Dispatch<SetStateAction<Note | null>>; /** Nothing came of it, so back to the front page. */ failed: (says: string, /** It's an answer, not a fault. */ fine?: true) => void };
+export type Space = { /** Which project it is, once it is one. */ id: string | null; studio: Studio; mind: Mind | null; mode: Mode; go: (m: Mode) => void; setup: () => void; note: Note | null; say: Dispatch<SetStateAction<Note | null>>; /** Nothing came of it, so back to the front page. */ failed: (says: string, /** It's an answer, not a fault. */ fine?: true) => void };
 export const Notice = ({ note, close }: { note: Note; close: () => void }) => <p className={note.fine ? "u-note fine" : "u-note"} role="status"><span>{note.says}</span>{note.act && <button className="u-act" onClick={() => { close(); note.act![1](); }}>{note.act[0]}</button>}<button onClick={close} aria-label="Close">×</button></p>;
 
 /** One setting: a slider, a list or a switch. `free` lets go of one the person set, so the bench may choose it again. */
@@ -85,7 +101,7 @@ export function Margin({ f }: { f: Finding }) {
   return <div className={f.ok ? "u-margin" : "u-margin bad"} role="img" aria-label={f.ok ? `${f.margin.toFixed(1)} times better than it has to be` : `Only ${Math.round(f.margin * 100)}% of what it needs`}><i style={{ width: `${at}%` }} /><b style={{ left: `${100 / 1.5}%` }} /></div>;
 }
 /** The margin in words: what's to spare, or how short it falls. */
-export const spare = (m: number) => (m >= 10 ? "plenty" : m >= 2 ? `${m.toFixed(1)}× over` : m >= 1.05 ? `${Math.round((m - 1) * 100)}% spare` : m >= 1 ? "just enough" : `${Math.max(1, Math.round((1 - m) * 100))}% short`);
+export const spare = (m: number) => (m >= 10 ? "plenty" : m >= 2 ? `${m.toFixed(1)}× over` : m >= 1.05 ? `${Math.round((m - 1) * 100)}% spare` : m >= 1 ? "just enough" : m > 0 ? `${Math.max(1, Math.round((1 - m) * 100))}% short` : "well short");
 /** What the colours mean. */
 export const Scale = ({ lo, hi, unit, name }: { lo: number; hi: number; unit: string; name: string }) => <figure className="u-scale"><figcaption>{name}</figcaption><i /><span>{say(lo, "")}</span><span>{say(hi, unit)}</span></figure>;
 export const scaleOf = (s: Sheet) => ({ lo: s.lo, hi: s.hi, unit: s.unit, name: s.name });

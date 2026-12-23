@@ -1,11 +1,11 @@
 // How the walking robots are dressed: which robot one is, the colours of its parts, and the covers that turn a box on legs into it.
 import { add, euler, mul, times, turned, type Mat, type Vec } from "../../sim/engine";
 import type { Set } from "../family";
-import { eulerOf, sizesOf, type leg } from "../limbs";
+import { eulerOf, hipOf, sizesOf, type leg } from "../limbs";
 import { bit, BOARD, part, type Bought, type Servo } from "../shelf";
 import { both, box, cut, hull, join, plate, put, rod, type Solid, type V2 } from "../solid";
 import type { Block, Face, Kind, Kit, Side, Spot } from "./kit";
-import { around, type Form } from "./lid";
+import { around, touches, type Form, type Slab } from "./lid";
 import type { Recipe } from "./recipe";
 
 const RAD = Math.PI / 180;
@@ -19,15 +19,19 @@ export type Legs = { list: { foot: number; sole: Vec; flat: boolean; group: numb
 /** What a drawn robot brings of its own. Whatever it leaves out is drawn the ordinary way, so each of these can be filled in on its own. The table of them is in dress.ts. */
 export type Dress = {
   /** When it can wear this, if not always: an odd body may have no room for it. */ fits?(k: Kit): boolean;
+  /** The colours of the picture it was drawn from, for somebody who names none. */ look?: { color: string; accent: string };
   /** The blocks and sizes it starts from. */ recipe?: Recipe;
   /** Where an extra goes that has no room on its front or back: `{ lights: { on: "head.brow" } }`. The place is one the drawing puts in `k.faces`. */ goes?: Record<string, { on: string; side?: Side }>;
   /** Its own body outline, and what the list of shapes calls it. */ shape?: { id: string; says: string; form: Form };
   /** For one servo: the shortest bones it fits in, the height of the ankle over the ground, the lower leg as a share of the upper one, and the bend in a hip as it stands. */ stance?(s: Servo, v: Set, k: Kit): { least?: number; rest?: number; ratio?: number; bend?: number };
   /** One leg, on the ordinary hips. */ leg?: typeof leg;
   /** Its own hips too: the smallest body they fit in, the room they take behind each side, the walls they shut, and the drawing of the hips and both legs. */ hips?: { least?(v: Set, k: Kit, s: Stance): Vec; takes?(v: Set, k: Kit, s: Stance): Partial<Record<Side, number>>; shuts?(v: Set, k: Kit, size: Vec, s: Stance): Partial<Record<Side, { to: number; gap: number }>>; build?(k: Kit, v: Set, s: Stance): Legs };
+  /** Its own arms, drawn with the servo the arms block picked: the room they take in the body, and both of them. */ arms?: { takes?(v: Set, k: Kit, s: Servo): Partial<Record<Side, number>>; build(k: Kit, v: Set, s: Servo): void };
+  /** It carries its own two eyes that look down at the floor ahead, so it does without the usual ones. */ edges?: boolean;
+  /** Servos in each leg, if it isn't the usual: five, and a sixth that leans the ankle over 2.2 kg. */ joints?: number;
   /** What else the step that builds the legs has to say. */ how?: string;
   /** Covers and trim, called as soon as the legs are drawn. Push onto `k.last` whatever has to wait until every hole is known. */ body?(k: Kit, s: Stance): void;
-  /** Its own head and neck, and what the list of heads calls it if it's a new one. Used when the head it has is its own kind. */ head?: Pick<Kind, "takes" | "tops" | "need"> & { says?: string; build: Kind["build"] };
+  /** Its own head and neck, and what the list of heads calls it if it's a new one. Used when the head it has is its own kind. */ head?: Pick<Kind, "takes" | "tops" | "need" | "keeps"> & { says?: string; /** The screen that fits in its face, in inches. A drawn face goes there, and it keeps its own head. */ screen?: number; build: Kind["build"] };
 };
 const setOf = (k: Kit, kind: string): Set | undefined => { const b = k.o.blocks.find((x) => x.kind === kind); return b && k.sets[b.id]; };
 /** Which of the drawn robots this is, or nothing if it doesn't walk on two or four legs. */
@@ -36,7 +40,9 @@ export const styleOf = (k: Kit): Style | undefined => { const legs = setOf(k, "l
 export const boxy = (k: Kit): boolean => setOf(k, "legs")?.legs === "4" && String(k.sets[k.o.blocks[0].id]?.shape ?? "box") === "box";
 
 /** From the end of a square body to the first joint of a dog's leg: a wall, room for its bracket, and the wall behind that. */
-export const inset = (f: ReturnType<typeof sizesOf>, wall: number) => f.C + 1.4 + wall;
+export const inset = (v: Servo, wall: number) => hipOf(v).wide + 1.4 + wall;
+/** How much of a dog's body its hips take at each end, up to and with the wall behind them. */
+export const bay = (v: Servo, wall: number) => inset(v, wall) + hipOf(v).wide + 1.2 + wall;
 /** A robot dog's front is a fixed snout. An animal's head on a neck still goes on top. */
 export const snouted = (k: Kit): boolean => boxy(k) && setOf(k, "head")?.like === "dog";
 
@@ -53,7 +59,7 @@ const ahead = (down: number): Mat => times(euler([0, down, 0]), cols([0, 1, 0], 
 /** The same distance sensor on a black board, for behind a window where a purple one would show. */
 export const darkEye = (): Bought => { const b = BOARD.tof(); return { ...b, bits: b.bits.map((q, i) => (i ? q : { ...q, c: "#15161a" })), note: "It shows behind a window, so buy a black board or paint a purple one with matt black nail varnish. Keep the varnish off the sensor and the pins" }; };
 /** A small black screw, for where a bright one would be the first thing you see. */
-const blackScrew = (): Bought => part("screw-m2.5x8-black", "M2.5 × 8 mm screw, black", 0.0004, 0.06, [bit(join(rod(2.35, 1.5, "z", [0, 0, 0.75]), rod(1.2, 8, "z", [0, 0, -4])), "#141518", "metal")], { size: "M2.5 × 8 mm" });
+const blackScrew = (): Bought => part("screw-m2x8-black", "M2 × 8 mm screw for plastic, black", 0.0003, 0.05, [bit(join(rod(2, 1.4, "z", [0, 0, 0.7]), rod(0.95, 8, "z", [0, 0, -4])), "#141518", "metal")], { size: "M2 × 8 mm", note: "It cuts its own thread" });
 /** Where the lid's own screws stick out of an end wall, so a cover over it can leave a way in for a screwdriver. Only known once the body is drawn. */
 const lidScrews = (k: Kit, end: 1 | -1): V2[] => k.m.m.items.filter((i) => i.link === 0 && /^screw-m3/.test(i.type) && i.at && Math.abs(i.at[0] - ((k.gear.size as Vec)[0] / 2) * end) < 1 && Math.abs(i.turn?.[1] ?? 0) === 90).map((i): V2 => [i.at![1], i.at![2]]);
 /** Where a cover's two screws go into an end wall: over the hip servos, where there's room behind it. */
@@ -85,13 +91,13 @@ export function snout(k: Kit, v: Set, b: Block, sv: Servo): Face {
   const hole: V2[] = [1, -1].flatMap((s) => [row, 0, -row].map((d): V2 => [s * yf, v0 + d])).filter((p) => row > 9.5 || Math.abs(p[1] - v0) > 1), pane = (p: V2, g = 0): Solid => box(8.4 * z + g * 2, Math.min(7.8 * z, row * 0.62) + g * 2, 3, [...p, -deep], 2.4), seen = (p: V2) => (p[1] < v0 - 1 && looks) || (p[1] > v0 + 1 && sees), down = 40, dep = 9.6, eyes = looks ? eyesDown(k, [1, -1].map((s) => on(s * yf, v0 - row + (dep - deep) * Math.tan((down - tip) * RAD), -dep)), down, F(box(rw - 1.2, rh - 1.2, 30, [0, v0, -deep - pt - 14.5], 4))) : []; if (looks) for (const s of [1, -1]) k.bore(b.id, put(box(9, 5, 30, [0, 0, 15.6], 1.6), on(s * yf, v0 - row + (dep - deep) * Math.tan((down - tip) * RAD), -dep), eulerOf(ahead(down))));
   k.last.push(() => { const bolts = [1, -1].map((s) => s * (rw / 2 - 3.6));
     m.made(0, "snout-collar", "Snout collar", cut(join(both(cut(shell, inside), back(-0.05)), lip), way, ...lidScrews(k, 1).map(([y, q]) => rod(3.4, 30, "x", [X + 15, y, q])), ...posts, ...k.cuts(shellCuts)), "petg", { color: TONE.frame, fill: 0.3, note: "Printed standing on its back" }).mounts = [mount];
-    m.made(0, "snout", "Snout", cut(join(cut(shell, inside, mouth, back(0.05)), ...posts, ...k.padsOf(shellCuts).map((q) => both(q, all(0.4, X + 0.35, 0)))), ...bolts.map((y) => F(rod(1.06, 9, "z", [y, v0, -deep - 4.3]))), ...k.cuts(shellCuts)), "petg", { color: k.o.color, fill: 0.25, fix: "superglue, on the lip of the collar behind it", note: "Printed standing on its back" });
-    m.made(0, "snout-face", "Face plate", cut(join(F(box(rw - 0.6, rh - 0.6, pt, [0, v0, -deep - pt / 2], 5.6)), ...eyes, ...k.padsOf(b.id)), ...bolts.map((y) => F(rod(1.35, 9, "z", [y, v0, -deep]))), ...k.cuts(b.id)), "petg", { color: TONE.dark, fill: 0.6, more: hole.filter((p) => !seen(p)).map((p) => ({ s: F(box(8.4 * z, Math.min(7.8 * z, row * 0.62), 0.3, [...p, -deep + 0.16], 2.4)), c: "#0a0c12", shine: "glass" as const })) }); for (const y of bolts) m.buy(0, blackScrew(), on(y, v0, -deep), turn);
+    m.made(0, "snout", "Snout", cut(join(cut(shell, inside, mouth, back(0.05)), ...posts, ...k.padsOf(shellCuts).map((q) => both(q, all(0.4, X + 0.35, 0)))), ...bolts.map((y) => F(rod(0.85, 9, "z", [y, v0, -deep - 4.3]))), ...k.cuts(shellCuts)), "petg", { color: k.o.color, fill: 0.25, fix: "superglue, on the lip of the collar behind it", note: "Printed standing on its back" });
+    m.made(0, "snout-face", "Face plate", cut(join(F(box(rw - 0.6, rh - 0.6, pt, [0, v0, -deep - pt / 2], 5.6)), ...eyes, ...k.padsOf(b.id)), ...bolts.map((y) => F(rod(1.2, 9, "z", [y, v0, -deep]))), ...k.cuts(b.id)), "petg", { color: TONE.dark, fill: 0.6, more: hole.filter((p) => !seen(p)).map((p) => ({ s: F(box(8.4 * z, Math.min(7.8 * z, row * 0.62), 0.3, [...p, -deep + 0.16], 2.4)), c: "#0a0c12", shine: "glass" as const })) }); for (const y of bolts) m.buy(0, blackScrew(), on(y, v0, -deep), turn);
     for (const s of [1, -1]) m.made(0, "window-frame", "Window frame", cut(put(soft(round([[s * yf - 6.3 * z, v0 - rh / 2 + 2.2], [s * yf + 6.3 * z, v0 - rh / 2 + 2.2], [s * yf + 6.3 * z, v0 + rh / 2 - 2.2], [s * yf - 6.3 * z, v0 + rh / 2 - 2.2]], 5 * z), 1.5, 0.5), on(0, 0, -deep), turn), ...hole.filter((p) => Math.sign(p[0]) === s).map((p) => F(pane(p, 0.2))), ...k.cuts(b.id)), "petg", { color: k.o.color, fill: 1, fix: "superglue, onto the face plate" }); });
   // Places on it for other things.
   const flat = (at: Vec, size: Vec, tilt: number, skin: string, wall: number): Face => ({ link: 0, at, size, turn: [0, tilt, 0], skin, wall }), slope = Math.atan2(2, long) / RAD; k.faces["head.brow"] = flat(on(0, fh / 2 - 7, 0), [0, wf + 10, 11], tip, shellCuts, 6); k.faces["head.far"] = flat(on(0, v0 + row, -deep), [0, yf * 4, 11], tip, b.id, pt); k.faces["head.top"] = flat([X + long * 0.5, 0, H - 0.6 - 1], [long, wf, 0], slope, shellCuts, t);
   k.gear.ears = ([1, -1] as const).map((s): Spot => { const q = side(s, X + long * 0.31, H * 0.5); return { link: 0, at: q.at, R: q.R, room: [20, 20], on: "head.ear", side: s > 0 ? "left" : "right", face: { link: 0, at: q.at, size: [0, 0, 0], skin: shellCuts, wall: t } }; });
-  k.step("Build the nose", `Glue the shell onto the lip of its collar. Screw the collar to the front of the body from inside, through the open front, with the wires through the slot between the two screws. Stick a strip of lights behind each row of holes and fill the holes with clear glue, so the light comes out flush.${looks ? " Hot glue the two edge eyes to the ribs on the back of the face plate." : ""} Glue the window frames on the front of the plate, then screw it in with the two black screws. The two larger holes in the collar are for reaching the lid's front screws, with the face plate off.`, ["snout-collar", "snout", "snout-face", "window-frame", "ledstrip-4", "screw-m2.5x8-black"], 52);
+  k.step("Build the nose", `Glue the shell onto the lip of its collar. Screw the collar to the front of the body from inside, through the open front, with the wires through the slot between the two screws. Stick a strip of lights behind each row of holes and fill the holes with clear glue, so the light comes out flush.${looks ? " Hot glue the two edge eyes to the ribs on the back of the face plate." : ""} Glue the window frames on the front of the plate, then screw it in with the two black screws. The two larger holes in the collar are for reaching the lid's front screws, with the face plate off.`, ["snout-collar", "snout", "snout-face", "window-frame", "ledstrip-4", "screw-m2x8-black"], 52);
   return flat(on(0, v0, -deep), [0, rw, rh], tip, b.id, pt);
 }
 /** A dark cap over an end of the body that has no snout. It covers the way in to the hips. At the front it carries the eyes that look for edges, and at the back the main switch and the socket. */
@@ -106,13 +112,23 @@ export function endCap(k: Kit, sv: Servo, end: 1 | -1) {
 }
 /** Where the line runs along a dog's side: along the top at the back, then down and along the middle. */
 const lineOf = (k: Kit, clear: number) => { const [, W, H] = k.gear.size as Vec, x1 = clear / 2 - 1.2, z0 = 9, z1 = k.capOf("box", H, k.wall, true) - 1.2; return { x1, z0, z1, y: W / 2 + 0.05, hi: z1 - 11, zm: z0 + (z1 - z0) * 0.56 }; };
+/** Lets warm air through a dog's body without it showing: in through slots in its belly, and out through the wall behind the dark slots at the back of each side panel. */
+export function ventDog(k: Kit, clear: number, full: Slab[], mine: Solid[]) {
+  if (k.airy || k.o.lives === "outside") return; const [, W] = k.gear.size as Vec, t = k.wall, { x1, hi } = lineOf(k, clear); if (x1 < 20) return;
+  const /** Nothing stands in front of it, and nothing is screwed down there. */ open = (c: Vec, s: Vec): boolean => { const q = { lo: c.map((v, i) => v - s[i] / 2) as Vec, hi: c.map((v, i) => v + s[i] / 2) as Vec }; return !full.some((f) => q.lo.every((v, i) => v < f.hi[i] && f.lo[i] < q.hi[i])) && !touches(mine, q as Slab, 1); };
+  const out = [1, -1].flatMap((s) => DARK.map((q): Vec => [-x1 * q, s * (W / 2 - t / 2), hi]).filter(([x, y, z]) => open([x, y - s * (t / 2 + 1.5), z], [7.5, t + 3, 4.4]))), under: Vec[] = []; for (let x = 0; x < x1 - 8 && under.length < 10; x += 8) for (const e of x ? [x, -x] : [0]) for (const y of [-12, 12]) if (open([e, y, t / 2 + 1.5], [5, 20, t + 3])) under.push([e, y, t / 2]);
+  if (out.length < 2 || under.length < 2) return; for (const c of out) k.bore(k.bodyId, box(6.5, t * 4, 3.4, c, 1)); for (const c of under) k.bore(k.bodyId, box(3, 18, t * 4, c, 1.2));
+  k.gear.cool = { mm2: Math.min(out.length * 22, under.length * 54), high: hi - t }; k.log("Vents", `${under.length} slots in its belly, ${out.length} behind its side panels`, "Cool air comes in underneath and warm air goes out high up, where it doesn't show");
+}
+/** Where the dark slots are along a side panel, as shares of half its length. */
+const DARK = [0.74, 0.6, 0.46];
 /** The covers on a robot dog's body: a panel along each side with a stepped dark line through it, and rails on its back if nothing else is up there. */
 export function dressDog(k: Kit, clear: number) {
   const [L, W, H] = k.gear.size as Vec, m = k.m, t = 2, { x1, z0, z1, hi, zm } = lineOf(k, clear); if (x1 < 20) return;
   const items = around(m.m.items, m.m.links, 0, (i) => i.link !== 0 || /^(body|lid|trim|shelf-)/.test(i.type));
   for (const s of [1, -1] as const) { const y = s * (W / 2 + 0.05), lay = (q: Solid): Solid => put(q, [0, y, 0], s > 0 ? [90, 0, 180] : [90, 0, 0]), at = (x: number): number => (s > 0 ? -x : x);
     // Outlines are drawn as seen from outside, so the left one is turned to match.
-    const poly = (l: V2[], r: number) => round(l.map(([x, z]): V2 => [at(x), z]).slice()[s > 0 ? "reverse" : "slice"]() as V2[], r), panel = lay(soft(poly([[-x1, z0 + 10], [10 - x1, z0], [x1 - 10, z0], [x1, z0 + 10], /* its lower corners are cut off to clear the legs */ [x1, z1], [-x1, z1]], 6), t, 0.8)), line = (g: number) => [[[-x1 - 4, hi - 1.1 + g], [-x1 * 0.34, hi - 1.1 + g], [-x1 * 0.34, hi + 1.1 - g], [-x1 - 4, hi + 1.1 - g]], [[-x1 * 0.36, hi - 1.1 + g], [x1 * 0.06, zm - 3 + g], [x1 * 0.14, zm + 1.6 - g], [-x1 * 0.32, hi + 1.1 - g]], [[x1 * 0.05, zm - 3 + g], [x1 - 7 - g, zm - 3 + g], [x1 - 7 - g, zm + 2.8 - g], [x1 * 0.1, zm + 2.8 - g]]].map((q) => lay(put(plate(poly(q as V2[], 0.6), g ? 1.2 : 8), [0, 0, g ? 0 : -3]))), slots = [0.74, 0.6, 0.46].map((q) => lay(box(7.5, 5, 12, [at(-x1 * q), hi, 0], 1.6)));
+    const poly = (l: V2[], r: number) => round(l.map(([x, z]): V2 => [at(x), z]).slice()[s > 0 ? "reverse" : "slice"]() as V2[], r), panel = lay(soft(poly([[-x1, z0 + 10], [10 - x1, z0], [x1 - 10, z0], [x1, z0 + 10], /* its lower corners are cut off to clear the legs */ [x1, z1], [-x1, z1]], 6), t, 0.8)), line = (g: number) => [[[-x1 - 4, hi - 1.1 + g], [-x1 * 0.34, hi - 1.1 + g], [-x1 * 0.34, hi + 1.1 - g], [-x1 - 4, hi + 1.1 - g]], [[-x1 * 0.36, hi - 1.1 + g], [x1 * 0.06, zm - 3 + g], [x1 * 0.14, zm + 1.6 - g], [-x1 * 0.32, hi + 1.1 - g]], [[x1 * 0.05, zm - 3 + g], [x1 - 7 - g, zm - 3 + g], [x1 - 7 - g, zm + 2.8 - g], [x1 * 0.1, zm + 2.8 - g]]].map((q) => lay(put(plate(poly(q as V2[], 0.6), g ? 1.2 : 8), [0, 0, g ? 0 : -3]))), slots = DARK.map((q) => lay(box(7.5, 5, 12, [at(-x1 * q), hi, 0], 1.6)));
     const mine = items.filter((q) => (s > 0 ? q.hi[1] > W / 2 + 0.2 : q.lo[1] < -W / 2 - 0.2) && q.lo[0] < x1 && q.hi[0] > -x1).map((q) => { const w = q.hi[0] - q.lo[0] + 1.6, h = q.hi[2] - q.lo[2] + 1.6, c: Vec = [(q.lo[0] + q.hi[0]) / 2, y, (q.lo[2] + q.hi[2]) / 2]; return Math.abs(w - h) < 1.5 ? rod(Math.max(w, h) / 2, 20, "y", c) : put(box(w, h, 20, [0, 0, 0], 2.4), c, [90, 0, 0]); });
     m.made(0, s > 0 ? "side-panel-l" : "side-panel-r", s > 0 ? "Side panel, left" : "Side panel, right", cut(panel, ...line(0), ...slots, ...mine, ...k.cuts(k.bodyId)), "petg", { color: k.o.color, fill: 1, fix: "contact glue, onto the side of the body", note: "Printed flat, face up" });
     m.made(0, s > 0 ? "side-stripe-l" : "side-stripe-r", s > 0 ? "Side stripe, left" : "Side stripe, right", cut(join(...line(0.15).slice(1)), ...slots, ...mine, ...k.cuts(k.bodyId)), "petg", { color: k.o.accent, fill: 1, fix: "contact glue, in the slot through the side panel", note: "Printed flat" }); }

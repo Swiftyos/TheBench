@@ -2,16 +2,18 @@
 import { clamp, type Engine, type Vec } from "../../sim/engine";
 import type { Family, Set } from "../family";
 import { Maker, type Machine } from "../model";
-import { S, wait, type Brain, type Play, type Sim } from "../play";
-import { hoverBrain, hoverJobs, HOVERS } from "../brains/hover";
 import { escFor, flatOut, G, holdTo, inch, LIPO, packOhm, pull, spinOf } from "../power";
 import { bit, BOARD, BRUSHLESS, brushless, buyRod, camera, lipo, part, pick, propeller, servo, SERVOS, sizeOf, stock } from "../shelf";
 import { both, box, cone, cut, disc, hull, join, oval, plate, put, rect, rod, slot, tube, type Solid, type V2 } from "../solid";
-import { adrift, AI_PINS, AI_SETTINGS, bec, blind, brainy, byEye, DRAWS, eye, EXTRAS, extrasOf, flashing, lightsStep, nav, PI, PITCH, STROBE, strobe } from "./extras";
+import { AI_PINS, AI_SETTINGS, bec, blind, brainy, DRAWS, eye, EXTRAS, extrasOf, lightsStep, nav, PI, PITCH, STROBE, strobe } from "./extras";
+import { params, play, type Look } from "./flying";
+import { heavy } from "./heavy";
+import { pocket } from "./pocket";
+import { SCALED, usualLoad, usualMinutes, type Frame, type Kit } from "./scale";
 import { bent, BORE, SNUG, strap } from "./foam";
 import { lever } from "./wings";
 
-export type Look = { color: string; accent: string; label: string };
+export { params, type Look } from "./flying";
 const deg = Math.PI / 180;
 
 export function ring(count: number): number[] { return Array.from({ length: count }, (_, i) => (count === 4 ? [45, 135, 225, 315][i] : (i + 0.5) * (360 / count))); }
@@ -33,7 +35,7 @@ export function drone(set: Set, look: Look, e: Engine): Machine {
   const slip = Math.min(14, 3 + 48 / (cells * mah / 1000)), R = Math.ceil(reach(battery, slip) * 2) / 2, W = broad(battery[1]);
   // An arm rings like a ruler held over a desk. Thicker carbon until that note is well clear of how fast the motors turn in a hover, and full throttle bends it less than 3.5 mm.
   const whole = (t: number) => bareOf(R, t) + payload / 1000 + (cells * mah * 27) / 1e6, turns = (t: number) => pull(e, prop, motor, (whole(t) * G) / count).n, note = (t: number) => { const l = (R - bolt2) / 1000, b = armW / 1000, h = t / 1000; return Math.sqrt((3 * 55e9 * (b * h ** 3) / 12) / (l ** 3 * ((motor.g + 5) / 1000 + 0.24 * 1550 * b * h * l))) / (2 * Math.PI); }, bend = (t: number) => (4e3 * wild.thrust * ((R - bolt2) / 1000) ** 3) / (55e9 * (armW / 1000) * (t / 1000) ** 3), clear = (t: number) => Math.abs(note(t) / turns(t) - 1), sizes = [0, 1, 2, 3, 4].map((x) => thin + x).filter((t) => bend(t) < 3.5 || t === thin + 4), armT = sizes.find((t) => clear(t) > 0.27) ?? sizes.reduce((a, t) => (clear(t) > clear(a) ? t : a)), all = whole(armT);
-  const m = new Maker("drone", "Drone", look.color, look.accent, play(race ? 16 : film ? 6 : 10, count, gps)), body = m.link("body"), pair = [1, -1];
+  const m = new Maker("drone", "Drone", look.color, look.accent, play({ fast: race ? 16 : film ? 6 : 10, gps, height: 2, round: 5, self: count ? [{ do: "takeoff" }, { do: "gates" }, { do: "goto", at: "pad" }, { do: "land" }] : [] })), body = m.link("body"), pair = [1, -1];
   // A parcel hangs between the legs with a flat side towards them, and they grow for a tall one.
   const litre = Math.cbrt(payload * 2200), wide = payload ? Math.min(litre * 1.1, 2 * (count === 6 ? 0.866 : 1) * (R - 8)) : 0, high = payload ? (payload * 2200) / wide ** 2 : 0, z = legs ? Math.max(90, high + 42) : ai ? 36 : 26;
   // From the bottom up: plate, arms, flight controller (on nuts, or on short posts between the arms), 30 mm posts, plate, battery pad, battery.
@@ -112,29 +114,13 @@ export function drone(set: Set, look: Look, e: Engine): Machine {
   const hover = pull(e, prop, motor, (kg * G) / count); m.fact("thrust", "Most lift", (full.thrust * count) / G, "kg", "more"); const mins = ((mah / 1000) * cells * 3.7 * 60 * 0.8) / (hover.watts * count + 9 + (ai ? DRAWS.ai : 0) + lamps * DRAWS.light); m.fact("minutes", "Hover time", mins, "min", "more"); m.fact("payload", "Can carry", payload, "g"); m.fact("span", "Across the motors", R * 2, "mm");
   if (full.thrust * count < kg * G * 1.5) m.note("stop", "Not enough lift to fly safely", "Carry less or take larger propellers.");
   if (high > wide * 2.4) m.note("stop", "No room for that parcel", `Between its legs a ${payload} g parcel would have to be ${Math.round(high)} mm tall and only ${Math.round(wide)} wide. Larger propellers give it room.`);
-  if (mins < want * 0.9) m.note("warn", `About ${Math.round(mins)} minutes, not ${want}`, "A bigger battery weighs more than it gives back. Larger propellers or less to carry would help."); m.note("warn", "Know the rules before you fly", "Most countries want a drone this size registered, kept in sight, under 120 metres and away from people and airports."); if (gps) m.note("ok", "It can come home by itself", "Lost radio or a low battery brings it back to where it took off."); else blind(m, "Let go of the sticks and the wind has it. If it loses the radio or its battery runs low, it lands where it is."); if (held) m.note("ok", "Current is held to the battery's limit", `This pack gives about ${hold} A safely, ${Math.round(hold / count)} A a motor. The settings stop it asking for more.`); else if (full.amps >= motor.imax * 0.98) m.note("ok", "Current is held to the motor's limit", `Full throttle draws ${Math.round(full.amps)} A a motor.`);
+  if (Number(set.limit) > 0 && kg * 1000 > Number(set.limit)) m.note("warn", `${Math.round(kg * 1000)} g, and you asked for under ${set.limit}`, "Flat carbon plates are tough, not light. A slim folding body weighs far less."); if (mins < want * 0.9) m.note("warn", `About ${Math.round(mins)} minutes, not ${want}`, "A bigger battery weighs more than it gives back. Larger propellers or less to carry would help."); m.note("warn", "Know the rules before you fly", "Most countries want a drone this size registered, kept in sight, under 120 metres and away from people and airports."); if (gps) m.note("ok", "It can come home by itself", "Lost radio or a low battery brings it back to where it took off."); else blind(m, "Let go of the sticks and the wind has it. If it loses the radio or its battery runs low, it lands where it is."); if (held) m.note("ok", "Current is held to the battery's limit", `This pack gives about ${hold} A safely, ${Math.round(hold / count)} A a motor. The settings stop it asking for more.`); else if (full.amps >= motor.imax * 0.98) m.note("ok", "Current is held to the motor's limit", `Full throttle draws ${Math.round(full.amps)} A a motor.`);
   };
   return m.m;
 }
 const r2 = (v: number) => Math.round(v * 100) / 100;
-export const params = (o: Record<string, number>, note = "Starting settings worked out from this build. Follow ArduPilot's first-flight and tuning guides before trusting them.") => `# ${note}\n` + Object.entries(o).map(([k, v]) => `${k},${v}`).join("\n") + "\n";
 
-const play = (fast: number, count: number, gps: boolean): Play => ({ places: ["field", "flat"], start: (p) => ({ at: p.id === "flat" ? [0.4, -1.6, 0.002] : [0, 0, 0.008], yaw: p.id === "flat" ? Math.PI / 2 : 0 }), dt: 0.001, every: 2, sticks: [S.x(), S.r(), S.z(), S.y()], hint: `Hold R to take off, then W to go. ${gps ? "Let go and it stops where it is." : "Let go and it drifts with the wind."}`, self: count ? [{ do: "takeoff" }, { do: "gates" }, { do: "goto", at: "pad" }, { do: "land" }] : [], view: { far: 2.4, follow: true },
-  skills: [...(gps ? HOVERS : byEye(HOVERS)), { id: "gates", name: "Fly the gates", says: "fly through all the race gates" }, { id: "drop", name: "Drop the parcel", says: "let go of the parcel" }],
-  brain: (s) => droneBrain(s, fast, gps) });
-
-function droneBrain(s: Sim, fast: number, gps: boolean): Brain {
-  const h = hoverBrain(s, { fast }), { to, jobs } = hoverJobs(s, h, { height: 2, fast, round: 5 }), carry = s.b.m.grips.length > 0; if (carry) s.w.weld(0, true);
-  return flashing(s, { tick: gps ? h.tick : adrift(s, h), hud: () => { const p = s.w.pack(0); return [["Height", `${Math.max(0, s.at[2] - (h.floor ?? 0)).toFixed(1)} m`], ["Speed", `${Math.hypot(...s.w.speed(0)).toFixed(1)} m/s`], ["Battery", `${Math.round(p.soc * 100)}%`], ["Power", `${Math.round(p.volts * p.amps)} W`]]; }, skills: {
-    ...jobs,
-    // A gate is 1.4 metres across, so it waits until it is square in front and has stopped sliding sideways before it goes for it.
-    *gates() { const room = Math.max(0.1, 0.62 - (s.b.hi[1] - s.b.lo[1]) / 2000);
-      for (const t of s.place.things.filter((t) => t.id.startsWith("gate-"))) { const y = t.yaw ?? 0, f: Vec = [Math.cos(y), Math.sin(y), 0], says = t.id.replace("-", " "), by = (d: number): Vec => [t.at[0] + f[0] * d, t.at[1] + f[1] * d, t.at[2]], v = () => s.w.speed(0), aside = (p: number[]) => Math.hypot(p[0] * f[1] - p[1] * f[0], p[2]);
-        yield* to(by(-2.2), `Lining up on ${says}`, 0.5); for (const from = s.w.t; s.w.t - from < 8 && aside([s.at[0] - t.at[0], s.at[1] - t.at[1], s.at[2] - t.at[2]]) + aside(v()) * 0.4 > room; ) yield `Lining up on ${says}`; yield* to(by(1.8), `Through ${says}`, 0.6); } },
-    *drop() { if (carry) { s.w.weld(0, false); h.carry([0]); yield* wait(s, 1.2, "Parcel away"); } } } });
-}
-
-export const DRONE: Family = { id: "drone", name: "Drone", what: "a flying drone with 4, 6 or 8 propellers", build: drone,
-  slots: [{ id: "prop", name: "Propeller size", pick: { 3: "3 inch, pocket size", 5: "5 inch, the usual", 7: "7 inch, goes further", 10: "10 inch, lifts more" }, usual: "5", says: "bigger propellers fly longer and lift more" }, { id: "rotors", name: "Propellers", pick: { 4: "Four", 6: "Six", 8: "Eight" }, usual: "4", says: "how many propellers" }, { id: "payload", name: "Parcel to carry", unit: "g", min: 0, max: 1500, step: 50, usual: 0, says: "grams it must carry and drop" }, { id: "minutes", name: "Flying time wanted", unit: "min", min: 4, max: 35, step: 1, usual: 8, says: "minutes in the air on one battery" }, { id: "style", name: "Flying style", pick: { calm: "Calm and steady", race: "Fast racer", film: "Slow and smooth, for filming" }, usual: "calm", says: "how it should fly" }, { id: "camera", name: "Camera", yes: true, usual: true, says: "carries a camera" }, ...EXTRAS],
+export const DRONE: Family = { id: "drone", name: "Drone", what: "a flying drone of any size, from one that sits in a hand to one that lifts 100 kg", build: (set, look, e) => (set.frame === "guarded" || set.frame === "folding" ? pocket : set.frame === "tube-arms" || set.frame === "big-arms" ? heavy : drone)(set, look, e),
+  slots: [SCALED.frame, SCALED.prop, SCALED.rotors, { id: "payload", name: "Load to carry", unit: "g", min: 0, max: 100000, step: 50, usual: 0, says: "grams it must carry", usually: usualLoad, most: (now, given) => (given && !given.has("frame") && !given.has("prop") ? 100000 /* a heavier load brings a bigger frame with it */ : now.frame === "flat-plate" ? 1500 : now.frame === "tube-arms" ? 8000 : now.frame === "big-arms" ? 100000 : 0) }, SCALED.kit, SCALED.eye, SCALED.sense, { id: "minutes", name: "Flying time wanted", unit: "min", min: 4, max: 60, step: 1, usual: 8, says: "minutes in the air on one battery", usually: (now) => usualMinutes(Number(now.payload) > 0 ? (now.kit as Kit) : "nothing", now.camera === false ? "" : String(now.eye), now.frame as Frame, Number(now.payload)), most: (now) => (now.frame === "flat-plate" ? 35 : 60) }, SCALED.limit, { id: "style", name: "Flying style", pick: { calm: "Calm and steady", race: "Fast racer", film: "Slow and smooth, for filming" }, usual: "calm", says: "how it should fly" }, { id: "camera", name: "Camera", yes: true, usual: true, says: "carries a camera" }, ...EXTRAS],
   ready: [{ ask: "a drone", name: "Magpie", blurb: "A 5 inch drone that flies itself through gates and comes home when the battery is low.", set: { prop: "5", minutes: 8 }, look: { color: "orange", accent: "orange", label: "MAGPIE" } }] };
 export { clamp, put, rect, tube };

@@ -2,10 +2,11 @@
 import type { Kernel } from "../geometry";
 import { FAMILIES } from "../machine";
 import { compose, construct, type Answers } from "../machine/blocks/compose";
-import { EXTRAS, SORTS, type Extra, type Sort, type SortId } from "../machine/blocks/interview";
+import { EXTRAS, heard, SORTS, type Extra, type Sort, type SortId } from "../machine/blocks/interview";
 import { KINDS, type Decision, type Kit } from "../machine/blocks/kit";
-import { settle, type Set, type Slot, type Value } from "../machine/family";
+import { givenIn, settle, type Given, type Set, type Slot, type Value } from "../machine/family";
 import { assemble, cost, type Built, type Fact } from "../machine/model";
+import { repaint } from "../machine/paint";
 import type { Engine } from "../sim/engine";
 import { thingOf } from "../things";
 
@@ -21,38 +22,42 @@ export type Plan = {
 export type Knob = Slot & { key: string; of: string; now: Value; locked: boolean; /** The kind of block it belongs to, or the family. */ kind?: string };
 /** Aircraft have their own rules; everything else is put together from blocks. */
 export const FLIES: Record<string, string> = { drone: "drone", plane: "plane", jet: "jet", "tilt wing": "vtol", helicopter: "heli", jetpack: "jetpack", rocket: "rocket", "space rocket": "launcher" };
+/** So does the full-size arm. The small one is put together from blocks. */
+export const LIFTS: Record<string, string> = { "work arm": "cobot" };
 /** Whether this Bench has ever heard of that way of building it. */
 export const known = (p: Pick<Plan, "sort" | "way">) => Object.hasOwn((SORTS[p.sort] as Sort | undefined)?.ways ?? {}, p.way);
-export const familyOf = (p: Pick<Plan, "sort" | "way">) => (p.sort === "aircraft" ? FAMILIES[FLIES[p.way] ?? "drone"] : p.sort === "thing" ? thingOf(p.way) : undefined);
+export const familyOf = (p: Pick<Plan, "sort" | "way">) => (p.sort === "aircraft" ? FAMILIES[FLIES[p.way] ?? "drone"] : p.sort === "thing" ? thingOf(p.way) : p.sort === "arm" && Object.hasOwn(LIFTS, p.way) ? FAMILIES[LIFTS[p.way]] : undefined);
+/** The family of a machine whose parts are settings too. An everyday thing has no parts to fit. */
+const fitted = (p: Pick<Plan, "sort" | "way">) => (p.sort === "thing" ? undefined : familyOf(p));
 export const answersOf = (p: Plan): Answers => { const { minutes, load, ...tune } = p.tune; return { ask: p.ask, name: p.name, sort: p.sort, way: p.way, extras: p.extras, look: p.look, like: p.like, tune, ...(typeof minutes === "number" ? { minutes } : {}), ...(typeof load === "number" ? { load } : {}) }; };
 const setOf = (p: Plan): Set => { const f = familyOf(p)!, has = (id: string) => f.slots.some((s) => s.id === id); return settle(f, { ...(has("camera") ? { camera: p.extras.includes("camera") } : has("carry") && p.extras.includes("camera") ? { carry: "camera" } : {}), ...Object.fromEntries((["lights", "ai"] as const).filter(has).map((x) => [x, p.extras.includes(x)])), ...(has("gps") && p.extras.includes("gps") ? { gps: true } : {}), ...p.tune }); };
-/** On an aircraft these are parts and settings at once. */
+/** On an aircraft or a full-size arm these are parts and settings at once. */
 const FITTED: Extra[] = ["camera", "gps", "lights", "ai"];
 /** The parts this very way of building can have. There's a place for a camera on a helicopter and none on a jet. */
-export function partsFor(p: Pick<Plan, "sort" | "way">): Extra[] { const all = (SORTS[p.sort] as Sort | undefined)?.extras ?? [], f = p.sort === "aircraft" ? familyOf(p) : undefined; return f ? all.filter((x) => f.slots.some((s) => s.id === x || (x === "camera" && s.id === "carry"))) : all; }
-/** Whether it has that part now, which on an aircraft may be because that's the usual. */
-export const hasPart = (p: Plan, x: Extra): boolean => { const f = p.sort === "aircraft" && FITTED.includes(x) ? familyOf(p) : undefined; return f?.slots.some((s) => s.id === x) ? setOf(p)[x] === true : p.extras.includes(x); };
-export const withPart = (p: Plan, x: Extra, on: boolean): Plan => (p.sort === "aircraft" && familyOf(p)?.slots.some((s) => s.id === x) ? turn(p, { [x]: on }) : { ...p, extras: on ? [...new Set([...p.extras, x])] : p.extras.filter((y) => y !== x) });
+export function partsFor(p: Pick<Plan, "sort" | "way">): Extra[] { const all = (SORTS[p.sort] as Sort | undefined)?.extras ?? [], f = fitted(p); return f ? all.filter((x) => f.slots.some((s) => s.id === x || (x === "camera" && s.id === "carry"))) : all; }
+/** Whether it has that part now, which on those may be because that's the usual. */
+export const hasPart = (p: Plan, x: Extra): boolean => { const f = FITTED.includes(x) ? fitted(p) : undefined; return f?.slots.some((s) => s.id === x) ? setOf(p)[x] === true : p.extras.includes(x); };
+export const withPart = (p: Plan, x: Extra, on: boolean): Plan => (fitted(p)?.slots.some((s) => s.id === x) ? turn(p, { [x]: on }) : { ...p, extras: on ? [...new Set([...p.extras, x])] : p.extras.filter((y) => y !== x) });
 /** What a part is called, for saying it out loud. */
-export const partName = (p: Pick<Plan, "sort">, x: Extra): string => (p.sort === "aircraft" && x === "ai" ? "a small computer and camera that name what they see" : EXTRAS[x]);
+export const partName = (p: Pick<Plan, "sort"> & { way?: string }, x: Extra): string => (p.sort === "arm" && p.way === "work arm" && (x === "ai" || x === "camera") ? (x === "ai" ? "a computer that finds things by name in its pictures" : "a camera in its hand") : p.sort === "aircraft" && x === "ai" ? "a small computer and camera that name what they see" : EXTRAS[x]);
 const MINUTES: Slot = { id: "minutes", name: "Running time", unit: "min", says: "minutes on one charge", min: 5, max: 1440, step: 5, usual: 60 }, LOAD: Slot = { id: "load", name: "Carries", unit: "kg", says: "kilograms it has to carry or lift", min: 0, max: 200, step: 0.05, usual: 0 };
 /** Settled by the way it moves. Only a change of way may touch these. */
 export const WAY = /^(legs\.(legs|bird)|wheels\.plan|head\.like|who)$/;
-const allowed = (s: Slot, now: Set): Slot => ("pick" in s && s.can ? { ...s, pick: Object.fromEntries(Object.entries(s.pick).filter(([id]) => s.can!(now).includes(id))) } : s);
+const allowed = (s: Slot, now: Set, given: Given = new Set<string>()): Slot => ("pick" in s && s.can ? { ...s, pick: Object.fromEntries(Object.entries(s.pick).filter(([id]) => s.can!(now, given).includes(id))) } : "min" in s && s.most ? { ...s, max: Math.max(s.min, Math.min(s.max, s.most(now, given))) } : s);
 /** Every number and choice in a design, with what it is now. */
 export function knobs(p: Plan): Knob[] {
   if (!known(p)) return [];
   const locked = (key: string) => p.locked.includes(key) || WAY.test(key), f = familyOf(p);
-  if (f) { const now = setOf(p); return f.slots.map((s) => ({ ...allowed(s, now), key: s.id, of: f.name, now: now[s.id], locked: locked(s.id), kind: f.id })); }
+  if (f) { const now = setOf(p), given = givenIn(f, p.tune); return f.slots.map((s) => ({ ...allowed(s, now, given), key: s.id, of: f.name, now: now[s.id], locked: locked(s.id), kind: f.id })); }
   const o = compose(answersOf(p)), out: Knob[] = o.blocks.flatMap((b) => { const K = KINDS[b.kind], now = settle({ slots: K.slots }, b.set), here = { ...now, walks: o.blocks.some((x) => x.kind === "legs"), floats: o.blocks.some((x) => x.kind === "cushion") }; return K.slots.map((s) => ({ ...allowed(s, here), key: `${b.id}.${s.id}`, of: K.name, now: now[s.id], locked: locked(`${b.id}.${s.id}`), kind: b.kind })); });
   if (!o.plug) out.push({ ...MINUTES, key: "minutes", of: "Whole thing", now: o.minutes, locked: locked("minutes") }); if (o.load !== undefined) out.push({ ...LOAD, key: "load", of: "Whole thing", now: o.load, locked: locked("load") }); return out;
 }
-/** Named choices already worked out from their words and their parts: a block of keys lies flat, and a thermometer shows the temperature. What's on a screen is only asked when nothing gave it away, which is when the recipe has it saying "what it's doing". A box with no screen has nothing to show. */
+/** Named choices already worked out from their words and their parts: a block of keys lies flat, and a thermometer shows the temperature. What's on a screen is only asked when nothing gave it away: then the recipe has it saying "what it's doing", or the time when nobody mentioned a clock. A box with no screen has nothing to show. */
 export function workedOut(p: Plan): string[] {
   const ks = knobs(p), screen = ks.some((k) => k.kind === "screen"); let bare = new Map<string, Value | undefined>(); try { bare = new Map(knobs({ ...p, ask: "", works: "", extras: [] }).map((k) => [k.key, k.now])); } catch { /* then nothing counts as worked out */ }
   const job = ks.find((k) => k.name === "Screen shows"), shows = (k: Knob) => k === job || (k.kind === "screen" && k.key.endsWith(".shows"));
   // The case and its screen each say what's shown. It's one question, so knowing one is knowing both.
-  return ks.filter((k) => "pick" in k && (job && shows(k) ? !screen || job.now !== "panel" : bare.has(k.key) && bare.get(k.key) !== k.now)).map((k) => k.key);
+  return ks.filter((k) => "pick" in k && (job && shows(k) ? !screen || (job.now !== "panel" && (job.now !== "clock" || heard(p.ask).includes("clock"))) : bare.has(k.key) && bare.get(k.key) !== k.now)).map((k) => k.key);
 }
 /** `trim` is what the screws left out of a rough build weigh and cost. */
 export type Made = Built & { kit?: Kit; trim?: { kg: number; price: number } };
@@ -60,13 +65,13 @@ export type Made = Built & { kit?: Kit; trim?: { kg: number; price: number } };
 export function build(kernel: Kernel, e: Engine, p: Plan, rough?: { kg: number; price: number }): Made {
   // A design from a newer Bench, or a damaged one, may go about it in a way this one has never heard of. Building something else in its place would be a lie.
   if (!known(p)) throw new Error(`This Bench doesn't know how to build "${p.way}". ${p.sort in SORTS ? `It can do ${Object.keys(SORTS[p.sort].ways).slice(0, 12).join(", ")}.` : ""}`.trim());
-  const f = familyOf(p); if (f) { const m = f.build(setOf(p), p.look, e); m.name = p.name; if (f.only) m.only = f.only; return assemble(kernel, e, m); } const b = construct(kernel, e, compose(answersOf(p)), 6, !!rough); return rough ? Object.assign(b, { trim: rough }) : b; }
+  const f = familyOf(p); if (f) { const m = f.build(setOf(p), p.look, e); m.name = p.name; if (f.only) m.only = f.only; return repaint(assemble(kernel, e, m), p.look.parts); } const b = repaint(construct(kernel, e, compose(answersOf(p)), 6, !!rough), p.look.parts); return rough ? Object.assign(b, { trim: rough }) : b; }
 /** What its screws weigh and cost, or nothing if it's a kind of machine that has none worked out. */
 export function trimOf(kernel: Kernel, e: Engine, p: Plan, full: Made): { kg: number; price: number } | undefined { if (!full.m.fasten || full.trim) return full.trim; const none = { kg: 0, price: 0 }, b = build(kernel, e, p, none); return { kg: Math.max(0, full.kg - b.kg), price: Math.max(0, cost(full) - cost(b)) }; }
 export function turn(p: Plan, set: Record<string, Value>): Plan {
-  const tune = { ...p.tune, ...set }; if (p.sort !== "aircraft") return { ...p, tune };
+  const tune = { ...p.tune, ...set }; if (!fitted(p)) return { ...p, tune };
   // Kept in the list of parts alone, so the list and the settings can't disagree. GPS is fitted unless somebody says no, so only the no is a setting.
-  let extras = p.extras; for (const x of FITTED) if (typeof set[x] === "boolean" && familyOf(p)?.slots.some((s) => s.id === x)) { extras = set[x] ? [...new Set([...extras, x])] : extras.filter((y) => y !== x); if (set[x] || x !== "gps") delete tune[x]; } return { ...p, extras, tune };
+  let extras = p.extras; for (const x of FITTED) if (typeof set[x] === "boolean" && fitted(p)?.slots.some((s) => s.id === x)) { extras = set[x] ? [...new Set([...extras, x])] : extras.filter((y) => y !== x); if (set[x] || x !== "gps") delete tune[x]; } return { ...p, extras, tune };
 }
 
 // ---- what can be measured without running it ----
@@ -88,4 +93,4 @@ export function wish(m: { id: string; label: string; better?: "less" | "more" })
   if (/ for$/.test(t)) return `${t} as ${more ? "long" : "short a time"} as it can`; if (/ at$/.test(t)) return `${t.slice(0, -3)} as ${more ? "fast" : "slowly"} as it can`; const rest = t.slice(does.length); return `${does} as ${more ? (/^(?:leans|reaches|goes|flies|glides|sees)$/.test(does) ? "far" : "much") : "little"} as it can${rest}`;
 }
 export const wayWords = (p: Pick<Plan, "sort" | "way">) => (SORTS[p.sort].ways as Record<string, string>)[p.way] ?? p.way;
-export const say = (v: number, unit: string) => { const a = Math.abs(v), n = a >= 100 ? Math.round(v).toLocaleString("en-GB") : a >= 10 ? String(Math.round(v * 10) / 10) : String(Math.round(v * 100) / 100); return unit === "$" ? `$${n}` : unit === "%" || unit === "°" || unit === "×" ? n + unit : unit ? `${n} ${unit}` : n; };
+export const say = (v: number, unit: string): string => { if (unit === "g" && Math.abs(v) >= 2000) return say(v / 1000, "kg"); const a = Math.abs(v), n = a >= 100 ? Math.round(v).toLocaleString("en-GB") : a >= 10 ? String(Math.round(v * 10) / 10) : String(Math.round(v * 100) / 100); return unit === "$" ? `$${n}` : unit === "%" || unit === "°" || unit === "×" ? n + unit : unit ? `${n} ${unit}` : n; };

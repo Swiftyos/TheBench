@@ -8,10 +8,11 @@ import { save } from "../kit";
 import { client } from "../../lib/modelClient";
 import { compare, effects, fresh, refine, type Refined } from "../refine";
 import { BuildIt, ByHand, Fold, Head, Pages, Plan, TryIt, type Page } from "../rooms";
-import { describeRule, logged, slug, type Spec } from "../spec";
-import { renamed } from "../projects";
+import { describeRule, logged, sanitize, slug, type Spec } from "../spec";
+import { keepPast, past as pastOf } from "../past";
+import { isReady, renamed } from "../projects";
 import { Stage } from "../stage";
-import { Card, cap, Fold as More, Prompt, Title, useLater, type Mode } from "./bits";
+import { Card, cap, Fold as More, Prompt, Title, UndoBar, useLater, type Mode } from "./bits";
 import { handOver, unpacked } from "./hand";
 import { Papers } from "./MakeIt";
 import { useUndoKeys } from "./versions";
@@ -19,10 +20,11 @@ import { useUndoKeys } from "./versions";
 type Trial = Refined & { spec: Spec; ask: string };
 type Room = "concepts" | "blueprints" | "circuit" | "plan" | "build";
 const ROOMS: [Room, string, string][] = [["build", "Build it", "Files, parts, wiring and code, a step at a time"], ["blueprints", "Drawings", "Sheets for whoever makes it"], ["circuit", "Circuit", "What connects to what"], ["plan", "Plan", "Who it's for, what it must do, how to test it"], ["concepts", "Concepts", "Four ways to do the same job"]];
-export function GadgetSpace({ spec, note: first, change: put, kernel, trouble, ready, mode, go, keepPic, setup, link }: { spec: Spec; note?: string; change: (s: Spec) => void; kernel: Kernel | null; trouble?: string; ready: boolean; mode: Mode; go: (m: Mode) => void; keepPic: (pic: string) => void; setup: () => void; link: (s: Spec) => string }) {
-  const [past, setPast] = useState<Spec[]>([]), [ahead, setAhead] = useState<Spec[]>([]), [trial, setTrial] = useState<Trial | null>(null), [busy, setBusy] = useState<AbortController | null>(null), [note, setNote] = useState(first ?? ""), [panel, setPanel] = useState<"" | "adjust">(""), [room, setRoom] = useState<Room>("build"), [page, setPage] = useState(0), [code, setCode] = useState<typeof import("../pack") | null>(null), [stageError, setStageError] = useState("");
+export function GadgetSpace({ id, spec, note: first, change: put, kernel, trouble, ready, mode, go, keepPic, setup, link }: { id: string | null; spec: Spec; note?: string; change: (s: Spec) => void; kernel: Kernel | null; trouble?: string; ready: boolean; mode: Mode; go: (m: Mode) => void; keepPic: (pic: string) => void; setup: () => void; link: (s: Spec) => string }) {
+  const [old] = useState(() => pastOf(localStorage, id, spec, sanitize)), [past, setPast] = useState<Spec[]>(old?.l.slice(0, old.n) ?? []), [ahead, setAhead] = useState<Spec[]>(old?.l.slice(old.n + 1).reverse() ?? []), [trial, setTrial] = useState<Trial | null>(null), [busy, setBusy] = useState<AbortController | null>(null), [note, setNote] = useState(first ?? ""), [panel, setPanel] = useState<"" | "adjust">(""), [room, setRoom] = useState<Room>("build"), [page, setPage] = useState(0), [code, setCode] = useState<typeof import("../pack") | null>(null), [stageError, setStageError] = useState("");
   const host = useRef<HTMLDivElement>(null), stage = useRef<Stage | null>(null), shown = trial?.spec ?? spec, change = useCallback((next: Spec) => { setPast((p) => [...p.slice(-40), spec]); setAhead([]); put(next); }, [spec, put]);
   const undo = past.length && !trial && !busy ? () => { setPast(past.slice(0, -1)); setAhead([...ahead, spec]); put(past.at(-1)!); setNote(""); } : undefined, redo = ahead.length && !trial && !busy ? () => { setAhead(ahead.slice(0, -1)); setPast([...past, spec]); put(ahead.at(-1)!); setNote(""); } : undefined; useUndoKeys(undo, redo);
+  useEffect(() => { if (!id || isReady(id)) return; const p = { l: [...past, spec, ...[...ahead].reverse()], n: past.length }; let done = false; const save = () => { if (!done) { done = true; keepPast(localStorage, id, p); } }, t = setTimeout(save, 500); addEventListener("pagehide", save); return () => { clearTimeout(t); removeEventListener("pagehide", save); save(); }; }, [past, spec, ahead, id]);
   useEffect(() => { try { stage.current = new Stage(host.current!, { dark: true }); } catch { setStageError("3D needs WebGL, which this browser has turned off. Everything else still works."); } return () => { stage.current?.dispose(); stage.current = null; }; }, []);
   const solid = useCallback((s: Spec): Build | null => { if (!kernel) return null; try { return build(kernel, s); } catch { return null; } }, [kernel]), made = useMemo(() => solid(spec), [solid, spec]), next = useMemo(() => (trial ? solid(trial.spec) : null), [solid, trial]), on = trial ? next : made;
   useEffect(() => { if (!on || !stage.current) return; const wide = innerWidth > 900; stage.current.keep(0, wide ? 380 : 0, wide ? 40 : 60, wide ? 90 : innerHeight * 0.42); stage.current.show(on, shown); if (!trial) { const t = setTimeout(() => { const pic = stage.current?.picture(720, 510, "image/webp"); if (pic) keepPic(pic); }, 300); return () => clearTimeout(t); } }, [on, shown]); // eslint-disable-line
@@ -57,9 +59,9 @@ export function GadgetSpace({ spec, note: first, change: put, kernel, trouble, r
     if (mode === "analyse") return <Card tone={stop ? "bad" : "good"} title={top ? top.title : "Nothing to worry about"} line={top ? top.detail : "Every check passed."} label="Checks">{list}</Card>;
     return <Card tone={stop ? "bad" : spec.gap ? undefined : "good"} title={stop ? stop.title : spec.gap ? "One thing is missing" : "It checks out"} line={stop ? stop.detail : spec.gap ? `It doesn't have ${spec.gap.replace(/[.\s]+$/, "")}.` : spec.rules.length ? `${cap(describeRule(spec.rules[0])).replace(/\.?$/, ".")}${spec.rules.length > 1 ? ` And ${spec.rules.length - 1} more like that.` : ""}` : "Every check passed."} label="Where it stands"><button className="u-go" onClick={() => go(stop ? "analyse" : "test")}>{stop ? "See what's wrong" : "Try it"}</button>
       {made && <dl className="u-nums"><div><dt>Size</dt><dd>{Math.round(made.layout.w)} × {Math.round(made.layout.h)} × {Math.round(made.layout.d + made.layout.panel)} mm</dd></div><div><dt>Weighs</dt><dd>{Math.round(made.grams)} g</dd></div><div><dt>Parts cost</dt><dd>${total(bom(spec, made.grams)).toFixed(0)}</dd></div></dl>}
-      <More title={warn.length ? `${warn.length} to know, ${fine.length} passed` : `${fine.length} checks passed`}>{list}</More><div className="u-row"><button className="u-quiet" onClick={() => setPanel("adjust")}>Adjust by hand</button>{undo && <button className="u-quiet" onClick={undo}>Undo</button>}{redo && <button className="u-quiet" onClick={redo}>Redo</button>}</div></Card>;
+      <More title={warn.length ? `${warn.length} to know, ${fine.length} passed` : `${fine.length} checks passed`}>{list}</More><div className="u-row"><button className="u-quiet" onClick={() => setPanel("adjust")}>Adjust by hand</button></div></Card>;
   };
-  return <div className={`u-work at-${mode}`}>
+  return <div className={`u-work at-${mode}`}><UndoBar undo={undo} redo={redo} />
     <div className="u-view" ref={host} />{(trouble || stageError || !on) && <div className="u-wait" role="status"><p>{trouble || stageError || (kernel ? "This shape can't be made. Undo the last change." : "Warming up…")}</p>{trouble && <button className="b-alt" onClick={() => location.reload()}>Reload the page</button>}</div>}
     <Title name={spec.name} rename={(n) => change(renamed(spec, n))}>{mode !== "test" && <p>{spec.blurb}</p>}</Title><aside className="u-side">{card()}</aside>
     <footer className="u-foot">{note && <p className="u-note" role="status">{note}<button onClick={() => setNote("")} aria-label="Close">×</button></p>}{mode === "design" && !trial && <Prompt label="What should be different?" hint={hint(spec)} busy={busy ? "Working it out" : undefined} stop={() => busy?.abort()} send={(w) => void send(w)} />}</footer>

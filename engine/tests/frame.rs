@@ -46,3 +46,10 @@ fn beam(sec: Section, l: f64, n: usize) -> (Frame, Vec<usize>) { let mut f = Fra
     let i = s.iy.min(s.iz); known("buckling", "pinned column gives way at, N", run(true), PI * PI * s.e * i / (l * l), 1e-3, "Euler"); known("buckling", "flagpole column gives way at, N", run(false), PI * PI * s.e * i / (4.0 * l * l), 1e-3, "Euler");
 }
 #[test] fn loose_things_are_caught() { let (f, _) = beam(slim(0.02, 0.01), 0.5, 2); assert!(f.solve().is_err()); }
+/// Twisting alone. Stress in the answer is counted the von Mises way, so shear comes out as itself times the square root of three.
+#[test] fn twisting() {
+    let (e, g, r) = al(); let shear = |sec: Section| { let (mut f, ids) = beam(Section { ks: 0.0, ..sec }, 0.3, 3); f.fixed[ids[0]] = [true; 6]; let s = f.solve().unwrap(); let a = f.load(&s, &Case { loads: vec![(ids[3], V3::ZERO, v3(5.0, 0.0, 0.0))], felt: V3::ZERO }); (a.stress[1] / 3f64.sqrt() / 1e6, a.move_[ids[3]][3]) };
+    let book = "Timoshenko and Goodier, table for bars of rectangular section"; for (b, h, k, j) in [(0.01, 0.01, 0.208, 0.1406), (0.01, 0.02, 0.246, 0.229), (0.04, 0.01, 0.282, 0.281), (0.1, 0.01, 0.312, 0.312)] { let (l, s): (f64, f64) = (f64::max(b, h), f64::min(b, h)); let (t, w) = shear(Section::bar(b, h, e, g, r)); known("frame", &format!("twisting a {} by {} mm bar, MPa", (l * 1e3).round(), (s * 1e3).round()), t, 5.0 / (k * l * s * s) / 1e6, 0.01, book); known("frame", &format!("how far a {} by {} mm bar twists, radians", (l * 1e3).round(), (s * 1e3).round()), w, 5.0 * 0.3 / (g * j * l * s.powi(3)), 0.01, book); }
+    let (t, _) = shear(Section::boxed(0.03, 0.02, 0.0015, e, g, r)); known("frame", "twisting a 30 by 20 mm box, 1.5 mm wall, MPa", t, 5.0 / (2.0 * 0.0285 * 0.0185 * 0.0015) / 1e6, 0.001, "Bredt's formula for thin closed tubes");
+    let (t, _) = shear(Section::tube(0.02, 0.01, e, g, r)); known("frame", "twisting a 20 mm rod, MPa", t, 16.0 * 5.0 / (std::f64::consts::PI * 0.02f64.powi(3)) / 1e6, 0.001, "16 T / (pi d cubed)");
+}

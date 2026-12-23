@@ -71,4 +71,3 @@ export function barSheet(c: Cutting, page: number, set: Setup, h: Omit<Head, "id
   for (const l of [every, every.filter(([key]) => bare.has(key))]) if (!l.length || p.list(["No.", "Part", "Length", "Cut"], l.map(([, r]) => r), [240, 130])) break;
   p.jot([...(mine.length ? [`Lengths are finished lengths. ${mm(mine[0].kerf)} mm is allowed for each cut.`, "Stock lengths are common ones, so check what your shop sells.", ...(mine.some((s) => s.cuts.some((q) => /\.\d/.test(q.no))) ? ["A number such as 1.4 is piece 4 of item 1. Its sheet shows the ends."] : [])] : []), ...(c.lumps.some((l) => /block/.test(l.from)) ? ["Block sizes are the least it can start from. Leave a few millimetres to clean up."] : []), ...(!page ? c.big.map((b) => `${b}: bigger than any stock in the list. Join it from two or order it to size.`) : [])], [236, 200]); return done();
 }
-export { scaleName };

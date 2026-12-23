@@ -16,6 +16,12 @@ export type Angle = {
   /** Its shadow on the ground. */ floor?: boolean; /** The colour behind it. Null leaves it clear. */ back?: string | null; /** Dots worked out for each one shown, across and down. */ fine?: 1 | 2 | 3 };
 /** Good places to stand. */
 export const FROM = { corner: [1, -0.95, 0.62], front: [1, 0, 0.12], back: [-1, 0, 0.12], left: [0, 1, 0.12], right: [0, -1, 0.12], above: [0, 0, 1], below: [0.35, -0.3, -1] } satisfies Record<string, Vec>;
+/** One part by itself, lying along its longest side with its thinnest across, so that a cut down the middle shows the most of what's inside it. `c` draws all of it in one colour: a black part sawn open shows nothing. */
+export function alone(b: Built, i: number, c?: string): Built {
+  const { lo, hi } = b.bulk[i], size = hi.map((v, k) => v - lo[k]), [long, tall] = [0, 1, 2].sort((p, q) => size[q] - size[p]), row = (k: number) => [0, 1, 2].map((n) => +(n === k)) as Vec, x = row(long), z = row(tall), turn = [...x, ...cross(z, x), ...z] as Mat;
+  const p = turned(turn, lo), q = turned(turn, hi), at = p.map((v, k) => (k < 2 ? -(v + q[k]) / 2 : -Math.min(v, q[k]))) as Vec, ends = (f: (a: number, b: number) => number) => p.map((v, k) => f(v, q[k]) + at[k]) as Vec;
+  return { ...b, m: { ...b.m, items: [{ ...b.m.items[i], link: 0, at: [0, 0, 0], turn: [0, 0, 0], ...(c ? { bits: b.m.items[i].bits.map((x) => ({ ...x, c })) } : {}) }], links: [b.m.links[0]], screens: [] }, shapes: [b.shapes[i]], bulk: [b.bulk[i]], rest: [{ at, turn }], lo: ends(Math.min), hi: ends(Math.max) };
+}
 /** A running machine as it is right now: spread this into the angle. */
 export const live = (s: Sim) => ({ poses: s.b.m.links.map((_, i) => ({ at: s.w.place(i), turn: s.w.turn(i) })), lamps: s.lamps, screens: painted(s.b, s.brain.paint) });
 

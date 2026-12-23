@@ -44,7 +44,7 @@ const SQUARE = 2.6, between = (l: number[][], x: number, k: number) => { let i =
  * One that stands up is drawn as slices going up: how high, then its length and its width there. `square` is how square each slice is, or `cut` how much of its corners is cut off.
  * One that lies down is drawn as slices going forward: how far along, then its width, its height, how far its middle sits above the body's, and how square it is.
  * `lid` is how far up the lid starts, `snug` and `high` how much of its length and height is any use inside, `flat` how much of its top is nearly level, and `level` how much of that a switch may use. */
-export type Form = { up?: [number, number, number][]; along?: [number, number, number, number, number][]; square?: number; cut?: number; lid: number; snug: number; high: number; flat: [number, number]; level: [number, number] };
+export type Form = { up?: [number, number, number][]; along?: [number, number, number, number, number][]; square?: number; cut?: number; lid: number; snug: number; high: number; flat: [number, number]; level: [number, number]; /** Its back is flat enough for the switch, the socket and a screw. */ back?: boolean };
 export const FORMS: Record<string, Form> = {
   torso: { up: [[0, 0.78, 0.62], [0.06, 0.86, 0.68], [0.34, 0.92, 0.76], [0.7, 1, 0.98], [0.86, 0.98, 1], [0.96, 0.84, 0.86], [1, 0.66, 0.6]], lid: 0.8, snug: 0.74, high: 0.9, flat: [0.8, 0.84], level: [0.66, 0.6] },
   pod: { along: [[-0.5, 0.24, 0.3, 0.04, 2.2], [-0.47, 0.52, 0.58, 0.02, 2.3], [-0.36, 0.84, 0.86, 0, 2.5], [-0.12, 1, 1, 0, 2.7], [0.16, 1, 1, 0, 2.7], [0.36, 0.86, 0.88, 0, 2.5], [0.47, 0.54, 0.6, 0, 2.3], [0.5, 0.26, 0.32, 0, 2.2]], lid: 0.7, snug: 0.78, high: 0.84, flat: [0.76, 0.66], level: [1, 1] },
@@ -76,7 +76,8 @@ export function edges(s: Pick<Shell, "shape" | "size">, z: number): Edge[] {
   if (s.shape === "box") { const r = Math.max(1, Math.min(L, W, 60) * 0.22) + 5.5, run = (half: number) => { const n = Math.max(0, Math.floor((half - r) / 4)); return Array.from({ length: n * 2 + 1 }, (_, i) => (i - n) * 4); }; for (const d of [1, -1]) { for (const x of run(L / 2)) out.push({ p: [x, (d * W) / 2], n: [0, d], side: true }); for (const y of run(W / 2)) out.push({ p: [(d * L) / 2, y], n: [d, 0], side: false }); } return out; }
   // Rounded bodies are drawn as slices. This follows the same slices to find how wide it is there.
   const half = (x: number) => halfOf(s.shape, s.size, x, z);
-  for (let x = -Math.floor((L * 0.34) / 4) * 4; x <= L * 0.34; x += 4) { const y = half(x), m = (half(x + 1) - half(x - 1)) / 2, n = Math.hypot(1, m); for (const d of [1, -1]) out.push({ p: [x, d * y], n: [-m / n, d / n], side: true }); } return out;
+  for (let x = -Math.floor((L * 0.34) / 4) * 4; x <= L * 0.34; x += 4) { const y = half(x), m = (half(x + 1) - half(x - 1)) / 2, n = Math.hypot(1, m); for (const d of [1, -1]) out.push({ p: [x, d * y], n: [-m / n, d / n], side: true }); }
+  if (FORMS[s.shape]?.back) { const Y = half(-L / 2 + 0.05); for (let y = -Math.floor(Y / 4) * 4; y <= Y; y += 4) out.push({ p: [-L / 2, y], n: [-1, 0], side: false }); } return out;
 }
 /** A box standing on the outside wall at one spot: from `deep[0]` to `deep[1]` outward, `wide` either side, between two heights. */
 const brickAt = (e: Edge, deep: [number, number], wide: number, z: [number, number]): Slab => round([-1, 1].flatMap((k) => deep.flatMap((d) => z.map((h): Vec => [e.p[0] + e.n[0] * d - e.n[1] * k * wide, e.p[1] + e.n[1] * d + e.n[0] * k * wide, h]))));

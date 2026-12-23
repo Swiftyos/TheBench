@@ -121,7 +121,7 @@ impl App {
     fn verb(self: &Rc<Self>, main: bool, verb: &str, q: &str, body: Vec<u8>, t: Task) {
         let text = |t: String| Ok(t.into_bytes()); let ok = || Ok(vec![]); let r: Result<Vec<u8>, String> = match (verb, main) {
             ("designs", _) => { let (n, dir, most, s) = (self.wait(t), self.designs(), arg(q, "most").parse().unwrap_or(200), self.shrunk.clone()); std::thread::spawn(move || { let l = desk::designs(&dir, most, &s); with(move |a| a.reply(n, Ok(l.into_bytes()))) }); return }
-            ("about", _) => text(format!("{{\"version\":\"{}\",\"folder\":{}}}", env!("CARGO_PKG_VERSION"), quote(&desk::usual(&self.room).to_string_lossy()))),
+            ("about", _) => text(format!("{{\"version\":\"{}\",\"folder\":{}}}", option_env!("BENCH_VERSION").unwrap_or("0"), quote(&desk::usual(&self.room).to_string_lossy()))),
             ("design/put" | "design/pic" | "design/gone", true) => desk::keep(&self.designs(), if verb == "design/put" && !arg(q, "fresh").is_empty() { "new" } else { &verb[7..] }, &arg(q, "id"), &body).map(|_| vec![]),
             ("save/new", true) => { let to = arg(q, "in"); let root = if to.is_empty() { Ok(desk::usual(&self.room)) } else if self.mine.borrow().iter().any(|m| m.as_path() == Path::new(&to)) { Ok(PathBuf::from(to)) } else { Err("Nobody chose that folder.".to_string()) }; root.and_then(|r| desk::fresh(&r, &arg(q, "name"))).map(|p| { let s = p.to_string_lossy().into_owned(); self.mine.borrow_mut().push(p); s.into_bytes() }) }
             ("save/file", true) => { let to = PathBuf::from(arg(q, "in")); if self.mine.borrow().contains(&to) { desk::drop_in(&to, &arg(q, "name"), &body).map(|p| p.to_string_lossy().into_owned().into_bytes()) } else { Err("That folder isn't one of ours.".into()) } }

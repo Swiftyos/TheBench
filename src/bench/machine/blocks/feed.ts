@@ -1,4 +1,4 @@
-// Machines that sort, drop, throw and fold: a belt with gates, a drum that measures out food or pills, a ball launcher and a shirt folder. Lengths are millimetres, z = 0 is the table.
+// Machines that sort, drop, throw and fold: a belt with gates, drums that measure out food for pets and for fish, a wheel that hands out pills, a ball launcher and a shirt folder. Lengths are millimetres, z = 0 is the table.
 import { clamp, type Frame, type Vec } from "../../sim/engine";
 import type { Set, Slot } from "../family";
 import { block as loose, cat, person, toy, type Thing } from "../place";

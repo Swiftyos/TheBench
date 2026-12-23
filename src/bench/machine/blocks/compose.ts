@@ -2,7 +2,7 @@
 import type { Kernel } from "../../geometry";
 import type { Engine } from "../../sim/engine";
 import { assemble, type Built } from "../model";
-import type { Extra, SortId } from "./interview";
+import { SORTS, type Extra, type SortId } from "./interview";
 import { block as b, KINDS, Kit, type Block, type Order } from "./kit";
 import type { Dress } from "./looks";
 import type { Answers, Draft, Recipe } from "./recipe";
@@ -42,10 +42,10 @@ export const RECIPES: Partial<Record<SortId, Recipe>> = { robot: (a, has) => (RO
 
 /** Everything the interview settled, as blocks on a body. */
 export function compose(a: Answers): Order {
-  const had = (x: Extra) => a.extras.includes(x), make = RECIPES[a.sort]; if (!make) throw new Error(`No recipe for ${a.sort}`); const d = make(a, had), has = (x: Extra) => had(x) && !d.done?.includes(x), blocks: Block[] = [{ id: "body", kind: d.root ?? "case", set: d.body }, ...d.blocks], put = (x: Block) => { if (!blocks.some((y) => y.kind === x.kind)) blocks.push(x); }, dim = (k: string) => Number(a.tune?.[`body.${k}`] ?? d.body?.[k] ?? 160);
+  const had = (x: Extra) => a.extras.includes(x), make = RECIPES[a.sort]; if (!make) throw new Error(`No recipe for ${a.sort}`); const ways = Object.keys(SORTS[a.sort].ways); if (!ways.includes(a.way)) throw new Error(`"${a.way}" isn't one of the ways to make this. It can be ${ways.join(", ")}`); const d = make(a, had), has = (x: Extra) => had(x) && !d.done?.includes(x), blocks: Block[] = [{ id: "body", kind: d.root ?? "case", set: d.body }, ...d.blocks], put = (x: Block) => { if (!blocks.some((y) => y.kind === x.kind)) blocks.push(x); }, dim = (k: string) => Number(a.tune?.[`body.${k}`] ?? d.body?.[k] ?? 160);
   // Eyes and cameras belong in the head if there is one. A drawn face needs a flat one.
-  const head = blocks.find((x) => x.kind === "head"), face = has("face") && !(head && head.set?.like !== "person"); if (face && head) head.set = { ...head.set, like: "plain" };
-  if (face) put(b("screen", { inch: 2.4, shows: "face" }, head ? { on: "head" } : {})); else if (has("screen")) put(b("screen", { inch: 3.5, shows: has("weather") || has("wind") ? "weather" : has("clock") ? "clock" : has("ai") || has("computer") ? "chat" : has("gamepad") ? "game" : "panel" }));
+  const head = blocks.find((x) => x.kind === "head"), face = has("face") && !(head && head.set?.like !== "person"); const inch = a.sort === "robot" && a.way === "two legs" && head?.set?.like === biped(a.like) ? DRESS[biped(a.like)]?.head?.screen : undefined; if (face && head && !inch) head.set = { ...head.set, like: "plain" };
+  if (face) put(b("screen", { inch: inch ?? 2.4, shows: "face" }, head ? { on: "head" } : {})); else if (has("screen")) put(b("screen", { inch: 3.5, shows: has("weather") || has("wind") ? "weather" : has("clock") ? "clock" : has("ai") || has("computer") ? "chat" : has("gamepad") ? "game" : "panel" }));
   // Picking things up takes an arm. A robot shaped like a person already has two.
   if (a.sort === "robot" && (has("arm") || (has("grip") && !blocks.some((x) => x.kind === "arms")))) put(b("arm", { tool: "grip" }, { on: "body" }));
   /* first in its row, so it ends up at the back, away from the blade */ if (has("mower")) put(b("kill")); if (has("music")) put(b("music")); if (has("lights")) put(b("lights")); if (has("solar")) put(b("solar", { watts: a.sort === "robot" ? /* no bigger than its back */ Math.max(2, Math.min(10, Math.round(Math.min((dim("long") - 52) / 1.3, (dim("wide") - 22) / 0.78) ** 2 / 5600))) : 10 }));
@@ -59,7 +59,7 @@ export function compose(a: Answers): Order {
   if (has("brush")) for (const x of blocks) if (x.kind === "map") x.at = [-0.62, 0]; // behind the dust bin, which lifts out through the top
   if (a.sort === "robot" && !has("bump") && !has("map") && !has("line") && (has("brush") || has("mower") || has("tray"))) put(b("bump"));
   // What keeps it and everybody near it safe goes on whether or not anybody asked.
-  if (a.sort === "robot" && (has("brush") || has("mower"))) put(b("bumper")); if (has("mower")) put(b("gps")); if (a.sort === "robot" && d.lives !== "outside" && a.way !== "balance" && a.way !== "air cushion" && !has("line") && !dog) put(b("edge"));
+  if (a.sort === "robot" && (has("brush") || has("mower"))) put(b("bumper")); if (has("mower")) put(b("gps")); if (a.sort === "robot" && d.lives !== "outside" && a.way !== "balance" && a.way !== "air cushion" && !has("line") && !dog && !(a.way === "two legs" && DRESS[biped(a.like)]?.edges)) put(b("edge"));
   for (const [key, v] of Object.entries(a.tune ?? {})) { const [id, slot] = key.split("."), x = blocks.find((y) => y.id === id); if (x) x.set = { ...x.set, [slot]: v }; }
   // Hips and necks are printed in one piece with the body, so a walking robot's body is always printed. A hovercraft's has straight sides.
   const first = blocks[0], own = first.set ?? {}; if (blocks.some((x) => x.kind === "legs") && (own.of === "ply" || own.of === "mdf")) first.set = { ...own, of: "petg" }; if (blocks.some((x) => x.kind === "cushion") && (own.shape === "pod" || own.shape === "torso")) first.set = { ...own, shape: "box" };

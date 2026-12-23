@@ -3,8 +3,11 @@
 import { numbers, type Program } from "./electric-acts";
 import { TINTS } from "./electric-shelf";
 import type { Got, Plan } from "./electric-wiring";
+import { EYE } from "../sim/engine";
 
 const r = String.raw;
+/** What a sensor's own x, y and z come to along the finished thing's front (0), its left (1) or up (2), in Python. */
+const mixed = (g: Got, way: number): string => { const m = g.sits ?? EYE, some = ["x", "y", "z"].map((n, j): [number, string] => [Math.round(m[way * 3 + j] * 1000) / 1000, n]).filter(([c]) => c); return some.map(([c, n], i) => `${i ? (c < 0 ? " - " : " + ") : c < 0 ? "-" : ""}${Math.abs(c) === 1 ? n : `${Math.abs(c)} * ${n}`}`).join("") || "0"; };
 type Pins = (pad: string) => string;
 /** What a part needs before it, then its own lines. `p` gives the pin number by the name on the board. */
 type Driver = { from?: string[]; bus?: "i2c" | "spi"; wifi?: boolean; code: (p: Pins, g: Got, /** Every one of its kind. */ all: Pins[]) => string };
@@ -322,21 +325,25 @@ def ping():  # sound takes 58 millionths of a second to go a centimetre and come
 def cm():
     return slowly("ping", 60, ping, 400)` },
   motion: { bus: "i2c", code: (_, g) => { const a = g.use.as.includes("0x69") ? "0x69" : "0x68"; return r`i2c.writeto_mem(${a}, 0x6B, b"\x00")  # wake it up
-def lean():  # which way is down, in g: across, along and up
+def lean():  # in g, along its front, its left and up. That last line knows how the sensor is turned in there: change it if yours sits differently
     d = i2c.readfrom_mem(${a}, 0x3B, 6)
-    return [(v - 65536 if v > 32767 else v) / 16384 for v in (d[0] << 8 | d[1], d[2] << 8 | d[3], d[4] << 8 | d[5])]
+    x, y, z = [(v - 65536 if v > 32767 else v) / 16384 for v in (d[0] << 8 | d[1], d[2] << 8 | d[3], d[4] << 8 | d[5])]
+    return ${[0, 1, 2].map((q) => mixed(g, q)).join(", ")}
+def slope():  # degrees: how far it leans to its right, and how far its front dips
+    front, left, up = slowly("lean", 20, lean, (0, 0, 1))
+    return math.degrees(math.atan2(left, up)), math.degrees(math.atan2(-front, up))
 def push():  # 1 when it's still
-    x, y, z = slowly("lean", 20, lean, (0, 0, 1))
-    return math.sqrt(x * x + y * y + z * z)
+    front, left, up = slowly("lean", 20, lean, (0, 0, 1))
+    return math.sqrt(front * front + left * left + up * up)
 def tilt():  # degrees from the right way up
-    x, y, z = slowly("lean", 20, lean, (0, 0, 1))
-    return math.degrees(math.atan2(math.sqrt(x * x + y * y), z))`; } },
-  compass: { from: ["struct"], bus: "i2c", code: () => r`i2c.writeto_mem(0x0D, 0x0B, b"\x01")
+    front, left, up = slowly("lean", 20, lean, (0, 0, 1))
+    return math.degrees(math.atan2(math.sqrt(front * front + left * left), up))`; } },
+  compass: { from: ["struct"], bus: "i2c", code: (_, g) => r`i2c.writeto_mem(0x0D, 0x0B, b"\x01")
 i2c.writeto_mem(0x0D, 0x09, b"\x1D")
 def needle():
     x, y, z = struct.unpack("<hhh", i2c.readfrom_mem(0x0D, 0x00, 6))
-    return math.degrees(math.atan2(y, x)) % 360
-def north():  # degrees round from north
+    return math.degrees(math.atan2(${mixed(g, 1)}, ${mixed(g, 0)})) % 360
+def north():  # which way its front points, in degrees round from north
     return slowly("needle", 100, needle, 0)` },
   scale: { code: (p) => r`ZERO, PER_GRAM = 84000, 420  # weigh nothing, then something you know, and change these
 hx_dt, hx_sck = ${pin(p("DT"), "IN")}, Pin(${p("SCK")}, Pin.OUT, value=0)
@@ -551,15 +558,21 @@ def tone(hz):  # 0 is quiet
     voice[3] = 4096 if hz else 0` },
   player: { code: (p) => r`LOUDNESS = 20  # 0 to 30
 sounds = UART(1, 9600, tx=Pin(${p("RX")}), rx=Pin(${p("TX")}))
+errands, sent_off = [], 0
 def ask(c, n):
-    sounds.write(bytes((0x7E, 0xFF, 6, c, 0, n >> 8, n & 255, 0xEF)))
+    errands.append((c, n))
+def pass_on():  # it misses an order that comes too soon after the last, so they go one at a time
+    global sent_off
+    if errands and time.ticks_diff(time.ticks_ms(), sent_off) > 120:
+        c, n = errands.pop(0)
+        sounds.write(bytes((0x7E, 0xFF, 6, c, 0, n >> 8, n & 255, 0xEF)))
+        sent_off = time.ticks_ms()
 time.sleep_ms(1500)  # it takes a moment to read its card
 ask(0x06, LOUDNESS)
 def clip(n):  # plays 0001.mp3, 0002.mp3 and so on from a folder called mp3
     ask(0x12, n)
 def repeat(n):  # the same, over and over
     ask(0x12, n)
-    time.sleep_ms(200)
     ask(0x19, 0)
 def hush():
     ask(0x16, 0)
@@ -666,11 +679,9 @@ const ANALOG = (pico: boolean) => (pico ? r`def analog(n):  # a way to read a pi
     return lambda: a.read_u16() / 65535` : r`def analog(n):  # a way to read a pin: 0 to 1 is 0 to 3.3 V
     a = ADC(Pin(n), atten=ADC.ATTN_11DB)
     return lambda: a.read_uv() / 3300000`);
-const KEYS = r`import usb.device  # in Thonny: Tools, Manage packages, and install usb-device-keyboard
-from usb.device.keyboard import KeyboardInterface, KeyCode
-board = KeyboardInterface()
-usb.device.get().init(board, builtin_driver=True)  # a keyboard, and Thonny can still see it
-SHORT = {"CTRL": "LEFT_CTRL", "SHIFT": "LEFT_SHIFT", "ALT": "LEFT_ALT", "CMD": "LEFT_UI", "WIN": "LEFT_UI"}
+/** What it is to the computer it's plugged into: a keyboard, a mouse, volume keys, a MIDI instrument, or a few of them at once. Each is a small package of its own, and they have to start together. */
+const PLUGS: { calls: string[]; pack: string; from: string; name: string; make: string; as: string; code: string }[] = [
+  { calls: ["tap", "hold"], pack: "usb-device-keyboard", from: "usb.device.keyboard import KeyboardInterface, KeyCode", name: "board", make: "KeyboardInterface()", as: "a keyboard", code: r`SHORT = {"CTRL": "LEFT_CTRL", "SHIFT": "LEFT_SHIFT", "ALT": "LEFT_ALT", "CMD": "LEFT_UI", "WIN": "LEFT_UI"}
 def code_of(name):
     return getattr(KeyCode, SHORT.get(name, "N" + name if name in "0123456789" else name))
 down = ""
@@ -682,17 +693,38 @@ def hold(names):  # these keys are down now, like "CTRL+C" or "LEFT+SPACE". An e
 def tap(names):  # down and up again
     hold(names)
     time.sleep_ms(20)
-    hold("")`;
-const MIDI = r`import usb.device  # in Thonny: Tools, Manage packages, and install usb-device-midi
-from usb.device.midi import MIDIInterface
-midi = MIDIInterface()
-usb.device.get().init(midi, builtin_driver=True)
-def note(n, on):  # 60 is middle C
+    hold("")` },
+  { calls: ["point", "click"], pack: "usb-device-mouse", from: "usb.device.mouse import MouseInterface", name: "mouse", make: "MouseInterface()", as: "a mouse", code: r`over_x, over_y, holding = 0, 0, False
+def point(x, y):  # moves the pointer so many dots across and down. Parts of a dot add up
+    global over_x, over_y
+    over_x, over_y = over_x + x, over_y + y
+    dots_x, dots_y = max(-127, min(127, int(over_x))), max(-127, min(127, int(over_y)))
+    if (dots_x or dots_y) and mouse.is_open():
+        over_x, over_y = over_x - dots_x, over_y - dots_y
+        mouse.move_by(dots_x, dots_y)
+def click(on):  # the left button, down or up
+    global holding
+    if on != holding and mouse.is_open():
+        holding = on
+        mouse.click_left(on)` },
+  { calls: ["media"], pack: "usb-device-hid", from: "usb.device.hid import HIDInterface", name: "tunes", make: r`HIDInterface(b"\x05\x0c\x09\x01\xa1\x01\x15\x00\x26\xff\x03\x19\x00\x2a\xff\x03\x75\x10\x95\x01\x81\x00\xc0", interface_str="Volume keys")`, as: "volume keys", code: r`TUNES = {"LOUDER": 0xE9, "QUIETER": 0xEA, "MUTE": 0xE2, "PLAY": 0xCD, "NEXT": 0xB5, "BACK": 0xB6}
+def media(name):  # the keys beside the volume on a big keyboard
+    if tunes.is_open():
+        tunes.send_report(bytes((TUNES[name], 0)))
+        tunes.send_report(b"\x00\x00")` },
+  { calls: ["note", "control"], pack: "usb-device-midi", from: "usb.device.midi import MIDIInterface", name: "midi", make: "MIDIInterface()", as: "a MIDI instrument", code: r`def note(n, on):  # 60 is middle C
     if midi.is_open():
         (midi.note_on if on else midi.note_off)(0, n)
 def control(n, share):  # a slider in your music program, 0 to 1
     if midi.is_open():
-        midi.control_change(0, n, int(127 * share))`;
+        midi.control_change(0, n, int(127 * share))` },
+];
+const spoken = (l: string[]) => (l.length < 2 ? l.join("") : `${l.slice(0, -1).join(", ")} and ${l.at(-1)}`);
+/** The packages it needs to be a keyboard, a mouse and so on. */
+export const packsFor = (code: string) => PLUGS.filter((p) => p.calls.some((f) => new RegExp(`\\b${f}\\(`).test(code))).map((p) => p.pack);
+const asUSB = (code: string): string => { const packs = packsFor(code), on = PLUGS.filter((p) => packs.includes(p.pack)); return `import usb.device  # in Thonny: Tools, Manage packages, and install ${spoken(packs)}
+${on.map((p) => `from ${p.from}\n`).join("")}${on.map((p) => `${p.name} = ${p.make}\n`).join("")}usb.device.get().init(${on.map((p) => p.name).join(", ")}, builtin_driver=True)  # ${spoken(on.map((p) => p.as))}, and Thonny can still see it
+${on.map((p) => p.code).join("\n")}`; };
 const KEEP = r`def keep(name, value):  # remembers it when the power's off
     try:
         with open(name + ".json", "w") as f:
@@ -869,7 +901,7 @@ def dot(i, c):  # each LED has one colour, so only how bright matters. Squared, 
     leds[i].duty_u16(max(c) * max(c) * 65535 // 65025)
 def show():
     pass`); }
-  if (post) { mods.add("requests"); parts.push(TELL); if (!lora && gets) { mods.add("json"); parts.push(INBOX(calls("send"))); } if (!lora && calls("send")) parts.push(gets ? SEND : SEND.replace(/\n    sent\.append.*\n.*$/, "")); } if (calls("mail")) parts.push(MAIL); if (calls("tap") || calls("hold")) parts.push(KEYS); if (calls("note") || calls("control")) parts.push(MIDI); if (calls("keep") || calls("kept")) { mods.add("json"); parts.push(KEEP); } if (calls("page")) { mods.add("socket"); parts.push(PAGE(prog.title.toLowerCase().replace(/[^a-z0-9]+/g, "-"))); } if (calls("log")) parts.push(LOG); if (calls("now") && !seen.has("clockchip")) { mods.add("ntptime"); parts.push(WEBTIME); }
+  if (post) { mods.add("requests"); parts.push(TELL); if (!lora && gets) { mods.add("json"); parts.push(INBOX(calls("send"))); } if (!lora && calls("send")) parts.push(gets ? SEND : SEND.replace(/\n    sent\.append.*\n.*$/, "")); } if (calls("mail")) parts.push(MAIL); if (packsFor(prog.code).length) parts.push(asUSB(prog.code)); if (calls("keep") || calls("kept")) { mods.add("json"); parts.push(KEEP); } if (calls("page")) { mods.add("socket"); parts.push(PAGE(prog.title.toLowerCase().replace(/[^a-z0-9]+/g, "-"))); } if (calls("log")) parts.push(LOG); if (calls("now") && !seen.has("clockchip")) { mods.add("ntptime"); parts.push(WEBTIME); }
   if (i2c) { names.add("I2C"); parts.unshift(`i2c = I2C(0, sda=Pin(${num(chip.pool.sda!)}), scl=Pin(${num(chip.pool.scl!)}), freq=100000)`); } if (spi) { names.add("SPI"); parts.unshift(`spi = SPI(${chip.id === "pico" ? 0 : 1}, baudrate=20000000, sck=Pin(${num(chip.pool.sck!)}), mosi=Pin(${num(chip.pool.mosi!)}), miso=Pin(${num(chip.pool.miso!)}))`); } if (parts.some((x) => x.includes("analog("))) { names.add("ADC"); parts.unshift(ANALOG(chip.id === "pico")); } if (parts.some((x) => x.includes("slowly("))) parts.unshift(SLOWLY); const naps = !!prog.doze, off = !!prog.deep && !!chip.off; if (off) mods.add("json"); if (wifi) { mods.add("network"); parts.unshift(NET(naps)); }
   const order = ["array", "framebuf", "json", "machine", "math", "micropython", "neopixel", "network", "random", "requests", "socket", "struct", "time"], body = `${parts.join("\n")}\n${says}${naps ? "\nmachine.lightsleep(" : ""}${off ? "\njson.loads(" : ""}\ntime.ticks_ms()`, need = [...mods, ...(naps ? ["machine"] : [])].filter((m) => new RegExp(`\\b${m}\\.`).test(body)).sort((a, b) => order.indexOf(a) - order.indexOf(b) || a.localeCompare(b)), wires = [...p.got.flatMap((g) => g.use.m.pins.map(([pad]) => [g.pins[pad], `${g.use.m.name}, ${pad}`] as const)), ...p.lit.map((l) => [l.pin, `${l.l.module.name}, data in, through ${l.up ? "the level shifter and " : ""}330 Ω`] as const), ...p.leds.map((l) => [l.pin, `${l.l.as}: ${l.l.n} × ${TINTS[l.l.tint].name} LED${l.far ? ", through the transistor switch" : ""}`] as const)], gathered = [...new Set(wires.map((w) => w[0]))].map((x) => `# ${x.padEnd(6)} ${wires.filter((w) => w[0] === x).map((w) => w[1]).join("; ")}`);
   return `# ${prog.title}${o.about ? `. ${o.about}` : ""}
@@ -899,7 +931,7 @@ else:
 while True:
     began = time.ticks_ms()
     wait = step(t) or ${prog.every}
-${post ? "    deliver()\n" : ""}    left = max(1, wait - time.ticks_diff(time.ticks_ms(), began))
+${post ? "    deliver()\n" : ""}${seen.has("player") ? "    pass_on()\n" : ""}    left = max(1, wait - time.ticks_diff(time.ticks_ms(), began))
     if wait > 20000:
         memory.memory(json.dumps([${["t + wait", ...prog.deep!].join(", ")}]))
         machine.deepsleep(left)  # it wakes at the top of this program
@@ -911,7 +943,7 @@ while True:
     t += time.ticks_diff(began, before)
     before = began
     ${naps ? "wait = " : ""}step(t)${naps ? ` or ${prog.every}` : ""}
-${post ? "    deliver()\n" : ""}${calls("page") ? "    answer()\n" : ""}${naps ? `    wait = max(1, wait - time.ticks_diff(time.ticks_ms(), began))
+${post ? "    deliver()\n" : ""}${seen.has("player") ? "    pass_on()\n" : ""}${calls("page") ? "    answer()\n" : ""}${naps ? `    wait = max(1, wait - time.ticks_diff(time.ticks_ms(), began))
     (machine.lightsleep if wait > 200 else time.sleep_ms)(wait)  # a long wait is a doze, on a hundredth of the current` : `    time.sleep_ms(max(1, ${prog.every} - time.ticks_diff(time.ticks_ms(), began)))`}
 `}`;
 }

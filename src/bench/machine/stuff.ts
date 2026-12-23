@@ -57,6 +57,10 @@ export const STUFF = {
   stone: { name: "Stone", rho: 2600, e: 40e9, nu: 0.25, ok: 2e6, hot: 400, color: "#9d9a94", how: "cut", cost: 1.5, note: "Cut it wet with a diamond blade, with a dust mask on." },
   rope: { name: "Rope or cord", rho: 900, e: 1e9, nu: 0.3, ok: 1.2e7, hot: 80, color: "#cdb98c", how: "cut", cost: 15, shine: "cloth" },
   bread: { name: "Baked dough", rho: 270, e: 1e4, nu: 0.2, ok: 1e4, hot: 200, color: "#c98f4a", how: "cook", cost: 2 },
+  mixture: { name: "The mixture on the card", rho: 1100, e: 1e6, nu: 0.45, ok: 1e5, hot: 45, color: "#d9cfae", how: "shape", cost: 0 },
+  silicone: { name: "Moulding silicone", rho: 1120, e: 1e6, nu: 0.49, ok: 5e5, hot: 200, color: "#8fb7d9", how: "cast", cost: 28, shine: "rubber" },
+  pewter: { name: "Lead-free pewter", rho: 7300, e: 50e9, nu: 0.35, ok: 15e6, hot: 120, color: "#c9ccd1", how: "cast", cost: 46, shine: "metal" },
+  porcelain: { name: "Porcelain, fired", rho: 2350, e: 70e9, nu: 0.2, ok: 15e6, hot: 1100, color: "#f4f3ee", how: "cast", cost: 6, note: "Shrinks about 14% from the mould to the kiln." },
   food: { name: "Food", rho: 1000, e: 1e5, nu: 0.4, ok: 1e4, hot: 100, color: "#e8d9b0", how: "cook", cost: 6 },
 } satisfies Record<string, Stuff>;
 export type Mat = keyof typeof STUFF;

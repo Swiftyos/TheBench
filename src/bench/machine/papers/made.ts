@@ -104,7 +104,7 @@ function meets(all: Member[]): string[] {
 }
 
 /** The same part with round tubes, true bends and no bores, which can't be seen from outside. The machine's own model keeps its tubes coarse to stay quick. */
-export function finer(j: Job) {
+function finer(j: Job) {
   const tubes = paths(j.solid); if (!tubes || tubes.rest.some((l) => l.inside === "both")) return null; // Where tubes meet, only the biggest gets a round end. Two on the same spot would show through each other in patches.
   const cap = (p: Path, i: number, x: Vec) => (tubes.list.some((q, n) => n !== i && off(x, q) < 0.05 * p.r && (q.r > p.r + 0.01 || (q.r > p.r - 0.01 && (n < i || ![q.pts[0], q.pts.at(-1)!].some((e) => far(e, x) < 0.05 * p.r))))) ? 0.5 : 1);
   const all = [...tubes.list.map((p, i) => ({ s: swept(p, j.item.how !== "weld", [cap(p, i, p.pts[0]), cap(p, i, p.pts.at(-1)!)]), by: p.by })), ...tubes.rest.flatMap((l) => (l.spared ? [] : [{ s: put(l), by: l.by }]))], sets: { of: Solid[]; by: Leaf[] }[] = [];
@@ -113,7 +113,7 @@ export function finer(j: Job) {
   try { return shapeOf(j.s.kernel, join(...sets.map((q) => cut(join(...q.of), ...q.by.map(put))))); } catch { return null; }
 }
 /** A piece on its own, where it sits in the part. */
-export const put = (l: Leaf): Solid => ({ k: "join", of: [{ ...l.s, at: undefined, turn: undefined } as Solid], at: l.at, turn: angles(l.R) });
+const put = (l: Leaf): Solid => ({ k: "join", of: [{ ...l.s, at: undefined, turn: undefined } as Solid], at: l.at, turn: angles(l.R) });
 /** Turns about x, then y, then z that give this attitude. */
 export const angles = (R: number[]): Vec => { const y = Math.asin(Math.max(-1, Math.min(1, -R[6]))), D = 180 / Math.PI; return Math.abs(R[6]) > 0.999999 ? [Math.atan2(-R[5], R[4]) * D, y * D, 0] : [Math.atan2(R[7], R[8]) * D, y * D, Math.atan2(R[3], R[0]) * D]; };
 

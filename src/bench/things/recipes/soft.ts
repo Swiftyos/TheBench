@@ -1,15 +1,20 @@
 // Cloth, leather, yarn, costumes and things to wear.
 import type { Recipe } from "../thing";
 import { bag } from "./bag";
+import { bunting } from "./bunting";
 import { softcase } from "./case";
+import { cosplay } from "./cosplay";
 import { costume } from "./costume";
 import { cushion } from "./cushion";
+import { garment } from "./garment";
 import { hat } from "./hat";
 import { jewellery } from "./jewellery";
 import { knots } from "./knots";
 import { mask } from "./mask";
-import { prop } from "./prop";
 import { printed } from "./printed";
+import { quilt } from "./quilt";
 import { softtoy } from "./softtoy";
+import { stitchery } from "./stitchery";
+import { woolly } from "./woolly";
 import { yarn } from "./yarn";
-export const SOFT: Recipe[] = [bag, cushion, softtoy, yarn, printed, jewellery, costume, softcase, knots, prop, hat, mask];
+export const SOFT: Recipe[] = [bag, cushion, softtoy, yarn, printed, jewellery, costume, softcase, knots, cosplay, hat, mask, garment, bunting, woolly, stitchery, quilt];

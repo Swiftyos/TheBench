@@ -2,14 +2,14 @@
 use crate::{math::*, sym::*};
 
 #[derive(Clone, Copy, Debug)]
-pub struct Section { pub a: f64, pub iy: f64, pub iz: f64, pub j: f64, pub cy: f64, pub cz: f64, pub ks: f64, pub e: f64, pub g: f64, pub rho: f64 }
+pub struct Section { pub a: f64, pub iy: f64, pub iz: f64, pub j: f64, /** Twist over this is the shear at its worst spot. */ pub wt: f64, pub cy: f64, pub cz: f64, pub ks: f64, pub e: f64, pub g: f64, pub rho: f64 }
 impl Section {
     /// Solid rectangle, `b` across local y and `h` along local z.
-    pub fn bar(b: f64, h: f64, e: f64, g: f64, rho: f64) -> Section { let (s, l) = (b.min(h), b.max(h)); let j = l * s.powi(3) * (1.0 / 3.0 - 0.21 * s / l * (1.0 - (s / l).powi(4) / 12.0)); Section { a: b * h, iy: b * h.powi(3) / 12.0, iz: h * b.powi(3) / 12.0, j, cy: b / 2.0, cz: h / 2.0, ks: 5.0 / 6.0, e, g, rho } }
+    pub fn bar(b: f64, h: f64, e: f64, g: f64, rho: f64) -> Section { let (s, l) = (b.min(h), b.max(h)); let j = l * s.powi(3) * (1.0 / 3.0 - 0.21 * s / l * (1.0 - (s / l).powi(4) / 12.0)); let r = s / l; /* The middle of the wide face works hardest (Roark, table 10.7). */ let wt = l * s * s / (3.0 * (1.0 + 0.6095 * r + 0.8865 * r * r - 1.8023 * r.powi(3) + 0.91 * r.powi(4))); Section { a: b * h, iy: b * h.powi(3) / 12.0, iz: h * b.powi(3) / 12.0, j, wt, cy: b / 2.0, cz: h / 2.0, ks: 5.0 / 6.0, e, g, rho } }
     /// Round tube, or a rod when `wall` reaches the middle.
-    pub fn tube(d: f64, wall: f64, e: f64, g: f64, rho: f64) -> Section { let di = (d - 2.0 * wall).max(0.0); let pi = std::f64::consts::PI; let i = pi * (d.powi(4) - di.powi(4)) / 64.0; Section { a: pi * (d * d - di * di) / 4.0, iy: i, iz: i, j: 2.0 * i, cy: d / 2.0, cz: d / 2.0, ks: if di > 0.0 { 0.5 } else { 0.9 }, e, g, rho } }
+    pub fn tube(d: f64, wall: f64, e: f64, g: f64, rho: f64) -> Section { let di = (d - 2.0 * wall).max(0.0); let pi = std::f64::consts::PI; let i = pi * (d.powi(4) - di.powi(4)) / 64.0; Section { a: pi * (d * d - di * di) / 4.0, iy: i, iz: i, j: 2.0 * i, wt: 4.0 * i / d, cy: d / 2.0, cz: d / 2.0, ks: if di > 0.0 { 0.5 } else { 0.9 }, e, g, rho } }
     /// Rectangular tube.
-    pub fn boxed(b: f64, h: f64, t: f64, e: f64, g: f64, rho: f64) -> Section { let (bi, hi) = (b - 2.0 * t, h - 2.0 * t); let (bm, hm) = (b - t, h - t); Section { a: b * h - bi * hi, iy: (b * h.powi(3) - bi * hi.powi(3)) / 12.0, iz: (h * b.powi(3) - hi * bi.powi(3)) / 12.0, j: 2.0 * t * (bm * hm).powi(2) / (bm + hm), cy: b / 2.0, cz: h / 2.0, ks: 0.44, e, g, rho } }
+    pub fn boxed(b: f64, h: f64, t: f64, e: f64, g: f64, rho: f64) -> Section { let (bi, hi) = (b - 2.0 * t, h - 2.0 * t); let (bm, hm) = (b - t, h - t); Section { a: b * h - bi * hi, iy: (b * h.powi(3) - bi * hi.powi(3)) / 12.0, iz: (h * b.powi(3) - hi * bi.powi(3)) / 12.0, j: 2.0 * t * (bm * hm).powi(2) / (bm + hm), wt: 2.0 * bm * hm * t, cy: b / 2.0, cz: h / 2.0, ks: 0.44, e, g, rho } }
 }
 #[derive(Clone, Debug)]
 pub struct Member { pub a: usize, pub b: usize, pub sec: Section, pub up: V3 }
@@ -105,7 +105,7 @@ impl Frame {
             for b in 0..4 { let n = if b < 2 { m.a } else { m.b }; let g = r * V3::from(&u[n * 6 + (b % 2) * 3..]); for c in 0..3 { d[b * 3 + c] = g.at(c); } }
             let raw: Vec<f64> = (0..12).map(|a| (0..12).map(|b| k[a][b] * d[b]).sum::<f64>()).collect(); let q: Vec<f64> = (0..12).map(|a| raw[a] - ends[i][a]).collect();
             for b in 0..4 { let g = r.inv(v3(raw[b * 3], raw[b * 3 + 1], raw[b * 3 + 2])); let n = if b < 2 { m.a } else { m.b }; for d in 0..3 { back[n * 6 + (b % 2) * 3 + d] += g.at(d); } }
-            let s = &m.sec; let at = |o: usize| { let (n, my, mz, t) = (q[o].abs(), q[o + 4].abs(), q[o + 5].abs(), q[o + 3].abs()); let bend = n / s.a + my * s.cz / s.iy + mz * s.cy / s.iz; let shear = t * s.cy.max(s.cz) / s.j + 1.5 * q[o + 1].hypot(q[o + 2]) / s.a; (bend * bend, 3.0 * shear * shear) };
+            let s = &m.sec; let at = |o: usize| { let (n, my, mz, t) = (q[o].abs(), q[o + 4].abs(), q[o + 5].abs(), q[o + 3].abs()); let bend = n / s.a + my * s.cz / s.iy + mz * s.cy / s.iz; let shear = t / s.wt + 1.5 * q[o + 1].hypot(q[o + 2]) / s.a; (bend * bend, 3.0 * shear * shear) };
             let ((b0, t0), (b1, t1)) = (at(0), at(6)); a.stress.push((b0 + t0).max(b1 + t1).sqrt()); a.axial.push((q[6] - q[0]) / 2.0);
         }
         for n in 0..self.nodes.len() { if self.fixed[n].iter().any(|x| *x) { a.reaction.push((n, V3::from(&back[n * 6..]), V3::from(&back[n * 6 + 3..]))); } }

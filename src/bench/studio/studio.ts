@@ -1,19 +1,24 @@
 // From a sentence to a checked design. The model answers small questions; code builds, measures, tests and works out what would fix it; the model picks. Every choice is written down with who made it and why.
 import { danger } from "../design";
 import type { Kernel } from "../geometry";
-import { askExtras, askNotice, askSort, askTell, askWay, called, EXTRAS, flown, heard, needed, openWays, ruledOut, said, SORTS, type Extra, type Question, type Sort, type SortId } from "../machine/blocks/interview";
+import { askExtras, askNotice, askSort, askTell, askWay, called, EXTRAS, flown, headOf, heard, needed, openWays, ruledOut, said, SORTS, type Extra, type Question, type Sort, type SortId } from "../machine/blocks/interview";
+import { dressOf } from "../machine/blocks/dress";
 import type { Value } from "../machine/family";
+import { nameOf } from "../machine/paint";
 import type { Engine } from "../sim/engine";
 import { thingOf, type Recipe } from "../things";
 import { askWhat, askWhich, readWhat, NONE } from "../things/ask";
 import { COLORS } from "../spec";
 import { amounts, askFit, askGoal, fits, match, mustOf, mustSays, wishes } from "./brief";
 import { off, quick, strong, trial, worst, type Check, type State } from "./checks";
+import { dyes, tinted } from "./dye";
 import { fixes, type Fix } from "./fixes";
 import { improving, type Better } from "./improve";
 import { askShop, isBot, lacks, LIVELY, OTHER, weigh } from "./route";
 import { build, familyOf, FLIES, hasPart, knobs, measures, partName, partsFor, say, turn, wayWords, wish, workedOut, type Entry, type Knob, type Made, type Measure, type Plan } from "./plan";
-import { askBest, askChoices, askFix, askLook, askSize, choices, colorsIn, counted, letter, named, plainLine, resized, SIZES, sizeWord, truthsOf, untrue, type SizeWord } from "./talk";
+import { cobotGoal, partsOf, promised, sized, spare } from "../machine/families/cobot-goal";
+import { droneGoal, heldTo, jobbed, kindOf, leftOver } from "../machine/families/goal";
+import { askBest, askChoices, askFix, askLook, askSize, choices, counted, letter, named, plainLine, resized, SIZES, sizeWord, truthsOf, untrue, type SizeWord } from "./talk";
 
 /** Anything that can answer a small typed question: the model on this Mac, or another. */
 export type Mind = { name: string; ask(q: Question, signal?: AbortSignal): Promise<Record<string, unknown>> };
@@ -22,7 +27,11 @@ export type Event =
   | { kind: "busy"; says: string; share?: number } | { kind: "settled"; entry: Entry } | { kind: "draft"; plan: Plan; made: Made; checks: Check[] }
   | { kind: "options"; title: string; list: Option[]; picked: number; because: string } | { kind: "refused"; says: string } | { kind: "ideas"; list: { id: Extra; says: string }[] } | { kind: "done"; plan: Plan; made: Made; checks: Check[]; state: State };
 export type Bench = { kernel: Kernel; e: Engine; mind: Mind; signal?: AbortSignal; /** Once a design works, builds a hundred or so versions round it and offers the best. `false` leaves that out. */ improve?: false };
-const LIKE = /\b(duck|dog|cat|dinosaur|t-?rex|person|human(?:oid)?|puppy|kitten|robot dog)\b/i, likeOf = (t: string) => { const w = t.match(LIKE)?.[1].toLowerCase(); return !w ? undefined : /duck/.test(w) ? "duck" : /dog|puppy/.test(w) ? "dog" : /cat|kitten/.test(w) ? "cat" : /dino|rex/.test(w) ? "dinosaur" : "person"; };
+const LIKE = /\b(duck|dog|cat|dinosaur|t-?rex|person|human(?:oid)?|puppy|kitten|robot dog)\b/i, SMALL = "small(?:er)?|little|mini|miniature|tiny|compact", /** A small humanoid is a robot of its own, with a friendly face, and not the tall one shrunk. */ SPROUT = new RegExp(`\\b(?:${SMALL}|child|kid|toddler|friendly|cute)\\b[^.,;]{0,24}\\bhumanoids?\\b`, "i");
+/** What it's to look like, if they said. */
+export const likeOf = (t: string) => { if (SPROUT.test(t)) return "sprout"; const w = t.match(LIKE)?.[1].toLowerCase(); return !w ? undefined : /duck/.test(w) ? "duck" : /dog|puppy/.test(w) ? "dog" : /cat|kitten/.test(w) ? "cat" : /dino|rex/.test(w) ? "dinosaur" : "person"; };
+/** The size they asked for. A word that has already picked the small humanoid is used up, but a "very small" one is smaller still. */
+export const sizeIn = (t: string) => sizeWord(t.replace(new RegExp(`(?<!\\b(?:very|really|extra|super) )\\b(?:${SMALL})\\b(?=[^.,;]{0,24}\\bhumanoids?\\b)`, "gi"), " "));
 /** Falls back to the first few words, cut between words. */
 export const short = (t: string) => { let out = ""; for (const w of t.trim().replace(/^(i (want|need|would like)|make me|build me|design)\s+/i, "").replace(/^(an?|the|some(thing)?( to)?)\s+/i, "").split(/\s+/)) { if ((out + " " + w).length > 22 || /^(that|which|with|for|to|so)$/i.test(w)) break; out = `${out} ${w}`.trim(); } return out || "Project"; };
 const list = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
@@ -35,6 +44,19 @@ export async function answer<T>(b: Pick<Bench, "mind" | "signal">, q: Question, 
 }
 const usual = "It gave no clear answer, so the bench used the usual one";
 
+/** One step off bone and orange, so a colour somebody names is never taken for one nobody has picked yet. */
+export const BARE = { color: "#ece5d0", accent: "#ff501e" };
+/** What they said about the thing itself. The colour in "that sorts red blocks" or "for a pink bedroom" is something else's. */
+const itself = (ask: string) => ask.replace(/\b(?:that|which|who|to|for|so|when|where|while|because|if)\b[^,.;]*?(?=,|\.|;|\bwith\b|\band (?:an?|the|its|has|have|is)\b|$)/gi, (c) => { if (/^(?:that|which)(?:['’]s| is| are| has| have| comes?| looks?| should be)\b/i.test(c)) return c; const m = c.match(/\b(?:in|painted|colou?red) ((?:dark |light |bright |pale )?[a-z]+)\b.*$/i); return m && tinted(m[1]) ? ` ${m[0]}` : " "; });
+/** A bag has a piece called the bag, but "a grey bag" means all of it. So what it's called becomes "it" in the opening words. */
+const calledIt = (words: string) => { const front = words.split(/\bwith\b|[,.;]/i)[0], noun = headOf(front.split(/\s+/).filter((w) => !tinted(w) && !/^and$/i.test(w)).join(" ")); return noun ? front.replace(/[a-z]+/gi, (w) => (headOf(w) === noun ? "it" : w)) + words.slice(front.length) : words; };
+/** The colours it starts in: the ones they named, part by part, then the picture's for a robot drawn from one, then the model's. `made` is it in the bare colours. `lost` is what they wanted coloured that it hasn't got. */
+export function firstLook(made: Made, p: Plan, ask: string, likes: { color?: string; accent?: string }): { look: Plan["look"]; who: Entry["who"]; pick: string; because: string; lost: string[] } {
+  const words = calledIt(itself(ask)), q: Plan = { ...p, name: "", works: "", ask: short(ask), look: { ...p.look, ...BARE } }, cs = words.split(/\bwith\b|[,.;]/i).filter(tinted), d = cs.length ? dyes(made, q, words) : null, front = tinted(words.split(/\bwith\b|[,.;]/i)[0]) ? cs[0] : "";
+  /* A colour at the front is the whole thing's, even when the word after it means nothing here: "a blue oak wardrobe". */ const plain = front && !dyes(made, q, front) ? [...front.toLowerCase().matchAll(/[a-z]+/g)].flatMap(([w]) => dyes(made, q, w)?.look.color ?? []) : [], pic = made.kit && dressOf(made.kit)?.look, likely = { color: COLORS[likes.color ?? ""] ?? COLORS.bone, accent: COLORS[likes.accent ?? ""] ?? COLORS.orange }, base = pic ?? likely;
+  const main = d && d.look.color !== BARE.color ? d.look.color : plain[0], second = d && d.look.accent !== BARE.accent ? d.look.accent : plain[1], color = main ?? base.color, says = (c: string) => low(nameOf(c)); let accent = second ?? base.accent; if (accent === color) accent = base.color !== color ? base.color : color === COLORS.orange ? COLORS.black : COLORS.orange;
+  const parts = d?.look.parts, both = `${says(color)} with ${says(accent)}`; return { look: { ...p.look, color, accent, ...(parts ? { parts } : {}) }, who: main || second || parts ? "you" : pic ? "bench" : "model", pick: !parts ? both : main || second ? low(d.pick) : `${both}, ${low(d.pick)}`, because: main || second || parts ? "You named the colour" : pic ? "The colours it was drawn in. Name others and it takes those" : "To tell it apart on the bench", lost: cs.filter((c) => c !== front && !dyes(made, q, c)).map((c) => c.trim().replace(/^(?:and|an?|the|its) /i, "")) };
+}
 type Put = (who: Entry["who"], what: string, pick: string, because: string) => Event;
 type Is = Pick<Plan, "sort" | "way" | "extras" | "works">;
 /** The machine that stands in the same list as the recipes, and how much it needs in common to be there. */
@@ -63,7 +85,7 @@ export async function* place(b: Bench, ask: string, put: Put): AsyncGenerator<Ev
   const own: { sort?: SortId; way?: string } = told.sort ? told : sure ?? told;
   const s = sure ? { v: null, because: "" } : await answer(b, askSort(ask, own.sort), (a) => { const ps = ((a.picks as string[] | undefined) ?? []).filter((x): x is SortId => x in SORTS && x !== "thing"); return ps.length ? { picks: ps, works: String(a.works ?? "") } : null; }), works = s.v?.works || what?.works || "";
   // Code's guess goes first where it's strong. It only counts when the model, asked by itself, came to the same sort: two who agree are right far more often than the model is about its own answer.
-  /* "Table tennis robot" says what it does, and that beats what everybody calls a machine. */ const robot = isBot(ask, thing), next = guess.find((g) => g.sort !== top?.sort)?.score ?? 0, firm = !own.sort && top && top.score >= STRONG && top.score >= 1.2 * next ? top : undefined, /* Twice the evidence of anything else beats a sort the model didn't think of. */ plain = !!firm && firm.score >= 18 && firm.score >= 1.8 * next, picks: SortId[] = own.sort ? [own.sort] : [...new Set([...(firm && (robot || plain || s.v?.picks.includes(firm.sort)) ? [firm.sort] : []), ...(s.v?.picks ?? [])])]; let nearestTo = "";
+  /* "Table tennis robot" says what it does, and that beats what everybody calls a machine. One word in common doesn't: a ball droid isn't a ball launcher. */ const robot = isBot(ask, thing), next = guess.find((g) => g.sort !== top?.sort)?.score ?? 0, firm = !own.sort && top && top.score >= STRONG && top.score >= 1.2 * next ? top : undefined, /* Twice the evidence of anything else beats a sort the model didn't think of. */ plain = !!firm && firm.score >= 18 && firm.score >= 1.8 * next, picks: SortId[] = own.sort ? [own.sort] : [...new Set([...(firm && ((robot && (firm.sort === "robot" || firm.score >= 18)) || plain || s.v?.picks.includes(firm.sort)) ? [firm.sort] : []), ...(s.v?.picks ?? [])])]; let nearestTo = "";
   /* An electronic box is worth making when there's something for it to notice or to say. */ const box = what?.how === "gadget" && heard(`${ask} ${works}`).some((x) => LIVELY.includes(x)), agree = (sort: SortId) => guess.some((g) => g.sort === sort && g.score >= SOME && g.score >= 0.6 * top.score) || (sort === "device" && box);
   // Anything called a robot is a robot, so it's never turned away: if nothing agrees, the first one is the nearest thing to it.
   const kin = robot, does = `${thing}. ${works}`.toLowerCase(), home: SortId | null = !kin || own.sort ? null : /\bswim|under ?water|\bdiv(e|es|ing)\b|\bfloats?\b|\bfish\b(?! tank)/.test(does) ? "boat" : /\bfl(y|ies|ying)\b(?! off)/.test(does) ? "aircraft" : null;
@@ -75,13 +97,13 @@ export async function* place(b: Bench, ask: string, put: Put): AsyncGenerator<Ev
     yield put(told.sort ? "you" : "model", "What it is", SORTS[sort].says, told.sort ? "Your own words settle it" : last ? `The nearest the Bench can make to ${an(thing)}` : works || usual);
     yield put(told.way ? "you" : "model", (SORTS[sort] as Sort).ask.replace(/\?$/, ""), wayWords({ sort, way }), told.way ? "Your own words settle it" : picked.because || works || usual);
     // ---- the parts it can't do without ----
-    const can = partsFor({ sort, way }), okay = (y: Extra) => can.includes(y), asked = sort === "aircraft" ? flown(ask, told.extras) : told.extras, had = asked.filter(okay), named = (xs: Extra[]) => list(xs.map((y) => partName({ sort }, y))), more = needed(ask, sort, way, had, heard(works)), q = askNotice(ask, works, sort, [...had, ...more]), sense = q ? await answer(b, q, (a) => (a.pick === "nothing" || okay(a.pick as Extra) ? String(a.pick) : null)) : { v: null, because: "" };
+    const can = partsFor({ sort, way }), okay = (y: Extra) => can.includes(y), asked = sort === "aircraft" ? flown(ask, told.extras) : way === "work arm" ? partsOf(ask, told.extras) : told.extras, had = asked.filter(okay), named = (xs: Extra[]) => list(xs.map((y) => partName({ sort, way }, y))), more = needed(ask, sort, way, had, heard(works)), q = askNotice(ask, works, sort, [...had, ...more]), sense = q ? await answer(b, q, (a) => (a.pick === "nothing" || okay(a.pick as Extra) ? String(a.pick) : null)) : { v: null, because: "" };
     if (sense.v && sense.v !== "nothing") more.push(sense.v as Extra);
     const q2 = askTell(ask, works, sort, [...had, ...more]), tell = q2 ? await answer(b, q2, (a) => (a.pick === "nothing" || okay(a.pick as Extra) ? String(a.pick) : null)) : { v: null }; if (tell.v && tell.v !== "nothing") more.push(tell.v as Extra);
     if (had.length) yield put("you", "It must have", named(had), "You asked for it"); if (more.length) yield put("model", "It also needs", named(more), sense.v && sense.v !== "nothing" ? sense.because || works : works);
     // Asked for, but this kind of thing can't have it: said out loud, never dropped. Words about the thing it works on, such as the doors of a wardrobe, aren't parts of it.
     const byHand = sort === "aircraft" && told.extras.includes("remote"); if (byHand && !["rocket", "space rocket", "jetpack"].includes(way)) yield put("bench", "Comes with it", "a radio transmitter to fly it by", "You asked for a remote control, and everything here that flies is flown by hand");
-    const load = sort === "aircraft" && ["drone", "tilt wing"].includes(way), cant = asked.filter((y) => !okay(y) && !["doors", "shelves", "drawers", "rail", "mirror", "enclosure"].includes(y) && !(y === "remote" && byHand) && !(y === "tray" && (load || (sort === "worn" && way === "back"))) && !(y === "seat" && ["ride", "furniture"].includes(sort)));
+    const load = sort === "aircraft" && ["drone", "tilt wing"].includes(way), cant = asked.filter((y) => !okay(y) && !(way === "work arm" && y === "grip") /* its hand is a setting */ && !["doors", "shelves", "drawers", "rail", "mirror", "enclosure"].includes(y) && !(y === "remote" && byHand) && !(way === "drone" && (["map", "bump", "winch", "pump"].includes(y) /* those are settings of its own */ || (y === "clock" && !heard(leftOver(ask, {})).includes("clock"))) /* "4K at 60" isn't a time */) && !(y === "tray" && (load || (sort === "worn" && way === "back"))) && !(y === "seat" && ["ride", "furniture"].includes(sort)));
     if (cant.length) yield put("bench", "Left off", named(cant), `The Bench can't fit ${cant.length > 1 ? "those" : "that"} to ${called(sort, way)} yet`);
     return { is: { sort, way, extras: [...had, ...more], works } };
   }
@@ -95,9 +117,12 @@ export async function* design(b: Bench, ask: string): AsyncGenerator<Event, Plan
 }
 /** The choices a recipe's own words settle. The longest phrase wins, because "bench with a back" says more than "bench". Of two as long, the later in its list does. */
 export function heardFor(p: Pick<Plan, "sort" | "way">, ask: string): Record<string, { v: Value; said: string }> {
+  if (p.sort === "aircraft" && p.way === "drone") return droneGoal(ask); if (p.sort === "arm" && p.way === "work arm") return cobotGoal(ask);
   const t = ask.toLowerCase(), hits = ((p.sort === "thing" && thingOf(p.way)?.hears) || []).flatMap(([re, set], i) => { const m = t.match(re)?.[0]; return m ? [{ set, said: m, i }] : []; }).sort((a, b) => a.said.length - b.said.length || a.i - b.i);
   return Object.assign({}, ...hits.map((h) => Object.fromEntries(Object.entries(h.set).map(([id, v]) => [id, { v, said: h.said }]))));
 }
+/** What the words settle about a design: its choices, the numbers it's held to, and the words nobody has used yet. `jobs` means its job settles its size. */
+export function hears(p: Pick<Plan, "sort" | "way">, ask: string): { told: ReturnType<typeof heardFor>; jobs: boolean; rest: string; musts: Plan["brief"]["musts"] } { const told = heardFor(p, ask), drone = p.sort === "aircraft" && p.way === "drone"; if (p.sort === "arm" && p.way === "work arm") return { told, jobs: sized(told), rest: spare(ask, told), musts: promised(told) }; return { told, jobs: drone && jobbed(told), rest: drone ? leftOver(ask, told) : ask, musts: drone ? heldTo(told) : [] }; }
 /** Somebody means to fly it, rather than have one built for them. "Make me a jetpack" is a small one. */
 const WORN = /\b(wear(able|ing)?|worn|strap|on my back|person|human|people|adult|grown|iron ?man|(full|life)[ -]?sized?|(fly|flies|flying|carry|carries|lift|lifts|takes?) (me|myself|us)|i can (fly|ride) in|myself|to work|commut\w+)\b/, TOY = /figure|doll|teddy|toy|puppet|\bmodel\b|\bmini(ature)?\b/;
 export const wearable = (ask: string) => WORN.test(ask.toLowerCase()) && !TOY.test(ask.toLowerCase());
@@ -105,24 +130,24 @@ export const wearable = (ask: string) => WORN.test(ask.toLowerCase()) && !TOY.te
 async function* finish(b: Bench, ask: string, is: Pick<Plan, "sort" | "way" | "extras" | "works">, log: Entry[], put: (who: Entry["who"], what: string, pick: string, because: string) => Event): AsyncGenerator<Event, Plan | null> {
   const { sort, way, extras, works } = is, can = partsFor(is), okay = (y: Extra) => can.includes(y);
   // ---- a first version, to have something to measure ----
-  let plan: Plan = { v: 1, ask, name: "New project", blurb: "", sort, way, extras, like: likeOf(ask), works, tune: {}, locked: [], look: { color: COLORS.bone, accent: COLORS.orange, label: "" }, brief: { musts: [], goals: [], loose: [] }, log, by: b.mind.name };
-  const own = named(ask, knobs(plan)); for (const [id, h] of Object.entries(heardFor(plan, ask))) { own[id] = h.v; const y = knobs(plan).find((x) => x.key === id); if (y) yield put("you", y.name, "pick" in y ? y.pick[String(h.v)] : say(Number(h.v), "unit" in y ? (y.unit ?? "") : ""), `You said "${h.said}"`); }
+  let plan: Plan = { v: 1, ask, name: "New project", blurb: "", sort, way, extras, like: likeOf(ask), works, tune: {}, locked: [], look: { ...BARE, label: "" }, brief: { musts: [], goals: [], loose: [] }, log, by: b.mind.name };
+  const own = named(ask, knobs(plan)), { told, jobs, rest, musts } = hears(plan, ask); for (const [id, h] of Object.entries(told)) { own[id] = h.v; const y = knobs(turn(plan, own)).find((x) => x.key === id); if (y && !(sort === "aircraft" && ["camera", "minutes"].includes(id)) /* said further down */) yield put("you", y.name, "pick" in y ? y.pick[String(h.v)] ?? String(h.v) : "yes" in y ? (h.v ? "yes" : "no") : say(Number(h.v), "unit" in y ? (y.unit ?? "") : ""), `You said "${h.said}"`); }
   if (okay("gps") && ruledOut(ask).includes("gps")) { own.gps = false; yield put("you", "GPS", "left out", "You said you don't want it. It can't hold still in the wind or find its way home without it"); }
   if (way === "jetpack") { const worn = wearable(ask); if (worn) own.who = "person"; yield put(worn ? "you" : "bench", "Who flies it", worn ? "a person, in the simulator only" : "an action figure", worn ? "A real home-built one kills people, so the Bench never makes one you could build" : "You can build this one. Ask for one you can wear to fly it yourself, in the simulator only"); }
   if (Object.keys(own).length) plan = { ...turn(plan, own), locked: Object.keys(own) };
   yield { kind: "busy", says: "Putting a first version together" }; let made = build(b.kernel, b.e, plan), ms = measures(made); yield { kind: "draft", plan, made, checks: quick(plan, made, ms) };
   // ---- their numbers ----
-  plan = { ...(yield* numbers(b, plan, ms, ask, put)), log };
+  plan = { ...plan, brief: { ...plan.brief, musts: [...plan.brief.musts, ...musts] } }; plan = { ...(yield* numbers(b, plan, ms, rest, put)), log };
   if (sort === "aircraft" && heard(ask).includes("tray") && plan.tune.payload === undefined && knobs(plan).some((k) => k.key === "payload")) { plan = { ...turn(plan, { payload: 250 }), locked: [...plan.locked, "payload"] }; yield put("bench", "Carries", "250 g", "You didn't say how heavy, so this is a small parcel. Give a weight to change it"); }
   // ---- size, named choices, name and colour ----
-  const word = sizeWord(ask), sz = word ? { v: word, because: "" } : plan.locked.length < 3 && Object.keys(resized(knobs(plan), 1.4)).length ? await answer(b, askSize(plan, made.hi.map((v, i) => v - made.lo[i]) as [number, number, number]), (a) => (String(a.pick) in SIZES ? (a.pick as SizeWord) : null)) : { v: null, because: "" };
+  const word = jobs ? null : sizeIn(ask) /* its job has settled its size */, sz = jobs ? { v: null, because: "" } : word ? { v: word, because: "" } : plan.locked.length < 3 && Object.keys(resized(knobs(plan), 1.4)).length ? await answer(b, askSize(plan, made.hi.map((v, i) => v - made.lo[i]) as [number, number, number]), (a) => (String(a.pick) in SIZES ? (a.pick as SizeWord) : null)) : { v: null, because: "" };
   if (sz.v && sz.v !== "usual") { const next = turn(plan, resized(knobs(plan), SIZES[sz.v])); try { const m2 = build(b.kernel, b.e, next); if (off(quick(next, m2)) <= off(quick(plan, made)) + 0.01) { const was = made; plan = next; made = m2; yield put(word ? "you" : "model", "Size", `${sz.v} than usual`, word ? "Your own words settle it" : sz.because); if (word) plan = sizeMust(plan, was, made, word); } else yield put("bench", "Size", "as usual", `It was to be ${sz.v}, but then it stopped working`); } catch { yield put("bench", "Size", "as usual", `It can't be built ${sz.v}`); } }
   const done = workedOut(plan), open = choices(knobs(plan), done), cq = askChoices(plan, knobs(plan), done), c = cq ? await answer(b, cq, (a) => Object.fromEntries(open.filter((k) => "pick" in k && String(a[k.key]) in k.pick && a[k.key] !== k.now).map((k) => [k.key, a[k.key] as Value]))) : { v: {}, because: "" };
   for (const [key, v] of Object.entries(c.v ?? {})) { const k = open.find((y) => y.key === key) as Knob & { pick: Record<string, string> }; const next = turn(plan, { [key]: v }); try { const m2 = build(b.kernel, b.e, next); if (off(quick(next, m2)) > off(quick(plan, made)) + 0.05) { yield put("bench", k.name, k.pick[String(k.now)], `It was to be ${k.pick[String(v)]}, but then it stopped working`); continue; } plan = next; made = m2; yield put("model", k.name, k.pick[String(v)], c.because); } catch { /* keep the usual one */ } }
-  const shades = colorsIn(ask), l = await answer(b, askLook(plan, truths(plan, made)), (a) => (typeof a.name === "string" && a.name.trim() ? a : null)), color = shades[0] ?? String(l.v?.color ?? "bone"), second = shades[1] ?? String(l.v?.accent ?? "orange"), accent = second === color ? (color === "orange" ? "black" : "orange") : second, name = String(l.v?.name ?? "").trim().slice(0, 24) || short(ask);
-  plan = { ...plan, name: name.charAt(0).toUpperCase() + name.slice(1), blurb: String(l.v?.blurb ?? "").trim(), look: { color: COLORS[color] ?? COLORS.bone, accent: COLORS[accent] ?? COLORS.orange, label: name.toUpperCase().slice(0, 14) } }; yield put(shades.length ? "you" : "model", "Name and colours", `${plan.name}, ${color} with ${accent}`, shades.length ? "You named the colour" : "To tell it apart on the bench");
+  const l = await answer(b, askLook(plan, truths(plan, made)), (a) => (typeof a.name === "string" && a.name.trim() ? a : null)), name = String(l.v?.name ?? "").trim().slice(0, 24) || short(ask), first = firstLook(made, plan, ask, { color: String(l.v?.color ?? ""), accent: String(l.v?.accent ?? "") });
+  plan = { ...plan, name: name.charAt(0).toUpperCase() + name.slice(1), blurb: String(l.v?.blurb ?? "").trim(), look: { ...first.look, label: name.toUpperCase().slice(0, 14) } }; yield put(first.who, "Name and colours", `${plan.name}, ${first.pick}`, first.because); for (const x of first.lost) yield put("bench", "Left off", x, "It has no part by that name to colour. Under Colours, each part can have its own");
   // ---- what matters most ----
-  made = build(b.kernel, b.e, plan); ms = measures(made); let goals = wishes(ask, ms).filter((g) => !word || !/tiny|small|compact|pocket|mini|little/.test(g.because ?? "")); if (!goals.length) { const g = askGoal(ask, works, ms), r = g ? await answer(b, g, (a) => ms.find((m) => m.id === a.pick)) : { v: null, because: "" }; if (r.v) goals = [{ id: r.v.id, label: r.v.label, better: r.v.better!, because: r.because }]; }
+  made = build(b.kernel, b.e, plan); ms = measures(made); if (sort === "aircraft" && way === "drone") { const kind = kindOf(Object.fromEntries(knobs(plan).map((k) => [k.key, k.now])), new Set(Object.keys(plan.tune)), made.kg); if (kind) yield put("bench", "Kind of drone", kind.pick, kind.why); } let goals = wishes(ask, ms).filter((g) => !(word || plan.like === "sprout") || !/tiny|small|compact|pocket|mini|little/.test(g.because ?? "")); if (!goals.length) { const g = askGoal(ask, works, ms), r = g ? await answer(b, g, (a) => ms.find((m) => m.id === a.pick)) : { v: null, because: "" }; if (r.v) goals = [{ id: r.v.id, label: r.v.label, better: r.v.better!, because: r.because }]; }
   if (goals.length) { plan = { ...plan, brief: { ...plan.brief, goals } }; yield put(/^You said/.test(goals[0].because ?? "") ? "you" : "model", "What matters most", list(goals.map(wish)), goals[0].because ?? ""); }
   for (const y of made.kit?.why ?? []) log.push({ who: "bench", ...y });
   const out = yield* settleDown(b, { ...plan, log }, made);
@@ -160,7 +185,7 @@ export async function* settleDown(b: Bench, start: Plan, first?: Made, rounds = 
   const put = (who: Entry["who"], what: string, pick: string, because: string): Event => { const entry = { who, what, pick, because }; plan = { ...plan, log: [...plan.log, entry] }; return { kind: "settled", entry }; };
   for (let n = 0; n <= rounds; n++) {
     b.signal?.throwIfAborted(); if (worst(checks) !== "stop") { yield { kind: "busy", says: "Running it in the simulator" }; await pause(); checks = [...checks.filter((c) => c.group !== "works"), trial(b.e, made).check]; }
-    const bad = checks.filter((c) => c.state === "stop" || (c.group === "asked" && c.state === "warn")); if (!bad.length || n === rounds) break;
+    const bad = checks.filter((c) => c.state === "stop" || (c.group === "asked" && c.state === "warn" && !c.near)); if (!bad.length || n === rounds) break;
     yield { kind: "draft", plan, made, checks }; yield { kind: "busy", says: `Looking for a way round: ${bad[0].name.toLowerCase()}` }; await pause();
     if (off(checks) < best.off) best = { off: off(checks), plan, made, checks }; const ways: Fix[] = fixes(b.kernel, b.e, plan, { made, checks }, { not: tried }); if (!ways.length) { yield put("bench", "Couldn't fix", bad[0].name, "Nothing nearby makes it better. It needs a different way of doing it, or a smaller ask"); break; }
     const r = ways.length > 1 ? await answer(b, askFix(plan, bad.map((c) => c.says), ways), (a) => { const i = letter(a.pick); return i >= 0 && i < ways.length ? i : null; }) : { v: 0, because: "The only change that helps" }, i = r.v ?? 0, f = ways[i]; tried.add(`${f.key}=${f.to}`);

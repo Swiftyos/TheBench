@@ -17,7 +17,7 @@ const skins = new WeakMap<Shape, Skin>(), softs = new WeakMap<Shape, Skin>(), de
 const SIDEWAYS = 1e-3;
 const FLAT = deg(0.05), LEVEL = deg(0.6), FAINT = deg(4), SOFT = deg(12), GENTLE = deg(33), STEEP = deg(36), ROUND = deg(50), CREASE = deg(64), NOSE = deg(112);
 
-export function skinOf(s: Shape, soft = false): Skin {
+function skinOf(s: Shape, soft = false): Skin {
   const kept = soft ? softs : skins, had = kept.get(s); if (had) return had;
   // Corners that sit in the same place are one corner.
   const src = s.positions, count = src.length / 3, size = 2 ** Math.ceil(Math.log2(count * 2 + 2)), slots = new Int32Array(size).fill(-1), same = new Int32Array(count), P = new Float32Array(src.length); let nv = 0;

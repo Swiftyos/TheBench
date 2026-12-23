@@ -5,7 +5,7 @@ import { ball, both, box, cut, join, plate, put, rod, type Solid, type V2 } from
 import type { Vec } from "../../sim/engine";
 import { lettered, strokes } from "../letters";
 import { BODY, type Fits } from "../sizes";
-import type { Thing } from "../thing";
+import { make as start, type Thing } from "../thing";
 
 const TAU = Math.PI * 2, { min, max, abs, round, hypot, sin, cos, sqrt } = Math;
 const minus = (a: Vec, b: Vec): Vec => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a: Vec, b: Vec): Vec => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -172,7 +172,7 @@ export function worked(at: Skin, o: { how?: Stitch; sts?: number | ((v: number) 
 /** A band of another colour round something worked over the same skin: `from` and `to` along it, standing `t` proud. */
 export const band = (at: Skin, from: number, to: number, o: Omit<Parameters<typeof worked>[1], "from" | "to" | "nv"> & { nv?: number; t?: number }): Solid => { const nv = o.nv ?? 3, off = o.off ?? 0; const tool = worked(at, { nu: o.nu, flip: o.flip, from: max(0, from), to: min(1, to), nv, off: off - (o.deep ?? 1) - 1 }), past = (a: Vec[], b: Vec[]) => a.map((p, i): Vec => { const d = minus(p, b[i]), l = hypot(...d) || 1; return [p[0] + (d[0] / l) * 2, p[1] + (d[1] / l) * 2, p[2] + (d[2] / l) * 2]; }); return cut({ k: "loft", rings: worked(at, { ...o, from, to, nv, off: off + (o.t ?? 0.6) }) }, { k: "loft", rings: [past(tool[0], tool[1]), ...tool, past(tool[nv], tool[nv - 1])] }); };
 /** A pompom: cut ends of yarn, too many to draw, so its surface is only rough. */
-export const pompom = (at: Vec, r: number): Solid => { let seed = 11; const any = () => (seed = (seed * 16807) % 2147483647) / 2147483647, n = 110, m = 96; return { k: "loft", rings: Array.from({ length: m }, (_, j) => Array.from({ length: n }, (_, i): Vec => { const a = ((j + 0.4) / (m - 0.2)) * Math.PI, b = (i / n) * TAU + (j % 2) * 0.028, q = r * (0.93 + 0.09 * any() + 0.03 * sin(i * 0.9) * sin(j * 1.1)); return [at[0] + q * sin(a) * cos(b), at[1] + q * sin(a) * sin(b), at[2] - q * cos(a)]; })) }; };
+export const pompom = (at: Vec, r: number, fine = 1): Solid => { let seed = 11; const any = () => (seed = (seed * 16807) % 2147483647) / 2147483647, n = Math.round(110 * fine), m = Math.round(96 * fine); return { k: "loft", rings: Array.from({ length: m }, (_, j) => Array.from({ length: n }, (_, i): Vec => { const a = ((j + 0.4) / (m - 0.2)) * Math.PI, b = (i / n) * TAU + (j % 2) * 0.028, q = r * (0.93 + 0.09 * any() + 0.03 * sin(i * 0.9) * sin(j * 1.1)); return [at[0] + q * sin(a) * cos(b), at[1] + q * sin(a) * sin(b), at[2] - q * cos(a)]; })) }; };
 
 /** A plain head on a stand, for hats and masks, with its neck on the table. `c` is the middle of the skull, where it's widest. */
 /** The top of a shop dummy with its shoulders, cut off at a height and stood on the table. */
@@ -255,3 +255,13 @@ export function bloom(r: number, t = 1.5): Solid[] { const layer = (n: number, l
 export const feather = (path: Vec[], wide: number, side: Vec): Solid[] => [roll(path, (t) => (wide / 2) * max(0.05, sin(Math.PI * min(0.97, max(0, (t - 0.1) / 0.9) * 0.9 + 0.07)) ** 0.6) * (1 + 0.05 * sin(t * 60)), 12, 0.08, side), roll(path, (t) => max(0.35, wide * 0.045 * (1.2 - t)), 6)];
 /** A bow facing forwards, its knot at 0, 0, 0, so wide from side to side. */
 export function bow(w: number, o: { tails?: number; deep?: number } = {}): Solid { const h = w * 0.21, d = o.deep ?? w * 0.1, loop = (s: 1 | -1): Solid => { const rings = steps(0, 1, 11).map((v) => { const y = s * w * (0.02 + 0.48 * v), up = h * (0.34 + 0.72 * sin(Math.PI * 0.62 * v)) * (v > 0.9 ? 1 - (v - 0.9) * 2.4 : 1), deep = d * (0.55 + 0.75 * sin(Math.PI * min(1, 0.12 + v * 0.9))) * (v > 0.92 ? 0.7 : 1); return Array.from({ length: 30 }, (_, i): Vec => { const a = (i / 30) * TAU, crease = 1 - 0.13 * (1 - v * 0.7) * (0.5 + 0.5 * cos(5 * a)); return [cos(a) * deep * crease, y, sin(a) * up * crease]; }); }); return { k: "loft", rings: s > 0 ? rings : rings.reverse() }; }, tail = (s: 1 | -1): Solid => { const l = o.tails ?? 0, n = 10, at = (v: number, q: number, x: number): Vec => [x + d * 0.4 * sin(v * 5), s * (w * 0.03 + v * l * 0.42) + q * w * (0.055 + 0.05 * v), -v * l + (v > 0.95 ? abs(q) * -w * 0.05 : 0)]; return { k: "loft", rings: steps(0, 1, n).map((v) => [at(v, -1, -0.8), at(v, 0, -0.8), at(v, 1, -0.8), at(v, 1, 0.8), at(v, 0, 0.8), at(v, -1, 0.8)]) }; }; return join(loop(1), loop(-1), ball(1, [d * 0.25, 0, 0], [d * 0.9, w * 0.062, h * 0.42]), ...(o.tails ? [tail(1), tail(-1)] : [])); }
+
+/** Starts a recipe like `make` in thing.ts does. The Colours panel has one line for each colour on a kind of part, so when it's finished, things that share a colour get one name between them: "Stripes and piping". */
+export function make(...a: Parameters<typeof start>): ReturnType<typeof start> {
+  const k = start(...a), done = k.done, low = (t: string) => t[0].toLowerCase() + t.slice(1), line = (type: string, c: string) => `${type.replace(/[-_]?\d.*$/, "")} ${c.toLowerCase()}`;
+  return Object.assign(k, { done(o?: Parameters<typeof done>[0]) {
+    const names = new Map<string, string[]>(); for (const it of k.m.items) for (const b of it.bits) if (b.called) names.set(line(it.type, b.c), [...new Set([...(names.get(line(it.type, b.c)) ?? []), b.called])]);
+    for (const it of k.m.items) it.bits.forEach((b, i) => { const l = names.get(line(it.type, b.c)); if (l && (i || b.called)) b.called = l.length > 3 ? `${l[0]}, ${low(l[1])} and more` : l.map((t, j) => (j ? low(t) : t)).join(", ").replace(/, ([^,]*)$/, " and $1"); });
+    return done(o);
+  } });
+}

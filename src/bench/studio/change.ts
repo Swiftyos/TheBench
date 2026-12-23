@@ -1,16 +1,18 @@
 // Changes in the person's own words, to a design that's already there. Code reads what it can, the model places what's left, and wishes such as "faster" become options with real numbers.
 import { danger } from "../design";
 import { askWay, called, EXTRAS, flown, heard as partsIn, ruledOut, said, SORTS, wayIn, type Extra, type Question, type Sort } from "../machine/blocks/interview";
+import { again, cobotGoal, promised, spare } from "../machine/families/cobot-goal";
+import { droneGoal, heldTo, jobbed, leftOver } from "../machine/families/goal";
 import type { Value } from "../machine/family";
 import type { Job, Play, Task } from "../machine/play";
 import type { Place } from "../machine/place";
-import { COLORS } from "../spec";
 import { mustSays, wishes } from "./brief";
 import { quick, strong } from "./checks";
 import { nudges, type Fix } from "./fixes";
+import { dyes, tinted } from "./dye";
 import { build, hasPart, knobs, measures, partName, partsFor, say, turn, wayWords, withPart, type Entry, type Knob, type Plan } from "./plan";
 import { answer, design, numbers, searched, settleDown, type Bench, type Event } from "./studio";
-import { around, askAbout, askBest, askFix, askJob, colorsIn, heardJobs, letter, named, resized, SIZES, sizeWord } from "./talk";
+import { around, askAbout, askBest, askFix, askJob, heardJobs, letter, named, resized, SIZES, sizeWord } from "./talk";
 
 const NO = /\b(no|not|without|remove|removing|lose|get rid of|(take|leave) (off|away|out)|drop|delete|don'?t (want|need)|doesn'?t need|fewer)\b/, INSTEAD = /\binstead\b|turn (it|this) into|make (it|this) (a|an) |change (it|this) (in)?to (a|an) |swap .* for/;
 const APART = /\b(?:take|taking|leave|leaving|strip|pull)\b.{1,60}?\b(?:off|out|away)\b(?! of)/, VERB = /\b(?:add|put|fit|give|with|want|need|have|make|keep|include|install|mount|attach|use|swap|change)\b/;
@@ -34,14 +36,27 @@ export async function* change(b: Bench, was: Plan, words: string): AsyncGenerato
   let plan: Plan = { ...was, log: [...was.log] }, heard = 0; const put = (who: Entry["who"], what: string, pick: string, because = `You said "${words.length > 60 ? words.slice(0, 57) + "…" : words}"`): Event => { const entry = { who, what, pick, because }; plan = { ...plan, log: [...plan.log, entry] }; heard++; return { kind: "settled", entry }; };
   // ---- name and colours ----
   const name = words.match(/\b(?:call|name|rename) (?:it|this)(?: to)? ["“']?([^"”'.,]{2,24})/i)?.[1]?.trim(); if (name) { plan = { ...plan, name: name.charAt(0).toUpperCase() + name.slice(1), look: { ...plan.look, label: name.toUpperCase().slice(0, 14) } }; yield put("you", "Name", plan.name); }
-  const cs = colorsIn(t); if (cs.length) { const trim = cs.length === 1 && /accent|trim|stripe|detail|edges?|second/.test(t), color = trim ? plan.look.color : COLORS[cs[0]], accent = trim ? COLORS[cs[0]] : cs[1] ? COLORS[cs[1]] : plan.look.accent === color ? was.look.color : plan.look.accent; plan = { ...plan, look: { ...plan.look, color, accent } }; yield put("you", "Colours", cs.join(" with ")); }
+  const tint = tinted(t) ? dyes(build(b.kernel, b.e, was, { kg: 0, price: 0 }), plan, words) : null; if (tint) { plan = { ...plan, look: tint.look }; yield put("you", "Colours", tint.pick); }
   // ---- parts on and off, and another way of doing it ----
-  const way = NO.test(t) ? undefined : wayIn(t, was.sort); if (way && way !== was.way) { plan = { ...plan, way, tune: {}, locked: [] }; yield put("you", S.ask.replace(/\?$/, ""), wayWords(plan)); }
+  const way = NO.test(t) ? undefined : wayIn(t, was.sort); if (way && way !== was.way && !(was.way === "work arm" && way === "jointed arm" && !/hobby|servos/.test(t)) /* a full-size one is a robot arm too */) { plan = { ...plan, way, tune: {}, locked: [] }; yield put("you", S.ask.replace(/\?$/, ""), wayWords(plan)); }
   const can = partsFor(plan), cant: Extra[] = [];
-  for (const { c, off } of clauses(t)) { const said = plan.sort === "aircraft" ? flown(c, partsIn(c)) : partsIn(c); for (const x of off ? [...new Set([...ruledOut(c), ...said])] : said) { if (!can.includes(x)) { if (!off && !SEEN.includes(x)) cant.push(x); continue; } const on = hasPart(plan, x); if (off && on) { plan = withPart(plan, x, false); yield put("you", "Taken off", partName(plan, x)); } else if (!off && !on) { plan = withPart(plan, x, true); yield put("you", "Added", partName(plan, x)); } } }
+  for (const { c, off } of clauses(t)) { const said = plan.sort === "aircraft" ? flown(c, partsIn(c)) : partsIn(c); for (const x of off ? [...new Set([...ruledOut(c), ...said])] : said) { if (plan.way === "work arm" && ["camera", "ai", "grip"].includes(x)) continue; /* heard below, with where each camera goes */ if (!can.includes(x)) { if (!off && !SEEN.includes(x)) cant.push(x); continue; } const on = hasPart(plan, x); if (off && on) { plan = withPart(plan, x, false); yield put("you", "Taken off", partName(plan, x)); } else if (!off && !on) { plan = withPart(plan, x, true); yield put("you", "Added", partName(plan, x)); } } }
   // ---- numbers, sizes and named choices ----
+  let rest = words; if (plan.sort === "arm" && plan.way === "work arm") {
+    const told = cobotGoal(again(words), true); rest = spare(again(words), told); for (const [id, h] of Object.entries(told)) { const k = knobs(plan).find((y) => y.key === id); if (!k || (k.now === h.v && !["payload", "reach"].includes(id))) continue; plan = { ...turn(plan, { [id]: h.v }), locked: [...new Set([...plan.locked, id])] }; yield put("you", k.name, "pick" in k ? k.pick[String(h.v)] ?? String(h.v) : "yes" in k ? (h.v ? "yes" : "no") : say(Number(h.v), (k as { unit?: string }).unit ?? "")); }
+    const held = promised(told); if (held.length) plan = { ...plan, brief: { ...plan.brief, musts: [...plan.brief.musts.filter((m) => !held.some((y) => y.id === m.id)), ...held] } };
+  }
+  if (plan.sort === "aircraft" && plan.way === "drone") {
+    /* A drone's new job can call for another kind of drone, so what followed from the old one is worked out afresh. Only what they asked for stays, and a new load outranks an old frame. */
+    const told = Object.fromEntries(Object.entries(droneGoal(words)).filter(([id]) => id !== "camera" && id !== "minutes")) as ReturnType<typeof droneGoal>, loaded = "kit" in told || "payload" in told;
+    if (Object.keys(told).length) {
+      if (jobbed(told) || loaded || "prop" in told) { const goes = (id: string) => (["frame", "prop", "rotors", "sense"].includes(id) && (loaded || !plan.locked.includes(id))) || (["kit", "eye", "limit"].includes(id) && loaded) || (id === "minutes" && !plan.locked.includes(id)); plan = { ...plan, tune: Object.fromEntries(Object.entries(plan.tune).filter(([id]) => !goes(id))), locked: plan.locked.filter((id) => !goes(id)), brief: { ...plan.brief, musts: plan.brief.musts.filter((m) => !(m.id === "kg" && loaded)) } }; }
+      plan = { ...turn(plan, Object.fromEntries(Object.entries(told).map(([id, h]) => [id, h.v]))), locked: [...new Set([...plan.locked, ...Object.keys(told)])] }; for (const [id, h] of Object.entries(told)) { const k = knobs(plan).find((y) => y.key === id); if (k) yield put("you", k.name, "pick" in k ? k.pick[String(h.v)] ?? String(h.v) : say(Number(h.v), (k as { unit?: string }).unit ?? "")); }
+      const held = heldTo(told); rest = leftOver(words, told); plan = { ...plan, brief: { ...plan.brief, musts: [...plan.brief.musts.filter((m) => !held.some((y) => y.id === m.id)), ...held] } };
+    }
+  }
   yield { kind: "busy", says: "Working out what that changes" }; let made = build(b.kernel, b.e, plan), ms = measures(made);
-  const r = yield* numbers(b, plan, ms, words, (who, what, pick, because) => put(who, what, pick, because)); plan = { ...r, log: plan.log };
+  const r = yield* numbers(b, plan, ms, rest, (who, what, pick, because) => put(who, what, pick, because)); plan = { ...r, log: plan.log };
   const own = named(t, knobs(plan)); for (const [key, v] of Object.entries(own)) { const k = knobs(plan).find((y) => y.key === key)!; if (k.now === v) continue; plan = { ...turn(plan, { [key]: v }), locked: [...new Set([...plan.locked, key])] }; yield put("you", k.name, (k as Knob & { pick: Record<string, string> }).pick[String(v)]); }
   const word = sizeWord(t), about = knobs(plan).some((k) => k.name.toLowerCase().split(/\W+/).some((w) => w.length > 3 && t.includes(w.replace(/s$/, "")))) || Object.values(EXTRAS).length === 0; if (word && !about && !/batter|wheel|leg|wing|prop|screen|motor|arm|head|tray|basket/.test(t)) { plan = turn(plan, resized(knobs(plan), SIZES[word])); const s0 = made.hi.map((v, i) => v - made.lo[i]), i = s0.indexOf(Math.max(...s0)), grow = SIZES[word] > 1; // and no later fix may undo it
     plan = { ...plan, brief: { ...plan.brief, musts: [...plan.brief.musts.filter((m) => !m.size), { id: ["long", "wide", "tall"][i], label: ["Length", "Width", "Height"][i], op: grow ? ">=" : "<=", value: Math.round(s0[i] * (1 + (SIZES[word] - 1) * 0.4)), unit: "mm", words: word, size: true }] } }; yield put("you", "Size", `${word} than it was`); }

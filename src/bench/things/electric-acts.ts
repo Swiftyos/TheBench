@@ -4,11 +4,11 @@
 import type { Deed, Sense } from "./electric-shelf";
 
 /** A number somebody may want to change: its name, its value and what it is. */
-export type Num = [name: string, value: number | string | number[], says: string];
+export type Num = [name: string, value: number | string | (number | string)[], says: string];
 export type Act = { id: string; /** What it does, for a list of choices. */ says: string; needs: Sense[]; does?: Deed[]; nums?: Num[]; code: string };
 /** A whole program: its numbers, then its pieces in order. The last one defines `step(t)`. */
-export type Program = { title: string; nums: Num[]; code: string; /** Milliseconds between one look round and the next, unless step() hands back a number of its own. */ every: number; /** It hands back long waits, so the chip can doze through them. */ doze?: boolean; /** Its waits are so long that the chip can switch itself off. These are the only things it has to remember when it comes back. */ deep?: string[]; /** The same with its lights on the whole time, for working out what it uses. */ busy?: Program };
-export const py = (v: Num[1]): string => (typeof v === "string" ? JSON.stringify(v) : Array.isArray(v) ? `(${v.join(", ")})` : String(v));
+export type Program = { title: string; nums: Num[]; code: string; /** Milliseconds between one look round and the next, unless step() hands back a number of its own. */ every: number; /** It hands back long waits, so the chip can doze through them. */ doze?: boolean; /** Its waits are so long that the chip can switch itself off. These are the only things it has to remember when it comes back. */ deep?: string[]; /** The same with its lights on the whole time, for working out what it uses. */ busy?: Program; /** Pictures that are there to begin with, for the simulator. */ album?: string[] };
+export const py = (v: Num[1]): string => (typeof v === "string" ? JSON.stringify(v) : Array.isArray(v) ? `(${v.map(py).join(", ")}${v.length === 1 ? "," : ""})` : String(v));
 export const numbers = (l: Num[]) => { const w = Math.max(...l.map(([n, v]) => n.length + py(v).length + 3)); return l.map(([n, v, says]) => `${`${n} = ${py(v)}`.padEnd(w)}  # ${says}`).join("\n"); };
 const acts = <K extends string>(o: Record<K, Omit<Act, "id">>) => Object.fromEntries(Object.entries(o).map(([id, a]) => [id, { id, ...(a as Omit<Act, "id">) }])) as Record<K, Act>;
 

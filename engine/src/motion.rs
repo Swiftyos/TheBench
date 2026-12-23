@@ -27,8 +27,8 @@ impl Body {
     #[inline] pub fn vel(&self, x: V3) -> V3 { self.vp + self.w.cross(x - self.p) }
     #[inline] pub fn world(&self, l: V3) -> V3 { self.p + self.r * l }
 }
-fn nq(k: Kind) -> usize { match k { Kind::Fixed => 0, Kind::Free => 7, _ => 1 } }
-fn nv(k: Kind) -> usize { match k { Kind::Fixed => 0, Kind::Free => 6, _ => 1 } }
+pub fn nq(k: Kind) -> usize { match k { Kind::Fixed => 0, Kind::Free => 7, _ => 1 } }
+pub fn nv(k: Kind) -> usize { match k { Kind::Fixed => 0, Kind::Free => 6, _ => 1 } }
 
 /// mode 0 torque, 1 hold an angle, 2 hold a speed. `w0` is the no-load speed; torque fades to nothing there.
 #[derive(Clone)]

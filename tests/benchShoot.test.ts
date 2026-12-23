@@ -5,9 +5,9 @@ import type { Shape } from "../src/bench/geometry";
 import { FAMILIES } from "../src/bench/machine";
 import { compose, construct } from "../src/bench/machine/blocks/compose";
 import type { Built, Shine } from "../src/bench/machine/model";
-import { across, cutFor, layered, placed, raw, saw, type Sawn } from "../src/bench/machine/saw";
+import { across, cutFor, layered, placed, raw, saw, sawn, type Sawn } from "../src/bench/machine/saw";
 import { atRest, painted, slate, tint } from "../src/bench/machine/screens";
-import { base64, FROM, live, png, shoot, squash, type Angle, type Picture } from "../src/bench/machine/shoot";
+import { alone, base64, FROM, live, png, shoot, squash, type Angle, type Picture } from "../src/bench/machine/shoot";
 import { euler, EYE, type Mat, type Vec } from "../src/bench/sim/engine";
 import { thingOf } from "../src/bench/things";
 import { make, play, tools } from "./machineKit";
@@ -138,6 +138,14 @@ describe("screens, painted without a browser", () => {
   }, 60000);
 });
 
+describe("one part by itself", () => {
+  it("lies along its length, stands on the ground, isn't turned into its mirror image, and shows its inside when it's cut", () => {
+    const bottle = make(thingOf("bottle")!, { ...thingOf("bottle")!.ready[0].set, walls: "double" }); for (const b of [bottle, make(FAMILIES.heli)]) b.m.items.forEach((_, i) => { const a = alone(b, i), long = a.hi.map((v, k) => v - a.lo[k]), was = b.bulk[i].hi.map((v, k) => v - b.bulk[i].lo[k]).sort((p, q) => q - p), [p, q, r] = [0, 3, 6].map((k) => [...a.rest[0].turn].slice(k, k + 3)); expect([long[0], long[2], long[1]].map((v, k) => Math.abs(v - was[k]) < 1e-6)).toEqual([true, true, true]); expect(Math.abs(a.lo[2])).toBeLessThan(1e-9); expect(p[0] * (q[1] * r[2] - q[2] * r[1]) - p[1] * (q[0] * r[2] - q[2] * r[0]) + p[2] * (q[0] * r[1] - q[1] * r[0])).toBe(1); });
+    const i = bottle.m.items.reduce((a, _, k) => (bottle.bulk[k].hi[2] - bottle.bulk[k].lo[2] > bottle.bulk[a].hi[2] - bottle.bulk[a].lo[2] ? k : a), 0), look = (cut: boolean) => { const { rgba } = shoot(alone(bottle, i), { w: 220, h: 90, from: [0.2, -1, 0.26], cut, back: null, floor: false, snug: true }); let n = 0; for (let k = 3; k < rgba.length; k += 4) if (rgba[k] > 128) n++; return { n, rgba }; }, whole = look(false), half = look(true); expect(whole.n).toBeGreaterThan(220 * 90 * 0.3); expect(half.n).toBeGreaterThan(220 * 90 * 0.3); let other = 0; for (let k = 0; k < half.rgba.length; k += 4) if (Math.abs(half.rgba[k] - whole.rgba[k]) > 12) other++; expect(other).toBeGreaterThan(220 * 90 * 0.1);
+    const pale = alone(bottle, i, "#cfccc0"), was = bottle.m.items[i].bits.map((x) => x.c); expect(pale.m.items[0].bits.every((x) => x.c === "#cfccc0")).toBe(true); expect(alone(bottle, i).m.items[0].bits.map((x) => x.c)).toEqual(was); expect(bottle.m.items[i].bits.map((x) => x.c)).toEqual(was);
+  });
+});
+
 describe("sawing it open", () => {
   /** Signed volume under some triangles. Sewn up with its new face, what's left is closed, so this is what it holds. */
   const under = (s: Shape) => { const { positions: p, triangles: t } = s; let v = 0; for (let i = 0; i < t.length; i += 3) { const [a, b, c] = [t[i] * 3, t[i + 1] * 3, t[i + 2] * 3]; v += p[a] * (p[b + 1] * p[c + 2] - p[b + 2] * p[c + 1]) + p[a + 1] * (p[b + 2] * p[c] - p[b] * p[c + 2]) + p[a + 2] * (p[b] * p[c + 1] - p[b + 1] * p[c]); } return v / 6; }, holds = (g: Sawn) => under(g.rest) + (g.face ? under(g.face) : 0);
@@ -146,7 +154,7 @@ describe("sawing it open", () => {
   it("leaves the right face: a cube, a slant, a hollow, and a lump in a hollow", () => {
     const cube = box(100, 100, 100), n: Vec = [1, 0, 0], g = saw(cube, { n, d: 20 }); expect(area(g.face!, n)).toBeCloseTo(10000, 1); expect(holds(g)).toBeCloseTo(700000, -1); expect(g.deep).toBe(1); expect(g.rim.length % 6).toBe(0); for (let i = 0; i < g.rest.positions.length; i += 3) if (g.rest.triangles.includes(i / 3)) expect(g.rest.positions[i]).toBeLessThanOrEqual(20.001);
     const s: Vec = [Math.SQRT1_2, Math.SQRT1_2, 0], slant = saw(cube, { n: s, d: 0 }); expect(area(slant.face!, s)).toBeCloseTo(100 * 100 * Math.SQRT2, 1); expect(holds(slant)).toBeCloseTo(500000, -1);
-    const hollow = inside(cube, turnedIn(box(80, 80, 80))), h = saw(hollow, { n, d: 5 }); expect(area(h.face!, n)).toBeCloseTo(3600, 1); expect(h.deep).toBe(2); expect(holds(h)).toBeCloseTo(55 * 10000 - 45 * 6400, -1);
+    const hollow = inside(cube, turnedIn(box(80, 80, 80))), h = saw(hollow, { n, d: 5 }); expect(area(h.face!, n)).toBeCloseTo(3600, 1); expect(h.deep).toBe(2); expect(holds(h)).toBeCloseTo(55 * 10000 - 45 * 6400, -1); /* The same half as one closed piece. */ expect(under(sawn(hollow, { n, d: 5 }))).toBeCloseTo(55 * 10000 - 45 * 6400, -1); expect(sawn(cube, { n, d: 60 })).toBe(cube);
     const lump = saw(inside(hollow, box(30, 30, 30)), { n, d: 5 }); expect(area(lump.face!, n)).toBeCloseTo(4500, 1); expect(lump.deep).toBe(3);
     expect(saw(cube, { n, d: 60 })).toMatchObject({ rest: cube, face: null }); const none = saw(cube, { n, d: -60 }); expect(none.face).toBeNull(); expect(none.rest.triangles.length).toBe(0); expect(saw(cube, { n, d: 20 }, true).face!.triangles.length).toBe(g.face!.triangles.length);
   });

@@ -3,20 +3,22 @@ import { off, quick, strong, trial, worst, type Check, type State } from "./chec
 import { change } from "./change";
 import { changeChip, chipChecks, designChip, layout, settleChip, type ChipEvent, type ChipPlan } from "./chips";
 import { changeSays, fixes, near, sideEffects, type Fix } from "./fixes";
+import { alters, drawn, may } from "./style";
 import type { Row } from "../docs";
 import type { Finding } from "../lab/finding";
 import { improving } from "./improve";
-import { kitting, papersOf, toHtml, type Papers } from "../machine/papers";
+import { kitting, papersOf, toHtml, zipped, type Papers } from "../machine/papers";
 import type { Grown } from "../machine/grow";
 import type { Task } from "../machine/play";
-import { base64, png, shoot } from "../machine/shoot";
+import { craftFor } from "../machine/xplane";
+import { alone, base64, png, shoot, type Picture } from "../machine/shoot";
 import type { Value } from "../machine/family";
 import { dressed, grownChecks, grownIn, growAll, growPart, loadStudy, type Dressed, type Grew } from "./grown";
 import { build, knobs, measures, say, turn, WAY, type Knob, type Made, type Measure, type Plan } from "./plan";
 import { design, settleDown, type Bench, type Event } from "./studio";
 import { studies, study, type Result } from "./study";
 
-export type Work = { do: "design"; ask: string } | { do: "change"; plan: Plan; words: string } | { do: "settle"; plan: Plan } | { do: "check"; plan: Plan; run?: boolean } | { do: "fixes"; plan: Plan; checks: Check[] } | { do: "mend"; plan: Plan; study: string; /** The finding's id. */ find: string } | { /** Looks for better versions of a design that already works. */ do: "better"; plan: Plan } | { /** Shapes these kinds of parts to their loads, looking for the lightest. Without any, it makes whatever the plan has grown already. */ do: "grow"; plan: Plan; kinds?: string[]; how?: Grown } | { do: "study"; plan: Plan; study: string } | { /** A small picture for the list, drawn by sums alone. */ do: "picture"; plan: Plan } | { do: "run"; plan: Plan; tasks: Task[]; place?: string; seconds?: number } | PaperWork | { do: "kit"; plan: Plan; info: PaperInfo } | ChipWork;
+export type Work = { do: "design"; ask: string } | { do: "change"; plan: Plan; words: string } | { do: "settle"; plan: Plan } | { do: "check"; plan: Plan; run?: boolean } | { do: "fixes"; plan: Plan; checks: Check[] } | { do: "mend"; plan: Plan; study: string; /** The finding's id. */ find: string } | { /** A folder X-Plane 11 can fly, as a zip. */ do: "xplane"; plan: Plan } | { /** Looks for better versions of a design that already works. */ do: "better"; plan: Plan } | { /** Shapes these kinds of parts to their loads, looking for the lightest. Without any, it makes whatever the plan has grown already. */ do: "grow"; plan: Plan; kinds?: string[]; how?: Grown } | { do: "study"; plan: Plan; study: string } | { /** A small picture for the list, drawn by sums alone. */ do: "picture"; plan: Plan; /** Only this part, by its key, sawn in half along its length. */ part?: string } | { do: "run"; plan: Plan; tasks: Task[]; place?: string; seconds?: number } | PaperWork | { do: "kit"; plan: Plan; info: PaperInfo } | ChipWork;
 /** The same for chips, which need neither the solid modeller nor the engine. */
 export type ChipWork = { do: "chip"; ask: string } | { do: "rechip"; plan: ChipPlan; words: string } | { do: "setchip"; plan: ChipPlan } | { do: "checkchip"; plan: ChipPlan };
 export type MachineWork = Exclude<Work, ChipWork>;
@@ -75,27 +77,31 @@ async function drawAll(b: Bench, w: PaperWork, on: (e: Paper) => void, heard: ()
 }
 /** What a setting went to, in a few words: "Hip height 150 to 168 mm". A choice is named and not explained. */
 const went = (k: Knob, to: Value) => ("pick" in k ? `${k.name}: ${(k.pick[String(to)] ?? String(to)).split(/[:,(]/)[0].trim()}` : typeof to === "number" ? `${k.name} ${say(Number(k.now), "")} to ${say(to, (k as { unit?: string }).unit ?? "")}` : `${k.name}: ${to ? "yes" : "no"}`);
-/** Settings that say what it's for, or only how it looks. Putting a fault right never touches these. */
-const JOB = /^(look|color)|\.(shows|job|tint|hold|tool|eye|sockets|melts)$/;
+/** Numbers that say what it's for. Putting a fault right never touches these. */
+const JOB = /^(look|color)|\.(shows|job|tint|hold|tool|eye|sense|kit|sockets|melts)$/;
 /** Nearby changes that put right what one study found, each judged by that same study. Code does the trying, and the person picks. */
 export async function mend(b: Pick<Bench, "kernel" | "e">, plan: Plan, made: Made, id: string, find: string, tell: (share: number, says: string) => void = () => {}, o: { wall?: number; most?: number } = {}): Promise<Fix[]> {
   const t0 = Date.now(), wall = o.wall ?? 30000, most = o.most ?? 3, look = (m: Made) => (id === "own" ? m.m.finds?.(m, b.e) ?? [] : id.startsWith("load-") ? loadStudy(b.e, m, m, id).findings : study(b.e, m, id, () => {}, b.kernel).findings), short = (l: Finding[]) => l.reduce((a, f) => a + (f.ok ? 0 : 1 / Math.max(0.02, f.margin) - 0.98), 0), had = look(made), mine = had.find((f) => f.id === find); if (!mine || mine.ok) return [];
   const was = measures(made), holds = (p: Plan, m: Made, ms: Measure[]) => off([...quick(p, m, ms), ...strong(b.e, m, false)]), start = holds(plan, made, was), total = short(had), best = new Map<string, Fix>(), cured = () => [...best.values()].filter((f) => f.cures).length;
   // Settings the finding talks about go first: "a bigger case" means the case. Then the nearest value of each before a second value of any.
   const words = new Set(`${mine.name} ${mine.says} ${(mine.fixes ?? []).map((x) => x.says).join(" ")}`.toLowerCase().match(/[a-z]{4,}/g)), told = (k: Knob) => `${k.of} ${k.name} ${k.kind ?? ""}`.toLowerCase().match(/[a-z]{4,}/g)?.filter((w) => words.has(w) || (w === "body" && words.has("case"))).length ?? 0, far = (k: Knob, v: unknown) => Math.abs(Number(v) - Number(k.now)) || 0;
-  const rows = knobs(plan).filter((k) => !k.locked && !WAY.test(k.key) && !JOB.test(k.key)).map((k) => ({ k, n: told(k), l: near(k).sort((p, q) => far(k, p) - far(k, q)) })).sort((p, q) => q.n - p.n), tries = [0, 1, 2, 3, 4].flatMap((i) => rows.flatMap(({ k, l }) => (l[i] === undefined ? [] : [{ k, to: l[i] }]))); let n = 0;
-  for (const { k, to } of tries) { n++; if (Date.now() - t0 > wall || cured() >= most) break; if (best.get(k.key)?.cures) continue; tell(Math.min(0.97, Math.max(n / tries.length, (Date.now() - t0) / wall)), `${cured() ? `${cured()} found. ` : ""}Trying ${("pick" in k ? went(k, to) : changeSays(k, to)).replace(/^./, (c) => c.toLowerCase())}`); await breath(); try {
+  const ks = knobs(plan), own = drawn(plan, ks), rows = ks.filter((k) => !k.locked && !WAY.test(k.key) && !JOB.test(k.key)).map((k) => ({ k, n: told(k), l: near(k).sort((p, q) => far(k, p) - far(k, q)) })).sort((p, q) => q.n - p.n), few = (as: "yes" | "last") => [0, 1, 2, 3, 4].flatMap((i) => rows.flatMap(({ k, l }) => { const to = l.filter((v) => may(k, v, own) === as)[i]; return to === undefined ? [] : [{ k, to, bold: as === "last" }]; })), /* What would alter the look of it comes last, and only if nothing else has put it right. */ tries = [...few("yes"), ...few("last")]; let n = 0, spare = wall;
+  for (const { k, to, bold } of tries) { n++; if (bold && spare === wall) { if (cured()) break; spare = Date.now() - t0 + wall * 0.4; } if (!bold && Date.now() - t0 > wall) continue; if (Date.now() - t0 > spare || cured() >= most) break; if (best.get(k.key)?.cures) continue; tell(Math.min(0.97, Math.max(n / tries.length, (Date.now() - t0) / wall)), `${cured() ? `${cured()} found. ` : ""}Trying ${("pick" in k ? went(k, to) : changeSays(k, to)).replace(/^./, (c) => c.toLowerCase())}`); await breath(); try {
     const p = turn(plan, { [k.key]: to }), m = build(b.kernel, b.e, p), ms = measures(m); if (holds(p, m, ms) > start + 0.02) continue; const l = look(m), f = l.find((x) => x.id === find), left = short(l); if (left > total - 0.01 || (!f && id.startsWith("load-"))) continue; /* A part whose loads can no longer be told isn't a cure. */
-    const old = best.get(k.key); if (!old || left < old.left - 1e-6) best.set(k.key, { key: k.key, from: k.now, to, says: "pick" in k ? went(k, to) : changeSays(k, to), gives: f?.says ?? "That no longer comes up.", cures: (!f || f.ok) && left < total - (1 / Math.max(0.02, mine.margin) - 0.98) + 1e-6, left, plan: p, costs: sideEffects(was, ms) });
+    const old = best.get(k.key); if (!old || left < old.left - 1e-6) best.set(k.key, { key: k.key, from: k.now, to, says: "pick" in k ? went(k, to) : changeSays(k, to), ...(bold ? { looks: alters(k, to) } : {}), gives: (bold ? `Changes how it looks: ${alters(k, to)}. ` : "") + (f?.says ?? "That no longer comes up."), cures: (!f || f.ok) && left < total - (1 / Math.max(0.02, mine.margin) - 0.98) + 1e-6, left, plan: p, costs: sideEffects(was, ms) });
   } catch { /* Couldn't be built or looked at, so it's not one to offer. */ } }
   // One that puts it right beats any that only help, and between equals the one that changes least else.
-  const about = (f: Fix) => rows.find((r) => r.k.key === f.key)!.n, all = [...best.values()].sort((p, q) => Number(q.cures) - Number(p.cures) || about(q) - about(p) || p.costs.length - q.costs.length || p.left - q.left), full = all.filter((f) => f.cures); return (full.length ? full : all).slice(0, most);
+  const about = (f: Fix) => rows.find((r) => r.k.key === f.key)!.n, all = [...best.values()].sort((p, q) => Number(q.cures) - Number(p.cures) || Number(!!p.looks) - Number(!!q.looks) || about(q) - about(p) || p.costs.length - q.costs.length || p.left - q.left), full = all.filter((f) => f.cures); return (full.length ? full : all).slice(0, most);
 }
 export async function answerJob(b: Bench, w: MachineWork, on: (e: Bare | Paper) => void, tell: (share: number, says: string) => void, heard: () => string | undefined = () => undefined): Promise<Answer> {
   if (w.do === "design" || w.do === "change" || w.do === "settle") { const run = w.do === "design" ? design(b, w.ask) : w.do === "change" ? change(b, w.plan, w.words) : settleDown({ ...b, improve: false }, w.plan); let plan: Plan | null = null; for (;;) { const r = await run.next(); if (r.done) { plan = r.value; break; } if (r.value.kind === "done" && !r.value.made.trim && !Object.keys(grownIn(r.value.plan)).length) remember(r.value.plan, { made: r.value.made, plain: r.value.made, grown: [] }); on(bare(r.value)); } return { plan }; }
   if (w.do === "papers") return { papers: await drawAll(b, w, on, heard) };
   if (w.do === "kit") { const g = kitting(papersFor(b, w.plan, w.info)); for (;;) { const r = g.next(); if (r.done) return { zip: r.value }; tell(r.value.of ? r.value.done / r.value.of : 0, r.value.what); } }
-  if (w.do === "picture") return { picture: `data:image/png;base64,${base64(png(shoot(lately.get(keyOf(w.plan))?.made ?? dressed(build(b.kernel, b.e, w.plan), b.e, w.plan).b, { w: 480, h: 340, back: null, floor: true, snug: true })))}` };
+  if (w.do === "xplane") { tell(0.2, "Shaping it for X-Plane"); await breath(); const { folder, files } = craftFor(kept(b, w.plan, tell).made, b.e), all = Object.entries(files), out: Record<string, Uint8Array> = {}; for (const [i, [path, make]] of all.entries()) { tell(0.2 + (0.7 * i) / all.length, path); await breath(); out[`${folder}/${path}`] = make(); } return { zip: zipped(out) }; }
+  if (w.do === "picture") {
+    const made = lately.get(keyOf(w.plan))?.made ?? dressed(build(b.kernel, b.e, w.plan), b.e, w.plan).b, i = w.part ? made.m.items.findIndex((x) => x.key === w.part) : -1, it = i < 0 ? null : alone(made, i, "#cfccc0"), url = (p: Picture) => `data:image/png;base64,${base64(png(p))}`;
+    return { picture: url(it ? shoot(it, { w: 620, h: Math.round(Math.min(330, Math.max(170, (620 * 1.2 * (it.hi[2] - it.lo[2])) / (it.hi[0] - it.lo[0])))), from: [0.2, -1, 0.26], cut: true, back: null, floor: false, snug: true }) : shoot(made, { w: 480, h: 340, back: null, floor: true, snug: true })) };
+  }
   if (w.do === "grow" && w.kinds) return { grown: growAll(b.kernel, b.e, build(b.kernel, b.e, w.plan), w.kinds, w.how ?? { how: "lighten" }, tell) };
   const { made, plain, grown } = kept(b, w.plan, tell), ms = measures(made); if (w.do === "grow") return { grown };
   if (w.do === "check") { const checks = [...quick(w.plan, made, ms), ...strong(b.e, made), ...grownChecks(grown)]; if (w.run !== false && worst(checks) !== "stop") { tell(0.5, "Running it in the simulator"); checks.push(trial(b.e, made).check); } return { checks, ms: plainly(ms), state: worst(checks), off: off(checks) }; }

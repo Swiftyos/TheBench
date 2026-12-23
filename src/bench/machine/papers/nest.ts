@@ -4,9 +4,9 @@ import type { Mat } from "../stuff";
 import { loose, members } from "./made";
 import { areaOf, boundsOf, named } from "./outline";
 import { mm } from "./page";
-import { blankOf, flatOf, framed, grainy, lookAt, poleOf, prism, slantOf, startsAs, type Job, type Pocket } from "./part";
+import { bentOf, blankOf, flatOf, framed, grainy, lookAt, poleOf, prism, slantOf, startsAs, volumeOf, type Job, type Pocket } from "./part";
 import { boxOf } from "./read";
-import type { Part } from "./scene";
+import { lower, type Part } from "./scene";
 
 /** One flat piece to cut, lying with its lower left corner at 0, 0. `no` is what's written on it: the item, and the piece if a part is welded from several. */
 export type Blank = { part: Part; no: string; name: string; loops: V2[][]; pockets: Pocket[]; w: number; h: number; qty: number; mat: Mat; t: number; /** It has to lie with the grain, its long way unless the design says otherwise. */ grain: boolean; /** Degrees it was turned to put the grain along the board, if that isn't its long way. */ slant: number; /** Near enough a rectangle to cut on a saw. */ plain: boolean };
@@ -14,7 +14,7 @@ export type Laid = { b: Blank; x: number; y: number; /** Quarter turns anticlock
 export type Board = { mat: Mat; t: number; L: number; W: number; put: Laid[]; /** Strips to rip off first, if a saw can do the lot. */ strips?: { y: number; h: number }[]; kerf: number; gap: number; edge: number; tool: string };
 export type Stick = { mat: Mat; section: string; long: number; cuts: { no: string; name: string; long: number }[]; left: number; kerf: number };
 /** `block` is cut from solid, `order` comes from the seller cut to size, and `hand` is made by hand from a weight, a length or a mould. */
-export type Lump = { part: Part; from: string; way: "block" | "order" | "hand" };
+export type Lump = { part: Part; from: string; way: "block" | "order" | "hand"; /** Whole ones to buy, for parts cut from bricks and blocks. */ buy?: { what: string; n: number } };
 export type Cutting = { boards: Board[]; sticks: Stick[]; lumps: Lump[]; /** Pieces bigger than anything in the list of stock. */ big: string[] };
 
 /** Sizes shops usually have, smallest first. Nominal: they differ from place to place. */
@@ -38,17 +38,20 @@ export function blanks(jobs: Job[]): { flat: Blank[]; bars: { mat: Mat; section:
   const bar = (j: Job, no: string, name: string, section: string, long: number, qty: number) => { for (let i = 0; i < qty; i++) bars.push({ mat: j.item.mat!, section, no, name, long }); };
   for (const j of jobs) {
     const { item, q } = j, { lo, hi } = j.r.box, size = hi.map((v, i) => v - lo[i]), no = String(q.no); if (item.how === "print" || item.how === "buy") continue;
-    if (item.how === "weld" || item.mat === "stainless" || loose(j)) { const all = members(j); all.forEach((m, i) => { const tag = all.length > 1 ? `${no}.${i + 1}` : no; if (m.flat) sheet(j, tag, q.name, m.flat.loops, m.flat.t, q.qty); else if (m.folded) sheet(j, tag, `${q.name}, unfolded`, [[[0, 0], [m.long, 0], [m.long, m.folded.w], [0, m.folded.w]]], m.folded.t, q.qty); else if (/Plate|Flat/.test(m.name)) { const [a, b] = m.size.split(/ thick, | × |, /).map(parseFloat), t = Math.min(a, b), w = Math.max(a, b); if (w > t * 2.5 || m.long < w) sheet(j, tag, q.name, [[[0, 0], [m.long, 0], [m.long, w], [0, w]]], t, q.qty); else bar(j, tag, q.name, m.size, m.long, q.qty); } else if (m.name === "Shaped piece") lumps.push({ part: q, from: `piece ${tag}, a block ${m.size}`, way: "block" }); else bar(j, tag, q.name, m.name === "Tube" ? `${m.size} tube` : m.size.includes(" to ") ? m.size.split(" to ").sort((a, b) => parseFloat(b.slice(1)) - parseFloat(a.slice(1)))[0] : m.size, m.long, q.qty); }); continue; }
+    // A stove made of soup tins starts as soup tins, and nobody carves a thin shell out of a block: then the design's own words say what to start from.
+    const own = item.size ?? "", words: Lump = { part: q, from: `${lower(j.mat.name)}, ${own}${q.qty > 1 ? " each" : ""}`, way: "hand" }, shell = /^[\dØ⌀]/.test(own) && !/epp|sheeted|balsa/.test(item.mat!) && volumeOf(j.shape) < 0.12 * size[0] * size[1] * size[2]; if (/\b(tin|can|jar|bottle|bucket|drum)\b/i.test(own)) { lumps.push(words); continue; }
+    const bent = bentOf(j); if (bent) { bar(j, no, q.name, `⌀${mm(bent.d)}`, bent.long, q.qty); continue; }
+    if (item.how === "weld" || item.mat === "stainless" || loose(j)) { const all = members(j); all.forEach((m, i) => { const tag = all.length > 1 ? `${no}.${i + 1}` : no; if (m.flat) sheet(j, tag, q.name, m.flat.loops, m.flat.t, q.qty); else if (m.folded) sheet(j, tag, `${q.name}, unfolded`, [[[0, 0], [m.long, 0], [m.long, m.folded.w], [0, m.folded.w]]], m.folded.t, q.qty); else if (/Plate|Flat/.test(m.name)) { const [a, b] = m.size.split(/ thick, | × |, /).map(parseFloat), t = Math.min(a, b), w = Math.max(a, b); if (w > t * 2.5 || m.long < w) sheet(j, tag, q.name, [[[0, 0], [m.long, 0], [m.long, w], [0, w]]], t, q.qty); else bar(j, tag, q.name, m.size, m.long, q.qty); } else if (m.name === "Shaped piece") lumps.push(all.length === 1 && shell ? words : { part: q, from: `piece ${tag}, a block ${m.size}`, way: "block" }); else bar(j, tag, q.name, m.name === "Tube" ? `${m.size} tube` : m.size.includes(" to ") ? m.size.split(" to ").sort((a, b) => parseFloat(b.slice(1)) - parseFloat(a.slice(1)))[0] : m.size, m.long, q.qty); }); continue; }
     const other = startsAs(j); if (other) { lumps.push({ part: q, ...other }); continue; }
-    const pole = poleOf(j); if (pole) { bar(j, no, q.name, `⌀${mm(pole.d)} pole`, pole.long, q.qty); continue; }
+    const pole = poleOf(j); if (pole) { bar(j, no, q.name, `⌀${mm(pole.d)}${pole.grown ? " pole" : ""}`, pole.long, q.qty); continue; }
     // A frame is four strips, and a strip as wide as the frame is a waste of a tree.
     const g = item.how === "saw" ? flatOf(j) : null, strips = g && !g.pockets.length ? framed(g.loops, g.t) : null; if (strips) { for (const c of strips.cuts) bar(j, no, q.name, `${mm(stocky(Math.max(c.w, strips.t)))} × ${mm(stocky(Math.min(c.w, strips.t)))}`, c.long, 2 * q.qty); continue; }
     const f = item.how === "cut" ? flatOf(j) : null, rough = f ? null : blankOf(j); if (f || rough) { sheet(j, no, q.name, (f ?? rough)!.loops, (f ?? rough)!.t, q.qty, f?.pockets, f ? slantOf(j, lookAt(j), f.loops[0]) : null); continue; }
-    const [thin, mid2, long2] = [...size].sort((a, b) => a - b), block = (): Lump => ({ part: q, from: `${thin < 12 && mid2 > thin * 5 ? `a piece ${Math.ceil(long2)} × ${Math.ceil(mid2)}, ${mm(thin)} thick` : `a block ${[long2, mid2, thin].map((v) => Math.ceil(v)).join(" × ")}`}${q.qty > 1 ? " each" : ""}`, way: "block" }); if (/epp|sheeted|balsa/.test(item.mat!)) { lumps.push(block()); continue; }
+    const [thin, mid2, long2] = [...size].sort((a, b) => a - b), disc = j.r.list.find((f) => f.what === "Round boss" && size.filter((v) => Math.abs(v - f.r * 2) < 0.05).length === 2), block = (): Lump => ({ part: q, from: `${disc ? `round bar ⌀${mm(disc.r * 2)}, ${mm(size.find((v) => Math.abs(v - disc.r * 2) >= 0.05) ?? disc.r * 2)} long` : thin < 12 && mid2 > thin * 5 ? `a piece ${Math.ceil(long2)} × ${Math.ceil(mid2)}, ${mm(thin)} thick` : `a block ${[long2, mid2, thin].map((v) => Math.ceil(v)).join(" × ")}`}${q.qty > 1 ? " each" : ""}`, way: "block" }); if (/epp|sheeted|balsa/.test(item.mat!)) { lumps.push(block()); continue; }
     // Bars are the same along their longest side. Mitred ends still come from a bar.
     const long = size.indexOf(Math.max(...size)), rest = size.filter((_, i) => i !== long).sort((a, b) => b - a), along = (x: { axis: number[] }) => Math.abs(x.axis[long]) > 0.99, bore = j.r.list.find((x) => along(x) && x.through && x.depth > size[long] * 0.9 && x.what !== "Round boss"), round = Math.abs(rest[0] - rest[1]) < 0.1 && ((j.r.leaves.length > 0 && j.r.leaves[0].s.k === "rod") || j.r.list.some((x) => along(x) && x.what === "Round boss" && Math.abs(x.r * 2 - rest[0]) < 0.1)), inside = bore ? (bore.round ? [bore.r * 2, bore.r * 2] : [bore.w ?? 0, bore.h ?? 0].sort((a, b) => b - a)) : [0, 0], walls = rest.map((v, i) => (v - inside[i]) / 2), wall = bore && !!bore.round === round && Math.abs(walls[0] - walls[1]) < 0.6 ? Math.min(...walls) : 0, tube = wall > 0.2 && wall < rest[1] * 0.4;
     if (item.how === "saw" || item.how === "turn" || prism(j.shape) === long || (tube && size[long] > rest[0] * 2.5)) { bar(j, no, q.name, `${round ? `⌀${mm(stocky(rest[0]))}` : `${mm(stocky(rest[0]))} × ${mm(stocky(rest[1]))}`}${tube ? ` × ${mm(wall)} tube` : ""}`, size[long], q.qty); continue; }
-    lumps.push(block());
+    lumps.push(shell ? words : block());
   }
   return { flat, bars, lumps };
 }

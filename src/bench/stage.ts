@@ -1,254 +1,142 @@
-// The 3D view: real printed geometry plus stand-ins for the bought parts, driven by the simulator.
+// The 3D view of a small gadget: its real printed case, stand-ins for the bought parts, and the simulator driving them. It stands under the same lamps and on the same floor as the machines. The gadget itself is in millimetres with y up and its front towards z; the room round it is in metres with z up.
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { PART, SIGNAL, type PartId } from "./catalogue";
 import type { Outputs, Readings } from "./engine";
-import { AA, AXLE, PICO, TILT, WHEEL, type Build, type Shape } from "./geometry";
+import { AA, AXLE, PICO, TILT, WHEEL, type Build } from "./geometry";
+import { Lightbox, type Stuff } from "./lightbox";
 import type { Spec } from "./spec";
 
-const mat = (color: string, roughness = 0.6, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
 const LIGHT: Record<string, string> = { red: "#ff2a12", green: "#3dff6a", blue: "#3d7bff", amber: "#ffa51f" };
-
-function solid(shape: Shape, color: string) {
-  const indexed = new THREE.BufferGeometry();
-  indexed.setAttribute("position", new THREE.BufferAttribute(shape.positions, 3));
-  indexed.setIndex(new THREE.BufferAttribute(shape.triangles, 1));
-  const flat = indexed.toNonIndexed(); // crisp edges, like a real print
-  indexed.dispose();
-  flat.computeVertexNormals();
-  return new THREE.Mesh(flat, mat(color, 0.72));
-}
+function place<T extends THREE.Object3D>(o: T, x: number, y: number, z: number) { o.position.set(x, y, z); return o; }
+function turn<T extends THREE.Object3D>(o: T, x: number, y: number, z: number) { o.rotation.set(x, y, z); return o; }
+const group = (...l: THREE.Object3D[]) => new THREE.Group().add(...l), V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
 export class Stage {
-  private renderer: THREE.WebGLRenderer;
-  private scene = new THREE.Scene();
-  private camera = new THREE.PerspectiveCamera(32, 1, 1, 4000);
-  private controls: OrbitControls;
-  private root = new THREE.Group();
-  private lid = new THREE.Group();
-  private sun = new THREE.DirectionalLight("#fff", 2.6);
-  private frame = 0;
-  private last = performance.now();
-  private watch: ResizeObserver;
-  private lidHome = 0; private centre = new THREE.Vector3(); private goal: { eye: THREE.Vector3; at: THREE.Vector3 } | null = null;
-  private explode = 0; private explodeNow = 0;
-  private outputs: Outputs = {}; private readings: Readings = {};
-  private spec?: Spec; private size = 0;
-  private servo?: THREE.Object3D; private knob?: THREE.Object3D; private cap?: THREE.Object3D;
-  private leds: THREE.MeshStandardMaterial[] = []; private lamp?: THREE.MeshStandardMaterial; private glow = new THREE.PointLight("#fff", 0, 400, 1.2);
-  private wheels: THREE.Object3D[] = [];
+  private room: Lightbox; private camera = new THREE.PerspectiveCamera(32, 1, 0.01, 60); private controls: OrbitControls; private watch: ResizeObserver; private frame = 0; private last = performance.now(); private until = 0; private drawn = "";
+  /** Turns the gadget's millimetres into the room's metres. */ private yard = new THREE.Group(); private root = new THREE.Group(); private lid = new THREE.Group(); /** What hangs off it on a cable and lies beside it. */ private tails = new THREE.Group();
+  /** Everything that comes off: where it lives and how far it goes, mm. */ private loose: { o: THREE.Object3D; home: THREE.Vector3; go: THREE.Vector3 }[] = []; private rest = 0; private lift = 0; private explode = 0; private explodeNow = 0;
+  /** Its middle and how far it reaches from there, put together, and the same for when every part's by itself. Metres. */ private centre = V(0, 0, 0); private size = 0; private apart = { at: V(0, 0, 0), r: 0 }; private goal: { eye: THREE.Vector3; at: THREE.Vector3 } | null = null; private kept: [number, number, number, number] = [0, 0, 0, 0];
+  private outputs: Outputs = {}; private readings: Readings = {}; private spec?: Spec;
+  private servo?: THREE.Object3D; private knob?: THREE.Object3D; private cap?: THREE.Object3D; private wheels: THREE.Object3D[] = []; private leds: THREE.MeshPhysicalMaterial[] = []; private lamp?: THREE.MeshPhysicalMaterial; private glow = new THREE.PointLight("#fff", 0, 0.4, 1.2);
   private screen?: { canvas: HTMLCanvasElement; texture: THREE.CanvasTexture; shown: string };
 
-  constructor(private host: HTMLElement, o: { dark?: boolean } = {}) {
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-    this.renderer.shadowMap.enabled = true;
-    host.append(this.renderer.domElement);
-    this.scene.add(new THREE.HemisphereLight("#fffdf0", "#8a8470", 2.1));
-    const sun = this.sun;
-    sun.position.set(-160, 320, 260); sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
-    Object.assign(sun.shadow.camera, { left: -220, right: 220, top: 220, bottom: -220, far: 900 });
-    sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.6;
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000), new THREE.ShadowMaterial({ opacity: o.dark ? 0.42 : 0.22 }));
-    floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true;
-    this.scene.add(sun, floor, this.root);
-    this.controls = new OrbitControls(this.camera, this.renderer.domElement);
-    Object.assign(this.controls, { enableDamping: true, enablePan: false, maxPolarAngle: Math.PI / 2 - 0.03 });
-    this.controls.addEventListener("start", () => (this.goal = null)); // their hand wins
-    this.watch = new ResizeObserver(() => this.resize());
-    this.watch.observe(host);
-    this.resize();
-    const tick = () => { this.frame = requestAnimationFrame(tick); if (this.host.clientWidth) this.animate(); };
-    tick();
+  constructor(private host: HTMLElement, o: { /** Lit for a dark page, with a faint ruled floor. */ dark?: boolean } = {}) {
+    this.room = new Lightbox(host, !!o.dark, () => this.wake(1000)); this.camera.up.set(0, 0, 1); this.yard.scale.setScalar(0.001); this.yard.add(this.root, this.tails); this.room.scene.add(this.yard);
+    this.controls = new OrbitControls(this.camera, this.room.renderer.domElement); Object.assign(this.controls, { enableDamping: true, enablePan: false, maxPolarAngle: Math.PI / 2 - 0.03 }); this.controls.addEventListener("start", () => (this.goal = null)); // their hand wins
+    this.watch = new ResizeObserver(() => this.resize()); this.watch.observe(host); this.resize(); const tick = () => { this.frame = requestAnimationFrame(tick); if (this.host.clientWidth) this.animate(); else this.last = performance.now(); }; tick();
   }
+  private wake(ms = 300) { this.until = Math.max(this.until, performance.now() + ms); }
 
-  private resize() {
-    const w = this.host.clientWidth, h = this.host.clientHeight;
-    if (!w || !h) return; // hidden
-    this.renderer.setSize(w, h); this.until = performance.now() + 300;
-    this.camera.aspect = w / h; this.offset();
-    if (this.size) this.aim(this.controls.object.position.clone().sub(this.controls.target).normalize());
-  }
-  private kept: [number, number, number, number] = [0, 0, 0, 0];
+  private resize() { const w = this.host.clientWidth, h = this.host.clientHeight; if (!w || !h) return; this.room.fit(w, h); this.camera.aspect = w / h; this.offset(); if (this.size) this.aim(this.way()); }
   /** Pixels that panels cover at the left, right, top and bottom, so the build sits in the middle of what's left. */
   keep(l: number, r: number, t: number, b: number) { this.kept = [l, r, t, b]; this.offset(); }
-  private offset() { this.until = performance.now() + 300; const [l, r, t, b] = this.kept, w = this.host.clientWidth, h = this.host.clientHeight; if (l || r || t || b) this.camera.setViewOffset(w, h, (r - l) / 2, (b - t) / 2, w, h); else this.camera.clearViewOffset(); this.camera.updateProjectionMatrix(); }
+  private offset() { this.wake(); const [l, r, t, b] = this.kept, w = this.host.clientWidth, h = this.host.clientHeight; if (l || r || t || b) this.camera.setViewOffset(w, h, (r - l) / 2, (b - t) / 2, w, h); else this.camera.clearViewOffset(); this.camera.updateProjectionMatrix(); }
+  private way() { return this.camera.position.clone().sub(this.controls.target).normalize(); }
+  /** Its usual side. A rover's front is its other end, so it's turned round to face the lamps. */
+  private home() { return (this.spec?.form === "rover" ? V(-0.75, -0.8, 0.62) : V(0.5, -1, 0.34)).normalize(); }
   private aim(dir: THREE.Vector3) {
-    // Opened up, the lid floats 70 mm forward, so look at the middle of the pair and stand further back.
-    this.goal = null;
-    this.controls.target.copy(this.centre).addScaledVector(new THREE.Vector3(0, 0, 1).applyQuaternion(this.root.quaternion), this.explode * 35);
-    const fit = (this.size + this.explode * 32) / Math.tan((this.camera.fov * Math.PI) / 360) / Math.min(1, this.camera.aspect) / Math.max(0.4, Math.min((this.host.clientHeight - this.kept[2] - this.kept[3]) / Math.max(1, this.host.clientHeight), (this.host.clientWidth - this.kept[0] - this.kept[1]) / Math.max(1, this.host.clientWidth)));
-    this.camera.position.copy(this.controls.target).addScaledVector(dir, fit * 1.15);
-    this.controls.minDistance = fit * 0.35; this.controls.maxDistance = fit * 3;
+    this.goal = null; this.controls.target.lerpVectors(this.centre, this.apart.at, this.explode); const w = Math.max(1, this.host.clientWidth), h = Math.max(1, this.host.clientHeight), [l, r, t, b] = this.kept;
+    const fit = (this.size + this.explode * (this.apart.r - this.size)) / Math.tan((this.camera.fov * Math.PI) / 360) / Math.min(1, this.camera.aspect) / Math.max(0.4, Math.min((h - t - b) / h, (w - l - r) / w)); this.camera.position.copy(this.controls.target).addScaledVector(dir, fit * 1.1); this.controls.minDistance = fit * 0.35; this.controls.maxDistance = fit * 3;
   }
-
+  /** How far apart it is: 0 is put together, 1 is every part by itself. */
   setExplode(v: number) {
-    if (v === this.explode) return;
-    this.explode = v;
-    if (!this.size) return;
-    const from = { eye: this.camera.position.clone(), at: this.controls.target.clone() };
-    this.aim(v ? new THREE.Vector3(...(this.spec?.form === "rover" ? [1, 0.35, -0.45] : [1, 0.4, 0.75])).normalize() : this.home());
-    this.goal = { eye: this.camera.position.clone(), at: this.controls.target.clone() };
-    this.camera.position.copy(from.eye); this.controls.target.copy(from.at);
+    if (v === this.explode) return; const was = this.explode, eye = this.camera.position.clone(), at = this.controls.target.clone(); this.explode = v; if (!this.size) return;
+    this.aim(was && v ? this.way() : v ? (this.spec?.form === "rover" ? V(-1, -0.6, 0.5) : V(1, -0.8, 0.42)).normalize() : this.home()); this.goal = { eye: this.camera.position.clone(), at: this.controls.target.clone() }; this.camera.position.copy(eye); this.controls.target.copy(at);
   }
-  private home() { return new THREE.Vector3(...(this.spec?.form === "rover" ? [0.75, 0.62, -0.8] : [0.5, 0.32, 1])).normalize(); }
+  private spread(v: number) { for (const { o, home, go } of this.loose) o.position.copy(home).addScaledVector(go, v); this.root.position.y = this.rest + this.lift * v; this.room.stand(this.size + v * (this.apart.r + this.apart.at.distanceTo(this.centre) - this.size), this.centre.x, this.centre.y, this.size); this.wake(); }
   setState(readings: Readings, outputs: Outputs) { this.readings = readings; this.outputs = outputs; }
 
-  show(build: Build, spec: Spec) {
-    this.until = performance.now() + 400;
-    const reform = !this.spec || this.spec.form !== spec.form || this.spec.name !== spec.name;
-    this.spec = spec;
-    this.clear();
-    const L = build.layout, { root, lid } = this;
-    root.rotation.set(0, 0, 0); root.position.set(0, 0, 0);
-    const piece = (n: string) => build.pieces.find((p) => p.name === n);
-    const body = solid(piece("body")!.shape, spec.look.color), panel = solid(piece("panel")!.shape, spec.look.color);
-    root.add(body, lid);
-    lid.add(panel);
-    lid.position.set(0, -L.tan * L.d, L.d); this.lidHome = L.d;
-    // The engraving reads as a two-colour print in the accent colour.
-    if (L.label) lid.add(place(new THREE.Mesh(new THREE.PlaneGeometry(L.label.w, L.label.h + 1), mat(spec.look.accent, 0.8)), 0, L.label.y, L.panel - 0.66));
+  // ---- pieces ----
+  private box(w: number, h: number, d: number, color: string, as?: Stuff) { return this.room.piece(new THREE.BoxGeometry(w, h, d), color, as); }
+  /** A round one, lying along y. */ private can(r: number, h: number, color: string, as?: Stuff, r2 = r) { return this.room.piece(new THREE.CylinderGeometry(r2, r, h, 40), color, as); }
+  /** A round one that faces forward. */ private disc(r: number, h: number, color: string, as?: Stuff, r2 = r) { return turn(this.can(r, h, color, as, r2), Math.PI / 2, 0, 0); }
+  /** A part that comes off, and which way. */ private off<T extends THREE.Object3D>(o: T, x: number, y: number, z: number) { this.loose.push({ o, home: o.position.clone(), go: V(x, y, z) }); return o; }
 
-    const pico = new THREE.Group();
-    pico.add(box(PICO.w, PICO.h, 1, "#1f7a4d"), place(box(7.5, 6, 2.6, "#c9c9c9", 0.8), PICO.w / 2 - 2.5, 0, 1.8), place(box(7, 7, 1, "#161616"), 0, 0, 1));
-    root.add(place(pico, L.pico.x, L.pico.y, L.wall + PICO.lift + 0.5));
+  show(build: Build, spec: Spec) {
+    const reform = !this.spec || this.spec.form !== spec.form || this.spec.name !== spec.name, rover = spec.form === "rover", L = build.layout, /** Far enough to be clear of the case. */ up = L.d + 10, { root, lid, tails } = this, { color, accent } = spec.look, piece = (n: string) => build.pieces.find((p) => p.name === n)!.shape;
+    this.spec = spec; this.clear(); root.rotation.set(0, 0, 0); root.position.set(0, 0, 0); /* Stood up first, then turned round. */ this.yard.rotation.set(Math.PI / 2, 0, rover ? Math.PI : 0, "ZYX"); this.lift = rover ? 26 : 0;
+    root.add(this.room.piece(piece("body"), color, "print"), lid); lid.add(this.room.piece(piece("panel"), color, "print")); this.off(place(lid, 0, -L.tan * L.d, L.d), 0, 0, up + 82);
+    // The engraving reads as a two-colour print in the accent colour.
+    if (L.label) lid.add(place(new THREE.Mesh(new THREE.PlaneGeometry(L.label.w, L.label.h + 1), this.room.plain({ color: accent })), 0, L.label.y, L.panel - 0.66));
+    for (const [x, y] of L.posts) lid.add(this.off(place(group(this.disc(2.8, 1.7, "#c9ccd0", "metal", 2.4), place(this.disc(1.25, 0.2, "#17181a"), 0, 0, 0.8), place(this.disc(1.45, 12, "#b9bcc0", "metal"), 0, 0, -6.8)), x, y, L.panel + 0.85), 0, 0, 24));
+
+    const pico = group(this.box(PICO.w, PICO.h, 1, "#1b6b43"), place(this.box(7.5, 7.4, 2.7, "#c9c9c9", "metal"), PICO.w / 2 - 2.5, 0, 1.8), place(this.box(7, 7, 0.9, "#141516"), 1, 0, 0.9), place(this.box(3.6, 2.8, 1.5, "#dedcd4"), 12, 3.6, 1.2), ...[-1, 1].map((s) => place(this.box(48.6, 1.5, 1.08, "#d6b25e", "metal"), 0, s * 9.5, 0)));
+    root.add(this.off(place(pico, L.pico.x, L.pico.y, L.wall + PICO.lift + 0.5), 0, 0, up));
     if (L.battery) {
-      const pack = new THREE.Group();
-      pack.add(box(AA.w, AA.h, 3, "#1b1b1b"));
-      for (const i of [-1, 0, 1]) pack.add(place(turn(cylinder(7, 50, "#d8a441", 0.5), 0, 0, Math.PI / 2), 0, i * 15, 8));
-      root.add(place(pack, L.battery.x, L.battery.y, L.wall + 1.6));
+      const cells = [-1, 0, 1].map((i) => place(turn(group(place(this.can(7, 37, "#1e2022"), 0, -6.6, 0), place(this.can(7, 12, "#c88a3c", "metal"), 0, 18.1, 0), place(this.can(2.6, 1.4, "#cfd1d3", "metal"), 0, 24.7, 0)), 0, 0, i % 2 ? Math.PI / 2 : -Math.PI / 2), 0, i * 15, 8));
+      root.add(this.off(place(group(this.box(AA.w, AA.h, 3, "#17181a"), ...[-1, 1].map((s) => place(this.box(2, AA.h, 9, "#17181a"), (s * AA.w) / 2 - s, 0, 5)), ...cells), L.battery.x, L.battery.y, L.wall + 1.6), 0, 0, up));
     }
-    for (const e of L.extras) { const s = PART[e.id].inside!; root.add(place(box(s.w, s.h, 1.6, "#2a4fa8"), e.x, e.y, L.wall + 1)); }
-    for (const s of L.spots) {
-      const proxy = this.proxy(s.id, spec);
-      if (s.wall === "panel") lid.add(place(proxy, s.x, s.y, 0));
-      else { proxy.rotation.x = -Math.PI / 2; root.add(place(proxy, s.x, L.h / 2 - L.wall, L.wall + s.y)); }
-    }
-    if (L.cableY != null) {
-      const ids = spec.parts.filter((id) => PART[id].cable);
-      ids.forEach((id, i) => {
-        const x = -L.w / 2 - 34 - i * 30, y = -L.h / 2 + 24;
-        const path = new THREE.CatmullRomCurve3([new THREE.Vector3(-L.w / 2 + 4, L.cableY!, L.wall + 18), new THREE.Vector3(-L.w / 2 - 14, L.cableY! + 2, L.wall + 18), new THREE.Vector3(x, y + 60, 20), new THREE.Vector3(x, y + 24, 18)]);
-        root.add(new THREE.Mesh(new THREE.TubeGeometry(path, 40, 1.5, 8), mat("#23221f")));
-        root.add(place(id === "soil" ? box(20, 56, 1.6, "#22201c") : cylinder(12, 32, "#f4f2ea"), x, y, 18));
-      });
-    }
+    for (const e of L.extras) { const s = PART[e.id].inside!, tall = e.id === "pump"; root.add(this.off(place(group(this.box(s.w, s.h, 1.6, "#22479c"), place(this.box(5, 6, 1.6, "#141516"), tall ? 2 : 0, 0, 1.5), ...(tall ? [-1, 1].map((k) => place(this.box(7, 10, 8.6, "#2f8f58"), (k * (s.w - 8)) / 2, 0, 5)) : [])), e.x, e.y, L.wall + 1), 0, 0, up)); }
+    for (const s of L.spots) { const p = this.proxy(s.id, spec); if (s.wall === "panel") lid.add(this.off(place(p, s.x, s.y, 0), 0, 0, -32)); else { p.rotation.x = -Math.PI / 2; root.add(this.off(place(p, s.x, L.h / 2 - L.wall, L.wall + s.y), 0, 30, 0)); } }
     if (L.axleY != null) {
       for (const side of [-1, 1]) {
-        root.add(place(box(24, 12, 10, "#b9b9b9", 0.6), side * (L.inner.w / 2 - 12.5), L.axleY, L.wall + AXLE));
-        const w = new THREE.Group();
-        w.add(turn(cylinder(WHEEL.d / 2, WHEEL.w, "#1d1d1b", 0.95), 0, 0, Math.PI / 2), turn(cylinder(WHEEL.d / 2 - 7, WHEEL.w + 0.6, spec.look.accent, 0.6), 0, 0, Math.PI / 2));
-        for (const a of [0, 1, 2]) { const spoke = box(WHEEL.w + 1.2, 25, 3, "#1d1d1b"); spoke.rotation.x = (a * Math.PI) / 3; w.add(spoke); }
-        this.wheels.push(w);
-        root.add(place(w, side * (L.w / 2 + WHEEL.w / 2 + 1.5), L.axleY, L.wall + AXLE));
+        root.add(this.off(place(group(place(this.box(15, 10, 10, "#c4c6c8", "metal"), side * -4.5, 0, 0), place(this.box(9, 12, 10, "#c9a35a", "metal"), side * 7.5, 0, 0), place(turn(this.can(1.5, 12, "#d5d7d9", "metal"), 0, 0, Math.PI / 2), side * 17, 0, 0)), side * (L.inner.w / 2 - 12.5), L.axleY, L.wall + AXLE), 0, 0, up));
+        const w = group(turn(this.can(WHEEL.d / 2, WHEEL.w, "#1b1b1a", "rubber"), 0, 0, Math.PI / 2), turn(this.can(WHEEL.d / 2 - 7, WHEEL.w + 0.6, accent), 0, 0, Math.PI / 2)); for (const a of [0, 1, 2]) w.add(turn(this.box(WHEEL.w + 1.2, 25, 3, "#1b1b1a"), (a * Math.PI) / 3, 0, 0));
+        this.wheels.push(w); root.add(this.off(place(w, side * (L.w / 2 + WHEEL.w / 2 + 1.5), L.axleY, L.wall + AXLE), side * 34, 0, 0));
       }
-      const skid = solid(piece("skid")!.shape, spec.look.accent);
-      skid.rotation.x = Math.PI;
-      root.add(place(skid, 0, -L.h / 2 + 14, 0));
+      const skid = this.room.piece(piece("skid"), accent, "print"); skid.rotation.x = Math.PI; root.add(this.off(place(skid, 0, -L.h / 2 + 14, 0), 0, 0, -22));
     }
-    this.glow = new THREE.PointLight("#fff", 0, 400, 1.2);
-    lid.add(place(this.glow, 0, 0, 40));
+    this.glow = new THREE.PointLight("#fff", 0, 0.4, 1.2); lid.add(place(this.glow, 0, 0, 40));
 
-    if (spec.form === "desk") root.rotation.x = (-TILT * Math.PI) / 180;
-    if (spec.form === "rover") root.rotation.x = -Math.PI / 2;
-    root.traverse((o) => { if (o instanceof THREE.Mesh) { o.castShadow = o.receiveShadow = true; } });
-    root.updateMatrixWorld(true);
-    const bounds = new THREE.Box3().setFromObject(root);
-    root.position.y = -bounds.min.y;
-    this.sun.position.z = spec.form === "rover" ? -260 : 260; // light the side people look at
-    this.size = bounds.getSize(new THREE.Vector3()).length() / 2;
-    this.centre.set((bounds.min.x + bounds.max.x) / 2, (bounds.max.y - bounds.min.y) / 2, (bounds.min.z + bounds.max.z) / 2);
-    this.aim(reform || !this.camera.position.lengthSq() ? this.home() : this.camera.position.clone().sub(this.controls.target).normalize());
+    if (spec.form === "desk") root.rotation.x = (-TILT * Math.PI) / 180; if (rover) root.rotation.x = -Math.PI / 2;
+    this.yard.updateMatrixWorld(true); this.rest = root.position.y = -new THREE.Box3().setFromObject(root).min.z * 1000; root.updateMatrix();
+    const out = (y: number, x: number) => V(x, y, L.wall + 18).applyMatrix4(root.matrix); if (L.cableY != null) spec.parts.filter((id) => PART[id].cable).forEach((id, i) => {
+      // Beside it on the floor, at the end of a cable: a probe lies flat, a pump stands on its foot.
+      const a = out(L.cableY!, -L.w / 2 + 4), b = out(L.cableY! + 2, -L.w / 2 - 11), x = -L.w / 2 - 38 - i * 34, z = b.z + 6, flat = id === "soil", path = flat ? [a, b, V(x + 13, 9, z - 48), V(x + 2, 2.6, z - 62), V(x, 2.4, z - 50)] : [a, b, V((b.x + x) / 2, b.y + 9, z), V(x, 46, z), V(x, 33, z)];
+      tails.add(this.room.piece(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(path), 48, 1.5, 10), "#1d1d1c", "rubber")); if (flat) tails.add(place(this.box(22, 1.6, 98, "#1c1d1f"), x, 0.8, z), place(this.box(20, 1.7, 1, "#e8e6df"), x, 0.83, z - 14), place(this.box(10, 5, 7, "#e8e6df"), x, 3.4, z - 45), place(this.box(5, 1.4, 5, "#111213"), x, 2.2, z - 32)); else tails.add(place(this.can(12, 30, "#eceae1"), x, 15, z), place(this.can(4, 5, "#eceae1"), x, 32, z));
+    });
+    this.room.shade(this.yard); const had = this.size, was = this.centre.clone(), ends = [1, 0].map((v) => { this.spread(v); this.yard.updateMatrixWorld(true); const q = new THREE.Box3().setFromObject(this.yard); return { at: q.getCenter(V(0, 0, 0)), r: q.getSize(V(0, 0, 0)).length() / 2 }; }); this.apart = ends[0]; this.centre = ends[1].at; this.size = ends[1].r; this.spread(this.explodeNow);
+    /* A new colour is no reason to move somebody's view. */ if (reform || !had || Math.abs(this.size - had) > 1e-4 || was.distanceTo(this.centre) > 1e-4) this.aim(reform || !had ? this.home() : this.way()); this.wake(600);
   }
 
   /** A stand-in for a bought part, with z = 0 at the back of the panel. */
   private proxy(id: PartId, spec: Spec): THREE.Object3D {
-    const g = new THREE.Group();
-    if (id === "distance") for (const x of [-13, 13]) g.add(place(turn(cylinder(8, 13, "#cfcfcf", 0.35, 0.7), Math.PI / 2, 0, 0), x, 0, 1), place(turn(cylinder(6.6, 0.6, "#2a2a28"), Math.PI / 2, 0, 0), x, 0, 7.6));
-    if (id === "climate") g.add(place(box(14, 13, 2, "#3a2a6b"), 0, 0, -2));
-    if (id === "light") g.add(place(turn(cylinder(2.5, 3, "#d9542b"), Math.PI / 2, 0, 0), 0, 0, 1.5));
-    if (id === "motion") g.add(place(new THREE.Mesh(new THREE.SphereGeometry(5.2, 24, 16), mat("#f6f4ea", 0.4)), 0, 0, 2.4));
-    if (id === "button") { this.cap = turn(cylinder(5.2, 6, spec.look.accent, 0.4), Math.PI / 2, 0, 0); g.add(place(turn(cylinder(7.5, 2, "#1d1d1b"), Math.PI / 2, 0, 0), 0, 0, 3.4), place(this.cap, 0, 0, 5)); }
-    if (id === "knob") { this.knob = new THREE.Group(); this.knob.add(turn(cylinder(8, 12, "#1d1d1b", 0.5), Math.PI / 2, 0, 0), place(box(1.6, 7, 0.6, spec.look.accent), 0, 4, 6.1)); g.add(place(this.knob, 0, 0, 9)); }
+    const g = new THREE.Group(), { accent } = spec.look, legs = (...x: number[]) => x.map((v) => place(this.disc(0.3, 9, "#c9ccd0", "metal"), v, 0, -5.4)), add = (o: THREE.Object3D, x = 0, y = 0, z = 0) => g.add(place(o, x, y, z));
+    if (id === "distance") { add(this.box(45, 20, 1.4, "#1f59a3"), 0, 0, -6.2); for (const x of [-13, 13]) { add(this.disc(8, 13, "#c4c7ca", "metal"), x, 0, 1); add(this.disc(6.6, 0.6, "#232423"), x, 0, 7.6); } }
+    if (id === "climate") { add(this.box(16, 15, 1.4, "#3a2a6b"), 0, 0, -2.2); add(this.box(2.6, 2.6, 0.9, "#17181a"), 0, 0, -1.1); }
+    if (id === "light") { add(this.disc(2.5, 2.6, "#d9713f"), 0, 0, 1.3); g.add(...legs(-1.7, 1.7)); }
+    if (id === "motion") { add(this.room.piece(new THREE.SphereGeometry(5.1, 32, 20), "#f2f0e6"), 0, 0, 2.6); add(this.disc(5.6, 5, "#d9d6c9"), 0, 0, -2.6); add(this.box(10, 8, 1.2, "#1b6b43"), 0, 0, -5.8); }
+    if (id === "button") { this.cap = this.disc(5.2, 6, accent); add(this.disc(7.5, 2, "#1b1b1a"), 0, 0, 3.4); add(this.cap, 0, 0, 5); add(this.disc(8, 2.4, "#3a3b3c"), 0, 0, -1.3); add(this.disc(5.9, 15, "#1b1b1a"), 0, 0, -9); g.add(...[-2.5, 2.5].map((x) => place(this.box(0.6, 2, 5, "#c9ccd0", "metal"), x, 0, -18.6))); }
+    if (id === "knob") { this.knob = group(this.disc(8.2, 12, "#1b1b1a", "plain", 7.6), place(this.box(1.6, 7, 0.6, accent), 0, 4, 6.1)); add(this.knob, 0, 0, 9); add(this.disc(5, 2, "#c9ccd0", "metal"), 0, 0, 3.4); add(this.disc(8, 7, "#a9acaf", "metal"), 0, 0, -4); }
     if (id === "screen") {
-      const canvas = document.createElement("canvas"); canvas.width = 256; canvas.height = 128;
-      const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace;
-      this.screen = { canvas, texture, shown: "" };
-      g.add(place(new THREE.Mesh(new THREE.PlaneGeometry(25, 14.4), new THREE.MeshBasicMaterial({ map: texture })), 0, 1.5, 0.4), place(box(27, 27, 1.4, "#173a7a"), 0, 0, -1));
+      const canvas = document.createElement("canvas"); canvas.width = 256; canvas.height = 128; const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace; this.screen = { canvas, texture, shown: "" };
+      add(new THREE.Mesh(new THREE.PlaneGeometry(25, 14.4), this.room.lighted(texture)), 0, 1.5, 0.4); add(this.box(26.8, 19.4, 1.2, "#0a0b0c"), 0, 1.5, -0.4); add(this.box(27.3, 27.8, 1.2, "#1b3f86"), 0, 0, -1.7);
     }
-    if (id === "lamp") { this.lamp = mat("#ff6a4a", 0.3); const dome = new THREE.Mesh(new THREE.SphereGeometry(2.5, 20, 14), this.lamp); g.add(place(dome, 0, 0, 4), place(turn(cylinder(2.5, 5, "#ff6a4a", 0.3), Math.PI / 2, 0, 0), 0, 0, 1.5)); }
-    if (id === "lights") for (let i = 0; i < 8; i++) { const m = mat("#f4f4ee", 0.35); this.leds.push(m); g.add(place(new THREE.Mesh(new THREE.BoxGeometry(5, 5, 1.6), m), -22.4 + i * 6.4, 0, 1)); }
-    if (id === "buzzer") g.add(place(turn(cylinder(6, 8, "#1d1d1b"), Math.PI / 2, 0, 0), 0, 0, -4.2));
+    if (id === "lamp") { const dome = this.room.piece(new THREE.SphereGeometry(2.5, 24, 16), "#ff6a4a", "lamp"); this.lamp = dome.material; add(dome, 0, 0, 4); const body = this.disc(2.5, 5, "#ff6a4a", "lamp"); body.material.dispose(); body.material = dome.material; add(body, 0, 0, 1.5); g.add(...legs(-1.3, 1.3)); }
+    if (id === "lights") { add(this.box(51, 10, 1.4, "#141516"), 0, 0, -0.9); for (let i = 0; i < 8; i++) { const m = this.box(5, 5, 1.6, "#f4f4ee", "lamp"); this.leds.push(m.material); add(m, -22.4 + i * 6.4, 0, 0.6); } }
+    if (id === "buzzer") { add(this.disc(6, 8, "#1b1b1a"), 0, 0, -4.2); add(this.disc(1.2, 0.3, "#050505"), 0, 0, -0.1); g.add(...legs(-3, 3).map((m) => { m.position.z = -11; return m; })); }
     if (id === "servo") {
-      this.servo = new THREE.Group();
-      this.servo.add(place(box(5, 34, 1.8, "#fbfaf3"), 0, 14, 0), place(new THREE.Mesh(new THREE.BoxGeometry(17, 11, 1), mat(spec.look.accent)), 8, 27, 0));
-      g.add(place(box(22.6, 12.2, 26, "#2f62d9"), 0, 0, -6), place(turn(cylinder(5.8, 5, "#2f62d9"), Math.PI / 2, 0, 0), 5.5, 0, 9), place(this.servo, 5.5, 0, 13));
+      this.servo = group(place(this.box(5, 34, 1.8, "#f4f3ec"), 0, 14, 0), place(this.box(17, 11, 1, accent), 8, 27, 0), place(this.disc(3.4, 2.6, "#f4f3ec"), 0, 0, 0));
+      add(this.box(22.6, 12.2, 23, "#2a5fd0"), 0, 0, -6); add(this.box(32.4, 12.2, 2.4, "#2a5fd0"), 0, 0, -1.3); add(this.disc(5.8, 5, "#2a5fd0"), 5.5, 0, 8); add(this.servo, 5.5, 0, 12);
     }
     return g;
   }
 
   private animate() {
-    const now = performance.now(), dt = Math.min(0.1, (now - this.last) / 1000);
-    this.last = now;
-    const { outputs: o, spec } = this, ease = 1 - Math.exp(-dt * 9);
-    this.explodeNow += (this.explode - this.explodeNow) * ease;
-    if (this.goal) { this.camera.position.lerp(this.goal.eye, ease * 0.6); this.controls.target.lerp(this.goal.at, ease * 0.6); if (this.camera.position.distanceTo(this.goal.eye) < 0.5) this.goal = null; }
-    this.lid.position.z = this.lidHome + this.explodeNow * 70;
-    if (this.servo) this.servo.rotation.z += (((90 - (o.servo?.value ?? 0)) * Math.PI) / 180 - this.servo.rotation.z) * ease;
-    if (this.knob) this.knob.rotation.z = ((135 - (this.readings["knob.level"] ?? 0) * 2.7) * Math.PI) / 180;
-    if (this.cap) this.cap.position.z = this.readings["button.pressed"] ? 3.4 : 5;
-    const drive = o.wheels;
-    if (drive) this.wheels.forEach((w, i) => { w.rotation.x -= dt * 0.1 * drive.value * (drive.verb === "back" || (drive.verb === "turn" && i === 1) ? -1 : 1); });
-    if (this.lamp) { this.lamp.emissive.set("#ff3a14"); this.lamp.emissiveIntensity = ((o.lamp?.value ?? 0) / 100) * 2.4; }
-    const color = LIGHT[o.lights?.verb ?? "red"], bright = (o.lights?.value ?? 0) / 100;
-    for (const m of this.leds) { m.color.set(bright ? color : "#f4f4ee"); m.emissive.set(color); m.emissiveIntensity = bright * 0.9; }
-    this.glow.color.set(this.leds.length ? color : "#ff5a2a");
-    this.glow.intensity = this.leds.length ? bright * 1500 : (o.lamp?.value ?? 0) * 4;
-    if (this.screen && spec) this.paint(this.screen, spec);
+    const now = performance.now(), dt = Math.min(0.1, (now - this.last) / 1000), { outputs: o, spec, camera, controls } = this, ease = 1 - Math.exp(-dt * 9); this.last = now;
+    if (this.explodeNow !== this.explode) { const to = this.explodeNow + (this.explode - this.explodeNow) * ease; this.explodeNow = Math.abs(this.explode - to) < 2e-3 ? this.explode : to; this.spread(this.explodeNow); }
+    if (this.goal) { camera.position.lerp(this.goal.eye, ease * 0.6); controls.target.lerp(this.goal.at, ease * 0.6); if (camera.position.distanceTo(this.goal.eye) < 5e-4) this.goal = null; }
+    if (this.servo) this.servo.rotation.z += (((90 - (o.servo?.value ?? 0)) * Math.PI) / 180 - this.servo.rotation.z) * ease; if (this.knob) this.knob.rotation.z = ((135 - (this.readings["knob.level"] ?? 0) * 2.7) * Math.PI) / 180; if (this.cap) this.cap.position.z = this.readings["button.pressed"] ? 3.4 : 5;
+    const drive = o.wheels; if (drive) this.wheels.forEach((w, i) => { w.rotation.x -= dt * 0.1 * drive.value * (drive.verb === "back" || (drive.verb === "turn" && i === 1) ? -1 : 1); });
+    if (this.lamp) { this.lamp.emissive.set("#ff3a14"); this.lamp.emissiveIntensity = ((o.lamp?.value ?? 0) / 100) * 2.4; } const color = LIGHT[o.lights?.verb ?? "red"], bright = (o.lights?.value ?? 0) / 100; for (const m of this.leds) { m.color.set(bright ? color : "#f4f4ee"); m.emissive.set(color); m.emissiveIntensity = bright * 1.6; }
+    this.glow.color.set(this.leds.length ? color : "#ff5a2a"); this.glow.intensity = this.leds.length ? bright * 0.5 : (o.lamp?.value ?? 0) * 0.0014; if (this.screen && spec) this.paint(this.screen, spec);
     // Drawn again only when something has moved or lit up. Otherwise the last picture stands, and it costs the Mac nothing.
-    const state = [this.explodeNow.toFixed(3), this.servo?.rotation.z.toFixed(3), this.knob?.rotation.z, this.cap?.position.z, drive?.value ? now : 0, this.lamp?.emissiveIntensity, color, bright, this.screen?.shown, this.readings["knob.level"], this.root.children.length].join();
-    if (this.controls.update() || this.goal || state !== this.drawn) this.until = now + 300; this.drawn = state; if (now < this.until) this.renderer.render(this.scene, this.camera);
+    const state = [this.explodeNow.toFixed(3), this.servo?.rotation.z.toFixed(3), this.knob?.rotation.z, this.cap?.position.z, drive?.value ? now : 0, this.lamp?.emissiveIntensity, color, bright, this.screen?.shown].join(); if (controls.update() || this.goal || state !== this.drawn) this.wake(); this.drawn = state; if (now < this.until) this.room.show(this.camera);
   }
-  private drawn = ""; private until = 0;
 
   private paint(s: NonNullable<Stage["screen"]>, spec: Spec) {
-    const sig = spec.screen ? SIGNAL[spec.screen] : undefined, v = sig ? this.readings[sig.id] : null, alert = !!this.outputs.screen;
-    const title = sig?.label ?? spec.look.label, value = !sig ? (alert ? "!!" : "OK") : v == null ? "--" : sig.toggle ? (v ? "YES" : "NO") : Math.round(v) + sig.unit.replace("°", "");
-    const key = [title, value, alert].join("|");
-    if (key === s.shown) return;
-    s.shown = key;
-    const c = s.canvas.getContext("2d")!;
-    c.fillStyle = alert ? "#d9f4ff" : "#05070a"; c.fillRect(0, 0, 256, 128);
-    c.fillStyle = alert ? "#05070a" : "#d9f4ff"; c.textAlign = "center";
-    c.font = "700 21px type, monospace"; c.fillText(title.slice(0, 16), 128, 28);
-    c.font = "700 58px type, monospace"; c.fillText(value.slice(0, 5), 128, 96);
-    s.texture.needsUpdate = true;
+    const sig = spec.screen ? SIGNAL[spec.screen] : undefined, v = sig ? this.readings[sig.id] : null, alert = !!this.outputs.screen, title = sig?.label ?? spec.look.label, value = !sig ? (alert ? "!!" : "OK") : v == null ? "--" : sig.toggle ? (v ? "YES" : "NO") : Math.round(v) + sig.unit.replace("°", ""), key = [title, value, alert].join("|"); if (key === s.shown) return; s.shown = key;
+    const c = s.canvas.getContext("2d")!; c.fillStyle = alert ? "#d9f4ff" : "#05070a"; c.fillRect(0, 0, 256, 128); c.fillStyle = alert ? "#05070a" : "#d9f4ff"; c.textAlign = "center"; c.font = "700 21px type, monospace"; c.fillText(title.slice(0, 16), 128, 28); c.font = "700 58px type, monospace"; c.fillText(value.slice(0, 5), 128, 96); s.texture.needsUpdate = true;
   }
 
-  /** A still at a fixed size, whatever the view is doing right now. */
+  /** A still at a fixed size, put together and seen from its usual side, whatever the view is doing right now. A PNG is for paper, so it stands on white. */
   picture(w = 1200, h = 800, type = "image/png"): string {
-    const ratio = this.renderer.getPixelRatio();
-    this.renderer.setPixelRatio(1); this.renderer.setSize(w, h, false); this.camera.aspect = w / h; const kept = this.kept; this.kept = [0, 0, 0, 0]; this.camera.clearViewOffset(); this.camera.updateProjectionMatrix();
-    if (this.size) this.aim(this.home());
-    this.controls.update(); this.renderer.render(this.scene, this.camera);
-    const url = this.renderer.domElement.toDataURL(type, 0.85);
-    this.kept = kept; this.renderer.setPixelRatio(ratio); this.resize(); return url;
+    const { camera: cam, controls: c, kept, goal, explode, explodeNow } = this, eye = cam.position.clone(), at = c.target.clone(), { minDistance, maxDistance } = c;
+    try { this.explode = 0; this.spread(0); this.kept = [0, 0, 0, 0]; cam.aspect = w / h; cam.clearViewOffset(); cam.updateProjectionMatrix(); if (this.size) this.aim(this.home()); cam.lookAt(c.target); return this.room.still(w, h, type, cam); }
+    finally { this.kept = kept; this.explode = explode; this.spread(explodeNow); this.resize(); cam.position.copy(eye); c.target.copy(at); Object.assign(c, { minDistance, maxDistance }); this.goal = goal; }
   }
 
-  private clear() {
-    for (const g of [this.root, this.lid]) g.traverse((o) => {
-      if (!(o instanceof THREE.Mesh)) return;
-      o.geometry.dispose();
-      const m = o.material as THREE.MeshStandardMaterial; m.map?.dispose(); m.dispose();
-    });
-    this.lid.clear(); this.root.clear();
-    this.leds = []; this.wheels = [];
-    this.servo = this.knob = this.cap = this.lamp = this.screen = undefined;
-  }
-  dispose() { cancelAnimationFrame(this.frame); this.watch.disconnect(); this.clear(); this.controls.dispose(); this.renderer.dispose(); this.renderer.domElement.remove(); }
+  private clear() { this.room.drop(this.yard); this.lid.clear(); this.root.clear(); this.tails.clear(); this.loose = []; this.leds = []; this.wheels = []; this.servo = this.knob = this.cap = this.lamp = this.screen = undefined; }
+  dispose() { cancelAnimationFrame(this.frame); this.watch.disconnect(); this.clear(); this.controls.dispose(); this.room.dispose(); }
 }
-function place<T extends THREE.Object3D>(o: T, x: number, y: number, z: number) { o.position.set(x, y, z); return o; }
-function turn<T extends THREE.Object3D>(o: T, x: number, y: number, z: number) { o.rotation.set(x, y, z); return o; }
-const box = (w: number, h: number, d: number, color: string, metal = 0) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color, 0.55, metal));
-const cylinder = (r: number, h: number, color: string, rough = 0.6, metal = 0) => new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 40), mat(color, rough, metal));

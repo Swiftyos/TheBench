@@ -9,7 +9,7 @@ import type { Extra } from "../src/bench/machine/blocks/interview";
 import { block, setPins } from "../src/bench/machine/blocks/kit";
 import type { Set } from "../src/bench/machine/family";
 import { about, cost, type Built } from "../src/bench/machine/model";
-import type { Sim } from "../src/bench/machine/play";
+import { goTo, type Sim } from "../src/bench/machine/play";
 import { add, EYE, mul, sub, times, turned, type Mat, type Vec } from "../src/bench/sim/engine";
 import { play, tools } from "./machineKit";
 
@@ -53,9 +53,9 @@ async function fit(b: Awake, old = new globalThis.Set<string>()) {
   const { Manifold, Mesh } = (await tools()).k.m, rest: { at: Vec; turn: Mat }[] = [], eul = (t: Vec): Mat => { const [x, y, z] = mul(t, DEG); return times(about([0, 0, 1], z), times(about([0, 1, 0], y), about([1, 0, 0], x))); };
   for (const l of b.m.links) { const up = l.parent < 0 ? { at: [0, 0, 0] as Vec, turn: EYE } : rest[l.parent], base = times(up.turn, eul(l.turn)), at = add(up.at, turned(up.turn, l.at)); rest.push(l.joint === "slide" ? { at: add(at, turned(base, mul(l.axis, l.q * 1000))), turn: base } : { at, turn: l.joint === "hinge" ? times(base, about(l.axis, l.q)) : base }); }
   const all = b.m.items.map((item, i) => { const l = rest[item.link], R = times(l.turn, eul(item.turn)), at = add(l.at, turned(l.turn, item.at)), parts = b.shapes[i].map((s) => new Manifold(new Mesh({ numProp: 3, vertProperties: s.positions, triVerts: s.triangles }))), m = (parts.length > 1 ? Manifold.union(parts) : parts[0]).transform([R[0], R[3], R[6], 0, R[1], R[4], R[7], 0, R[2], R[5], R[8], 0, at[0], at[1], at[2], 1]); return { key: item.key, type: item.type, m, box: m.boundingBox(), v: m.volume() }; });
-  // Meant to share space: a screw and whatever it was put through, a thread in a thread, a toothed belt with its wheels, its last tooth and the clip that grips its ends, a shaft in its pulley, the pinion's pegs in the horn's screw holes, and the four lips of an STS servo's pocket, which go into recesses the drawn servo hasn't got. How the kit seats a few of its own parts in its own body isn't this file's business, but nothing of the kit's may touch anything made here.
-  const theirs = /^(button-|display|ledstrip|encoder|keypad|dpad|thumbstick|pump-|gm-|liion|nod-|skull|bezel)/, house = /^(body|lid|trim|shelf|screen-frame|screw|corner-block|wheel-)/, threads = /^(screw|insert|standoff|nut)-/, mates = /pulley|^nema/, near: number[][] = all.map(() => []), inside: string[] = [];
-  for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) { const a = all[i], c = all[j], known = (old.has(a.type) && old.has(c.type)) || b.m.items[i].through?.includes(j) || b.m.items[j].through?.includes(i); if ([0, 1, 2].some((x) => a.box.min[x] > c.box.max[x] + 0.7 || c.box.min[x] > a.box.max[x] + 0.7)) continue; const both = Manifold.intersection([a.m, c.m]), v = both.volume(), is = (p: RegExp, q = /./) => (p.test(a.type) && q.test(c.type)) || (p.test(c.type) && q.test(a.type)); if (v < 0.5 && a.m.minGap(c.m, 0.7) >= 0.7) continue; near[i].push(j); near[j].push(i); if (!known && v > 2 && (2 * v) / both.surfaceArea() > 0.15 && !is(/^belt/, /pulley|wheel|^level-(idler|end)|^clip-gt2/) && !is(threads, threads) && !is(theirs, house) && !is(theirs, theirs) && !is(/^(standoff|screw-35)/, house) && !is(mates, mates) && !is(/^pinion/, /^servo/) && !(is(/^servo-sts/) && v < 160)) inside.push(`${a.key} in ${c.key}: ${Math.round(v)} mm³`); }
+  // Meant to share space: a screw and whatever it was put through, a thread in a thread, a toothed belt with its wheels, its last tooth and the clip that grips its ends, a shaft in its pulley, the pinion's pegs in the horn's screw holes, a wood screw or a brass standoff in the hole it cuts for itself, and the four lips of an STS servo's pocket, which go into recesses the drawn servo hasn't got.
+  const threads = /^(screw|insert|standoff|nut)-/, mates = /pulley|^nema/, near: number[][] = all.map(() => []), inside: string[] = [];
+  for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) { const a = all[i], c = all[j], known = (old.has(a.type) && old.has(c.type)) || b.m.items[i].through?.includes(j) || b.m.items[j].through?.includes(i); if ([0, 1, 2].some((x) => a.box.min[x] > c.box.max[x] + 0.7 || c.box.min[x] > a.box.max[x] + 0.7)) continue; const both = Manifold.intersection([a.m, c.m]), v = both.volume(), is = (p: RegExp, q = /./) => (p.test(a.type) && q.test(c.type)) || (p.test(c.type) && q.test(a.type)); if (v < 0.5 && a.m.minGap(c.m, 0.7) >= 0.7) continue; near[i].push(j); near[j].push(i); if (!known && v > 2 && (2 * v) / both.surfaceArea() > 0.15 && !is(/^belt/, /pulley|wheel|^level-(idler|end)|^clip-gt2/) && !is(threads, threads) && !is(/^(standoff|screw-35)/, /^(body|lid|corner-block)/) && !is(mates, mates) && !is(/^pinion/, /^servo/) && !(is(/^servo-sts/) && v < 160)) inside.push(`${a.key} in ${c.key}: ${Math.round(v)} mm³`); }
   const held = all.map((x) => x.box.min[2] < 0.7), todo = held.flatMap((h, i) => (h ? [i] : [])); while (todo.length) for (const j of near[todo.pop()!]) if (!held[j]) { held[j] = true; todo.push(j); }
   return { floats: all.filter((x, i) => !held[i]).map((x) => x.key), inside };
 }
@@ -91,17 +91,19 @@ describe("sums", () => {
 });
 
 describe("shape", () => {
-  for (const [name, w] of Object.entries(WAYS)) it(`${name}: sound at its usual size, with extras and at both ends`, async () => {
-    const { e } = await tools(); for (const [which, extras, tune] of [["usual", [], {}], ["extras", w.extras, {}], ["small", [], w.small], ["big", [], w.big]] as [string, Extra[], Set][]) {
-      const b = await build(w, extras, tune), at = `${name}, ${which}`; expect(b.kg, at).toBeGreaterThan(w.kg[0]); expect(b.kg, at).toBeLessThan(w.kg[1]); expect([...b.lo, ...b.hi, cost(b), ...b.m.facts.map((f) => f.value)].every(Number.isFinite), at).toBe(true); expect(Math.abs(b.lo[2]), at).toBeLessThan(0.5);
-      expect(strength(e, b).filter((x) => !x.ok).map((x) => x.says), at).toEqual([]); expect(await fit(b as never), at).toEqual({ floats: [], inside: [] }); const says = b.m.notes.map((n) => `${n.title} ${n.detail}`).join(" "); expect(says, at).toMatch(/finger|hurt|hair/); expect(says, at).toMatch(/power goes|when it's off/); expect(says, at).not.toMatch(/needs more hold/); expect(fits(b).filter((x) => !x.ok && x.id !== "fit-no-socket-between-the-body-and-the-direction-pad").map((x) => x.says), at).toEqual([]); // the kit draws its direction pad 1 mm into the wall of every body
-    }
-  }, 60000);
+  it("says which ways there are when it's asked for one it doesn't know", () => { expect(() => compose({ ask: "a robot arm", name: "Test", sort: "arm", way: "robot arm", extras: [], look } as Answers)).toThrow(/"robot arm" isn't one of the ways to make this. It can be jointed arm, pan and tilt, turntable/); });
+  for (const [name, w] of Object.entries(WAYS)) for (const [which, extras, tune] of [["at its usual size", [], {}], ["with extras", w.extras, {}], ["at its smallest", [], w.small], ["at its biggest", [], w.big]] as [string, Extra[], Set][]) it(`${name} is sound ${which}`, async () => {
+    const { e } = await tools(), b = await build(w, extras, tune), at = `${name}, ${which}`; expect(b.kg, at).toBeGreaterThan(w.kg[0]); expect(b.kg, at).toBeLessThan(w.kg[1]); expect([...b.lo, ...b.hi, cost(b), ...b.m.facts.map((f) => f.value)].every(Number.isFinite), at).toBe(true); expect(Math.abs(b.lo[2]), at).toBeLessThan(0.5);
+    expect(strength(e, b).filter((x) => !x.ok).map((x) => x.says), at).toEqual([]); expect(await fit(b as never), at).toEqual({ floats: [], inside: [] }); const says = b.m.notes.map((n) => `${n.title} ${n.detail}`).join(" "); expect(says, at).toMatch(/finger|hurt|hair/); expect(says, at).toMatch(/power goes|when it's off/); expect(says, at).not.toMatch(/needs more hold/); expect(fits(b).filter((x) => !x.ok).map((x) => x.says), at).toEqual([]);
+  }, 40000);
   it("picks stronger servos as the job grows, and says so when none will do", async () => {
     const of = async (reach: number, lift: number, open = 60) => { const b = (await build({ ask: "a robot arm that picks things up", way: "jointed arm" }, [], { "arm.reach": reach, "arm.lift": lift, "arm.open": open })) as Awake, p = b.kit.gear.arm.plan; return { b, id: p.v.id as string, n: p.n as [number, number], spring: p.spring as number, share: fact(b, "share"), says: b.m.notes.filter((n) => n.level !== "ok").map((n) => n.title) }; };
     const small = await of(200, 0.02, 20), usual = await of(400, 0.25), long = await of(700, 0.3), much = await of(800, 2); expect(small.id).toBe("xl330"); expect(usual.id).toMatch(/^sts3215/); expect(usual.n[0]).toBe(2); expect(long.spring).toBeGreaterThan(1); for (const x of [small, usual, long]) { expect(x.share).toBeLessThanOrEqual(45.01); expect(x.says).toContain("It drops when the power goes"); expect(x.says.join()).not.toMatch(/Too much/); } expect(much.says.join()).toMatch(/Too much to hold/); expect(fact(much.b, "lift")).toBeLessThan(2);
     expect(usual.b.kit.why.find((x) => x.what === "Shoulder servo")!.because).toMatch(/N·m/);
   }, 30000);
+  it("costs least with three joints, and has one servo fewer than with four", async () => {
+    for (const [reach, lift, open] of [[200, 0.02, 20], [300, 0.05, 60], [400, 0.25, 60]]) { const of = async (joints: number) => { const b = await build({ ask: "a robot arm that picks things up", way: "jointed arm" }, [], { "arm.reach": reach, "arm.lift": lift, "arm.open": open, "arm.joints": joints }); return { price: cost(b), servos: b.m.items.filter((i) => /^servo-(xl|sts)\d/.test(i.type)).length, reach: fact(b, "reach"), lift: fact(b, "lift") }; }, [three, four, five] = [await of(3), await of(4), await of(5)], at = `${reach} mm, ${lift} kg`; expect(three.price, at).toBeLessThan(four.price); expect(four.price, at).toBeLessThan(five.price); expect(four.servos - three.servos, at).toBe(1); for (const x of [three, four, five]) { expect(x.reach, at).toBeGreaterThanOrEqual(reach - 1); expect(x.lift, at).toBeGreaterThanOrEqual(lift); } }
+  }, 60000);
   it("stays off robots that can't carry it, and says why", async () => {
     for (const [way, extras, why] of [["two legs", [], /two legs/i], ["balance", [], /rolling/], ["air cushion", [], /fans/], ["four wheels", ["tray"], /tray/]] as [string, Extra[], RegExp][]) { const b = (await rover(way, extras)) as Awake, no = b.m.notes.find((n) => n.level === "stop"); expect(`${no?.title} ${no?.detail}`, way).toMatch(why); expect(b.m.items.some((i) => /^(turret|upper|palm)/.test(i.type)), way).toBe(false); expect(b.kit.needs.wires.some((w) => /shoulder|gripper/.test(w.name)), way).toBe(false); }
   }, 30000);
@@ -111,7 +113,7 @@ describe("shape", () => {
     }
   }, 90000);
   // Every joint swung through its limits on its own, then a real run of its job followed, and nothing may touch.
-  for (const [name, make] of [["arm with 5 joints", () => build(WAYS.arm, ["grip", "camera"])], ["arm with 6", () => build(WAYS.arm, [], { "arm.joints": 6 })], ["telescope", () => build(WAYS.telescope, ["camera"])], ["phone stand", () => build({ ask: "a stand that turns my phone to follow me", way: "pan and tilt" }, ["camera"])], ["xylophone", () => build(WAYS.xylophone)], ["rover", () => rover("four wheels", ["map"])], ["dog", () => rover("four legs")]] as [string, () => Promise<Built>][])
+  for (const [name, make] of [["arm with 5 joints", () => build(WAYS.arm, ["grip", "camera"])], ["arm with 3", () => build(WAYS.simple, ["grip", "camera"])], ["arm with 6", () => build(WAYS.arm, [], { "arm.joints": 6 })], ["telescope", () => build(WAYS.telescope, ["camera"])], ["phone stand", () => build({ ask: "a stand that turns my phone to follow me", way: "pan and tilt" }, ["camera"])], ["xylophone", () => build(WAYS.xylophone)], ["rover", () => rover("four wheels", ["map"])], ["dog", () => rover("four legs")]] as [string, () => Promise<Built>][])
     it(`${name}: nothing hits anything as it moves`, async () => { const { k, e } = await tools(), b = await make(); expect(clashes(k, b, recorded(e, b)).filter((x) => !x.ok).map((x) => x.says)).toEqual([]); }, 90000);
 });
 
@@ -132,7 +134,7 @@ describe("holds together", () => {
 
 describe("work", () => {
   // No glue: only the friction of two rubber pads holds the block. Every layout is different, and a block may lie at any angle.
-  for (const [joints, tries, close] of [[5, 12, 6], [4, 4, 6], [6, 4, 6]]) it(`puts the red block on the blue one, ${tries} layouts out of ${tries}, with ${joints} joints`, async () => {
+  for (const [joints, tries, close] of [[5, 12, 6], [3, 4, 6], [4, 4, 6], [6, 4, 6]]) it(`puts the red block on the blue one, ${tries} layouts out of ${tries}, with ${joints} joints`, async () => {
     const b = (await build(WAYS.arm, [], { "arm.joints": joints })) as Awake, rnd = dice(11), off: number[] = []; for (let n = 0; n < tries; n++) { const s = play(b); if (!strew(s, b, rnd)) { n--; s.free(); continue; } s.go(0.03); until(s, [{ do: "pick", at: "red-block" }, { do: "place", at: "blue-block" }], null, 60, undefined, 0.1); off.push(onTop(s, tallOf(s))); s.free(); }
     expect(off.filter((x) => x > close).map(Math.round)).toEqual([]); expect(off.reduce((a, x) => a + x, 0) / off.length).toBeLessThan(2.5);
   }, 110000);
@@ -143,10 +145,14 @@ describe("work", () => {
     const s = play(await build(WAYS.arm, ["grip", "camera"])), from = s.thingAt("red-block"); until(s, [{ do: "pick", at: "red-block" }, { do: "place", at: "blue-block" }], /^Putting the red block on/, 30); s.go(0.4); s.w.put_(s.things["red-block"], [from[0], from[1], from[2], 1, 0, 0, 0]); let said = false; until(s, null, null, 60, () => { said ||= /Dropped the red block/.test(s.doing); }); expect(said).toBe(true); expect(onTop(s, tallOf(s))).toBeLessThan(6);
     until(s, [{ do: "stack" }], null, 90, undefined, 0.1); s.go(1); const z = s.place.things.filter((x) => x.kg && x.id !== "test-weight").map((t) => s.thingAt(t.id)[2]).sort((x, y) => x - y); z.slice(1).forEach((h, i) => expect(h, `block ${i + 2}`).toBeGreaterThan(z[i] + 0.012)); s.free();
   }, 90000);
-  it("holds its load straight out, and works as hard as the sums say", async () => {
-    const b = (await build(WAYS.arm)) as Awake, s = play(b), p = b.kit.gear.arm.plan, now = b.kit.gear.arm.now, push: number[] = [], away: number[] = []; until(s, [{ do: "stretch" }], null, 40, () => { if (/straight out/.test(s.doing)) { push.push(Math.abs(s.joint("arm-shoulder").push)); away.push(now().off * 1000); } });
+  for (const joints of [5, 3]) it(`holds its load straight out with ${joints} joints, and works as hard as the sums say`, async () => {
+    const b = (await build(WAYS.arm, [], { "arm.joints": joints })) as Awake, s = play(b), p = b.kit.gear.arm.plan, now = b.kit.gear.arm.now, push: number[] = [], away: number[] = []; until(s, [{ do: "stretch" }], null, 40, () => { if (/straight out/.test(s.doing)) { push.push(Math.abs(s.joint("arm-shoulder").push)); away.push(now().off * 1000); } });
     expect(away.length).toBeGreaterThan(20); expect(Math.max(...away)).toBeLessThan(8); const held = push.slice(-20).reduce((a, x) => a + x, 0) / 20; expect(held / (b.kit.gear.armFacts.share[0] * p.v.stall * p.n[0])).toBeGreaterThan(0.88); expect(held / (b.kit.gear.armFacts.share[0] * p.v.stall * p.n[0])).toBeLessThan(1.05); s.free();
   }, 30000);
+  it("keeps a hand with three joints level all the way", async () => {
+    // Two belts hold it, so nothing drives its wrist. The angle is between the way the hand points and straight down.
+    const b = (await build(WAYS.simple, ["grip", "camera"])) as Awake, s = play(b), tip = b.kit.gear.arm.tip, off: number[] = []; until(s, [{ do: "pick", at: "red-block" }, { do: "place", at: "blue-block" }, { do: "stretch" }], null, 90, () => { off.push(Math.acos(Math.min(1, -s.w.turn(tip.link)[8])) / DEG); }); expect(off.length).toBeGreaterThan(200); expect(Math.max(...off)).toBeLessThan(0.5); s.free();
+  }, 40000);
   it("points, follows and draws where it's told", async () => {
     const b = (await build(WAYS.pointer)) as Awake, s = play(b), arm = b.kit.gear.arm, off = (id: string) => { const t = s.point(arm.tip.link, arm.tip.at), R = s.w.turn(arm.tip.link), g = moved(s, id), d = sub(id === "ladybird" ? [g[0], g[1], g[2] + 0.007] : g, t); /* the ladybird's back is 7 mm up */ return Math.acos(Math.min(1, (d[0] * R[2] + d[1] * R[5] + d[2] * R[8]) / len(d))) / DEG; };
     until(s, [{ do: "point", at: "yellow-block" }], null, 20); expect(off("yellow-block")).toBeLessThan(2); const miss: number[] = []; until(s, [{ do: "follow", at: "ladybird", n: 10 }], null, 20, () => { if (/Following/.test(s.doing)) miss.push(off("ladybird")); }); expect(Math.max(...miss.slice(60))).toBeLessThan(5);
@@ -161,6 +167,10 @@ describe("work", () => {
   it("works from the top of a robot", async () => {
     for (const [way, extras] of [["two wheels", []], ["four wheels", ["map"]], ["four legs", []]] as [string, Extra[]][]) { const b = await rover(way, extras), s = play(b); until(s, [{ do: "pick", at: "red-block" }, { do: "place", at: "blue-block" }], null, 90, undefined, 0.1); expect(onTop(s, tallOf(s)), way).toBeLessThan(9); s.free(); }
   }, 90000);
+  it("drives right up to a spot beside it", async () => {
+    // The arm's weight moves the point a robot turns about well off its middle. Steering by its middle, it circled a spot this close for ever.
+    const b = await rover("four wheels"), far: number[] = []; for (let i = 0; i < 6; i++) { const s = play(b); s.stop(); s.go(0.3); s.place.things.forEach((t, n) => { if (t.kg) s.w.put_(s.things[t.id], [3 + n * 0.3, 4, 0.1, 1, 0, 0, 0]); }); const a = i * 2.4 + 0.3, r = 0.06 + 0.1 * i, to = add(s.at, [r * Math.cos(a), r * Math.sin(a), 0]), job = goTo(s, to, { near: 0.02 }), end = s.w.t + 25; while (s.w.t < end && !job.next().done) s.go(0.02); far.push(Math.round(s.toward(to).far * 1000)); s.free(); } expect(far.filter((x) => x > 20)).toEqual([]);
+  }, 40000);
   it("keeps a head on something that moves", async () => {
     const b = (await build(WAYS.head, ["camera"])) as Awake, s = play(b), now = b.kit.gear.aim.now, off: number[] = []; until(s, [{ do: "follow", at: "ladybird", n: 10 }], null, 20, () => { if (/^Following/.test(s.doing)) off.push(now().off / DEG); }); expect(off.length).toBeGreaterThan(100); expect(Math.max(...off.slice(50))).toBeLessThan(1.5); s.free();
   }, 30000);

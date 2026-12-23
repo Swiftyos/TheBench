@@ -1,0 +1,5 @@
+import { test } from "vitest"; import { writeFileSync } from "node:fs";
+import { SORTS } from "../src/bench/machine/blocks/interview"; import { knobs, type Plan } from "../src/bench/studio/plan";
+test("picks", () => { const out: string[] = []; const seen = new Map<string, Set<string>>();
+  for (const [sort, S] of Object.entries(SORTS)) for (const way of Object.keys((S as any).ways)) { const p = { v: 1, ask: "", name: "x", blurb: "", sort, way, extras: [], works: "", tune: {}, locked: [], look: { color: "#ffffff", accent: "#ff0000", label: "" }, brief: { musts: [], goals: [], loose: [] }, log: [] } as unknown as Plan; try { for (const k of knobs(p)) if ("pick" in k) { const id = `${k.key} | ${k.name} | ${Object.keys(k.pick).slice(0, 9).join(",")}`; if (!seen.has(id)) seen.set(id, new Set()); seen.get(id)!.add(`${sort}/${way}`); } } catch (x) { out.push(`!! ${sort}/${way} ${(x as Error).message.slice(0, 80)}`); } }
+  for (const [id, w] of [...seen].sort()) out.push(`${id} <- ${w.size > 3 ? w.size + " ways" : [...w].join(" ")}`); writeFileSync(process.env.OUT!, out.join("\n")); });

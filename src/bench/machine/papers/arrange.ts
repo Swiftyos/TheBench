@@ -14,7 +14,7 @@ export const pictorial = (s: Scene): View => { void s; return ISO; };
 const shown = (n: number) => { const k = Math.abs(n) >= 100 ? 1 : Math.abs(n) >= 10 ? 10 : 100; return Math.round(n * k) / k; };
 
 export function arrangement(s: Scene, set: Setup, h: Omit<Head, "id" | "title" | "type" | "about">): Drawing {
-  const { b } = s, { m } = b, all = s.bodies, L = b.hi[0] - b.lo[0], W = b.hi[1] - b.lo[1], H = b.hi[2] - b.lo[2], gap = 22, own = (id: number) => !!m.items[id].own, extra = sizes(s), com = b.com.map((v) => v * 1000) as Vec;
+  const { b } = s, { m } = b, all = s.bodies, { round } = itself(s), [L, W, H] = round.hi.map((v, k) => v - round.lo[k]), gap = 22, own = (id: number) => !!m.items[id].own, extra = sizes(s), com = b.com.map((v) => v * 1000) as Vec;
   // Sizes and weight are the machine's own. A rider or a wall is drawn round it to show the fit.
   const { lo, hi, kg, loaded, swamped } = itself(s), weight = (kg: number) => (kg < 1 ? `${Math.round(kg * 1000)} g` : `${shown(kg)} kg`), whole = (v: View): Box2 => { const p = project(v, lo), q = project(v, hi); return { x0: Math.min(p[0], q[0]), x1: Math.max(p[0], q[0]), y0: Math.min(p[1], q[1]), y1: Math.max(p[1], q[1]) }; };
   const near = (v: number) => mm(Math.abs(v) < 1000 ? Math.abs(v) : Math.round(Math.abs(v))), figures: [string, string][] = [["Mass", weight(kg)], ...(loaded ? [["Mass with everything drawn", weight(b.kg)] as [string, string]] : []), ...(swamped ? [] : [[loaded ? "Centre of mass of all that" : "Centre of mass", `${near(hi[0] - com[0])} ${com[0] > hi[0] ? "ahead of" : "from"} the front, ${near(com[2] - lo[2])} ${com[2] < lo[2] ? "below it" : "up"}`] as [string, string]]), ...extra.map((z): [string, string] => [z.what, `${mm(z.value)} mm`]), ...m.facts.map((f): [string, string] => [label(f.label), amount(String(shown(f.value)), f.unit)])], deep = 5 * (figures.length + 1);
@@ -53,7 +53,7 @@ const HOW: Record<Item["how"], string> = { buy: "Buy", print: "Print", cut: "Cut
 /** Which sheet shows how to make a part, if there is one. */
 export type Where = (no: number) => number | undefined;
 /** Rows of the parts list, bottom up as ISO 7573 has it. */
-const COLUMNS = ["Item", "Qty", "Description", "Material and size", "Supply", "Sheet"], listed = (parts: Part[], where: Where, name: number, size: number, shown?: Set<number>) => parts.map((q) => [q.no, q.qty, clip(q.name + (shown && q.items.length && !shown.has(q.no) ? " *" : ""), 2.5, name), clip(q.row ? (q.row.mat ? `${q.row.mat}, ${q.row.size}` : (q.row.size ?? "-")) : (q.extra?.why ?? "-"), 2.5, size), q.row ? HOW[q.row.how] : "Buy", where(q.no) ?? "-"]);
+const COLUMNS = ["Item", "Qty", "Description", "Material and size", "Supply", "Sheet"], listed = (parts: Part[], where: Where, name: number, size: number, shown?: Set<number>) => parts.map((q) => [q.no, q.qty, clip(q.name + (shown && q.items.length && !shown.has(q.no) ? " *" : ""), 2.5, name), clip(q.row ? (q.row.mat ? `${q.row.mat}, ${q.row.size}` : (q.row.size ?? "-")) : (q.extra?.why ?? "-"), 2.5, size), q.from ? `From ${q.from}` : q.row ? HOW[q.row.how] : "Buy", where(q.no) ?? "-"]);
 /** Parts list rows that fit above the title block beside a picture. More than that, and the list gets sheets of its own. */
 export const BESIDE = 34;
 /** How many times its own size a machine may get when it's pulled apart. */

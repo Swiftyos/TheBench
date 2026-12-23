@@ -350,11 +350,18 @@ impl Sky {
     }
 }
 /// A block of cubes made ready to be solved again and again as the material in it changes. Metres, newtons, pascals. Good to about one part in a million.
-pub struct Press { pub n: [usize; 3], pub h: f64, e: f64, nu: f64, cube: Cube, ls: Vec<Grid>, low: usize, small: Sky, x: Vec<f64>, b: Vec<f64>, size: f64, set: bool }
-/// The hardest-worked material, for each way the layers could lie (across x, y or z), and the farthest anything moves.
-#[derive(Clone, Copy, Debug, Default)] pub struct Hurt { pub worst: [f64; 3], pub peak: [f64; 3], pub far: f64, pub give: f64, pub at: V3 }
+pub struct Press { pub n: [usize; 3], pub h: f64, e: f64, nu: f64, cube: Cube, ls: Vec<Grid>, low: usize, small: Sky, x: Vec<f64>, b: Vec<f64>, size: f64, set: bool, /** How much of each cube there is, where that isn't how stiff it is: a part-empty print is soft for the room it takes up. */ share: Vec<f32> }
+/// The hardest-worked material, for each way the layers could lie (across x, y or z), and the farthest anything moves. `at` is where, for each of the three.
+#[derive(Clone, Copy, Debug, Default)] pub struct Hurt { pub worst: [f64; 3], pub peak: [f64; 3], pub far: f64, pub give: f64, pub at: [V3; 3] }
 impl Press {
-    pub fn new(n: [usize; 3], h: f64, e: f64, nu: f64, fill: &[f32]) -> Press { let top = Grid::new(n); let len = top.len * 3; let mut p = Press { n, h, e, nu, cube: Cube::new(nu), ls: vec![top], low: 0, small: Sky::default(), x: vec![0.0; len], b: vec![0.0; len], size: 0.0, set: false }; p.stuff(fill); p }
+    pub fn new(n: [usize; 3], h: f64, e: f64, nu: f64, fill: &[f32]) -> Press { let top = Grid::new(n); let len = top.len * 3; let mut p = Press { n, h, e, nu, cube: Cube::new(nu), ls: vec![top], low: 0, small: Sky::default(), x: vec![0.0; len], b: vec![0.0; len], size: 0.0, set: false, share: vec![] }; p.stuff(fill); p }
+    /// Says how much of each cube is there, 0 to 1, when `stuff` was told how stiff they are.
+    pub fn there(&mut self, share: &[f32]) { self.share = share.to_vec(); }
+    /// How many cubes' worth of the part meet at each point. Less than one and it's only a sliver at the edge, whose stress means nothing.
+    fn body(&self, s: &[[f32; 7]]) -> Vec<f32> {
+        if self.share.is_empty() { return s.iter().map(|v| v[6]).collect(); } let g = &self.ls[0]; let cs = g.corners(); let [nx, ny, nz] = self.n; let mut o = vec![0.0f32; g.len];
+        for k in 0..nz { for j in 0..ny { for i in 0..nx { let q = g.at(i, j, k); if g.e[q] > 0.0 { let v = self.share[(k * ny + j) * nx + i]; for c in cs { o[q + c] += v; } } } } } o
+    }
     /// Takes new amounts of material, 0 to 1 for each cube.
     pub fn stuff(&mut self, fill: &[f32]) { let e = (self.e * self.h) as f32; let [nx, ny, nz] = self.n; let g = &mut self.ls[0]; for k in 0..nz { for j in 0..ny { let (o, q) = (g.at(0, j, k), (k * ny + j) * nx); for (e_, f) in g.e[o..o + nx].iter_mut().zip(&fill[q..q + nx]) { *e_ = f * e; } } } self.set = false; }
     /// Points in a box that belong to something solid, and how much of it they carry. A box that falls between points reaches half a cube further.
@@ -442,12 +449,14 @@ impl Press {
     /// How hard the hardest-worked material is working. A sharp corner reads higher the finer you look, so the worst half per cent of points is left out, unless
     /// it covers more ground than a `spread`-wide box (metres): then the average over that box counts, so a thin neck can't hide.
     pub fn hurt(&self, bond: f64, spread: f64) -> Hurt {
-        let g = &self.ls[0]; let s = self.stress(); let mut out = Hurt { far: self.far(), give: self.x.iter().zip(&self.b).map(|(x, b)| x * b).sum(), ..Default::default() }; let ids: Vec<usize> = (0..g.len).filter(|&i| s[i][6] >= 0.99).collect(); if ids.is_empty() { return out; } let r = ((spread / self.h - 1.0) * 0.5).max(0.0);
-        let all: Vec<[f32; 3]> = ids.iter().map(|&i| Press::felt(&s[i], bond as f32)).collect(); let mut w = vec![0.0f32; g.len]; for &i in &ids { w[i] = s[i][6]; } let w = g.blur(w, r);
+        let g = &self.ls[0]; let s = self.stress(); let mut out = Hurt { far: self.far(), give: self.x.iter().zip(&self.b).map(|(x, b)| x * b).sum(), ..Default::default() }; let body = self.body(&s); let ids: Vec<usize> = (0..g.len).filter(|&i| body[i] >= 0.99).collect(); if ids.is_empty() { return out; } let r = ((spread / self.h - 1.0) * 0.5).max(0.0);
+        let all: Vec<[f32; 3]> = ids.iter().map(|&i| Press::felt(&s[i], bond as f32)).collect(); let mut w = vec![0.0f32; g.len]; for &i in &ids { w[i] = body[i]; } let w = g.blur(w, r);
         for a in 0..if bond >= 1.0 { 1 } else { 3 } { let mut v: Vec<f32> = all.iter().map(|x| x[a]).collect(); let n = v.len(); let top = v.iter().copied().fold(0.0, f32::max); out.peak[a] = top as f64; let k = ((n as f64 * 0.995) as usize).min(n - 1); let q = *v.select_nth_unstable_by(k, |a, b| a.total_cmp(b)).1;
-            let mut e = vec![0.0f32; g.len]; for (&i, x) in ids.iter().zip(&all) { e[i] = x[a] * s[i][6]; } let e = g.blur(e, r); let (at, wide) = ids.iter().map(|&i| (i, e[i] / w[i])).fold((0, 0.0f32), |m, x| if x.1 > m.1 { x } else { m }); out.worst[a] = q.max(wide) as f64; if a == 0 { let q = at - g.at(0, 0, 0); out.at = v3((q % g.sy % g.sx) as f64, (q % g.sy / g.sx) as f64, (q / g.sy) as f64) * self.h; } }
-        if bond >= 1.0 { out.worst = [out.worst[0]; 3]; out.peak = [out.peak[0]; 3]; } out
+            let mut e = vec![0.0f32; g.len]; for (&i, x) in ids.iter().zip(&all) { e[i] = x[a] * body[i]; } let e = g.blur(e, r); let (at, wide) = ids.iter().map(|&i| (i, e[i] / w[i])).fold((0, 0.0f32), |m, x| if x.1 > m.1 { x } else { m }); out.worst[a] = q.max(wide) as f64; { let q = at - g.at(0, 0, 0); out.at[a] = v3((q % g.sy % g.sx) as f64, (q % g.sy / g.sx) as f64, (q / g.sy) as f64) * self.h; } }
+        if bond >= 1.0 { out.worst = [out.worst[0]; 3]; out.peak = [out.peak[0]; 3]; out.at = [out.at[0]; 3]; } out
     }
+    /// How hard the material at every point is working, as `hurt` counts it, with the layers lying across axis `up`. In the same order as `solid::Block`. Nothing where there's no more than a sliver.
+    pub fn points(&self, bond: f64, up: usize) -> Vec<f32> { let g = &self.ls[0]; let s = self.stress(); let body = self.body(&s); let [nx, ny, nz] = self.n; let mut o = Vec::with_capacity((nx + 1) * (ny + 1) * (nz + 1)); for k in 0..=nz { for j in 0..=ny { for i in 0..=nx { let q = g.at(i, j, k); o.push(if body[q] >= 0.99 { Press::felt(&s[q], bond as f32)[up] } else { 0.0 }); } } } o }
     /// Plain von Mises stress at every point, in the same order as `solid::Block`.
     pub fn mises(&self) -> Vec<f32> { let g = &self.ls[0]; let s = self.stress(); let [nx, ny, nz] = self.n; let mut o = Vec::with_capacity((nx + 1) * (ny + 1) * (nz + 1)); for k in 0..=nz { for j in 0..=ny { for i in 0..=nx { o.push(Press::felt(&s[g.at(i, j, k)], 1.0)[0]); } } } o }
     /// The farthest any solid point moves.

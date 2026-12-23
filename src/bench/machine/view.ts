@@ -12,6 +12,7 @@ import type { Lump, Tree } from "../look/tree";
 import { euler, flip, type Mat, type Vec } from "../sim/engine";
 import { apart, gone, holding, isSet, lumps, type Loose } from "./apart";
 import { seeThrough, type Bit, type Built } from "./model";
+import { keysOf } from "./paint";
 import type { Ground, Place, Thing } from "./place";
 import type { Sim } from "./play";
 import { across, cutFor, placed, raw, saw } from "./saw";
@@ -61,9 +62,11 @@ export class MachineView {
   private rule(r: number, at: Vec) { const a = this.all; this.gap = [0.01, 0.05, 0.1, 0.5, 1, 5].find((s) => r / s < 9) ?? 10; const far = r * 8; a.uLine.value = this.o.dark ? this.gap * 1000 : 1e7; a.uReach.value = far * 1000; a.uHub.value.set(at[0] * 1000, at[1] * 1000, 0); a.uGround.value.set(...(this.o.dark ? DARK : PAPER)); this.ground.scale.setScalar(far); this.ground.position.set(...at); this.ground.visible = true; }
   /** Metres between two floor lines. */ get step(): number { return this.gap; }
   /** The part under the pointer, by its key. */
-  hit(x: number, y: number): string | null {
-    const box = this.renderer.domElement.getBoundingClientRect(), ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(((x - box.left) / box.width) * 2 - 1, 1 - ((y - box.top) / box.height) * 2), this.camera); let best: string | null = null, near = Infinity;
-    for (const [key, p] of this.parts) { const h = ray.intersectObject(p.group, true).find((h) => (h.object as THREE.Mesh).isMesh && (this.share === null || this.plane.distanceToPoint(h.point) > -1e-5)); if (h && h.distance < near) { near = h.distance; best = key; } } return best;
+  hit(x: number, y: number): string | null { return this.hitAt(x, y)?.key ?? null; }
+  /** The same, and which piece of it. */
+  hitAt(x: number, y: number): { key: string; bit: number } | null {
+    const box = this.renderer.domElement.getBoundingClientRect(), ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(((x - box.left) / box.width) * 2 - 1, 1 - ((y - box.top) / box.height) * 2), this.camera); let best: { key: string; bit: number } | null = null, near = Infinity;
+    for (const [key, p] of this.parts) { const h = ray.intersectObject(p.group, true).find((h) => (h.object as THREE.Mesh).isMesh && (this.share === null || this.plane.distanceToPoint(h.point) > -1e-5)); if (h && h.distance < near) { near = h.distance; best = { key, bit: p.group.children.indexOf(h.object) }; } } return best;
   }
   /** Lays a coloured sheet of numbers through the machine: air speed, heat. Millimetres, in the machine's own frame. */
   slice(s: { w: number; h: number; data: ArrayLike<number>; hole?: ArrayLike<number>; lo: number; hi: number } | null, at: Vec = [0, 0, 0], size: [number, number] = [1, 1], flip = false) {
@@ -74,9 +77,21 @@ export class MachineView {
   }
   private cutaway?: THREE.Mesh;
   resize(w = this.host.clientWidth, h = this.host.clientHeight) { if (!w || !h) return; /* A big sharp screen has more dots than anybody can see, and each one costs. */ this.renderer.setPixelRatio(this.plate ? 1 : Math.min(devicePixelRatio, 2, Math.max(1, Math.sqrt(4.4e6 / (w * h))))); this.renderer.setSize(w, h); this.camera.aspect = w / h; this.centre(); this.wake(); }
+  /** What one piece of a part is painted with. */
+  private coat(bits: Bit[], i: number, shape: Shape, it?: { mat?: string; key: string }): { s: Surface; p: Paint } { const b = bits[i], main = !i || (b.c === bits[0].c && b.shine === bits[0].shine), s = surfaceOf(it?.mat, b.shine, !!it && main, b.c, !!b.lamp); return { s, p: paintOf(b.c, s, dress(shape), `${it?.key ?? "thing"} ${i}`) }; }
+  /** Other colours on the same shapes, quick enough to follow a hand on a colour picker. False if that isn't the design on show, so it has to be shown afresh. */
+  recolour(b: Built): boolean {
+    const was = this.built; if (!was || was.shapes !== b.shapes || was.m.items.length !== b.m.items.length) return false; this.built = b; let any = false;
+    b.m.items.forEach((item, i) => { const old = was.m.items[i], part = this.parts.get(item.key); if (old.bits === item.bits || !part) return; item.bits.forEach((q, k) => {
+      if (q.c === old.bits[k].c && item.bits[0].c === old.bits[0].c) return; const m = part.mats[k], mesh = part.group.children[k] as THREE.Mesh | undefined; if (!m || !mesh) return; any = true; const had = mesh.userData.paint as Paint, { s, p } = this.coat(item.bits, k, b.shapes[i][k], item);
+      // Nearly always it's the same surface in another colour. Painted wood stops showing its grain, so that's another surface.
+      let to = m; if (JSON.stringify(s) === JSON.stringify(had.s) && !s.sheen && s.kind !== KIND.glass && s.kind !== KIND.glow) m.color.setRGB(...p.color); else { to = painted(p, this.all, true); const { transparent, opacity, depthWrite, clippingPlanes, clipShadows } = m; Object.assign(to.userData, { clear: s.kind === KIND.glass, thin: to.opacity }); Object.assign(to, { transparent, opacity, depthWrite, clippingPlanes, clipShadows }); part.mats[k] = to; if (part.plain?.material === m) part.plain.material = to; m.dispose(); }
+      for (const c of part.group.children as THREE.Mesh[]) { if (c.material === m) c.material = to; if (c.userData.paint === had) c.userData.paint = p; } }); });
+    if (any) { this.stale = true; this.wake(); if (this.share !== null) this.sawOpen(this.share); } return true;
+  }
   private bits(bits: Bit[], shapes: Shape[], it?: { mat?: string; key: string }): { group: THREE.Group; mats: THREE.MeshPhysicalMaterial[] } {
     const group = new THREE.Group(), mats: THREE.MeshPhysicalMaterial[] = []; bits.forEach((b, i) => {
-      const main = !i || (b.c === bits[0].c && b.shine === bits[0].shine), s = surfaceOf(it?.mat, b.shine, !!it && main, b.c, !!b.lamp), p = paintOf(b.c, s, dress(shapes[i]), `${it?.key ?? "thing"} ${i}`), m = painted(p, this.all, true), clear = s.kind === KIND.glass; Object.assign(m.userData, { clear, thin: m.opacity });
+      const { s, p } = this.coat(bits, i, shapes[i], it), m = painted(p, this.all, true), clear = s.kind === KIND.glass; Object.assign(m.userData, { clear, thin: m.opacity });
       if (b.lamp) { m.emissiveIntensity = 0; this.lamps.set(b.lamp, [...(this.lamps.get(b.lamp) ?? []), m]); } const mesh = new THREE.Mesh(geo(shapes[i]), m); Object.assign(mesh.userData, { paint: p, shape: shapes[i], solid: !clear && !s.pass }); mesh.castShadow = !clear && !s.pass; mesh.receiveShadow = true; group.add(mesh); mats.push(m); }); return { group, mats };
   }
   private sawn: { mesh: THREE.Mesh; rim: THREE.LineSegments; area: number; item: number }[] = []; private plane = new THREE.Plane(); private share: number | null = null; private shut = -1e9; private own = false;
@@ -168,6 +183,13 @@ export class MachineView {
       for (const m of p.mats) { const { clear, thin } = m.userData as { clear: boolean; thin: number }, through = !!types || thin < 1; /* three.js writes see-through into the shader, so it has to be told to write it again. */ if (m.transparent !== through || (clear && m.transmission > 0 !== on)) { m.transparent = through; if (clear) m.transmission = on ? 1 : 0; m.needsUpdate = true; } m.opacity = on ? thin : 0.07; m.depthWrite = on; }
       p.group.children.forEach((c) => { /* What's picked goes over the faint ones, or it'd take on their colour. */ c.renderOrder = !types ? 0 : on ? 2 : 1; if (c instanceof THREE.LineSegments || c.userData.sawn) c.visible = on; else c.castShadow = on && c.userData.solid === true; }); });
   }
+  /** Fades everything but some pieces for as long as it's asked to, so it's plain which ones are meant. They go by the names their colours are saved under. */
+  hint(keys: string[] | null) { if (!this.built || this.sim) return; this.pointed = !!keys; if (keys) { this.meant = new Set(keys); this.under_ = keysOf(this.built.m.items); } this.wake(800); }
+  private pointed = false; private meant?: Set<string>; private under_: (string | null)[][] = []; private faint = 0;
+  private fade(real: number) {
+    const on = this.pointed && !this.faded, to = on ? 1 : 0; if (!this.meant || (this.faint === to && !on)) return; const k = (this.faint = Math.abs(to - this.faint) < 0.012 ? to : this.faint + (to - this.faint) * (1 - Math.exp(-real * 13))), set = this.meant; if (this.faded) { this.faint = 0; return; }
+    this.built!.m.items.forEach((item, i) => this.parts.get(item.key)?.mats.forEach((m, n) => { const { clear, thin } = m.userData as { clear: boolean; thin: number }, off = k > 0 && !set.has(this.under_[i]?.[n] ?? ""), through = off || thin < 1; if (m.transparent !== through || (clear && m.transmission > 0 === off)) { m.transparent = through; if (clear) m.transmission = off ? 0 : 1; m.needsUpdate = true; } m.opacity = off ? thin * (1 - 0.965 * k) : thin; /* What's meant goes over the faint ones, or it'd take on their colour. */ m.depthWrite = !off || k < 0.4; const c = this.parts.get(item.key)!.group.children[n]; if (c) c.renderOrder = !k ? 0 : off ? 1 : 2; })); if (k !== to) this.wake(100);
+  }
   /** Drops the machine into a running test. */
   enter(sim: Sim) {
     this.sawOpen(null); this.own = false; this.sim = sim; this.was = undefined; this.leaveSet(); const p = sim.place; this.build(p); this.ground.visible = false; this.spread(0); this.open = this.openNow = 0; this.under(p.sky === "indoors" ? "indoors" : p.sky === "dusk" ? "dusk" : "day"); this.scene.background = this.lit.view; this.scene.fog = p.size[0] > 60 ? new THREE.Fog(new THREE.Color(...this.lit.sky.mid), Math.min(p.size[0] * 0.35, 260), p.size[0] * 1.1) : null;
@@ -195,7 +217,7 @@ export class MachineView {
       for (const [name, mats] of this.lamps) { const c = s.lamps[name]; for (const m of mats) { m.emissiveIntensity = c ? 1.6 : 0; if (c) m.emissive.set(c); } } this.paintDue -= dt; if (this.paintDue <= 0) { this.paintDue = 0.12; for (const p of this.screens) this.fillIn(p, s.brain.paint?.[p.name]); }
     } else if (this.open !== this.openNow) { const was = this.openNow, step = (this.open - was) * (dt ? 1 - Math.exp(-real * 9) : 1); this.openNow = Math.abs(this.open - was - step) < 2e-3 ? this.open : was + step; this.spread(this.openNow); this.follow(was, this.openNow); }
     const g = this.glide; if (g && !s) { g.t = Math.min(1, g.t + real / 0.6); const k = g.t * g.t * (3 - 2 * g.t); this.controls.target.lerpVectors(g.at0, g.at1, k); this.camera.position.lerpVectors(g.from, g.to, k); if (g.t >= 1) this.glide = undefined; }
-    if (this.controls.update() || s || this.glide) this.wake(100); if (performance.now() < this.until) this.expose(); else if (!this.o.still) this.dwell(real);
+    if (!s) this.fade(real || 1); if (this.controls.update() || s || this.glide) this.wake(100); if (performance.now() < this.until) this.expose(); else if (!this.o.still) this.dwell(real);
   }
   private expose(o: { photo?: THREE.Texture; mix?: number; again?: boolean } = {}) { const n = this.numbers || !!this.cutaway; this.room.show(this.scene, this.camera, this.sun, { behind: NOTHING, soft: this.soft, hidden: this.unseen(), cut: this.share === null ? undefined : this.plane, whole: this.share === null ? undefined : [this.ground, ...this.sawn.map((s) => s.mesh)], wide: this.sim ? Math.min(0.25, this.size * 0.5) : this.size * 0.22, bright: n ? FLAT : BRIGHT[this.lit.sky.id] ?? 1, faithful: n, ...o }); }
 
@@ -220,7 +242,7 @@ export class MachineView {
   private brief(tree: Tree, coats: Coat[], shows?: THREE.Texture) { const a = this.all, n = this.plane.normal, g = a.uGround.value, h = a.uHub.value; return { tree, coats, shows, sky: this.lit.sky, floor: this.ground.position.z * 1000, line: a.uLine.value, reach: a.uReach.value, hub: [h.x, h.y, 0] as Vec, ground: [g.x, g.y, g.z] as Vec, cut: this.share === null ? undefined : ([-n.x, -n.y, -n.z, this.plane.constant * 1000 + 0.01] as [number, number, number, number]) }; }
   /** Nothing has moved, so the time goes into the picture instead. */
   private dwell(real: number) {
-    if (this.hush || this.renderer.getContext().isContextLost() || this.sim || this.glide || this.faded || this.numbers || this.cutaway || this.plate || !this.built || !this.parts.size) return; if (!this.shots) { if (!Photo.can(this.renderer)) { this.hush = this.given = true; return; } this.shots = new Photo(this.renderer); if (this.losses) this.shots.most = 0.2; void this.shots.warm(); } const p = this.shots; if (!p.ready) return;
+    if (this.hush || this.renderer.getContext().isContextLost() || this.sim || this.glide || this.faded || this.faint || this.numbers || this.cutaway || this.plate || !this.built || !this.parts.size) return; if (!this.shots) { if (!Photo.can(this.renderer)) { this.hush = this.given = true; return; } this.shots = new Photo(this.renderer); if (this.losses) this.shots.most = 0.2; void this.shots.warm(); } const p = this.shots; if (!p.ready) return;
     if (this.stale) { if (this.sorting) return; this.stale = false; this.sorting = true; const { lumps, coats, shows } = this.gather(); void this.sort(lumps).then((tree) => { this.sorting = false; if (!tree || this.stale) { shows?.dispose(); return; } this.atlas?.dispose(); this.atlas = shows; p.load(this.brief(tree, coats, shows)); this.aimed = false; }); return; }
     if (this.sorting || !p.loaded) return; if (!this.aimed) { const z = this.renderer.getDrawingBufferSize(new THREE.Vector2()); p.aim(this.camera, z.x, z.y); this.aimed = true; this.mix = 0; }
     const busy = p.count < this.enough, full = busy && p.step(real * 1000), n = p.count; if (n < 2 || (!full && this.mix >= 1)) return; const before = this.mix; this.mix = Math.min(1, this.mix + real / 0.5); if (before < 1 || n < 12 || n % (n < 64 ? 8 : 24) === 0 || n >= this.enough) this.expose({ photo: before < 1 && !full && n < 2 ? undefined : p.develop(), mix: this.mix, again: true });

@@ -1,5 +1,5 @@
 // A machine running in a place. The brain turns "go forward a bit" into motor commands; skills string those together into jobs.
-import { clamp, dot, rollOf, pitchOf, sub, Tape, turned, unturned, wrapAngle, World, yawOf, type Engine, type Mat, type Vec } from "../sim/engine";
+import { add, clamp, dot, rollOf, pitchOf, sub, Tape, turned, unturned, wrapAngle, World, yawOf, type Engine, type Mat, type Vec } from "../sim/engine";
 import { record, type Built } from "./model";
 import { PLACES, recordPlace, type Place, type Thing } from "./place";
 
@@ -18,7 +18,18 @@ export type Play = {
 /** Little things scattered about, such as dirt or grass. */
 export type Specks = { at: Float32Array; on: Uint8Array; color: string; size: number; changed: number; tall?: boolean };
 
+/** Where a robot on wheels turns about when it turns on the spot, in metres ahead of its middle, with its weight balancing at `x`. Wheels with more weight on them slide less, so the point sits nearer to those. Worked out by balancing the sideways drag of every wheel, with the turn as fast as the drag allows. */
+export function pivot(b: Built, x: number): number {
+  const ws = b.m.wheels.map((w) => add(b.rest[w.link].at, w.at)).map((q) => ({ x: q[0] / 1000, y: Math.abs(q[1]) / 1000 })); if (!ws.length) return 0; const lo = Math.min(...ws.map((w) => w.x)), hi = Math.max(...ws.map((w) => w.x)); if (hi - lo < 0.01) return lo;
+  const mid = (lo + hi) / 2, lean = ws.reduce((a, w) => a + (w.x - mid) ** 2, 0) / ws.length, load = ws.map((w) => Math.max(0, 1 + ((x - mid) * (w.x - mid)) / lean)), side = (p: number, r: number) => ws.reduce((a, w, i) => a + (load[i] * r * (w.x - p)) / Math.hypot(r * (w.x - p), (1 - r) * w.y, 1e-4), 0);
+  const at = (r: number) => { let a = lo, c = hi; for (let i = 0; i < 30; i++) { const m = (a + c) / 2; if (side(m, r) > 0) a = m; else c = m; } return (a + c) / 2; }, twist = (r: number) => { const p = at(r); return ws.reduce((a, w, i) => a + (load[i] * ((1 - r) * w.y * w.y - r * (w.x - p) ** 2)) / Math.hypot(r * (w.x - p), (1 - r) * w.y, 1e-4), 0); };
+  let a = 0, c = 1; for (let i = 0; i < 30; i++) { const m = (a + c) / 2; if (twist(m) > 0) a = m; else c = m; } return at((a + c) / 2);
+}
+/** Metres ahead of its middle that it balances at, standing as it was built. */
+const poise = (b: Built) => b.links.reduce((a, l, i) => a + l.kg * (b.rest[i].at[0] / 1000 + turned(b.rest[i].turn, l.com)[0]), 0) / b.kg;
+
 export class Sim {
+  /** Where it turns about when it turns on the spot, metres ahead of its middle. */ readonly hub: number;
   readonly w: World; readonly place: Place; readonly things: Record<string, number>; readonly brain: Brain; readonly want: Want = { x: 0, y: 0, z: 0, r: 0, extra: {} };
   lamps: Record<string, string> = {}; specks: Specks[] = []; trail: Vec[] = []; marks: { at: Vec; c: string; r?: number }[] = []; moved: Record<string, { at: Vec; yaw: number }> = {}; doing = ""; said = ""; broke = ""; clock = 9 * 3600;
   /** What a gauge bolted to it would feel: ahead, left, up, in m/s². Standing still reads 9.8 up. */ feels: Vec = [0, 0, 9.80665];
@@ -27,7 +38,7 @@ export class Sim {
     const p = b.m.play, at = typeof place === "object" ? place : (PLACES[place && p.places.includes(place) ? place : p.places[0]] ?? PLACES.bench)(); this.place = { ...at, things: [...at.things, ...(p.things ?? [])] };
     const t = new Tape(); record(e, b, t, p.start(this.place)); this.things = recordPlace(this.place, t, { water: p.water });
     for (const h of b.m.hands) { this.welds[h.name] = {}; for (const [id, body] of Object.entries(this.things)) if (this.place.things.find((x) => x.id === id)?.kg) this.welds[h.name][id] = t.weld(h.link, body, [h.at[0] / 1000, h.at[1] / 1000, h.at[2] / 1000], [0, 0, 0]); }
-    this.w = new World(e, t); if (o.seed) this.w.seed(o.seed);
+    this.hub = b.m.wheels.length ? pivot(b, poise(b)) : 0; this.w = new World(e, t); if (o.seed) this.w.seed(o.seed);
     this.links = Object.fromEntries(b.m.links.map((l, i) => [l.name, i])); this.motors = Object.fromEntries(b.m.drives.map((d, i) => [d.name, i]));
     p.ready?.(this); this.brain = p.brain(this);
   }
@@ -87,9 +98,12 @@ export const S = { x: (name = "Forward"): Stick => ({ id: "x", name, keys: ["w",
 export { clamp, dot, wrapAngle };
 /** Drives anything that steers like a trolley to a spot. Returns when it's there. */
 export function* goTo(s: Sim, to: Vec, o: { near?: number; fast?: number; says?: string; turn?: number; dodge?: number; skip?: string } = {}): Job {
-  const { near: close = 0.25, fast = 1, turn = 1.6 } = o, start = s.w.t; let stuck = s.at, since = s.w.t, back = 0;
+  const { near: close = 0.25, fast = 1, turn = 1.6 } = o, start = s.w.t; let stuck = s.at, since = s.w.t, back = 0, over = false;
   while (true) {
-    const g = s.toward(to); if (g.far < close || s.w.t - start > 120) break;
+    const mid = s.toward(to); if (mid.far < close || s.w.t - start > 120) break;
+    // It steers by the point it turns about. Its middle swings round that point, so steering by the middle it could circle a spot close by for ever. Once that point is on the spot it goes straight on until its middle is there too.
+    const d = sub(to, add(s.at, [s.hub * Math.cos(s.yaw), s.hub * Math.sin(s.yaw), 0])), g = { far: Math.hypot(d[0], d[1]), turn: wrapAngle(Math.atan2(d[1], d[0]) - s.yaw) }; over ||= g.far < 0.02;
+    if (over) { const way = Math.sign(s.hub), left = way * mid.far * Math.cos(mid.turn); if (left < 0.005) break; s.want.r = 0; s.want.x = way * clamp(left / 0.3, 0.25, 0.5); yield o.says; continue; }
     let aim = g.turn, slow = 1;
     if (o.dodge) { const from: Vec = [s.at[0], s.at[1], Math.max(0.05, s.at[2])], fan = [-1.2, -0.8, -0.45, -0.2, 0, 0.2, 0.45, 0.8, 1.2], hits = s.w.rays(from, fan.map((a): Vec => [Math.cos(s.yaw + a), Math.sin(s.yaw + a), 0]), 1.5, 0), room = Math.min(g.far + 0.1, o.dodge); let best = Infinity; fan.forEach((a, i) => { const free = Math.min(...hits.slice(Math.max(0, i - 1), i + 2).map((h) => h.d)), c = Math.abs(wrapAngle(a - clamp(g.turn, -1.2, 1.2))) + (free < room ? (room - free) * 6 : 0); if (c < best) { best = c; aim = Math.abs(g.turn) > 1.4 ? g.turn : a; } }); slow = clamp((Math.min(...hits.slice(3, 6).map((h) => h.d)) - 0.12) / o.dodge, 0.1, 1); }
     if (!near(s.at, stuck, 0.05)) { stuck = s.at; since = s.w.t; } else if (s.w.t - since > 3) { back = s.w.t + 0.8; since = s.w.t; }

@@ -10,13 +10,13 @@ import { build, familyOf, knobs, measures, say, trimOf, turn, type Knob, type Ma
 
 /** Settings the search may turn: how a thing does its job, never the job itself. Anything not named here is left alone. */
 const FREE: Record<string, string[]> = {
-  drone: ["prop", "rotors", "minutes"], plane: ["span", "minutes", "skin"], jet: ["span", "fuel", "shape"], vtol: ["span", "minutes"], heli: ["size", "long"], jetpack: ["minutes"], rocket: ["tube", "fins"], launcher: ["stages", "fuel", "tube"],
+  /* More motors is rarely the answer: a bigger, slower propeller nearly always is. */ drone: ["prop", "minutes"], plane: ["span", "minutes", "skin"], jet: ["span", "fuel", "shape"], vtol: ["span", "minutes"], heli: ["size", "long"], jetpack: ["minutes"], rocket: ["tube", "fins"], launcher: ["stages", "fuel", "tube"], cobot: ["speed"],
   legs: ["tall", "servo"], wheels: ["size", "speed"], cushion: ["speed"], arm: ["joints", "speed"], pantilt: ["speed"], turntable: ["speed"], solar: ["watts"], suntop: ["watts"], head: ["size"], arms: ["long"],
   cabinet: ["of"], table: ["of", "legs"], liftdesk: ["of"], "own-bike": ["watts"], "scooter-frame": ["wheel"], "board-frame": ["long", "wheel"], "boat-hull": ["long"], "twin-hull": ["long"], "wind-rotor": ["span"], "sun-tracker": ["axes"],
 };
 /** Also about the job, so these only move when somebody asks for more of something. */
 const WIDE: Record<string, string[]> = {
-  drone: ["style"], plane: ["style"], jet: ["engine"], rocket: ["style"], arm: ["reach"], post: ["tall"], "kart-frame": ["speed"], "sub-hull": ["speed"], sorter: ["speed"], plotter: ["speed"], folder: ["pace"], "own-bike": ["range", "speed"], "scooter-frame": ["range", "speed"], "board-frame": ["range", "speed"], "boat-hull": ["speed"], "twin-hull": ["speed"], printer: ["speed"], mill: ["feed"], curtain: ["fast"], blind: ["fast"], launcher: ["far"],
+  drone: ["style", "rotors"], plane: ["style"], jet: ["engine"], rocket: ["style"], cobot: ["payload", "reach"], arm: ["reach"], post: ["tall"], "kart-frame": ["speed"], "sub-hull": ["speed"], sorter: ["speed"], plotter: ["speed"], folder: ["pace"], "own-bike": ["range", "speed"], "scooter-frame": ["range", "speed"], "board-frame": ["range", "speed"], "boat-hull": ["speed"], "twin-hull": ["speed"], printer: ["speed"], mill: ["feed"], curtain: ["fast"], blind: ["fast"], launcher: ["far"],
 };
 /** The case round the works is only as big as it has to be, so its size is free unless it's the thing itself. */
 const CASE = ["long", "wide", "tall", "of"];
@@ -49,7 +49,7 @@ export function* improving(kernel: Kernel, e: Engine, p: Plan, was: { made: Made
       seen.set(JSON.stringify(x), { plan, ms, made }); if (seen.size > 40) seen.delete(seen.keys().next().value!); return { goals: g, limits: [...asked, rules, Math.max(-1, ...hold), wires, odd, lost] };
     },
   });
-  let step = job.next(), found: Found | undefined; for (;;) { if (step.done) { found = step.value; break; } const v = step.value, spent = Date.now() - t0; yield { share: Math.min(0.9, Math.max(v.tried / v.budget, spent / wall) * 0.9), says: `Trying other versions: ${v.tried} built, ${v.ok} work` }; step = (job as Generator<typeof v, Found, boolean | undefined>).next(spent > wall || (v.since > 45 && v.ok > 10)); }
+  let step = job.next(), found: Found | undefined; for (;;) { if (step.done) { found = step.value; break; } const v = step.value, spent = Date.now() - t0; yield { share: Math.min(0.9, Math.max(v.tried / v.budget, spent / wall) * 0.9), says: `Trying other versions: ${v.tried} built, ${v.ok} ${v.ok === 1 ? "works" : "work"}` }; step = (job as Generator<typeof v, Found, boolean | undefined>).next(spent > wall || (v.since > 45 && v.ok > 10)); }
   // Only ones that beat what's there on something asked for, hold together, are wired right and still do their job.
   const gainOf = (ms: Measure[]) => goals.map((g) => { const a = by(now, g.id)!.value, b = by(ms, g.id)!.value; return { id: g.id, by: ((g.better === "more" ? b - a : a - b) / Math.max(1e-9, Math.abs(a))) }; }), list: Version[] = [], told = new Set<string>();
   const offer = (t: Trial, name: string) => {

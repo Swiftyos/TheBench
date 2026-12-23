@@ -27,7 +27,7 @@ import { decodeChip, decodePlan, encodeChip, encodePlan, sameChip, samePlan } fr
 import { known as heardOf, type Plan } from "./studio/plan";
 import { plainly, route } from "./studio/route";
 import type { Mind } from "./studio/studio";
-import { MODES, type Mode, type Note } from "./ui/bits";
+import { MODES, UndoSpot, Version, type Mode, type Note } from "./ui/bits";
 import { GadgetSpace } from "./ui/Gadget";
 import { Home, readyMade, type ReadyPlan } from "./ui/Home";
 import { Tools } from "./ui/Tools";
@@ -60,7 +60,7 @@ type Open = { n: number; id: string | null; ask?: string; chip?: boolean } | nul
 export function Bench() {
   const [first] = useState(restore), [projects, setProjects] = useState(first.projects), [open, setOpen] = useState<Open>(first.open ? { n: 0, id: first.open } : null), [born, setBorn] = useState<{ n: number; id: string } | null>(null), [mode, setMode] = useState<Mode>(first.mode);
   const [note, setNote] = useState<Note | null>(first.lost ? { says: "That link is damaged or cut short. Ask for it again." } : null), [reading, setReading] = useState<{ says: string; stop: () => void } | null>(null), [words, setWords] = useState(""), [pics, setPics] = useState<Record<string, string>>({}), [made, setMade] = useState<ReadyPlan[]>([]);
-  const [kernel, setKernel] = useState<Kernel | null>(null), [e, setE] = useState<Engine | null>(null), [trouble, setTrouble] = useState(""), [found, setFound] = useState<Found[] | null>(null), studio = useMemo(() => new Studio(), []);
+  const /** The place in the bar for Undo. */ [spot, setSpot] = useState<HTMLElement | null>(null), [kernel, setKernel] = useState<Kernel | null>(null), [e, setE] = useState<Engine | null>(null), [trouble, setTrouble] = useState(""), [found, setFound] = useState<Found[] | null>(null), studio = useMemo(() => new Studio(), []);
   const model = useLocalModel(), offline = useOffline(), ready = model.phase === "ready" && client.ready, setup = useRef<HTMLDialogElement>(null), share = useRef<HTMLDialogElement>(null);
   useEffect(() => { const no = (what: string) => (x: unknown) => { console.error(x); setTrouble(`${what} couldn't load, so nothing can be built or tried. It's usually the connection.`); }; loadKernel(wasmUrl).then(setKernel, no("The solid modeller")); Engine.load(engineUrl).then(setE, no("The simulator")); readyMade().then(setMade, () => undefined); return () => studio.quit(); }, [studio]);
 
@@ -131,13 +131,13 @@ export function Bench() {
     void (async () => { await new Promise((r) => setTimeout(r, 900)); for (const it of todo) { if (quit.signal.aborted) return; try { const { picture: pic } = await studio.run<{ picture: string }>({ do: "picture", plan: it.plan }, { signal: quit.signal }); if (quit.signal.aborted) return; if (isReady(it.id)) setPics((m) => ({ ...m, [it.id]: pic })); else put(all.current.map((p) => (p.id === it.id && p.plan === it.plan ? { ...p, pic } : p))); } catch { /* no picture for this one */ } } })(); return () => quit.abort(); }, [open, made]); // eslint-disable-line
 
   const what: Thing | undefined = plan ?? silicon ?? spec, title = what?.name ?? "", modelName = ready ? shortName(client.modelName) : model.phase === "downloading" || model.phase === "checking" ? "Loading model…" : "Connect a model", showing = open !== null && (openId === null || !!what);
-  const same4 = { studio, mind, mode, go: look, setup: ask, note, say: setNote, failed }, warming = <p className="u-wait">Warming up…</p>, plain = later.current && (saidChip(later.current) || said(later.current).sort) ? later.current : "";
-  return <div className="bench">
-    <header className="u-top">{showing ? <button className="u-back" onClick={() => go(null)} aria-label="All projects"><span>‹</span> Projects</button> : <a className="wordmark" href="./"><Wordmark /></a>}
-      {showing ? <nav aria-label="Ways to look at it">{MODES.map(([id, name]) => <button key={id} aria-current={mode === id ? "page" : undefined} disabled={!openId && id !== "design"} onClick={() => look(id)}>{name}</button>)}</nav> : <strong className="u-name">The Bench</strong>}
+  const same4 = { id: openId, studio, mind, mode, go: look, setup: ask, note, say: setNote, failed }, warming = <p className="u-wait">Warming up…</p>, plain = later.current && (saidChip(later.current) || said(later.current).sort) ? later.current : "";
+  return <UndoSpot.Provider value={spot}><div className="bench">
+    <header className="u-top">{showing ? <div className="u-left"><button className="u-back" onClick={() => go(null)} aria-label="All projects"><span>‹</span> Projects</button><span className="u-undo" ref={setSpot} /></div> : <a className="wordmark" href="./"><Wordmark /></a>}
+      {showing ? <nav aria-label="Ways to look at it">{MODES.map(([id, name]) => <button key={id} aria-current={mode === id ? "page" : undefined} disabled={!openId && id !== "design"} onClick={() => look(id)}>{name}</button>)}</nav> : <span className="u-name"><strong>The Bench</strong><Version /></span>}
       <div><button className="u-model" onClick={ask} title="The model that does the designing"><i className={ready ? "on" : ""} />{modelName}</button>{showing && what && openId && <button className="u-share" onClick={() => pop(share.current)}>Share</button>}</div></header>
     {!showing ? <Home projects={projects} ready={made} pics={pics} note={note} say={setNote} busy={reading} words={words} open={(id) => go({ id })} make={(w) => void make(w)} create={add} remove={remove} rename={(id, to) => put(all.current.map((p) => (p.id === id ? rename(p, to) : p)))} copy={(id) => { const l = all.current, i = l.findIndex((p) => p.id === id); if (i >= 0) put([...l.slice(0, i), copy(l[i], l), ...l.slice(i)]); }} />
-      : spec ? <GadgetSpace key={open!.n} spec={spec} change={change} kernel={kernel} trouble={trouble} ready={ready} mode={mode} go={look} keepPic={(pic) => { const id = at.current.openId; if (id && isReady(id)) setPics((m) => ({ ...m, [id]: pic })); else if (all.current.some((p) => p.id === id && p.pic !== pic)) put(all.current.map((p) => (p.id === id ? { ...p, pic } : p))); }} setup={ask} link={linkFor} />
+      : spec ? <GadgetSpace key={open!.n} id={openId} spec={spec} change={change} kernel={kernel} trouble={trouble} ready={ready} mode={mode} go={look} keepPic={(pic) => { const id = at.current.openId; if (id && isReady(id)) setPics((m) => ({ ...m, [id]: pic })); else if (all.current.some((p) => p.id === id && p.pic !== pic)) put(all.current.map((p) => (p.id === id ? { ...p, pic } : p))); }} setup={ask} link={linkFor} />
         : <Suspense fallback={warming}>{silicon || open!.chip ? <ChipSpace key={open!.n} {...same4} ask={open!.ask} plan={silicon} keep={keepChip} link={linkFor} /> : <MachineSpace key={open!.n} {...same4} ask={open!.ask} plan={plan} kernel={kernel} e={e} trouble={trouble} keep={keep} link={linkFor} />}</Suspense>}
     {offline.updateReady && <button className="u-go u-update" onClick={offline.reload}>Update ready. Reload</button>}
     <dialog ref={setup} tabIndex={-1} className="u-dialog" aria-label="Model" onClose={shut}><button className="u-x" onClick={() => setup.current?.close()} aria-label="Close">×</button>
@@ -151,15 +151,17 @@ export function Bench() {
         <details className="u-fold"><summary>Run one inside the browser, or use an API</summary><ModelSetup model={model.model} phase={model.phase} status={model.status} error="" device={model.device} onChoose={model.choose} onDownload={model.download} onCancel={model.cancel} /></details></>}
       {!SMALL && <details className="u-fold"><summary>Designs from your AI apps</summary><Tools open={(x) => { setup.current?.close(); const had = twin(all.current, x); if (had) go({ id: had.id }); else add(x); }} /></details>}</dialog>
     <dialog ref={share} tabIndex={-1} className="u-dialog" aria-label="Share"><button className="u-x" onClick={() => share.current?.close()} aria-label="Close">×</button>{what && <ShareCard x={what} name={title} />}</dialog>
-  </div>;
+  </div></UndoSpot.Provider>;
 }
 function Copy({ label, text }: { label: string; text: string }) {
   const [done, setDone] = useState(false);
   return <div className="u-copy"><span>{label}</span><code>{text}</code><button className="u-quiet" onClick={async () => { try { await navigator.clipboard.writeText(text); setDone(true); setTimeout(() => setDone(false), 1500); } catch { /* select it by hand */ } }}>{done ? "Copied" : "Copy"}</button></div>;
 }
 function ShareCard({ x, name }: { x: Thing; name: string }) {
-  const link = linkFor(x), [qr, setQr] = useState(""), [big, setBig] = useState(false); useEffect(() => { setQr(""); setBig(false); QRCode.toDataURL(link, { margin: 2, width: 560, errorCorrectionLevel: "L", color: { dark: "#141411", light: "#f3efde" } }).then(setQr, () => setBig(true)); }, [link]);
+  const link = linkFor(x), here = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])/.test(link), [qr, setQr] = useState<{ url: string; wide: boolean } | null>(null), [big, setBig] = useState(false);
+  // On this computer alone a code is no use: a phone would look for the page on itself. A long link makes small dots, so it's shown as wide as it goes.
+  useEffect(() => { setQr(null); setBig(false); if (here) return; try { const wide = QRCode.create(link, { errorCorrectionLevel: "L" }).modules.size > 90; QRCode.toDataURL(link, { margin: 2, width: wide ? 1120 : 560, errorCorrectionLevel: "L", color: { dark: "#141411", light: "#f3efde" } }).then((url) => setQr({ url, wide }), () => setBig(true)); } catch { setBig(true); } }, [link, here]);
   return <><h2>Share {name}</h2><p>The whole design is inside the link. No account, no upload. Whoever opens it can change it and make their own.</p>
-    {/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])/.test(link) && <p className="u-note">This copy runs on your computer, so the link only works here. Put the Bench online first, or send the project file.</p>}
-    {qr ? <img src={qr} alt="QR code for this design" /> : big && <p>It's too big for a QR code, so send the link or the file.</p>}<Copy label="Link" text={link} /><OpenInApp link={link} /><button className="u-go" onClick={() => save(new Blob([JSON.stringify(x, null, 2)], { type: "application/json" }), slug(name) + ".bench.json")}>Download project file</button></>;
+    {here && <p className="u-note">This copy runs on your computer, so the link only works here. Put the Bench online first, or send the project file.</p>}
+    {qr ? <img className={qr.wide ? "wide" : undefined} src={qr.url} alt="QR code for this design" /> : big && <p>It's too big for a QR code, so send the link or the file.</p>}<Copy label="Link" text={link} /><OpenInApp link={link} /><button className="u-go" onClick={() => save(new Blob([JSON.stringify(x, null, 2)], { type: "application/json" }), slug(name) + ".bench.json")}>Download project file</button></>;
 }

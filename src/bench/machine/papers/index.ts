@@ -1,6 +1,6 @@
 // Every paper a machine needs: drawings, circuit, the written half, and the files to make it from. Nothing here knows what kind of machine it is.
 // `papersOf` comes back at once. The list of sheets is known straight away, and each sheet, paper and file is made the first time somebody opens it.
-import { strToU8, Zip, ZipDeflate, ZipPassThrough } from "fflate";
+import { strToU8, Zip, ZipDeflate, ZipPassThrough, zipSync } from "fflate";
 import { csv, type Row } from "../../docs";
 import type { Kernel } from "../../geometry";
 import type { Finding } from "../../lab/finding";
@@ -8,10 +8,13 @@ import { esc, standalone } from "../../sheet";
 import type { Engine } from "../../sim/engine";
 import { slug, today } from "../../spec";
 import type { Built } from "../model";
+import { craftFor } from "../xplane";
+import { filesOf, folderOf, grounded } from "../xplane/can";
 import { arrangement, exploded, listSheets, partsList, pulled } from "./arrange";
 import { stepPicture, stepSheet, stepTitle, tasks } from "./assembly";
 import { checksOf, howOf, page, partRows, plain, toHtml, write, type Decision, type Facts, type Listed } from "./brief";
 import { blockPlan, blockSheets, blockTitle, circuitSheets, plates, wirePages, wireSheets } from "./circuits";
+import { coats } from "./coat";
 import { barPages, barSheet, boardPages, boardSheet } from "./cutting";
 import { boardCuts, boardFile, partCuts } from "./dxf";
 import { cardMd, cardSheets, mixRows, portrait } from "./card";
@@ -48,7 +51,7 @@ export type Papers = {
 };
 const once = <T,>(f: () => T) => { let v: { is: T } | undefined; return () => (v ??= { is: f() }).is; };
 /** Where each table goes. The rest go in docs. */
-const PLACE: Record<string, string> = { wiring: "circuit/wires.csv", nets: "circuit/netlist.csv", pins: "circuit/pins.csv", cuts: "cut/cut-list.csv", prints: "print/prints.csv" };
+const PLACE: Record<string, string> = { wiring: "circuit/wires.csv", nets: "circuit/netlist.csv", pins: "circuit/pins.csv", cuts: "cut/cut-list.csv", prints: "print/prints.csv", materials: "materials.csv" };
 type Bare = Omit<Head, "id" | "title" | "type" | "about">;
 
 /** As many whole words as go in 14 letters, for drawing numbers. */
@@ -57,7 +60,7 @@ export function papersOf(built: Built & { kit?: { why?: Decision[] } }, info: In
   const { b, says } = lettered(tidied(built)), { m } = b, { kernel, engine } = info, date = info.date ?? today(), name = plain(m.name), code = short((info.code ?? slug(m.name)).toUpperCase().replace(/[^A-Z0-9]+/g, "-").replace(/^-+|-+$/g, "")), history = info.history ?? [{ rev: info.rev ?? "A", on: date, what: "First draft" }], rev = info.rev ?? history.at(-1)!.rev, set: Setup = { code, name: m.name, date, history }, why = info.why ?? b.kit?.why ?? [], items = m.items.map((i) => i.name);
   // Food and mixtures get a card and nothing else. Parts cut from cloth or card are drawn as pieces, so they have no solid part to draw, print or cut.
   const card = m.paper === "card" && !!m.mix, cutFrom = new Set((m.flats ?? []).flatMap((f) => (f.type ? [f.type] : []))), bare = m.paper === "pattern" && !!m.flats?.length && m.items.every((i) => i.own || cutFrom.has(i.type));
-  const s = once(() => sceneOf(kernel, b)), pattern = once(() => (m.flats?.length && !m.only && !card ? patternOf(b, s().parts) : null)), full = once(() => sheaf(pattern()!)), jobs = once(() => (m.only || card ? [] : s().parts.filter((q) => q.row && !/^(buy|knit)$/.test(q.row.how) && !cutFrom.has(q.type)).map((q) => jobOf(s(), q, engine)))), cut = once(() => plan(jobs())), print = once(() => printing(jobs())), h = once(() => harness(s(), engine));
+  const s = once(() => sceneOf(kernel, b)), pattern = once(() => (m.flats?.length && !m.only && !card ? patternOf(b, s().parts) : null)), full = once(() => sheaf(pattern()!)), jobs = once(() => (m.only || card ? [] : s().parts.filter((q) => q.row && !/^(buy|knit)$/.test(q.row.how) && !cutFrom.has(q.type)).map((q) => jobOf(s(), q, engine)))), cut = once(() => plan(jobs())), print = once(() => printing(jobs())), h = once(() => harness(s(), engine)), coated = once(() => (m.only || card ? [] : coats(s(), built)));
   /** Gives a run of sheets their numbers. */
   const numbered = (letter: string, folder: string, l: (Pick<Listed, "id" | "title" | "about" | "part"> & { draw: (h: Bare) => Drawing })[]): Due[] => l.map(({ draw, ...q }, i) => { const number = `${code}-${letter}${String(i + 1).padStart(letter ? 2 : 3, "0")}`; return { ...q, number, path: `${folder}/${number}-${q.id}.svg`, draw: once(() => draw({ number, at: i + 1, of: l.length })) }; });
   const drawings = once((): Due[] => {
@@ -67,7 +70,7 @@ export function papersOf(built: Built & { kit?: { why?: Decision[] } }, info: In
       ...(bare ? [] : [{ id: "arrangement", title: "General arrangement", about: "All of it from three sides, with its main sizes and a number for each part.", draw: (q: Bare) => arrangement(s(), set, q) }, { id: "exploded", ...pulled(s()), draw: (q: Bare) => exploded(s(), set, q, where) }]),
       ...Array.from({ length: lists }, (_, i) => ({ id: `list-${i + 1}`, title: pages(i), about: "Every part, how many, what it's made of and how to come by it.", draw: (q: Bare) => partsList(s(), set, Array.from({ length: lists }, () => q), where)[i] })),
       ...pieces.map((q) => ({ id: `piece-${q.no}`, title: `Piece ${q.no}, ${lower(q.f.name)}`, about: `${times(q)} from ${lower(pat!.lays.find((l) => l.mat === q.f.mat)!.name)}.`, ...(q.part ? { part: q.part.type } : {}), draw: (x: Bare) => pieceSheet(q, pat!, s(), set, x, whereIs(q, full())) })),
-      ...jobs().flatMap((j) => { const id = `part-${fileOf(j.q)}`, n = where(j.q.no)!; return [{ id, title: j.q.name, part: j.q.type, about: `Make ${j.q.qty}. ${howOf(j.item.how)}, ${j.mat.name}.`, draw: (q: Bare) => sheetFor(j, set, q, two.has(j) ? numberOf(n + 1) : undefined) }, ...(two.has(j) ? [{ id: `${id}-pieces`, title: `${j.q.name}, pieces`, about: "Every piece of it: what it's cut from, how long, and where it goes.", draw: (q: Bare) => piecesSheet(j, set, q, numberOf(n)) }] : [])]; }), ...tasks(stages(s())).map((t) => ({ id: `step-${t.stage.no}`, title: stepTitle(t.stage), about: t.stage.step.text, draw: (q: Bare) => stepSheet(s(), t, set, q, sheet) })), ...recipe]);
+      ...jobs().flatMap((j) => { const id = `part-${fileOf(j.q)}`, n = where(j.q.no)!; return [{ id, title: j.q.name, part: j.q.type, about: `Make ${j.q.qty}. ${howOf(j.item.how, j.mat.name)}, ${j.mat.name}.`, draw: (q: Bare) => sheetFor(j, set, q, two.has(j) ? numberOf(n + 1) : undefined) }, ...(two.has(j) ? [{ id: `${id}-pieces`, title: `${j.q.name}, pieces`, about: "Every piece of it: what it's cut from, how long, and where it goes.", draw: (q: Bare) => piecesSheet(j, set, q, numberOf(n)) }] : [])]; }), ...tasks(stages(s())).map((t) => ({ id: `step-${t.stage.no}`, title: stepTitle(t.stage), about: t.stage.step.text, draw: (q: Bare) => stepSheet(s(), t, set, q, sheet) })), ...recipe]);
   });
   const cutting = once((): Due[] => { const c = cut(), bars = barPages(c), title = c.sticks.length ? "Cutting plan, bars and tube" : "What the rest is cut from"; return numbered("C", "drawings", [...(pattern()?.lays ?? []).map((l, i) => ({ id: `layout-${i + 1}`, title: layTitle(l), about: l.sheets.length ? `How the pieces lie on ${toBuy(l)}.` : "Nothing fits on what the shop sells.", draw: (x: Bare) => laySheet(l, i, set, x) })), ...boardPages(c).map((q, i) => ({ id: `boards-${i + 1}`, title: q.title, about: "How the parts lie on the boards you buy, with room for the cut.", draw: (x: Bare) => boardSheet(q, i, set, x) })), ...Array.from({ length: bars }, (_, i) => ({ id: `bars-${i + 1}`, title: bars > 1 ? `${title}, ${i + 1} of ${bars}` : title, about: "How each length comes out of the bars and tubes you buy.", draw: (x: Bare) => barSheet(c, i, set, x) }))]); });
   // Circuit sheets take a few milliseconds each, so a set is drawn together.
@@ -77,12 +80,12 @@ export function papersOf(built: Built & { kit?: { why?: Decision[] } }, info: In
     const out = numbered("E", "circuit", l.map((q, i) => ({ ...q, draw: () => all()[i] }))); heads.push(...out.map((q, i) => ({ number: q.number, at: i + 1, of: out.length }))); return out;
   });
   const sheets = () => [...drawings(), ...cutting(), ...circuit()], models = once(() => new Map(jobs().map((j) => [j.q.type, j.item.how === "print" ? `print/${fileOf(j.q)}.stl` : Object.keys(partCuts(j, fileOf(j.q)))[0] ?? ""]).concat((pattern()?.list ?? []).flatMap((q) => (q.part ? [[q.part.type, `cut/${q.file}.dxf`]] : []))) as [string, string][]));
-  const facts = (findings: Finding[]): Facts => ({ s: s(), h: h(), ask: info.ask ?? "", why, findings, date, code, rev, history, sheets: sheets().map(({ draw: _, ...q }) => ({ ...q, ...(q.part ? { model: models().get(q.part) } : {}) })), cutting: cut(), prints: print(), stencils: jobs().some((j) => stencilOf(j)), ...(pattern() ? { pattern: { p: pattern()!, on: (q) => whereIs(q, full()) } } : {}) });
+  const facts = (findings: Finding[]): Facts => ({ s: s(), h: h(), ask: info.ask ?? "", why, findings, date, code, rev, history, sheets: sheets().map(({ draw: _, ...q }) => ({ ...q, ...(q.part ? { model: models().get(q.part) } : {}) })), cutting: cut(), prints: print(), coats: coated(), stencils: jobs().some((j) => stencilOf(j)), ...(pattern() ? { pattern: { p: pattern()!, on: (q) => whereIs(q, full()) } } : {}) });
   const steps = once(() => new Map(m.only || card ? [] : tasks(stages(s())).map((t) => [t.stage.no, stepPicture(s(), t.stage)])));
   // Written again only when the checks have changed.
   const found = () => (typeof info.findings === "function" ? info.findings() : (info.findings ?? [])), none: Finding[] = [], told = (f: Finding): Finding => ({ ...f, name: says(f.name), says: says(f.says), how: says(f.how), ...(f.limits ? { limits: says(f.limits) } : {}), ...(f.sums ? { sums: f.sums.map(([a, v]) => [says(a), says(v)] as [string, string]) } : {}), ...(f.fixes ? { fixes: f.fixes.map((x) => ({ ...x, says: says(x.says) })) } : {}) }); let last: { l: Finding[]; f: Facts; docs: Docs; guide: () => ReturnType<typeof guideOf> } | undefined;
   const written = () => { let l = found(); if (!l.length) l = none; if (last?.l === l) return last; const f = facts(l.map(told)), w = write(f), docs: Docs = { decision: w.decision, brief: w.brief, checks: w.checks, pictures: checksOf(f.findings).pictures, registers: Object.fromEntries(Object.entries({ parts: partRows(f), ...w.registers }).map(([k, r]) => [k === "parts" ? "parts.csv" : (PLACE[k] ?? `docs/${k}.csv`), r])) }; if (m.mix) docs.registers[card ? "ingredients.csv" : "docs/ingredients.csv"] = mixRows(m.mix); return (last = { l, f, docs, guide: once(() => guideOf(f, w, print(), { circuit: circuit().length > 0, cad: jobs().length > 0 }, (no) => steps().get(no)?.says ?? "")) }); };
-  const plate = once(() => portrait(s())), recipe = () => { const w = written(); return cardMd(s(), { rev, date, decision: w.docs.decision, ask: info.ask ?? "", findings: w.l.map(told), sheet: drawings()[0]?.number, ...(photo ? {} : { picture: "pictures/finished.svg" }) }); };
+  const plate = once(() => portrait(s())), recipe = () => { const w = written(); return cardMd(s(), { rev, date, ask: info.ask ?? "", findings: w.l.map(told), sheet: drawings()[0]?.number, ...(photo ? {} : { picture: "pictures/finished.svg" }) }); };
   const guide = () => { if (card) return { md: recipe(), pictures: { "pictures/finished.svg": plate() } }; const g = written().guide(); return { md: g.md, pictures: { ...Object.fromEntries([...steps()].map(([no, q]) => [`pictures/step-${no}.svg`, q.svg])), ...g.pictures } }; };
   const photo = info.picture && /^data:image\/png;base64,[\w+/=]+$/.test(info.picture) ? `<img alt="${esc(name)}" src="${info.picture}">` : "", again = info.link ? `<p><a href="${esc(info.link)}">Open this build again</a></p>` : "";
   const book = () => { const { docs: d } = written(); return page(`${name} design book`, `<div class="paper cover"><h1>${esc(name)}</h1><p><b>${esc(d.decision)}</b></p>${photo}<p>Design book, revision ${esc(rev)}, ${esc(date)}. DRAFT. Checked by computer, never built or approved.</p></div>\n<div class="paper">${toHtml(d.brief)}</div>\n${d.checks ? `<div class="paper">${toHtml(d.checks, d.pictures)}</div>\n` : ""}${sheets().map((q) => `<section class="sheet">${q.draw().svg}</section>`).join("\n")}`); };
@@ -99,7 +102,8 @@ export function papersOf(built: Built & { kit?: { why?: Decision[] } }, info: In
     if (pat) { put("pattern/pattern.pdf", "Every piece at full size, on A4 pages to print at 100%.", () => fullSize(pat, name, full())); for (const q of pat.list) for (const path of Object.keys(pieceCuts(q))) put(path, `Piece ${q.no}, ${q.f.name}, full size.`, () => pieceCuts(q)[path]); pat.lays.forEach((l, i) => { for (const path of Object.keys(layCuts(l, i))) put(path, "A whole layout, full size.", () => layCuts(l, i)[path]); }); }
     for (const q of list) { put(`print/${q.file}.stl`, `${q.name}, the way it prints.`, () => stl(q.name, q.shape)); put(`print/${q.file}.3mf`, `${q.name}, the way it prints.`, () => threeMF(q.name, q.mat, [{ p: q, at: [{ x: 0, y: 0, turn: 0 }] }])); } for (const q of p.splits) { const j = jobs().find((x) => x.q === q.part)!; put(`print/${fileOf(q.part)}.stl`, `${q.part.name} in one piece, for a bigger printer.`, () => stl(q.part.name, j.shape)); }
     for (const q of p.plates) put(q.file, "A plate of prints, laid out.", () => threeMF(`${name}, ${q.file.split("/").at(-1)!}`, q.mat, onPlate(q))); for (const j of jobs()) for (const [path] of Object.entries(partCuts(j, fileOf(j.q)))) put(path, `${j.q.name}, full size.`, () => partCuts(j, fileOf(j.q))[path]); c.boards.forEach((q, i) => { for (const x of ["dxf", "svg"]) put(`${boardFile(q, i + 1)}.${x}`, "A whole board, full size.", () => boardCuts(q, i + 1)[`${boardFile(q, i + 1)}.${x}`]); });
-    if (jobs().length) put("cad/make-step.py", "Run it in FreeCAD to make STEP files of the parts and the whole thing.", () => stepScript(s(), (x) => engine.bulk(x).volume)); for (const [n, text] of Object.entries(m.code)) put(`code/${n.replace(/[^\w.-]+/g, "-")}`, "What goes on its computer.", () => text); return more();
+    if (jobs().length) put("cad/make-step.py", "Run it in FreeCAD to make STEP files of the parts and the whole thing.", () => stepScript(s(), (x) => engine.bulk(x).volume)); for (const [n, text] of Object.entries(m.code)) put(`code/${n.replace(/[^\w.-]+/g, "-")}`, "What goes on its computer.", () => text);
+    if (!grounded(m)) { const craft = once(() => craftFor(b, engine)), folder = folderOf(m.name); for (const path of filesOf(folder)) put(`xplane/${folder}/${path}`, "For flying it in X-Plane 11. Copy the folder into Aircraft.", () => craft().files[path]()); } return more();
   };
   return { name, code, rev, date, ...(m.only ? { only: m.only } : {}), drawings, cutting, circuit, docs: () => written().docs, guide, files };
 }
@@ -112,5 +116,7 @@ export function* kitting(p: Papers): Generator<{ done: number; of: number; what:
   for (const q of l) { yield { done: done++, of, what: q.path }; const f = /\.3mf$/.test(q.path) ? new ZipPassThrough(q.path) : new ZipDeflate(q.path, { level: 6 }); zip.add(f); f.push(q.make(), true); } zip.end();
   const out = new Uint8Array(bits.reduce((a, x) => a + x.length, 0)); let at = 0; for (const x of bits) { out.set(x, at); at += x.length; } return out;
 }
+/** Files by name as one zip, all at once. */
+export const zipped = (files: Record<string, Uint8Array>): Uint8Array => zipSync(files, { level: 6 });
 export function kitOf(p: Papers): Uint8Array { const g = kitting(p); for (;;) { const r = g.next(); if (r.done) return r.value; } }
 export { page, toHtml };

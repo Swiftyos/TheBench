@@ -10,7 +10,7 @@ import { FAMILIES } from "../src/bench/machine";
 import { compose, construct } from "../src/bench/machine/blocks/compose";
 import { SORTS } from "../src/bench/machine/blocks/interview";
 import { settle } from "../src/bench/machine/family";
-import { assemble, Maker, type Built } from "../src/bench/machine/model";
+import { assemble, Maker, rows, type Built } from "../src/bench/machine/model";
 import { kitOf, papersOf, type Papers } from "../src/bench/machine/papers";
 import { asked as wishesIn, printed, seated, upright, type Asked } from "../src/bench/machine/papers/bed";
 import { fair, flatten } from "../src/bench/machine/papers/outline";
@@ -24,7 +24,7 @@ import { reach as spread, sceneOf, type Scene } from "../src/bench/machine/paper
 import { touching } from "../src/bench/machine/papers/touch";
 import { see, tidy, type Piece } from "../src/bench/machine/papers/see";
 import { tidied } from "../src/bench/machine/papers/tidy";
-import { ball, both, box as block, cone, cut, foil, hull, join as joined, oval, plate, put, rect, rod, shapeOf, type Solid } from "../src/bench/machine/solid";
+import { ball, both, box as block, cone, cut, foil, hull, join as joined, oval, plate, put, rect, rod, shapeOf, spin, tube, type Solid } from "../src/bench/machine/solid";
 import { SPACE, TITLE } from "../src/bench/sheet";
 import { THINGS } from "../src/bench/things";
 import { make, tools } from "./machineKit";
@@ -37,7 +37,7 @@ const KINDS: Record<string, () => Built> = {
   dog: built("Robot dog", "a robot dog", "robot", "four legs", ["camera", "tail"], { like: "dog" }), vacuum: built("Robot vacuum", "a robot vacuum cleaner", "robot", "two wheels", ["brush", "map", "bump"]), wardrobe: built("Wardrobe", "a wardrobe 1.2 m wide with drawers and a mirror", "furniture", "cabinet", ["doors", "drawers", "rail", "shelves", "mirror", "lights"]), kart: built("Go-kart", "an electric go-kart", "ride", "kart", ["lights"]), printer: built("3D printer", "a 3D printer", "bedmachine", "printer", []),
   // Everything a robot can have, all on one: the longest tables and the fullest sheets there are.
   loaded: built("Loaded robot", "a robot with everything", "robot", "two wheels", [...SORTS.robot.extras]),
-  ...Object.fromEntries(Object.entries(SORTS).filter(([sort]) => sort !== "aircraft" && sort !== "thing").flatMap(([sort, s]) => Object.keys(s.ways).map((way) => [`${sort}-${way.replace(/ /g, "-")}`, built(way.replace(/^./, (c) => c.toUpperCase()), `a ${way}`, sort, way, process.env.LOADED ? [...s.extras] : s.extras.slice(0, 3))]))),
+  ...Object.fromEntries(Object.entries(SORTS).filter(([sort]) => sort !== "aircraft" && sort !== "thing").flatMap(([sort, s]) => Object.keys(s.ways).filter((way) => way !== "work arm") /* in FAMILIES already */.map((way) => [`${sort}-${way.replace(/ /g, "-")}`, built(way.replace(/^./, (c) => c.toUpperCase()), `a ${way}`, sort, way, process.env.LOADED ? [...s.extras] : s.extras.slice(0, 3))]))),
   // Every example the recipes come with. The ones that only get a recipe card are looked at further down.
   ...Object.fromEntries(THINGS.flatMap((t) => t.ready.map((r, i): [string, () => Built] => [`thing-${t.id}-${i + 1}`, () => { const m = t.build(settle(t, r.set as never), r.look, e); m.name = r.name; return assemble(k, e, m); }]))),
 };
@@ -147,6 +147,24 @@ describe("reading a part", () => {
     const j = part(cut(hull(block(300, 200, 16, [0, 0, 0], 20), block(298, 198, 18, [0, 0, 0], 19)), rod(2.5, 40, "z", [100, 50, 0]), cone(2.5, 6, 3.5, "z", [100, 50, 8.25])), "cut", "ply"), f = flatOf(j)!, words = partSheet(j, { code: "T", name: "Test", date: DATE, history: [{ rev: "A", on: DATE, what: "First draft" }] }, { number: "T-001", at: 1, of: 1 }).words.map((w) => w.s).join(" ");
     expect([f.t, Math.round(f.w * 100), Math.round(f.h * 100), f.loops.length, f.pockets.length]).toEqual([18, 30000, 20000, 2, 0]); expect(f.eased.map((q) => [q.in, q.deep].map((v) => Math.round(v * 100) / 100))).toEqual([[1, 1], [1, 1]]); expect(words).toContain("chamfer both edges 1 × 45°, all round"); expect(words).toContain("⌀5, countersunk ⌀10 × 90°"); expect(off(Math.abs(area(f.loops[1])), Math.PI * 2.5 ** 2)).toBeLessThan(0.03);
   });
+  it("gives a turned ring its bore, and not the corners of its section", () => {
+    // A finger ring 18.1 mm inside, 8 wide, spun all in one with its edges eased.
+    const line: V2[] = [[9.05, -3.3], [9.75, -4], [10.65, -4], [11.25, -3.3], [11.25, 3.3], [10.65, 4], [9.75, 4], [9.05, 3.3]]; for (const axis of ["x", "z"] as const) { const j = part(spin(line, [0, 0, 0], axis, 72), "saw", "walnut"); expect(j.r.list.map((f) => `${f.what} ${f.size}, ${f.note}`), axis).toEqual(["Hole ⌀18.1, through"]); const words = partSheet(j, { code: "T", name: "Test", date: DATE, history: [{ rev: "A", on: DATE, what: "First draft" }] }, { number: "T-001", at: 1, of: 1 }).words.map((w) => w.s).join(" "); expect(words, axis).toContain("⌀18.1"); expect(words, axis).not.toContain("Corners of the outline"); }
+    // A cup has a floor. Its inside isn't a bore.
+    expect(part(spin([[0, 0], [30, 0], [30, 60], [27, 60], [27, 3], [0, 3]], [0, 0, 0], "z", 72), "shape", "clay").r.list.filter((f) => f.what === "Hole")).toHaveLength(0);
+  });
+  it("gives a turned part its widths, whichever way it lies", () => {
+    // Half a yo-yo: 36 across where it meets the string, 57 at its widest from 4 to 9, and a step from 40 to 30 on its face. A vase with a curved side gets even steps instead.
+    const words = (s: Solid, how: string, mat: string) => partSheet(part(s, how, mat), { code: "T", name: "Test", date: DATE, history: [{ rev: "A", on: DATE, what: "First draft" }] }, { number: "T-001", at: 1, of: 1 }).words.map((w) => w.s), half: V2[] = [[0, 0], [18, 0], [28.5, 4], [28.5, 9], [20, 14], [15, 14], [15, 15], [0, 15]];
+    for (const axis of ["x", "y", "z"] as const) { const l = words(cut(spin(half, [0, 0, 0], axis, 72), rod(2, 80, axis)), "saw", "oak"), at = l.indexOf("Widths"), cells = l.slice(at + 4); expect(at, axis).toBeGreaterThan(0); for (const d of ["⌀36", "⌀57", "⌀40", "⌀30"]) expect(cells, `${axis} ${d}`).toContain(d); expect(l.join(" "), axis).toContain("It runs straight between them"); expect(l.join(" "), axis).not.toContain("Shape not dimensioned"); expect(l.join(" "), axis).toContain("⌀4"); }
+    const side = Array.from({ length: 21 }, (_, i): V2 => [30 + 12 * Math.sin((i * Math.PI) / 20), i * 8]), vase = words(spin([[0, 0], ...side, [side[20][0] - 4, 160], ...side.slice(1).reverse().map(([x, y]): V2 => [x - 4, Math.max(4, y - 0.01)]), [0, 4]], [0, 0, 0], "z", 72), "shape", "clay").join(" "); expect(vase).toMatch(/Widths are given every 20 from the bottom/); expect(vase).toContain("⌀84"); expect(vase).toContain("⌀76");
+  });
+  it("sizes a well made with a ball, and an even ring of holes by its circle", () => {
+    // A 40 mm ball with its middle 8 above the face leaves a well 12 deep and 2√(20² - 8²) across. Eight holes stand 25 from the middle.
+    const j = part(cut(block(200, 120, 30), ball(20, [-50, 0, 23]), ...Array.from({ length: 8 }, (_, i) => rod(2, 40, "z", [50 + 25 * Math.cos((i * Math.PI) / 4), 25 * Math.sin((i * Math.PI) / 4), 0]))), "saw", "oak"), told = j.r.list.map((f) => `${f.what} ${f.size}, ${f.note}`); expect(told).toContain("Round well ⌀36.7, 12 deep, round bottom SR20"); expect(told).toContain("Holes 8 × ⌀4, through, evenly round a ⌀50 circle"); expect(j.r.plain).toBe(true); expect(j.r.hollows).toHaveLength(0);
+    // Sunk in so far that its middle is inside, or run off the edge, it's a hollow with no such size.
+    expect(part(cut(block(60, 60, 60), ball(20, [30, 0, 30])), "saw", "oak").r.list.filter((f) => f.what === "Round well")).toHaveLength(0);
+  });
 });
 
 describe("line drawings", () => {
@@ -208,10 +226,10 @@ describe("prints", () => {
         [...xml.matchAll(/<item objectid="(\d+)" transform="([^"]+)"/g)].forEach(([, id, m], n) => { const { file, v, t } = things.get(id)!, [a, b, , c, d, , , , , tx, ty] = m.split(" ").map(Number), p = v.map(([q, r]): V2 => [a * q + c * r + tx, b * q + d * r + ty]); got.set(file, (got.get(file) ?? 0) + 1); if (p.some(([q, r]) => q < 0 || r < 0 || q > 220 || r > 220)) bad.push(`${x.name} ${path}: ${file} hangs off the plate`); for (const [i, j, q] of t) { const [A, B, C] = [p[i], p[j], p[q]], S = (B[0] - A[0]) * (C[1] - A[1]) - (C[0] - A[0]) * (B[1] - A[1]); if (Math.abs(S) < 1e-9) continue; for (let r = Math.max(0, Math.ceil(Math.min(A[1], B[1], C[1]) - 0.5)); r <= Math.min(219, Math.max(A[1], B[1], C[1]) - 0.5); r++) for (let s = Math.max(0, Math.ceil(Math.min(A[0], B[0], C[0]) - 0.5)); s <= Math.min(219, Math.max(A[0], B[0], C[0]) - 0.5); s++) { const X = s + 0.5, Y = r + 0.5, u = ((X - A[0]) * (C[1] - A[1]) - (C[0] - A[0]) * (Y - A[1])) / S, w = ((B[0] - A[0]) * (Y - A[1]) - (X - A[0]) * (B[1] - A[1])) / S; if (u < 0 || w < 0 || u + w > 1) continue; const at = r * 220 + s; if (grid[at] >= 0 && grid[at] !== n) clash++; grid[at] = n; } } }); if (clash) bad.push(`${x.name} ${path}: ${clash} mm² claimed twice`); } for (const [file, n] of want) if (got.get(file) !== n) bad.push(`${x.name} ${file}: ${got.get(file) ?? 0} on the plates, ${n} wanted`); } clean(bad);
   });
   it("lie on their best flat side, even a slanted one, or the way the design asks", () => {
-    const said: [string, Asked][] = [["Print it standing on its shoulder, vase-thin walls, no infill", { walls: 1, fill: 0, lay: "ends" }], ["Print it with five walls. Two bolts pinch it on", { walls: 5 }], ["Four walls, solid", { walls: 4, fill: 1 }], ["One wall, 3% infill", { walls: 1, fill: 0.03 }], ["Print it upside down, on its top", { lay: "top" }], ["Print it on its flat face", { lay: "flat" }], ["Two screws hold it flat to the wall", {}]]; for (const [note, want] of said) expect(JSON.parse(JSON.stringify(wishesIn(note))), note).toEqual(want);
+    const said: [string, Asked][] = [["Print it standing on its shoulder, vase-thin walls, no infill", { walls: 1, fill: 0, lay: "ends" }], ["Print it with five walls. Two bolts pinch it on", { walls: 5 }], ["Four walls, solid", { walls: 4, fill: 1 }], ["One wall, 3% infill", { walls: 1, fill: 0.03 }], ["Print it upside down, on its top", { lay: "top" }], ["Print it on its flat face", { lay: "flat" }], ["Two screws hold it flat to the wall", {}], ["White, hole down, 0.2 mm layers, four walls thick", { walls: 4, lay: "mouth" }]]; for (const [note, want] of said) expect(JSON.parse(JSON.stringify(wishesIn(note))), note).toEqual(want);
     // A block 80 × 50 × 12 that leans 30 degrees has no side square to the axes. It should lie on its biggest one, 12 tall.
     const lean = shapeOf(k, put(block(80, 50, 12), [0, 0, 0], [0, 30, 0])), { up } = printed(e, lean), flat = seated(lean, upright(up)).positions; expect(Math.abs(up[0] * 0.5 + up[2] * Math.sqrt(0.75))).toBeGreaterThan(0.9999); expect(flat.reduce((a, v, i) => (i % 3 === 2 ? Math.max(a, v) : a), 0)).toBeCloseTo(12, 2);
-    const way = (note = "") => printed(e, shapeOf(k, block(20, 60, 100)), wishesIn(note)).up; expect(Math.abs(way()[0])).toBe(1); expect(Math.abs(way("Printed flat, posts up")[0])).toBe(1); expect(Math.abs(way("Print it standing up, so the layers run round it")[2])).toBe(1); expect(way("Print it upside down, on its top")).toEqual([0, 0, -1]); expect(way("Print it bow up in 5 sections")).toEqual([1, 0, 0]);
+    const way = (note = "") => printed(e, shapeOf(k, block(20, 60, 100)), wishesIn(note)).up; expect(Math.abs(way()[0])).toBe(1); expect(Math.abs(way("Printed flat, posts up")[0])).toBe(1); expect(Math.abs(way("Print it standing up, so the layers run round it")[2])).toBe(1); expect(way("Print it upside down, on its top")).toEqual([0, 0, -1]); expect(way("Print it bow up in 5 sections")).toEqual([1, 0, 0]); const moon = cut(ball(40), put(ball(38), [0, 0, 0]), put(rod(12, 20), [0, 0, -38]), block(90, 90, 4, [0, 0, -40.5])); expect(printed(e, shapeOf(k, moon), wishesIn("White, hole down, 0.2 mm layers")).up).toEqual([0, 0, 1]);
   });
   it("have the same walls and infill on the sheet as in the files", () => {
     const COUNT = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight"], n = (s: string) => (COUNT.includes(s.toLowerCase()) ? COUNT.indexOf(s.toLowerCase()) : Number(s)), bad: string[] = [];
@@ -360,6 +378,13 @@ describe("a tidy machine", () => {
   });
 });
 
+describe("a part in many bits", () => {
+  it("draws a ribbon round a hem as one ring, and says how much to cut", () => {
+    // Forty short lengths in a circle: one part in the list, and the first of them is no picture of it.
+    const x = thing("Test Hem", (m, on) => { m.made(on, "ribbon", "Ribbon", block(1, 1, 1), "canvas", { size: "26 mm × 1.9 m" }).bits.splice(0, 1, ...Array.from({ length: 40 }, (_, i) => { const a = (i * Math.PI) / 20; return { s: put(block(1, 48, 26), [300 * Math.cos(a), 300 * Math.sin(a), 0], [0, 0, (a * 180) / Math.PI]), c: "#f6f2e8" }; })); m.step("Sew it on", "Sew it round the hem.", ["ribbon"]); }), d = sheet(x, "part-ribbon")!, words = text(d);
+    expect(words).toContain("26 mm × 1.9 m"); const sizes = d.words.map((w) => num(w.s)).filter((v) => v > 500 && v < 700); expect(sizes.length).toBeGreaterThan(0); expect(words).not.toMatch(/\b48\b/);
+  });
+});
 describe("materials", () => {
   const yard = once(() => thing("Test Gate", (m, on) => {
     m.made(on, "post", "Post", block(90, 90, 1500, [0, 0, 750]), "cedar"); m.made(on, "rail", "Rail", block(2000, 45, 95, [1045, 0, 500]), "softwood"); m.made(on, "board", "Board", block(400, 12, 300, [300, 30, 900]), "mdf"); m.made(on, "shelf", "Shelf", block(500, 150, 18, [400, 100, 1200]), "pine"); m.made(on, "cap", "Cap", block(150, 150, 40, [0, 0, 1520]), "stone"); m.made(on, "peg", "Peg", rod(4.95, 80, "y", [600, 0, 500]), "pine"); m.made(on, "cord", "Cord", rod(4, 700, "x", [700, 0, 1000]), "rope"); m.step("Cut the parts", "Cut everything to size.", ["post", "rail", "board", "shelf", "cap", "peg", "cord"]); m.step("Put it together", "Glue it.");
@@ -369,6 +394,30 @@ describe("materials", () => {
   });
   it("orders stone cut to size, and buys rope by the length", () => {
     const x = Y(), rows = sheetOf(x, "cut/cut-list.csv"), bars = x.cutting.filter((d) => d.id.startsWith("bars-")).map(text).join(" "); expect(rows.some((r) => /Cap|Cord/.test(r.part))).toBe(false); expect(bars).toMatch(/stone 150 × 150 × 40, cut to size/); expect(bars).toMatch(/rope.*(700|8)/i); expect(text(sheet(x, "part-rail"))).toMatch(/grain/i); expect(text(sheet(x, "part-board"))).not.toMatch(/grain/i);
+  });
+  it("starts a stove made of soup tins from soup tins, and a thin bent sheet from sheet", () => {
+    // Nobody carves a shell 0.8 mm thick out of a block.
+    const shell = (d: number, h: number): Solid => cut(rod(d / 2, h), put(rod(d / 2 - 0.8, h), [0, 0, 1])), x = thing("Test Stove", (m, on) => { m.made(on, "tin", "Outer tin", shell(155, 178), "steel", { size: "Ø155 × 178 mm, a 2.5 kg tin" }); m.made(on, "screen", "Windshield", cut(shell(275, 200), block(200, 120, 300, [120, 0, 0])), "al", { size: "600 × 200 × 0.8 mm" }); m.made(on, "lump", "Anvil", block(90, 60, 50), "al", { size: "90 × 60 × 50 mm" }); m.step("Make it", "Cut and fold.", ["tin", "screen", "lump"]); }), words = x.cutting.map(text).join(" ");
+    expect(words).toContain("a 2.5 kg tin"); expect(words).toContain("600 × 200 × 0.8 mm"); expect(words).not.toMatch(/block (156|155|275|276)/); expect(words).toMatch(/90 × 60/);
+  });
+  it("buys bricks, cuts half ones from whole ones, and shovels a slab into a frame", () => {
+    const x = thing("Test Oven", (m, on) => {
+      for (const n of [0, 1, 2]) { m.made(on, "brick", "House brick", block(215, 102.5, 65, [0, 0, 33 + n * 75]), "clay", { size: "215 × 102.5 × 65 mm", fix: "laid in mortar" }); m.made(on, "half", "Half firebrick", block(112, 100, 62, [300, n * 110, 31]), "firebrick", { size: "114 × 102 × 64 mm" }); }
+      m.made(on, "base", "Concrete base", block(900, 900, 100, [0, 0, -50]), "concrete"); m.step("Cast the base", "Frame it and pour it.", ["base"]); m.step("Lay the bricks", "Lay them in mortar.", ["brick", "half"]);
+    }), guide = said(x, "docs/guide.md"), how = (n: string) => sheetOf(x, "parts.csv").find((r) => r.part === n)!.how; expect(["House brick", "Half firebrick", "Concrete base"].map(how)).toEqual(["Buy", "Cut to size", "Pour into a mould"]);
+    // Two from each, so three halves take two. 0.9 × 0.9 × 0.1 m at 2350 kg a cubic metre is 190 kg.
+    expect(guide).toContain("Half firebrick: 114 × 102 × 64 mm each, cut from a firebrick of 230 × 114 × 64 mm, which makes 2. 2 are enough."); expect(guide).toMatch(/\| Firebrick, 230 × 114 × 64 mm \| 2 whole \|/); expect(guide).toContain("about 190 kg of concrete, 81 litres"); expect(guide).toMatch(/masonry disc/); expect(guide).not.toMatch(/laser|kiln|read to a gram/); expect(sheet(x, "part-brick")).toBeUndefined(); expect(paths(x, /^cut\/.*\.dxf$/)).toEqual([]);
+  });
+  it("counts a wall's bricks once when the list buys them by the hundred", () => {
+    const x = thing("Test Wall", (m, on) => { for (const n of [0, 1, 2, 3]) m.made(on, "brick", "House brick", block(215, 102.5, 65, [0, 0, 33 + n * 75]), "clay"); m.extra("Bricklaying mortar, 25 kg bags", 1, 7, "for the joints"); m.extra("House bricks, frost-proof", 5, 4.5, "one spare"); m.extra("Wall ties", 40, 0.05, ""); m.m.paid = ["clay"]; m.step("Build it", "Lay them in mortar.", ["brick"]); }), brick = sheetOf(x, "parts.csv").find((r) => r.part === "House brick")!; expect([brick.how, brick.usd_total_nominal]).toEqual(["From item 3", "0"]);
+    const buy = /## Buy these[\s\S]*?(?=\n## )/.exec(said(x, "docs/guide.md"))![0]; expect(buy.match(/^\| \d+ \|/gm)).toHaveLength(3); /* a price is for the lot, unless that makes each one next to nothing */ expect(buy).toContain("House bricks, frost-proof | 5 | $4.50 |"); expect(buy).toContain("Wall ties | 40 | $2.00 |"); expect(buy).toContain("one spare. Item 1, house brick, comes out of these"); expect(text(sheet(x, "exploded"))).toContain("From 3");
+  });
+  it("lists blocks of different heights one by one, though the design calls them all by one type", () => {
+    const x = thing("Test Steps", (m, on) => { [40, 60, 40, 90].forEach((h, n) => m.made(on, "block", "Block", block(80, 60, h, [0, n * 60, h / 2]), "oak", { size: `80 × 60 × ${h} mm` })); m.step("Glue them together", "Glue the row on a flat board.", ["block"]); }), l = sheetOf(x, "parts.csv").filter((r) => r.part.startsWith("Block"));
+    expect(l.map((r) => [r.part, r.qty, r.size])).toEqual([["Block, 40 mm", "2", "80 × 60 × 40 mm"], ["Block, 60 mm", "1", "80 × 60 × 60 mm"], ["Block, 90 mm", "1", "80 × 60 × 90 mm"]]); for (const [id, h] of [["block", 40], ["block-2", 60], ["block-3", 90]] as const) expect(text(sheet(x, `part-${id}`))).toContain(String(h)); expect(said(x, "docs/guide.md")).toMatch(/\| 1 \| 2 \| Block, 40 mm[\s\S]*\| 2 \| 1 \| Block, 60 mm[\s\S]*\| 3 \| 1 \| Block, 90 mm/);
+  });
+  it("names the drill, the taps and the spanners a design calls for", () => {
+    const x = thing("Test Hoist", (m, on) => { m.made(on, "post", "Post", block(90, 90, 900, [0, 0, 450]), "cedar", { note: "Drill the top 6.8 mm and tap it M8." }); m.buy(on, fit("bolt-m10x120", "M10 × 120 mm coach bolt, washer and nut", rod(5, 120, "x", [0, 0, 400]))); m.buy(on, fit("screw-m5x20", "M5 × 20 mm cap screw", rod(2.5, 20, "x", [0, 0, 600]))); m.step("Bolt it", "Put the bolt through.", ["post", "bolt-m10x120", "screw-m5x20"]); }), guide = said(x, "docs/guide.md"); expect(guide).toContain("- A drill and a set of bits, and a tap for M8."); expect(guide).toContain("- Spanners for M10.");
   });
 });
 
@@ -385,11 +434,31 @@ describe("the order things go together", () => {
   });
 });
 
+describe("colours", () => {
+  const cart = once(() => thing("Test Trolley", (m, on) => {
+    m.made(on, "lid", "Lid", block(100, 60, 10, [0, 0, 1400]), "petg", { color: "#22335f" }); m.made(on, "clip", "Clip", block(30, 30, 30, [100, 0, 1400]), "petg", { color: "#ff501d" }); m.made(on, "foot", "Foot", block(30, 30, 20, [0, 700, 10]), "tpu", { color: "#23221f" }); m.made(on, "drum", "Drum", tube(300, 298, 1100, "z", [0, 0, 550]), "steel", { color: "#ff501d" });
+    const deck = m.made(on, "deck", "Deck", block(1000, 500, 18, [0, 0, 1300]), "ply"); deck.bits[0] = { ...deck.bits[0], was: deck.bits[0].c, c: "#6b4a34" }; m.made(on, "shelf", "Shelf", block(400, 300, 18, [0, 0, 1500]), "ply"); m.step("Print the parts", "Print them.", ["lid", "clip", "foot"]); m.step("Put it together", "Screw it together.", ["drum", "deck", "shelf"]);
+  })), C = () => cart({ name: "trolley" } as Made);
+  it("lists filament by colour with what it weighs", () => {
+    const x = C(), l = sheetOf(x, "materials.csv"), r = new Map(rows(x.b).map((q) => [q.type, q])), grams = (t: string) => { const g = r.get(t)!.kg * 1000; return String(g < 20 ? Math.round(g) : Math.round(g / 5) * 5); }, of = (what: string, colour: string) => l.find((q) => q.material === what && q.colour === colour)?.amount; expect([of("PETG filament", "navy"), of("PETG filament", "orange"), of("TPU 95A filament", "")]).toEqual([grams("lid"), grams("clip"), grams("foot")]);
+    const guide = said(x, "docs/guide.md"); expect(guide).toMatch(/\| PETG filament, navy \| \d+ g \| \d+ lid \|/); expect(guide).toMatch(/\.3mf \| PETG, navy \|/); expect(guide).toMatch(/\.3mf \| TPU 95A \|/); expect(guide).toMatch(/### 1\. Print the parts\n\n.*\n\nFilament: PETG, navy, for \d+ lid; PETG, orange, for \d+ clip\./);
+  });
+  it("counts tins for the outside of what's painted, and paints before anything goes together", () => {
+    const x = C(), l = sheetOf(x, "materials.csv"), of = (what: string) => l.find((q) => q.material === what)!, guide = said(x, "docs/guide.md"); /* A drum 600 across and 1100 tall: 2.07 m² round it and 0.57 on its ends. Its inside would make that 4.1. */ expect([of("Spray paint").colour, of("Spray paint").amount, of("Spray paint").note]).toEqual(["orange", "3", "for 2.6 m², two thin coats"]); expect([of("Primer").amount, of("Wood stain").colour, of("Wood stain").amount]).toEqual(["2", "walnut", "1"]);
+    expect(guide.indexOf("## Paint it")).toBeGreaterThan(guide.indexOf("## Make these")); expect(guide.indexOf("## Paint it")).toBeLessThan(guide.indexOf("## Build it")); expect(guide).toMatch(/Bare metal and MDF want a coat of primer first: \d+ drum\./); /* The shelf is only the colour of plywood. */ expect(of("Wood stain").for_items).toBe(String(shop(x).s.parts.find((p) => p.name === "Deck")!.no));
+  });
+  it("leaves paint out when nothing's painted, and when the design sees to it itself", () => {
+    const own = thing("Test Sign", (m, on) => { m.made(on, "face", "Face", block(400, 10, 300, [0, 0, 150]), "mdf", { color: "#22335f" }); m.extra("Spray paint, navy, 400 ml", 1, 9, "two coats"); m.step("Paint it", "Two thin coats.", ["face"]); }), plain = thing("Test Stool", (m, on) => { m.made(on, "seat", "Seat", block(300, 300, 18, [0, 0, 400]), "ply", { color: "#e3c08c" }); m.step("Put it together", "Glue it.", ["seat"]); }); for (const x of [own, plain]) { expect(said(x, "docs/guide.md")).not.toContain("## Paint it"); expect(sheetOf(x, "materials.csv").map((q) => q.material).join(" ")).not.toMatch(/paint|stain|primer/i); }
+  });
+});
 describe("prints that stand by themselves", () => {
   it("asks for no supports under a thread, and for some under a real overhang", () => {
     const cap = (type: string, name: string, ...more: Solid[]) => thing(`Test ${name}`, (m, on) => { m.made(on, type, name, joined(rod(15, 40, "z", [0, 0, 20]), ...more), "petg"); m.step("Print it", "Print it standing up.", [type]); }), prop = (x: Made) => num(sheetOf(x, "print/prints.csv")[0].support_cm3);
     // A ridge that stands out 1.5 mm, its underside 27 degrees from level, as on a bottle's neck. Then a shelf 12 mm deep, flat underneath.
     const neck = cap("neck", "Neck", { k: "spin", line: [[14, 24], [16.5, 25.3], [16.5, 26], [14, 28]] } as Solid); expect(prop(neck)).toBeLessThan(0.25); expect(said(neck, "docs/guide.md")).toMatch(/\| Neck \|[^\n]*\| none \|/); expect(prop(cap("post", "Post", rod(27, 4, "z", [0, 0, 26]), rod(24, 3, "z", [0, 0, 38.5])))).toBeGreaterThan(5);
+  });
+  it("puts supports where the design wants them, and says what holding up the rest would take", () => {
+    const x = thing("Test Moon", (m, on) => { m.made(on, "moon", "Moon", cut(ball(60, [0, 0, 50]), ball(58, [0, 0, 50]), rod(35, 40, "z", [0, 0, 0]), block(200, 200, 20, [0, 0, -10])), "pla", { note: "White, hole down, with supports only round the outside of the hole" }); m.step("Print it", "Print the moon.", ["moon"]); }); expect(text(sheet(x, "part-moon"))).toMatch(/supports on, but only round the outside of the hole\. Holding up everything that leans out would take about \d+ cm³/); expect(said(x, "docs/guide.md")).toMatch(/\| Moon \|[^\n]*\| only round the outside of the hole \|/);
   });
 });
 
@@ -410,7 +479,7 @@ describe("papers", () => {
       for (const [where, t] of [["guide", guide], ["brief", said(x, "docs/brief.md")], ...[...x.main, ...x.cutting, ...x.circuit].map((d) => [d.id, d.words.map((w) => w.s).join(" ")])]) { for (const [q] of t.matchAll(/\b(?:docs|cut|print|circuit|cad|drawings)\/[\w./-]+\.(?:csv|dxf|svg|stl|3mf|py|md)\b/g)) if (!all.has(q)) bad.push(`${x.name} ${where}: no ${q}`); for (const [q] of t.matchAll(new RegExp(`\\b${x.p.code}-[CE]?\\d{2,3}\\b`, "g"))) if (!numbers.has(q)) bad.push(`${x.name} ${where}: no sheet ${q}`); } } clean(bad);
   });
   it("is safe to open and to unpack", () => {
-    const bad: string[] = []; for (const x of made) { for (const q of kit(x).keys()) if (!/^[\w./-]+$/.test(q) || q.startsWith("/") || q.includes("..")) bad.push(`${x.name}: ${q}`); const names = x.p.files().map((f) => f.path); if (new Set(names.map((q) => q.toLowerCase())).size !== names.length) bad.push(`${x.name}: two files with one name`); for (const q of paths(x, /\.csv$/)) if (/(?:^|,)"?[=@]/m.test(said(x, q))) bad.push(`${x.name} ${q}: a cell a spreadsheet would run`); for (const q of paths(x, /\.(html|svg|md)$/)) { const t = said(x, q), odd = /<script|javascript:|\son\w+=|src="(?!data:)|href="(?!https:\/\/|#)|url\((?!data:|#|["']data:)|NaN|undefined|\[object/i.exec(t); if (odd) bad.push(`${x.name} ${q}: ${t.slice(Math.max(0, odd.index - 30), odd.index + 40).replace(/\s+/g, " ")}`); } for (const q of paths(x, /\.html$/)) { const ids = [...said(x, q).matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]), twice = ids.find((v, i) => ids.indexOf(v) !== i); if (twice) bad.push(`${x.name} ${q}: two things called ${twice}`); } } clean(bad);
+    const bad: string[] = []; for (const x of made) { for (const q of kit(x).keys()) if (!/^[\w./-]+$/.test(q) || q.startsWith("/") || q.includes("..")) bad.push(`${x.name}: ${q}`); const names = x.p.files().map((f) => f.path); if (new Set(names.map((q) => q.toLowerCase())).size !== names.length) bad.push(`${x.name}: two files with one name`); for (const q of paths(x, /\.csv$/)) if (/(?:^|,)"?[=@]/m.test(said(x, q))) bad.push(`${x.name} ${q}: a cell a spreadsheet would run`); for (const q of paths(x, /\.(html|svg|md)$/)) { const t = said(x, q), odd = /<script|javascript:|\son\w+=|src="(?!data:)|href="(?!https:\/\/|#)|url\((?!data:|#|["']data:)|\bNaN\b|undefined|\[object/i.exec(t); if (odd) bad.push(`${x.name} ${q}: ${t.slice(Math.max(0, odd.index - 30), odd.index + 40).replace(/\s+/g, " ")}`); } for (const q of paths(x, /\.html$/)) { const ids = [...said(x, q).matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]), twice = ids.find((v, i) => ids.indexOf(v) !== i); if (twice) bad.push(`${x.name} ${q}: two things called ${twice}`); } } clean(bad);
   });
   it("is quick: a sheet in a second and a half, the lot in twenty", () => {
     const bad: string[] = []; for (const x of made) { const t0 = performance.now(), zip = kitOf(x.p), full = x.full + performance.now() - t0; if (Object.keys(unzipSync(zip)).length !== kit(x).size) bad.push(`${x.name}: ${Object.keys(unzipSync(zip)).length} files in the zip, ${kit(x).size} listed`); if (x.first > 1500) bad.push(`${x.name}: first sheet after ${Math.round(x.first)} ms`); if (full > 20_000) bad.push(`${x.name}: all of it after ${Math.round(full)} ms`); } clean(bad);

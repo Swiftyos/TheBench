@@ -5,6 +5,7 @@ import { esc } from "../../sheet";
 import type { V2 } from "../solid";
 import { STUFF, type Mat } from "../stuff";
 import { BED, seated, upright } from "./bed";
+import { bare, colourOf } from "./coat";
 import { fitted, spun, type Blank } from "./nest";
 import { boundsOf, shadow } from "./outline";
 import { filled, fileOf, jointsOf, lookAt, setOf, turnedOver, walled, wayUp, type Job } from "./part";
@@ -13,9 +14,11 @@ import type { Part } from "./scene";
 
 /** One thing to print, sitting on the bed with its lower left corner at 0, 0, 0. */
 export type Print = { part: Part; file: string; name: string; shape: Shape; size: [number, number, number]; qty: number; mat: Mat; walls: number; fill: number; color: string; /** Support it needs, cm³. */ prop: number; /** Tall on a narrow foot. */ brim: boolean; lines: V2[][] };
-export type Plate = { mat: Mat; color: string; /** The filament, with its colour if there are two of the same plastic. */ says: string; file: string; put: { p: Print; x: number; y: number; turn: number }[] };
+export type Plate = { mat: Mat; color: string; /** The filament, with its colour unless any will do. */ says: string; file: string; put: { p: Print; x: number; y: number; turn: number }[] };
 export type Split = { part: Part; pieces: number; where: string; pins: number; bare: number; /** Laid some other way than the design says. */ other: boolean };
-export type Prints = { list: Print[]; plates: Plate[]; splits: Split[] };
+/** One sort of filament to buy, and everything printed in it. */
+export type Roll = { mat: Mat; /** Empty if any will do. */ colour: string; parts: Part[] };
+export type Prints = { list: Print[]; plates: Plate[]; splits: Split[]; rolls: Roll[] };
 
 export function prints(jobs: Job[]): Prints {
   const list: Print[] = [], splits: Split[] = [];
@@ -26,18 +29,18 @@ export function prints(jobs: Job[]): Prints {
     splits.push({ part: j.q, pieces: cut.shapes.length, where: cut.where, pins: cut.pins, bare: cut.bare, other: turnedOver(j) }); cut.shapes.forEach((s, i) => add(s, `${base}-${i + 1}of${cut.shapes.length}`, `${j.q.name}, piece ${i + 1} of ${cut.shapes.length}`));
   }
   // One roll of filament to a plate. Two greys that nobody could tell apart are one roll.
-  const plates: Plate[] = [], groups: Print[][] = [], rgb = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) || 0), near = (a: string, b: string) => rgb(a).reduce((n, v, i) => n + Math.abs(v - rgb(b)[i]), 0) < 60; for (const p of list) { const g = groups.find((q) => q[0].mat === p.mat && near(q[0].color, p.color)); if (g) g.push(p); else groups.push([p]); }
+  const plates: Plate[] = [], rolls: Roll[] = [], groups: Print[][] = [], rgb = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) || 0), near = (a: string, b: string) => rgb(a).reduce((n, v, i) => n + Math.abs(v - rgb(b)[i]), 0) < 60; for (const p of list) { const g = groups.find((q) => q[0].mat === p.mat && near(q[0].color, p.color)); if (g) g.push(p); else groups.push([p]); }
   const area = (l: Print[]) => l.reduce((n, p) => n + p.size[0] * p.size[1] * p.qty, 0), alike = (m: Mat) => groups.filter((g) => g[0].mat === m), whole = (m: Mat) => area(alike(m).flat());
+  const tint = ([{ mat, color }]: Print[]) => (alike(mat).length > 1 || !bare(mat, color) ? colourOf(color) : ""), twins = (l: Print[]) => alike(l[0].mat).some((g) => g !== l && tint(g) === tint(l));
   for (const l of groups.sort((a, b) => whole(b[0].mat) - whole(a[0].mat) || area(b) - area(a))) {
+    const { mat, color } = l[0], /* Two that go by the same name are told apart by their number. */ colour = `${tint(l)}${twins(l) ? ` ${color.toUpperCase()}` : ""}`, says = `${STUFF[mat].name}${colour ? `, ${colour}` : ""}`; rolls.push({ mat, colour, parts: [...new Set(l.map((p) => p.part))] });
     const by = new Map(l.map((p) => [p.file, p])), blank = (p: Print): Blank => ({ part: p.part, no: p.file, name: p.name, loops: p.lines, w: p.size[0], h: p.size[1], qty: p.qty, mat: p.mat, t: 0, grain: false, slant: 0, plain: false, pockets: [] });
     // The nest works in half-millimetre squares, so something as long as the bed allows needs a hair more room. What still won't go gets a plate to itself.
     const lay = (q: Print[]) => (q.length ? fitted(q.map(blank), BED.w, BED.w, BED.gap, BED.edge - 0.6) : []), alone = (q: Print[]) => q.flatMap((p) => Array.from({ length: p.qty }, () => [{ b: blank(p), x: (BED.w - p.size[0]) / 2, y: (BED.w - p.size[1]) / 2, turn: 0 }])), split = () => { const big = l.filter((p) => !lay([{ ...p, qty: 1 }])), rest = l.filter((p) => !big.includes(p)); return [...(lay(rest) ?? alone(rest)), ...alone(big)]; }, got = lay(l) ?? split();
-    got.forEach((put) => { const n = plates.filter((q) => q.mat === l[0].mat).length + 1; plates.push({ mat: l[0].mat, color: l[0].color, says: `${STUFF[l[0].mat].name}${alike(l[0].mat).length > 1 ? `, ${shade(l[0].color)}` : ""}`, file: `print/plates/${l[0].mat}-${n}.3mf`, put: put.map((q) => ({ p: by.get(q.b.no)!, x: q.x, y: q.y, turn: q.turn })) }); });
+    got.forEach((put) => { const n = plates.filter((q) => q.mat === l[0].mat).length + 1; plates.push({ mat: l[0].mat, color: l[0].color, says, file: `print/plates/${l[0].mat}-${n}.3mf`, put: put.map((q) => ({ p: by.get(q.b.no)!, x: q.x, y: q.y, turn: q.turn })) }); });
   }
-  return { list, plates, splits };
+  return { list, plates, splits, rolls };
 }
-/** A colour as somebody buying filament would say it. */
-export function shade(hex: string): string { const [r, g, b] = [1, 3, 5].map((i) => (parseInt(hex.slice(i, i + 2), 16) || 0) / 255), hi = Math.max(r, g, b), d = hi - Math.min(r, g, b); if (d < 0.14) return hi > 0.8 ? (d > 0.08 && b < g ? "cream" : "white") : hi > 0.55 ? "light grey" : hi > 0.25 ? "dark grey" : "black"; const h = (60 * (hi === r ? (g - b) / d + 6 : hi === g ? (b - r) / d + 2 : (r - g) / d + 4)) % 360; return ([[11, "red"], [41, "orange"], [68, "yellow"], [168, "green"], [252, "blue"], [330, "purple"], [361, "red"]] as [number, string][]).find(([to]) => h < to)![1]; }
 const signed = (l: V2[]) => l.reduce((a, p, i) => { const q = l[(i + 1) % l.length]; return a + p[0] * q[1] - q[0] * p[1]; }, 0);
 
 /** A binary STL, in millimetres, the way the shape lies. */

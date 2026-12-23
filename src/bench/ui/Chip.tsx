@@ -9,13 +9,15 @@ import type { Check, State } from "../studio/checks";
 import { chipFamily, chipFiles, chipKnobs, chipMeasures, layout, turnChip, type ChipEvent, type ChipOption, type ChipPlan } from "../studio/chips";
 import type { Entry, Measure } from "../studio/plan";
 import type { ChipChecked, ChipWork } from "../studio/work";
-import { renamed } from "../projects";
-import { Card, cap, Feed, Fold, KnobRow, low, Notice, Prompt, Timeline, Title, useWide, WHO, type Note, type Space } from "./bits";
+import { keepPast, past } from "../past";
+import { isReady, renamed } from "../projects";
+import { sanitizeChip } from "../studio/keep";
+import { Card, cap, Feed, Fold, KnobRow, low, Notice, Prompt, Timeline, Title, UndoBar, useWide, WHO, type Note, type Space } from "./bits";
 import { ChipMap, Waves } from "./ChipMap";
 import { ChipStage } from "./chipStage";
 import { handOver, Said, taking, unpacked, type Handed } from "./hand";
 import { Papers } from "./MakeIt";
-import { alone, strip, useUndoKeys, useVersions, type Version } from "./versions";
+import { alone, news, strip, useKeeping, useUndoKeys, useVersions, type Version } from "./versions";
 
 type Props = Space & { ask?: string; plan: ChipPlan | null; keep: (p: ChipPlan, pic?: string) => void; link: (p: ChipPlan) => string };
 type Choice = { title: string; list: ChipOption[]; picked: number; because: string };
@@ -34,8 +36,9 @@ function useLive(p: ChipPlan | null, stage: React.RefObject<ChipStage | null>, f
   return { now, ready, wave, broke, press: (b: number, down: boolean) => say({ press: [b, down] }), look: (ids: string[], samples: number, every: number) => say({ wave: { ids, samples, every } }), again: () => setTurn((x) => x + 1) };
 }
 
-export function ChipSpace({ ask, plan: start, studio, mind, mode, go, keep, setup, link, note, say: setNote, failed }: Props) {
-  const [plan, setPlan] = useState<ChipPlan | null>(start), hist = useVersions<ChipPlan, ChipChecked>(start), { add, amend, found, now } = hist, [checked, setChecked] = useState<ChipChecked | null>(null), [busy, setBusy] = useState<string | null>(null), [feed, setFeed] = useState<Entry[]>([]), [choice, setChoice] = useState<Choice | null>(null), [was, setWas] = useState<Measure[] | undefined>();
+export function ChipSpace({ id, ask, plan: start, studio, mind, mode, go, keep, setup, link, note, say: setNote, failed }: Props) {
+  const [plan, setPlan] = useState<ChipPlan | null>(start), hist = useVersions<ChipPlan, ChipChecked>(start, undefined, () => past(localStorage, id, start!, sanitizeChip)), { add, amend, found, now } = hist, [checked, setChecked] = useState<ChipChecked | null>(null), [busy, setBusy] = useState<string | null>(null), [feed, setFeed] = useState<Entry[]>([]), [choice, setChoice] = useState<Choice | null>(null), [was, setWas] = useState<Measure[] | undefined>();
+  useKeeping(hist, id, (i, p) => { if (!isReady(i)) keepPast(localStorage, i, p); });
   const [panel, setPanel] = useState<"" | "adjust" | "choice">(""), [entry, setEntry] = useState<number | null>(null), [part, setPart] = useState<string | null>(null), [box, setBox] = useState<string | null>(null), [loud, setLoud] = useState(false), [room, setRoom] = useState("build"), [file, setFile] = useState("");
   const host = useRef<HTMLDivElement>(null), stage = useRef<ChipStage | null>(null), stop = useRef<AbortController | null>(null), kept = useRef<ChipPlan | null>(null), [stageError, setStageError] = useState("");
   const d = useMemo<Design | null>(() => { if (!plan) return null; try { return layout(plan); } catch { return null; } }, [plan]), ms = useMemo(() => (d ? chipMeasures(d) : []), [d]), live = useLive(plan && d?.fits && !busy ? plan : null, stage, mode === "test", loud && mode === "test");
@@ -80,7 +83,7 @@ export function ChipSpace({ ask, plan: start, studio, mind, mode, go, keep, setu
       <p className="u-dim">Goes on a {BOARDS[d.board].name}, a small board with a chip that becomes whatever you load into it.</p>
       <Fold title={wrong.length + warn.length ? `${wrong.length + warn.length} to look at, ${fine.length} passed` : `${fine.length} ${fine.length === 1 ? "check" : "checks"} passed`}><ul className="u-checks">{[...wrong, ...warn, ...fine, ...rest].map((c) => <li key={c.id} className={c.state}><strong>{cap(c.name)}</strong><p>{c.says}</p></li>)}</ul></Fold>
       <Fold title="Every number">{nums(ms)}</Fold>
-      <div className="u-row">{choice && <button className="u-quiet" onClick={() => setPanel("choice")}>What it chose from</button>}<button className="u-quiet" onClick={() => setPanel("adjust")}>Adjust by hand</button>{!wide && undo && <button className="u-quiet" onClick={undo}>Undo</button>}{!wide && redo && <button className="u-quiet" onClick={redo}>Redo</button>}</div>
+      <div className="u-row">{choice && <button className="u-quiet" onClick={() => setPanel("choice")}>What it chose from</button>}<button className="u-quiet" onClick={() => setPanel("adjust")}>Adjust by hand</button></div>
     </Card>;
   };
   const hold = (b: number) => ({ onPointerDown: (x: React.PointerEvent) => { x.currentTarget.setPointerCapture(x.pointerId); live.press(b, true); }, onPointerUp: () => live.press(b, false), onPointerCancel: () => live.press(b, false) });
@@ -103,12 +106,12 @@ export function ChipSpace({ ask, plan: start, studio, mind, mode, go, keep, setu
       : room === "parts" ? <><header className="r-head"><h1>Shopping list</h1><p>Rough prices, some of them old. Check before you buy.</p></header><table className="u-table wide"><thead><tr><th>Part</th><th>How many</th><th>About</th><th>What it's for</th></tr></thead><tbody>{d.bom.map((x) => <tr key={x.name}><td>{x.name}</td><td>{x.qty}</td><td>${x.price}</td><td>{x.why}</td></tr>)}</tbody></table></>
         : <><header className="r-head"><h1>The files</h1><p>{open === "Makefile" ? "Runs the free tools in the right order." : /\.v$/.test(open) ? "Written by the Bench from the same description the simulation runs." : /\.py$/.test(open) ? "Goes on the Pico." : "Read by the tools while they build the chip."}</p></header><div className="r-picks">{names.map((x) => <button key={x} aria-pressed={x === open} onClick={() => setFile(x)}>{x}</button>)}</div><pre className="u-code" tabIndex={0}>{big ? d.files[open].slice(0, 60000) + "\n…" : d.files[open]}</pre></>}</Papers>; };
   const press = useRef<[number, number] | null>(null), map = mode === "analyse" && d;
-  return <div className={`u-work at-${mode} chip`}>
+  return <div className={`u-work at-${mode} chip`}><UndoBar undo={undo} redo={redo} what={[news(hist.l[hist.n - 1]?.plan, hist.l[hist.n]?.plan), news(hist.l[hist.n]?.plan, hist.l[hist.n + 1]?.plan)]} />
     <div className="u-view" ref={host} style={map ? { visibility: "hidden" } : undefined} onPointerDown={(x) => { press.current = [x.clientX, x.clientY]; }} onPointerUp={(x) => { const p = press.current; if (!p || Math.hypot(x.clientX - p[0], x.clientY - p[1]) > 5 || mode !== "design") return; setEntry(null); setPanel(""); setPart(stage.current?.hit(x.clientX, x.clientY)?.part ?? null); }} />
     {map && <div className="u-chart"><ChipMap d={d.diagram} picked={box} pick={setBox} total={d.size.cells} /></div>}{stageError && <p className="u-wait">{stageError}</p>}
     <Title name={title} rename={plan && !busy ? (to) => { const next = renamed(plan, to); setPlan(next); amend(next); } : undefined}>{mode === "design" && <p>{plan?.blurb}</p>}</Title>
     <aside className="u-side">{mode === "design" ? designing() : mode === "test" ? testing() : mode === "analyse" ? looking() : null}</aside>
-    <footer className="u-foot">{note && <Notice note={note} close={() => setNote(null)} />}{mode !== "make" && mode !== "analyse" && <><Prompt label="What should be different?" hint={plan ? { gpu: "Make it sharper, scroll a landscape, or make it red", cpu: "Make it blink lights, or simpler to follow", sound: "Make it softer, or play a scale", console: "Make it sharper, or cheaper" }[plan.chip] : "What should be different?"} busy={busy ? (hist.l.length ? "Changing it" : "Designing it") : undefined} stop={() => stop.current?.abort()} send={send} disabled={!plan} />{mode === "design" && <Timeline log={log} at={entry} gone={gone} undo={undo} redo={redo} pick={(i) => { setPart(null); setPanel(""); setEntry(i); }} />}</>}</footer>
+    <footer className="u-foot">{note && <Notice note={note} close={() => setNote(null)} />}{mode !== "make" && mode !== "analyse" && <><Prompt label="What should be different?" hint={plan ? { gpu: "Make it sharper, scroll a landscape, or make it red", cpu: "Make it blink lights, or simpler to follow", sound: "Make it softer, or play a scale", console: "Make it sharper, or cheaper" }[plan.chip] : "What should be different?"} busy={busy ? (hist.l.length ? "Changing it" : "Designing it") : undefined} stop={() => stop.current?.abort()} send={send} disabled={!plan} />{mode === "design" && <Timeline log={log} at={entry} gone={gone} pick={(i) => { setPart(null); setPanel(""); setEntry(i); }} />}</>}</footer>
     {mode === "make" && making()}
   </div>;
 }

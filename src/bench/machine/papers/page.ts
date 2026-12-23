@@ -118,7 +118,7 @@ export class Page extends Sheet {
   /** Room a block of notes needs. */
   static tall(width: number, list: string[]) { return 3.5 + 6 + list.reduce((a, n) => a + wrap(n, 2.5, width - 6).length * 4.25 + 0.8, 0); }
   /** Notes wherever there is room, trying each width in turn: on clear paper first, then beside whatever is drawn, and last of all in a gap in it. */
-  jot(list: string[], from: Point, widths = [168, 130, 100, 80, 60], room: Box2 = SPACE) { const had = this.used, less = had.filter((b) => !this.airy.has(b)); if (list.length) for (const [used, solid] of [[had, false], [less, true], [less, false]] as const) for (const w of widths) { this.used = used; this.solid = solid; const at = this.clear(w, Page.tall(w, list), from, room); this.used = had; this.solid = false; if (at) return this.notes(at[0], at[1] + 3.5, w, list); } return null; }
+  jot(list: string[], from: Point, widths = [168, 130, 100, 80, 60], room: Box2 = SPACE) { const had = this.used, less = had.filter((b) => !this.airy.has(b)); if (list.length) for (const [used, solid, gap] of [[had, false, 3], [less, true, 3], [less, true, 1.2], [less, false, 3]] as const) for (const w of gap < 3 ? [...widths, 48] : widths) { this.used = used; this.solid = solid; const at = this.clear(w, Page.tall(w, list), from, room, gap); this.used = had; this.solid = false; if (at) return this.notes(at[0], at[1] + 3.5, w, list); } return null; }
   /** Size a table will come out at. */
   static size(head: string[], rows: unknown[][], row = 5) { return { w: head.reduce((a, t, i) => a + Math.max(wide(t, 2.5), ...rows.map((r) => wide(String(r[i]), 2.5))) + 3, 0), h: row * (rows.length + 1) }; }
   /** A table wherever there is room for it. A long one gets tighter rows before it gives up. */

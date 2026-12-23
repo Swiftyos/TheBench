@@ -90,13 +90,13 @@ impl Block {
         let size = b.iter().map(|v| v * v).sum::<f64>().sqrt(); if size == 0.0 { return Err("nothing is pushing on it".into()); }
         if !self.fixed.iter().any(|f| *f) { return Err("nothing is holding it".into()); }
         let mut w = vec![0.0; n]; ls[0].mul(br, &x, &mut w); let mut r: Vec<f64> = (0..n).map(|i| b[i] - w[i]).collect(); let mut p = vec![0.0; n]; let (mut rz, mut rounds, mut left) = (1.0, 0, 1.0);
-        for it in 0..400 {
+        for it in 0..2000 {
             left = r.iter().map(|v| v * v).sum::<f64>().sqrt() / size; rounds = it; if left < tol { break; }
             ls[0].r.copy_from_slice(&r); cycle(&mut ls, br, &small); let z = &ls[0].x;
             let new: f64 = r.iter().zip(z).map(|(a, b)| a * b).sum(); let k = if it == 0 { 0.0 } else { new / rz }; rz = new; for i in 0..n { p[i] = z[i] + k * p[i]; }
             ls[0].mul(br, &p, &mut w); let a = rz / p.iter().zip(&w).map(|(a, b)| a * b).sum::<f64>(); if !a.is_finite() { break; } for i in 0..n { x[i] += a * p[i]; r[i] -= a * w[i]; }
         }
-        if left > 1e-2 { return Err("a piece of it is floating loose".into()); }
+        if left > 1e-2 { return Err("part of it hangs by next to nothing, or isn't joined to where it is held".into()); }
         let mut out = Bent { move_: x, stress: vec![0.0; n / 3], rounds, left, energy: vec![0.0; self.fill.len()] }; self.hurt(e, br, &mut out); Ok(out)
     }
     /// Stress at the nodes, averaged over the cubes that meet there, and how hard each cube is working.

@@ -1,7 +1,7 @@
 // The pattern at its true size, on A4 pages anybody can print. Small pieces share a page, and big ones run over several that are taped together by numbered marks.
 import type { V2 } from "../solid";
 import { fitted, type Blank } from "./nest";
-import { boundsOf, fair, flatten, holds, named } from "./outline";
+import { fair, flatten, holds, named } from "./outline";
 import { cuts, mm } from "./page";
 import { cornersOf, letter } from "./part";
 import { isRoll, nearest, oblong, posed, toBuy, type Panel, type Pattern, type Pose } from "./pattern";
@@ -77,4 +77,3 @@ export function fullSize(pat: Pattern, name: string, s = sheaf(pat)): Uint8Array
   let front = cover(pat, s, name, 0); const of = front.length + s.pages.length; front = cover(pat, s, name, of);
   const rest = s.pages.map((p) => { if ("q" in p) return tiled(p, name, of); const l = new Leaf(PAGE.w, PAGE.h); for (const { q, o, x, y } of p.put) { piece(l, q, o, WHOLE.x + x, WHOLE.y + y); named_(l, q, o, WHOLE.x + x, WHOLE.y + y, { x0: 0, y0: 0, x1: o.w, y1: o.h }); } footed(l, name, p.page, of, p.put.length > 1 ? `Pieces ${p.put.map((q) => q.q.no).sort((a, b) => a - b).join(", ")}, whole.` : `Piece ${p.put[0].q.no}, ${lower(p.put[0].q.f.name)}, whole.`); return l; }); return pdf([...front, ...rest], `${name}, pattern`);
 }
-export { boundsOf };

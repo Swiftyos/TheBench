@@ -33,6 +33,11 @@ export function saw(s: Shape, { n, d }: Cut, only = false): Sawn {
   for (let i = 0; i < tri.length; i += 3) { const [a, b, c] = [tri[i] * 2, tri[i + 1] * 2, tri[i + 2] * 2]; if ((flat[b] - flat[a]) * (flat[c + 1] - flat[a + 1]) - (flat[c] - flat[a]) * (flat[b + 1] - flat[a + 1]) < 0) [tri[i + 1], tri[i + 2]] = [tri[i + 2], tri[i + 1]]; }
   return { rest, face: tri.length ? { positions: Float32Array.from(pts), triangles: Uint32Array.from(tri) } : null, rim: Float32Array.from(rim), deep };
 }
+/** What's left, closed up again with its new face on. For cutting something that's only known by its surface. */
+export function sawn(s: Shape, cut: Cut): Shape {
+  const { rest, face } = saw(s, cut); if (!face) return rest; const P = rest.positions, T = rest.triangles, positions = new Float32Array(P.length + face.positions.length), triangles = new Uint32Array(T.length + face.triangles.length);
+  positions.set(P); positions.set(face.positions, P.length); triangles.set(T); face.triangles.forEach((q, i) => { triangles[T.length + i] = q + P.length / 3; }); return { positions, triangles };
+}
 /** The same cut as a part sees it, given where the part is. Both in the same units. */
 export const cutFor = ({ n, d }: Cut, turn: Mat, at: Vec): Cut => ({ n: unturned(turn, n), d: d - dot(n, at) });
 /** Where a part is once the machine's put together. Millimetres, as it rests. */
