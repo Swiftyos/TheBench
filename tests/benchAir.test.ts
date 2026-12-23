@@ -82,9 +82,9 @@ describe("cutting foam", () => {
     m.buy(body, part("brick", "Brick", 1, 1, [bit(box(10, 10, 10), "#fff")]), [100, 0, 0]); near(assemble(k, e, m.m).bulk[0].volume, 64000 - 64, 0.001);
   });
   it("weighs a pod from its rings alone", () => {
-    // Thirty-two sides round a 50 mm circle is ½·32·50²·sin(2π/32) of area, 200 long, in foam of 32 kg a cubic metre. Hollow it out to 40 mm and take that away.
+    // Thirty-two sides round a 50 mm circle is ½·32·50²·sin(2π/32) of area, 200 long, in foam of 28 kg a cubic metre, which is what its makers measured (src/bench/materials/foams.ts). Hollow it out to 40 mm and take that away.
     const ring = (r: number) => 16 * r * r * Math.sin(Math.PI / 16) * 200, of = (r: number, x = 0) => pod([100, 0, -100].map((l): [number, number, number, number, number] => [l + x, r * 2, r * 2, 0, 2])), [kg, x] = heft("epp", of(50, 30)), [thin, x1] = heft("epp", of(50, 30), of(40, 30));
-    near(kg, ring(50) * 32e-9, 0.01); expect(x).toBeCloseTo(30, 6); near(thin, (ring(50) - ring(40)) * 32e-9, 0.01); expect(x1).toBeCloseTo(30, 6);
+    near(kg, ring(50) * 28e-9, 0.01); expect(x).toBeCloseTo(30, 6); near(thin, (ring(50) - ring(40)) * 28e-9, 0.01); expect(x1).toBeCloseTo(30, 6);
   });
 });
 
