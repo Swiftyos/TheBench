@@ -1,13 +1,14 @@
 // A small Python, enough to run what the kit writes. The simulator runs the very lines that go on the chip, so the two can't drift apart.
-// Numbers, words, lists, dicts, functions, if, while, for, list building and % formatting. No classes, imports or try: the drivers that need those stay on the chip.
+// Numbers, words, lists, dicts, functions, if, while, for, list building and % formatting. `import` takes a module from what's given. `@micropython.viper` runs as the chip runs it, in whole 32-bit numbers that wrap round.
+// No classes or try: the drivers that need those stay on the chip.
 
 /** Whatever a Python value is over here: a number, a string, true, false, null, an array for a list or tuple, a Map for a dict, or a function. */
 export type Value = any;
 type Tok = { k: "num" | "name" | "str" | "op" | "nl" | "in" | "out" | "end"; v: string; n: number };
-type Node = [string, ...any[]];
+export type Node = [string, ...any[]];
 type Run = (l: Value[]) => Value;
 const KEY = new Set("if elif else while for in not and or def return global break continue pass True False None lambda import from class try except finally with as del raise yield assert is".split(" "));
-const OPS = ["**=", "//=", "<<=", ">>=", "**", "//", "<<", ">>", "<=", ">=", "==", "!=", "+=", "-=", "*=", "/=", "%=", "|=", "&=", "^=", "+", "-", "*", "/", "%", "&", "|", "^", "~", "<", ">", "=", "(", ")", "[", "]", "{", "}", ",", ":", ".", ";"];
+const OPS = ["->", "@", "**=", "//=", "<<=", ">>=", "**", "//", "<<", ">>", "<=", ">=", "==", "!=", "+=", "-=", "*=", "/=", "%=", "|=", "&=", "^=", "+", "-", "*", "/", "%", "&", "|", "^", "~", "<", ">", "=", "(", ")", "[", "]", "{", "}", ",", ":", ".", ";"];
 const bad = (n: number, says: string): never => { throw new Error(`Python line ${n}: ${says}`); };
 
 function tokens(src: string): Tok[] {
@@ -23,7 +24,8 @@ function tokens(src: string): Tok[] {
   if (!fresh) out.push({ k: "nl", v: "", n }); while (deep.length > 1) { deep.pop(); out.push({ k: "out", v: "", n }); } out.push({ k: "end", v: "", n }); return out;
 }
 
-function parse(src: string): Node[] {
+/** The program as a tree. */
+export function parse(src: string): Node[] {
   const t = tokens(src); let p = 0; const at = (v: string) => t[p].k === "op" && t[p].v === v, eat = (v: string) => (at(v) ? (p++, true) : false), need = (v: string) => { if (!eat(v)) bad(t[p].n, `wanted "${v}" and got "${t[p].v || t[p].k}"`); }, name = (): string => (t[p].k === "name" ? t[p++].v : bad(t[p].n, `wanted a name and got "${t[p].v}"`));
   const left = (next: () => Node, ops: string[]) => (): Node => { let a = next(); while (t[p].k === "op" && ops.includes(t[p].v)) { const op = t[p++].v; a = ["bin", op, a, next()]; } return a; };
   const list = (end: string): Node[] => { const out: Node[] = []; while (!at(end)) { out.push(test()); if (!eat(",")) break; } need(end); return out; };
@@ -37,7 +39,7 @@ function parse(src: string): Node[] {
   function built(a: Node, end: string): Node { need("for"); const to = targets(); need("in"); const from = or(), when = eat("if") ? or() : undefined; need(end); return ["build", a, to, from, when]; }
   function tail(): Node {
     let a = atom(); for (;;) {
-      if (eat("(")) { const args: Node[] = []; let shut = false; while (!shut && !at(")")) { args.push(test()); if (at("for")) { args.push(built(args.pop()!, ")")); shut = true; } else if (!eat(",")) break; } if (!shut) need(")"); a = ["call", a, args]; }
+      if (eat("(")) { const args: Node[] = []; let shut = false; while (!shut && !at(")")) { if (t[p].k === "name" && t[p + 1].k === "op" && t[p + 1].v === "=") { const id = t[p].v; p += 2; args.push(["named", id, test()]); } else args.push(test()); if (at("for")) { args.push(built(args.pop()!, ")")); shut = true; } else if (!eat(",")) break; } if (!shut) need(")"); a = ["call", a, args]; }
       else if (eat("[")) { const from = at(":") ? undefined : test(); if (eat(":")) { const to = at("]") || at(":") ? undefined : test(), by = eat(":") ? test() : undefined; need("]"); a = ["slice", a, from, to, by]; } else { need("]"); a = ["at", a, from]; } }
       else if (eat(".")) a = ["dot", a, name()]; else return a;
     }
@@ -55,17 +57,20 @@ function parse(src: string): Node[] {
   function block(): Node[] { need(":"); if (t[p].k !== "nl") { const s = simple(); return s; } p++; if (t[p].k !== "in") bad(t[p].n, "nothing inside"); p++; const out: Node[] = []; while (t[p].k !== "out") out.push(...statement()); p++; return out; }
   function simple(): Node[] { const out = [one()]; while (eat(";")) { if (t[p].k === "nl") break; out.push(one()); } if (t[p].k !== "nl") bad(t[p].n, `didn't expect "${t[p].v || t[p].k}"`); p++; return out; }
   function one(): Node {
-    const n = t[p].n; if (eat("pass")) return ["pass"]; if (eat("break")) return ["break"]; if (eat("continue")) return ["continue"]; if (eat("return")) return ["return", t[p].k === "nl" || at(";") ? ["is", null] : several()]; if (eat("global")) { const out = [name()]; while (eat(",")) out.push(name()); return ["global", out]; }
+    const n = t[p].n; if (eat("pass")) return ["pass"]; if (eat("import")) { const out = [name()]; while (eat(",")) out.push(name()); return ["import", null, out, n]; } if (eat("from")) { const from = name(); need("import"); const out = [name()]; while (eat(",")) out.push(name()); return ["import", from, out, n]; } if (eat("break")) return ["break"]; if (eat("continue")) return ["continue"]; if (eat("return")) return ["return", t[p].k === "nl" || at(";") ? ["is", null] : several()]; if (eat("global")) { const out = [name()]; while (eat(",")) out.push(name()); return ["global", out]; }
     const a = several(), op = t[p].k === "op" ? t[p].v : ""; if (/^(\+|-|\*\*?|\/\/?|%|\||&|\^|<<|>>)=$/.test(op)) { p++; return ["aug", op.slice(0, -1), a, several(), n]; } if (op !== "=") return ["do", a, n]; const to = [a]; let v = a; while (eat("=")) { v = several(); to.push(v); } to.pop(); return ["set", to, v, n];
   }
   function statement(): Node[] {
     if (eat("if")) { const ways: [Node, Node[]][] = [[test(), block()]]; let other: Node[] = []; for (;;) { if (eat("elif")) ways.push([test(), block()]); else if (eat("else")) { other = block(); break; } else break; } return [["if", ways, other]]; }
     if (eat("while")) return [["while", test(), block()]]; if (eat("for")) { const to = targets(); need("in"); return [["for", to, several(), block()]]; }
-    if (eat("def")) { const id = name(), args: string[] = [], usual: (Node | undefined)[] = []; need("("); while (!at(")")) { args.push(name()); usual.push(eat("=") ? test() : undefined); if (!eat(",")) break; } need(")"); return [["def", id, args, usual, block()]]; }
+    if (eat("@")) { const n = t[p].n, by = tail(); if (t[p].k !== "nl") bad(n, "only a name goes after @"); p++; if (!at("def")) bad(n, "nothing to put that on"); const [d] = statement(); d[6] = by; return [d]; }
+    if (eat("def")) { const n = t[p].n, id = name(), args: string[] = [], usual: (Node | undefined)[] = [], kinds: string[] = []; need("("); while (!at(")")) { args.push(name()); kinds.push(eat(":") ? name() : ""); usual.push(eat("=") ? test() : undefined); if (!eat(",")) break; } need(")"); if (eat("->")) name(); return [["def", id, args, usual, block(), { n, kinds }]]; }
     return simple();
   }
   const out: Node[] = []; while (t[p].k !== "end") out.push(...statement()); return out;
 }
+
+const STOP = 1, NEXT = 2, BACK = 3;
 
 // ---- how Python does its sums ----
 export const yes = (v: Value): boolean => !(v === null || v === undefined || v === false || v === 0 || v === "" || (Array.isArray(v) && !v.length) || (v instanceof Map && !v.size));
@@ -85,7 +90,7 @@ const BIN: Record<string, (a: Value, b: Value) => Value> = {
 };
 const has = (b: Value, a: Value): boolean => (typeof b === "string" ? b.includes(a) : b instanceof Map ? b.has(a) : (b as Value[]).some((x) => same(x, a)));
 const CMP: Record<string, (a: Value, b: Value) => boolean> = { "<": (a, b) => a < b, ">": (a, b) => a > b, "<=": (a, b) => a <= b, ">=": (a, b) => a >= b, "==": same, "!=": (a, b) => !same(a, b), in: (a, b) => has(b, a), "not in": (a, b) => !has(b, a) };
-const each = (v: Value): Value[] => (Array.isArray(v) ? v : typeof v === "string" ? [...v] : v instanceof Map ? [...v.keys()] : (() => { throw new Error(`can't go through ${show(v)}`); })());
+const each = (v: Value): Value[] => (Array.isArray(v) ? v : ArrayBuffer.isView(v) ? [...(v as Uint8Array)] : typeof v === "string" ? [...v] : v instanceof Map ? [...v.keys()] : (() => { throw new Error(`can't go through ${show(v)}`); })());
 const spot = (v: Value, i: number) => { const n = v.length, k = i < 0 ? i + n : i; if (!(k >= 0 && k < n)) throw new Error(`asked for number ${i} of ${n}`); return k; };
 const METHODS: Record<string, (me: Value, ...a: Value[]) => Value> = {
   append: (l, x) => { l.push(x); return null; }, pop: (l, i) => (l instanceof Map ? (() => { const v = l.get(i); l.delete(i); return v; })() : l.splice(i === undefined ? l.length - 1 : spot(l, i), 1)[0]), clear: (l) => { if (l instanceof Map) l.clear(); else l.length = 0; return null; }, insert: (l, i, x) => { l.splice(i, 0, x); return null; }, index: (l, x) => { const i = (l as Value[]).findIndex((y) => same(x, y)); if (i < 0) throw new Error(`${show(x)} isn't in the list`); return i; }, count: (l, x) => each(l).filter((y) => same(x, y)).length,
@@ -98,8 +103,47 @@ const BUILT: Record<string, Value> = {
   math: { pi: Math.PI, sin: Math.sin, cos: Math.cos, tan: Math.tan, atan2: Math.atan2, sqrt: Math.sqrt, exp: Math.exp, log: Math.log, log10: Math.log10, floor: Math.floor, ceil: Math.ceil, pow: Math.pow, fabs: Math.abs },
 };
 
+// ---- the fast part: what the chip turns into its own instructions ----
+type Quick = (l: Int32Array, p: Int32Array[]) => number;
+/** A function under `@micropython.viper`: whole numbers of 32 bits that wrap round, and pointers into lists of them. It refuses whatever the chip would refuse, so a program that runs here isn't stopped there. */
+function viper(d: Node): (...a: Value[]) => number | null {
+  const [, id, args, usual, inside] = d as [string, string, string[], (Node | undefined)[], Node[]], { n, kinds } = d[5] as { n: number; kinds: string[] }, no = (says: string): never => bad(n, `${id}: the fast part ${says}`);
+  if (args.length > 4) no("takes four things at most"); if (usual.some(Boolean)) no("can't have usual values");
+  const nums = new Map<string, number>(), lists = new Map<string, number>(); args.forEach((a, i) => { if (kinds[i] === "int") nums.set(a, nums.size); else if (kinds[i] === "ptr32") lists.set(a, lists.size); else no(`needs to know what ${a} is: int or ptr32`); });
+  const whole = (n: Node): number | undefined => { const v = n[0] === "is" ? n[1] : n[0] === "un" && n[1] === "-" && n[2][0] === "is" ? -n[2][1] : undefined; if (v === undefined) return undefined; if (!Number.isInteger(v) || Math.abs(v) >= 2 ** 30) no(`only knows whole numbers under 2 to the 30, not ${show(v)}`); return v; };
+  const DO: Record<string, (a: Quick, b: Quick) => Quick> = {
+    "+": (a, b) => (l, p) => (a(l, p) + b(l, p)) | 0, "-": (a, b) => (l, p) => (a(l, p) - b(l, p)) | 0, "*": (a, b) => (l, p) => Math.imul(a(l, p), b(l, p)), "&": (a, b) => (l, p) => a(l, p) & b(l, p), "|": (a, b) => (l, p) => a(l, p) | b(l, p), "^": (a, b) => (l, p) => a(l, p) ^ b(l, p), "<<": (a, b) => (l, p) => a(l, p) << b(l, p), ">>": (a, b) => (l, p) => a(l, p) >> b(l, p),
+    "<": (a, b) => (l, p) => (a(l, p) < b(l, p) ? 1 : 0), ">": (a, b) => (l, p) => (a(l, p) > b(l, p) ? 1 : 0), "<=": (a, b) => (l, p) => (a(l, p) <= b(l, p) ? 1 : 0), ">=": (a, b) => (l, p) => (a(l, p) >= b(l, p) ? 1 : 0), "==": (a, b) => (l, p) => (a(l, p) === b(l, p) ? 1 : 0), "!=": (a, b) => (l, p) => (a(l, p) !== b(l, p) ? 1 : 0) };
+  const op = (k: string, a: Node, b: Node): Quick => { const go = DO[k] ?? no(`has no ${k}`); if (k === "<<" || k === ">>") { const by = whole(b); if (by === undefined || by < 0 || by > 31) no("shifts by a number from 0 to 31"); } return go(num(a), num(b)); };
+  const list = (n: Node): number => (n[0] === "name" ? lists.get(n[1]) : undefined) ?? no("can only look in a ptr32");
+  const num = (n: Node): Quick => {
+    const v = whole(n); if (v !== undefined) return () => v;
+    if (n[0] === "name") { const i = nums.get(n[1]); if (i === undefined) no(lists.has(n[1]) ? `can't do sums with ${n[1]}, a ptr32` : `doesn't know ${n[1]}`); return (l) => l[i!]; }
+    if (n[0] === "bin") return op(n[1], n[2], n[3]); if (n[0] === "cmp" && n[2].length === 1) return op(n[2][0][0], n[1], n[2][0][1]);
+    if (n[0] === "at") { const from = list(n[1]), i = num(n[2]); return (l, p) => { const o = p[from], k = i(l, p); if (!(k >= 0 && k < o.length)) throw new Error(`${id} looked in place ${k} of ${o.length}`); return o[k]; }; }
+    if (n[0] === "and") { const a = num(n[1]), b = num(n[2]); return (l, p) => (a(l, p) ? b(l, p) : 0); } if (n[0] === "or") { const a = num(n[1]), b = num(n[2]); return (l, p) => a(l, p) || b(l, p); }
+    return no(`can't do "${n[0]}"`);
+  };
+  const into = (n: Node): ((l: Int32Array, p: Int32Array[], v: number) => void) => { if (n[0] === "name") { if (lists.has(n[1])) no(`can't change what ${n[1]} is`); if (!nums.has(n[1])) nums.set(n[1], nums.size); const i = nums.get(n[1])!; return (l, _, v) => { l[i] = v; }; } if (n[0] === "at") { const to = list(n[1]), i = num(n[2]); return (l, p, v) => { const o = p[to], k = i(l, p); if (!(k >= 0 && k < o.length)) throw new Error(`${id} wrote in place ${k} of ${o.length}`); o[k] = v; }; } return no("sets one thing at a time"); };
+  const body = (b: Node[]): Quick => { const l = b.map(line); return (x, p) => { for (let i = 0; i < l.length; i++) { const r = l[i](x, p); if (r) return r; } return 0; }; };
+  const line = (n: Node): Quick => {
+    switch (n[0]) {
+      case "pass": return () => 0; case "break": return () => STOP; case "continue": return () => NEXT; case "return": { if (n[1][0] === "is" && n[1][1] === null) return () => BACK; const v = num(n[1]); return (l, p) => { l[l.length - 1] = v(l, p); return BACK; }; }
+      case "set": { if (n[1].length > 1) no("sets one thing at a time"); const v = num(n[2]), to = into(n[1][0]); return (l, p) => { to(l, p, v(l, p)); return 0; }; }
+      case "aug": { const v = op(n[1], n[2], n[3]), to = into(n[2]); return (l, p) => { to(l, p, v(l, p)); return 0; }; }
+      case "if": { const l = (n[1] as [Node, Node[]][]).map(([c, b]) => [num(c), body(b)] as const), other = body(n[2]); return (x, p) => { for (const [c, b] of l) if (c(x, p)) return b(x, p); return other(x, p); }; }
+      case "while": { const c = num(n[1]), b = body(n[2]); return (l, p) => { for (let i = 0; c(l, p); i++) { if (i > 1e6) throw new Error("goes round for ever"); const r = b(l, p); if (r === STOP) break; if (r === BACK) return r; } return 0; }; }
+    } return no(`can't do "${n[0]}"`);
+  };
+  const go = body(inside), size = nums.size;
+  return (...a) => {
+    if (a.length !== args.length) throw new Error(`${id} takes ${args.length} and got ${a.length}`); const l = new Int32Array(size + 1), p: Int32Array[] = [];
+    args.forEach((x, i) => { if (kinds[i] === "int") { if (!Number.isInteger(a[i])) throw new Error(`${id} wants a whole number for ${x}`); l[nums.get(x)!] = a[i]; } else { if (!ArrayBuffer.isView(a[i])) throw new Error(`${id} wants a list of numbers for ${x}`); p[lists.get(x)!] = new Int32Array(a[i].buffer, a[i].byteOffset, a[i].byteLength >> 2); } });
+    return go(l, p) === BACK ? l[size] : null;
+  };
+}
+
 // ---- turning it into something that runs ----
-const STOP = 1, NEXT = 2, BACK = 3;
 type Scope = { slot: Map<string, number> } | null;
 /** Every name a function gives a value to is its own, unless it says `global`. */
 function owned(body: Node[], out: string[] = [], global = new Set<string>()): { own: string[]; global: Set<string> } {
@@ -110,8 +154,9 @@ function owned(body: Node[], out: string[] = [], global = new Set<string>()): { 
 /** Something ready to run, with its own names. */
 export type Program = { get(name: string): Value; set(name: string, v: Value): void; has(name: string): boolean; call(name: string, ...args: Value[]): Value };
 /** Reads the program and runs it down to the end once. `given` is what the chip's own drivers would supply: lights, sounds, screens. */
-export function python(src: string, given: Record<string, Value> = {}): Program {
-  const g: Record<string, Value> = Object.assign(Object.create(null), BUILT, given), tree = parse(src);
+export function python(src: string, given: Record<string, Value> = {}, /** Where to keep its names. Somebody who holds this can still ask them after a program that never ends has been stopped. */ names: Record<string, Value> = Object.create(null), /** Modules the program only has once it has imported them, as on the chip. Leave it out and every module is there from the start. */ shelf?: Record<string, Value>): Program {
+  const g: Record<string, Value> = Object.assign(names, BUILT, given), tree = parse(src); if (shelf) delete g.math;
+  const box = (id: string): Value => (shelf ? shelf[id] ?? (id === "math" ? BUILT.math : undefined) : g[id]);
   const expr = (n: Node, s: Scope): Run => {
     switch (n[0]) {
       case "is": { const v = n[1]; return () => v; }
@@ -126,8 +171,12 @@ export function python(src: string, given: Record<string, Value> = {}): Program 
       case "either": { const c = expr(n[1], s), a = expr(n[2], s), b = expr(n[3], s); return (f) => (yes(c(f)) ? a(f) : b(f)); }
       case "at": { const a = expr(n[1], s), i = expr(n[2], s); return (f) => { const o = a(f), k = i(f); if (o instanceof Map) { if (!o.has(k)) throw new Error(`there's no ${show(k)} in it`); return o.get(k); } return o[spot(o, k)]; }; }
       case "slice": { const a = expr(n[1], s), [x, y, z] = [n[2], n[3], n[4]].map((q) => (q ? expr(q, s) : undefined)); return (f) => { const o = a(f), by = z?.(f) ?? 1; if (by === -1 && !x && !y) return typeof o === "string" ? [...o].reverse().join("") : [...o].reverse(); const out = o.slice(x?.(f) ?? 0, y?.(f) ?? undefined); return by === 1 ? out : (out as Value[]).filter((_: Value, i: number) => i % by === 0); }; }
-      case "dot": { const a = expr(n[1], s), id = n[2] as string; return (f) => { const o = a(f); if (o && typeof o === "object" && !Array.isArray(o) && !(o instanceof Map) && id in o) return o[id]; const m = METHODS[id]; if (!m) throw new Error(`doesn't know .${id}`); return (...args: Value[]) => m(o, ...args); }; }
-      case "call": { const fn = expr(n[1], s), args = (n[2] as Node[]).map((x) => expr(x, s)); return (f) => { const go = fn(f); if (typeof go !== "function") throw new Error(`${n[1][1]} isn't a function`); const v = go(...args.map((x) => x(f))); return v === undefined ? null : v; }; }
+      case "dot": { const a = expr(n[1], s), id = n[2] as string; return (f) => { const o = a(f); if (o && (typeof o === "object" || typeof o === "function") && !Array.isArray(o) && !(o instanceof Map) && id in o) return o[id]; const m = METHODS[id]; if (!m) throw new Error(`doesn't know .${id}`); return (...args: Value[]) => m(o, ...args); }; }
+      case "call": {
+        const fn = expr(n[1], s), said = (n[2] as Node[]).filter((x) => x[0] === "named").map((x) => [x[1] as string, expr(x[2], s)] as const), args = (n[2] as Node[]).filter((x) => x[0] !== "named").map((x) => expr(x, s));
+        // Named values go to their own places in a function written here. One that was given gets them last, all together.
+        if (said.length) return (f) => { const go = fn(f), a = args.map((x) => x(f)); if (typeof go !== "function") throw new Error(`${n[1][1]} isn't a function`); if (!go.args) a.push(Object.fromEntries(said.map(([id, x]) => [id, x(f)]))); else for (const [id, x] of said) { const i = go.args.indexOf(id); if (i < 0) throw new Error(`there's no ${id} to give it`); a[i] = x(f); } const v = go(...a); return v === undefined ? null : v; };
+        return (f) => { const go = fn(f); if (typeof go !== "function") throw new Error(`${n[1][1]} isn't a function`); const v = go(...args.map((x) => x(f))); return v === undefined ? null : v; }; }
       case "build": { const a = expr(n[1], s), to = into(n[2], s), from = expr(n[3], s), when = n[4] ? expr(n[4], s) : undefined; return (f) => { const out: Value[] = []; for (const x of each(from(f))) { to(f, x); if (!when || yes(when(f))) out.push(a(f)); } return out; }; }
     } throw new Error(`can't work out ${n[0]}`);
   };
@@ -148,9 +197,12 @@ export function python(src: string, given: Record<string, Value> = {}): Program 
       case "if": { const l = (n[1] as [Node, Node[]][]).map(([c, b]) => [expr(c, s), body(b, s)] as const), other = body(n[2], s); return (f) => { for (const [c, b] of l) if (yes(c(f))) return b(f); return other(f); }; }
       case "while": { const c = expr(n[1], s), b = body(n[2], s); return (f) => { for (let i = 0; yes(c(f)); i++) { if (i > 1e6) throw new Error("goes round for ever"); const r = b(f); if (r === STOP) break; if (r === BACK) return r; } return 0; }; }
       case "for": { const to = into(n[1], s), from = expr(n[2], s), b = body(n[3], s); return (f) => { for (const x of each(from(f))) { to(f, x); const r = b(f); if (r === STOP) break; if (r === BACK) return r; } return 0; }; }
+      case "import": { const [, from, ids] = n as [string, string | null, string[]]; return told(n[3], () => { for (const id of ids) { const v = from ? (box(from) as Record<string, Value> | undefined)?.[id] : box(id); if (v === undefined) throw new Error(from ? `can't get ${id} from ${from}` : `there's no ${id} to import`); g[id] = v; } return 0; }); }
       case "def": {
+        const by = n[6] as Node | undefined, how = by ? expr(by, null) : undefined, fast = by && by[0] === "dot" && by[2] === "viper", dressed = (go: Value) => (how ? (how([]) as (x: Value) => Value)(go) : go);
+        if (fast) { const go = viper(n), put = into(["name", n[1]], s); return (f) => { put(f, dressed(go)); return 0; }; }
         const [, id, args, usual, inside] = n as [string, string, string[], (Node | undefined)[], Node[]], { own, global } = owned(inside), slot = new Map<string, number>(); for (const x of [...args, ...own]) if (!global.has(x) && !slot.has(x)) slot.set(x, slot.size + 1); const scope: Scope = { slot }, go = body(inside, scope), extra = usual.map((u) => (u ? expr(u, s) : undefined)), put = into(["name", id], s);
-        return (f) => { const def = extra.map((u) => u?.(f)); put(f, (...a: Value[]) => { if (a.length > args.length) throw new Error(`${id} takes ${args.length} and got ${a.length}`); const l: Value[] = new Array(slot.size + 1); l[0] = null; for (let i = 0; i < args.length; i++) { const v = i < a.length ? a[i] : def[i]; if (v === undefined) throw new Error(`${id} needs ${args[i]}`); l[i + 1] = v; } go(l); return l[0]; }); return 0; };
+        return (f) => { const def = extra.map((u) => u?.(f)); const made = (...a: Value[]) => { if (a.length > args.length) throw new Error(`${id} takes ${args.length} and got ${a.length}`); const l: Value[] = new Array(slot.size + 1); l[0] = null; for (let i = 0; i < args.length; i++) { const v = i < a.length ? a[i] : def[i]; if (v === undefined) throw new Error(`${id} needs ${args[i]}`); l[i + 1] = v; } go(l); return l[0]; }; made.args = args; put(f, dressed(made)); return 0; };
       }
     } throw new Error(`can't do ${n[0]}`);
   };
