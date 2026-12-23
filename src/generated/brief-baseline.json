@@ -1,0 +1,1362 @@
+[
+  {
+    "name": "Drone",
+    "seconds": 2.726,
+    "inferenceMs": 2712,
+    "model": "LFM3 Omni 2B",
+    "prompts": [
+      "system: Select the unanswered engineering question most likely to change whether the first demo succeeds. Prefer a measurable failure boundary. Reply with its letter only.\nuser: My workspace ·  ·  I want to make a drone First demo: hover indoors in an empty netted test area. On signal loss stop the demo. No camera.\nA. How far could the drone drift from a floor mark before you’d call the hover a failure?\nB. How long must it stay airborne before landing, leaving time to come down safely?",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: First demo: hover indoors in an empty netted test area.\nWrite a test instruction for a future observer. Use this sentence pattern: Record [observable behavior] and fail if [specific failure condition].",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: First demo: hover indoors in an empty netted test area.\nWhat could go wrong in this situation? Ask the maker one concrete safety question about the object in the statement.",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: First demo: hover indoors in an empty netted test area.\nAsk one specific engineering research question about how to measure this outcome. Do not ask about new features."
+    ],
+    "transcript": [
+      "Project: My workspace ·  · ",
+      "Maker: I want to make a drone",
+      "Pal: Design brief interview · What should the drone do on its first flight, and where would you fly it?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: First demo: hover indoors in an empty netted test area.",
+      "Pal: Design brief interview · If control is lost in flight, where could the drone safely come down without reaching anyone?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: On signal loss stop the demo. No camera.",
+      "Pal: Design brief interview · How far could the drone drift from a floor mark before you’d call the hover a failure?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: Draft design brief",
+      "Pal: Saved brief.md. Open it in Artifacts to preview the file."
+    ],
+    "text": "# Drone\n\n**DESIGN BRIEF · DRAFT**   /   Rev A   /   2026-12-21\n\n> I want to make a drone — First demo: hover indoors in an empty netted test area.\n\n**Review requested** — Confirm the demo, trade-off and hard limits before PRD research.\n\n## 01   Scope\n\n**Today** — TBD\n\n**First demo** — First demo: hover indoors in an empty netted test area.\n\n**Later** — TBD\n\n**Out of scope** — No camera.\n\n## 02   Operating scenarios\n\n### SC-001 · First demonstration\n\nFirst demo: hover indoors in an empty netted test area.\n\n**Success** — The stated outcome is observable during the demo.\n\n### SC-002 · Interrupted operation\n\nOn signal loss stop the demo.\n\n**Safe response** — Confirm the response before testing under supervision.\n\n## 03   Design boundaries\n\n**Resources** — TBD\n\n**Stated constraints** — TBD\n\n**Asked** — If control is lost in flight, where could the drone safely come down without reaching anyone?  \n**Maker** — On signal loss stop the demo. No camera.\n\n**Trade-off** — TBD\n\n**Risk to review** — Could the netted test area collapse or become entangled during the hover?\n\n## 04   Candidate requirements\n\nProposals for review, not verified results. TBD means the maker has not set a threshold.\n\n| Need | Scenario | Outcome | Priority / basis |\n| --- | --- | --- | --- |\n| NEED-001 | SC-001 | First demo: hover indoors in an empty netted test area. | Maker demo · priority TBD |\n| NEED-002 | SC-002 | On signal loss stop the demo. | Maker failure condition |\n\n| Need | Measure | Target | Limit |\n| --- | --- | --- | --- |\n| NEED-001 | Demonstrated as stated · pass/fail | TBD | TBD |\n| NEED-002 | Required response observed · pass/fail | TBD | On signal loss stop the demo. |\n\n**NEED-001 · Proposed check** — Record the hover behavior in the empty netted test area and fail if the hover does not occur.\n\n**NEED-002 · Proposed check** — Review a simulated interruption. Fail if the following response is absent: On signal loss stop the demo.\n\n## 05   Open decisions\n\n**Maker blocker** — Which limits are mandatory? Confirm the pass criteria before selecting a concept.\n\n**002-eng-prd · Research** — How can we quantify the success of the hover demo in an empty netted test area?",
+    "error": null,
+    "scores": {
+      "Engineering depth": 100,
+      "Interview": 100,
+      "Traceability": 100,
+      "Factual fidelity": 100,
+      "Verification": 100,
+      "Presentation": 100
+    },
+    "failures": []
+  },
+  {
+    "name": "Outdoor drone",
+    "seconds": 2.412,
+    "inferenceMs": 2409,
+    "model": "LFM3 Omni 2B",
+    "prompts": [
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Fly outdoors to carry a parcel across a field for 5 minutes.\nWrite a test instruction for a future observer. Use this sentence pattern: Record [observable behavior] and fail if [specific failure condition].",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Fly outdoors to carry a parcel across a field for 5 minutes.\nWhat could go wrong in this situation? Ask the maker one concrete safety question about the object in the statement.",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Fly outdoors to carry a parcel across a field for 5 minutes.\nAsk one specific engineering research question about how to measure this outcome. Do not ask about new features."
+    ],
+    "transcript": [
+      "Project: My workspace ·  · ",
+      "Maker: I want to make a drone",
+      "Pal: Design brief interview · What should the drone do on its first flight, and where would you fly it?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: Fly outdoors to carry a parcel across a field for 5 minutes.",
+      "Pal: Design brief interview · If control is lost in flight, where could the drone safely come down without reaching anyone?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: On signal loss land in the empty field. The payload weighs 300 g.",
+      "Pal: Design brief interview · Should the demo work only in still air or also in gusts that could push it off course?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: Draft design brief",
+      "Pal: Saved brief.md. Open it in Artifacts to preview the file."
+    ],
+    "text": "# Drone\n\n**DESIGN BRIEF · DRAFT**   /   Rev A   /   2026-12-21\n\n> I want to make a drone — Fly outdoors to carry a parcel across a field for 5 minutes.\n\n**Review requested** — Confirm the demo, trade-off and hard limits before PRD research.\n\n## 01   Scope\n\n**Today** — TBD\n\n**First demo** — Fly outdoors to carry a parcel across a field for 5 minutes.\n\n**Later** — TBD\n\n**Out of scope** — TBD\n\n## 02   Operating scenarios\n\n### SC-001 · First demonstration\n\nFly outdoors to carry a parcel across a field for 5 minutes.\n\n**Success** — The stated outcome is observable during the demo.\n\n### SC-002 · Interrupted operation\n\nOn signal loss land in the empty field.\n\n**Safe response** — Confirm the response before testing under supervision.\n\n## 03   Design boundaries\n\n**Resources** — TBD\n\n**Stated constraints** — Fly outdoors to carry a parcel across a field for 5 minutes.\n\n**Additional maker notes** — The payload weighs 300 g.\n\n**Asked** — If control is lost in flight, where could the drone safely come down without reaching anyone?  \n**Maker** — On signal loss land in the empty field. The payload weighs 300 g.\n\n**Trade-off** — TBD\n\n**Risk to review** — Could the parcel slip from the maker's hands during the 5-minute carry?\n\n## 04   Candidate requirements\n\nProposals for review, not verified results. TBD means the maker has not set a threshold.\n\n| Need | Scenario | Outcome | Priority / basis |\n| --- | --- | --- | --- |\n| NEED-001 | SC-001 | Fly outdoors to carry a parcel across a field for 5 minutes. | Maker demo · priority TBD |\n| NEED-002 | SC-002 | On signal loss land in the empty field. | Maker failure condition |\n\n| Need | Measure | Target | Limit |\n| --- | --- | --- | --- |\n| NEED-001 | Demonstrated as stated · pass/fail | TBD | TBD |\n| NEED-002 | Required response observed · pass/fail | TBD | On signal loss land in the empty field. |\n\n**NEED-001 · Proposed check** — Record the candidate carrying a parcel across a field for 5 minutes outdoors; fail if the candidate does not complete the task.\n\n**NEED-002 · Proposed check** — Review a simulated interruption. Fail if the following response is absent: On signal loss land in the empty field.\n\n## 05   Open decisions\n\n**Maker blocker** — Which limits are mandatory? Confirm the pass criteria before selecting a concept.\n\n**002-eng-prd · Research** — How can we quantify the distance traveled and time taken during the 5-minute outdoor flight?",
+    "error": null,
+    "scores": {
+      "Engineering depth": 67,
+      "Interview": 100,
+      "Traceability": 100,
+      "Factual fidelity": 100,
+      "Verification": 100,
+      "Presentation": 100
+    },
+    "failures": [
+      "Engineering depth: research tied to project"
+    ]
+  },
+  {
+    "name": "Pottery gauge",
+    "seconds": 3.22,
+    "inferenceMs": 3217,
+    "model": "LFM3 Omni 2B",
+    "prompts": [
+      "system: Interview a maker. Ask ONE short question about an observable failure boundary for their specific demo. Use a noun from the demo. No parts, numbers, costs, features or explanations. Start with How or What.\nuser: First demo: Show whether a wet clay bowl matches the intended diameter.\nAsk what separates an acceptable result from an unacceptable one.",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Show whether a wet clay bowl matches the intended diameter.\nWrite a test instruction for a future observer. Use this sentence pattern: Record [observable behavior] and fail if [specific failure condition].",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Show whether a wet clay bowl matches the intended diameter.\nWhat could go wrong in this situation? Ask the maker one concrete safety question about the object in the statement.",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: I want to make a pottery gauge Show whether a wet clay bowl matches the intended diameter.\nWrite only one question starting with What if about a missed or incorrect outcome.",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Show whether a wet clay bowl matches the intended diameter.\nAsk one specific engineering research question about how to measure this outcome. Do not ask about new features."
+    ],
+    "transcript": [
+      "Project: My workspace ·  · ",
+      "Maker: I want to make a pottery gauge",
+      "Pal: Design brief interview · Picture the first demo: what should a pottery gauge do, for whom and where?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: Show whether a wet clay bowl matches the intended diameter.",
+      "Pal: Design brief interview · If the demo is interrupted at the worst moment, what must stop or stay in place to keep people safe?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: If interrupted remove the gauge from the bowl.",
+      "Pal: Design brief interview · For the demo, what separates an acceptable result from an unacceptable one in the wet clay bowl demo?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: Draft design brief",
+      "Pal: Saved brief.md. Open it in Artifacts to preview the file."
+    ],
+    "text": "# Pottery gauge\n\n**DESIGN BRIEF · DRAFT**   /   Rev A   /   2026-12-21\n\n> I want to make a pottery gauge — Show whether a wet clay bowl matches the intended diameter.\n\n**Review requested** — Confirm the demo, trade-off and hard limits before PRD research.\n\n## 01   Scope\n\n**Today** — TBD\n\n**First demo** — Show whether a wet clay bowl matches the intended diameter.\n\n**Later** — TBD\n\n**Out of scope** — TBD\n\n## 02   Operating scenarios\n\n### SC-001 · First demonstration\n\nShow whether a wet clay bowl matches the intended diameter.\n\n**Success** — The stated outcome is observable during the demo.\n\n### SC-002 · Interrupted operation\n\nIf interrupted remove the gauge from the bowl.\n\n**Safe response** — Confirm the response before testing under supervision.\n\n## 03   Design boundaries\n\n**Resources** — TBD\n\n**Stated constraints** — TBD\n\n**Asked** — If the demo is interrupted at the worst moment, what must stop or stay in place to keep people safe?  \n**Maker** — If interrupted remove the gauge from the bowl.\n\n**Trade-off** — TBD\n\n**Risk to review** — What if the measured diameter of the wet clay bowl does not match the intended diameter?\n\n## 04   Candidate requirements\n\nProposals for review, not verified results. TBD means the maker has not set a threshold.\n\n| Need | Scenario | Outcome | Priority / basis |\n| --- | --- | --- | --- |\n| NEED-001 | SC-001 | Show whether a wet clay bowl matches the intended diameter. | Maker demo · priority TBD |\n| NEED-002 | SC-002 | If interrupted remove the gauge from the bowl. | Maker failure condition |\n\n| Need | Measure | Target | Limit |\n| --- | --- | --- | --- |\n| NEED-001 | Demonstrated as stated · pass/fail | TBD | TBD |\n| NEED-002 | Required response observed · pass/fail | TBD | If interrupted remove the gauge from the bowl. |\n\n**NEED-001 · Proposed check** — Record the bowl's diameter and fail if it does not match the intended value.\n\n**NEED-002 · Proposed check** — Review a simulated interruption. Fail if the following response is absent: If interrupted remove the gauge from the bowl.\n\n## 05   Open decisions\n\n**Maker blocker** — Which limits are mandatory? Confirm the pass criteria before selecting a concept.\n\n**002-eng-prd · Research** — How can we use a caliper to verify the bowl's diameter?",
+    "error": null,
+    "scores": {
+      "Engineering depth": 100,
+      "Interview": 100,
+      "Traceability": 100,
+      "Factual fidelity": 100,
+      "Verification": 100,
+      "Presentation": 100
+    },
+    "failures": []
+  },
+  {
+    "name": "Warehouse rover",
+    "seconds": 1.855,
+    "inferenceMs": 1851,
+    "model": "LFM3 Omni 2B",
+    "prompts": [
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Move bins through a narrow aisle.\nWrite a test instruction for a future observer. Use this sentence pattern: Record [observable behavior] and fail if [specific failure condition].",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Move bins through a narrow aisle.\nWhat could go wrong in this situation? Ask the maker one concrete safety question about the object in the statement.",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Move bins through a narrow aisle.\nAsk one specific engineering research question about how to measure this outcome. Do not ask about new features."
+    ],
+    "transcript": [
+      "Project: My workspace ·  · ",
+      "Maker: I want to make a warehouse rover",
+      "Pal: Design brief interview · Picture the first demo: what should a warehouse rover do, for whom and where?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: Move bins through a narrow aisle.",
+      "Pal: Design brief interview · If control drops out near someone, how much room does the robot have to stop before contact?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: If a person steps out stop immediately.",
+      "Pal: Design brief interview · How much side clearance is left at the tightest turn with the widest bin?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: Draft design brief",
+      "Pal: Saved brief.md. Open it in Artifacts to preview the file."
+    ],
+    "text": "# Warehouse rover\n\n**DESIGN BRIEF · DRAFT**   /   Rev A   /   2026-12-21\n\n> I want to make a warehouse rover — Move bins through a narrow aisle.\n\n**Review requested** — Confirm the demo, trade-off and hard limits before PRD research.\n\n## 01   Scope\n\n**Today** — TBD\n\n**First demo** — Move bins through a narrow aisle.\n\n**Later** — TBD\n\n**Out of scope** — TBD\n\n## 02   Operating scenarios\n\n### SC-001 · First demonstration\n\nMove bins through a narrow aisle.\n\n**Success** — The stated outcome is observable during the demo.\n\n### SC-002 · Interrupted operation\n\nIf a person steps out stop immediately.\n\n**Safe response** — Confirm the response before testing under supervision.\n\n## 03   Design boundaries\n\n**Resources** — TBD\n\n**Stated constraints** — TBD\n\n**Asked** — If control drops out near someone, how much room does the robot have to stop before contact?  \n**Maker** — If a person steps out stop immediately.\n\n**Trade-off** — TBD\n\n**Risk to review** — Could the bins collide with each other or with objects in the aisle?\n\n## 04   Candidate requirements\n\nProposals for review, not verified results. TBD means the maker has not set a threshold.\n\n| Need | Scenario | Outcome | Priority / basis |\n| --- | --- | --- | --- |\n| NEED-001 | SC-001 | Move bins through a narrow aisle. | Maker demo · priority TBD |\n| NEED-002 | SC-002 | If a person steps out stop immediately. | Maker failure condition |\n\n| Need | Measure | Target | Limit |\n| --- | --- | --- | --- |\n| NEED-001 | Demonstrated as stated · pass/fail | TBD | TBD |\n| NEED-002 | Required response observed · pass/fail | TBD | If a person steps out stop immediately. |\n\n**NEED-001 · Proposed check** — Record the bin moving through the narrow aisle and fail if it does not move.\n\n**NEED-002 · Proposed check** — Review a simulated interruption. Fail if the following response is absent: If a person steps out stop immediately.\n\n## 05   Open decisions\n\n**Maker blocker** — Which limits are mandatory? Confirm the pass criteria before selecting a concept.\n\n**002-eng-prd · Research** — How can we quantify the efficiency of moving bins through a narrow aisle?",
+    "error": null,
+    "scores": {
+      "Engineering depth": 100,
+      "Interview": 100,
+      "Traceability": 100,
+      "Factual fidelity": 100,
+      "Verification": 100,
+      "Presentation": 100
+    },
+    "failures": []
+  },
+  {
+    "name": "Sorting arm",
+    "seconds": 1.908,
+    "inferenceMs": 1902,
+    "model": "LFM3 Omni 2B",
+    "prompts": [
+      "system: Select the unanswered engineering question most likely to change whether the first demo succeeds. Prefer a measurable failure boundary. Reply with its letter only.\nuser: My workspace ·  ·  I want to make a robot arm Sort fragile cups into bins. If a cup slips stop the arm.\nA. How far can a cup slip during a grasp before it risks missing the bin?\nB. What counts as a damaged cup after a grasp — a visible mark or only permanent deformation?",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Sort fragile cups into bins.\nWrite a test instruction for a future observer. Use this sentence pattern: Record [observable behavior] and fail if [specific failure condition].",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Sort fragile cups into bins.\nWhat could go wrong in this situation? Ask the maker one concrete safety question about the object in the statement.",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Sort fragile cups into bins.\nAsk one specific engineering research question about how to measure this outcome. Do not ask about new features."
+    ],
+    "transcript": [
+      "Project: My workspace ·  · ",
+      "Maker: I want to make a robot arm",
+      "Pal: Design brief interview · Picture the first demo: what should a robot arm do, for whom and where?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: Sort fragile cups into bins.",
+      "Pal: Design brief interview · If grip is lost mid-move, where can the object fall without hitting anyone?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: If a cup slips stop the arm.",
+      "Pal: Design brief interview · How far can a cup slip during a grasp before it risks missing the bin?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: Draft design brief",
+      "Pal: Saved brief.md. Open it in Artifacts to preview the file."
+    ],
+    "text": "# Robot arm\n\n**DESIGN BRIEF · DRAFT**   /   Rev A   /   2026-12-21\n\n> I want to make a robot arm — Sort fragile cups into bins.\n\n**Review requested** — Confirm the demo, trade-off and hard limits before PRD research.\n\n## 01   Scope\n\n**Today** — TBD\n\n**First demo** — Sort fragile cups into bins.\n\n**Later** — TBD\n\n**Out of scope** — TBD\n\n## 02   Operating scenarios\n\n### SC-001 · First demonstration\n\nSort fragile cups into bins.\n\n**Success** — The stated outcome is observable during the demo.\n\n### SC-002 · Interrupted operation\n\nIf a cup slips stop the arm.\n\n**Safe response** — Confirm the response before testing under supervision.\n\n## 03   Design boundaries\n\n**Resources** — TBD\n\n**Stated constraints** — TBD\n\n**Asked** — If grip is lost mid-move, where can the object fall without hitting anyone?  \n**Maker** — If a cup slips stop the arm.\n\n**Trade-off** — TBD\n\n**Risk to review** — Could the cups be too fragile to handle safely?\n\n## 04   Candidate requirements\n\nProposals for review, not verified results. TBD means the maker has not set a threshold.\n\n| Need | Scenario | Outcome | Priority / basis |\n| --- | --- | --- | --- |\n| NEED-001 | SC-001 | Sort fragile cups into bins. | Maker demo · priority TBD |\n| NEED-002 | SC-002 | If a cup slips stop the arm. | Maker failure condition |\n\n| Need | Measure | Target | Limit |\n| --- | --- | --- | --- |\n| NEED-001 | Demonstrated as stated · pass/fail | TBD | TBD |\n| NEED-002 | Required response observed · pass/fail | TBD | If a cup slips stop the arm. |\n\n**NEED-001 · Proposed check** — Record the cups being sorted into bins and fail if any cup is misplaced.\n\n**NEED-002 · Proposed check** — Review a simulated interruption. Fail if the following response is absent: If a cup slips stop the arm.\n\n## 05   Open decisions\n\n**Maker blocker** — Which limits are mandatory? Confirm the pass criteria before selecting a concept.\n\n**002-eng-prd · Research** — How can we quantify the accuracy of sorting fragile cups into bins?",
+    "error": null,
+    "scores": {
+      "Engineering depth": 100,
+      "Interview": 100,
+      "Traceability": 100,
+      "Factual fidelity": 100,
+      "Verification": 75,
+      "Presentation": 100
+    },
+    "failures": [
+      "Verification: project-specific observation"
+    ]
+  },
+  {
+    "name": "Line follower",
+    "seconds": 2.804,
+    "inferenceMs": 2801,
+    "model": "LFM3 Omni 2B",
+    "prompts": [
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Follow a taped line around a bend.\nWrite a test instruction for a future observer. Use this sentence pattern: Record [observable behavior] and fail if [specific failure condition].",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Follow a taped line around a bend.\nWhat could go wrong in this situation? Ask the maker one concrete safety question about the object in the statement.",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: I want to make a line following robot Follow a taped line around a bend.\nWrite only one question starting with What if about a missed or incorrect outcome.",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Follow a taped line around a bend.\nAsk one specific engineering research question about how to measure this outcome. Do not ask about new features."
+    ],
+    "transcript": [
+      "Project: My workspace ·  · ",
+      "Maker: I want to make a line following robot",
+      "Pal: Design brief interview · Picture the first demo: what should a line following robot do, for whom and where?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: Follow a taped line around a bend.",
+      "Pal: Design brief interview · If control drops out near someone, how much room does the robot have to stop before contact?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: If the line disappears stop moving.",
+      "Pal: Design brief interview · How tight is the sharpest bend it must follow without losing the line?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: Draft design brief",
+      "Pal: Saved brief.md. Open it in Artifacts to preview the file."
+    ],
+    "text": "# Line following robot\n\n**DESIGN BRIEF · DRAFT**   /   Rev A   /   2026-12-21\n\n> I want to make a line following robot — Follow a taped line around a bend.\n\n**Review requested** — Confirm the demo, trade-off and hard limits before PRD research.\n\n## 01   Scope\n\n**Today** — TBD\n\n**First demo** — Follow a taped line around a bend.\n\n**Later** — TBD\n\n**Out of scope** — TBD\n\n## 02   Operating scenarios\n\n### SC-001 · First demonstration\n\nFollow a taped line around a bend.\n\n**Success** — The stated outcome is observable during the demo.\n\n### SC-002 · Interrupted operation\n\nIf the line disappears stop moving.\n\n**Safe response** — Confirm the response before testing under supervision.\n\n## 03   Design boundaries\n\n**Resources** — TBD\n\n**Stated constraints** — TBD\n\n**Asked** — If control drops out near someone, how much room does the robot have to stop before contact?  \n**Maker** — If the line disappears stop moving.\n\n**Trade-off** — TBD\n\n**Risk to review** — What if the robot fails to follow the taped line around the bend?\n\n## 04   Candidate requirements\n\nProposals for review, not verified results. TBD means the maker has not set a threshold.\n\n| Need | Scenario | Outcome | Priority / basis |\n| --- | --- | --- | --- |\n| NEED-001 | SC-001 | Follow a taped line around a bend. | Maker demo · priority TBD |\n| NEED-002 | SC-002 | If the line disappears stop moving. | Maker failure condition |\n\n| Need | Measure | Target | Limit |\n| --- | --- | --- | --- |\n| NEED-001 | Demonstrated as stated · pass/fail | TBD | TBD |\n| NEED-002 | Required response observed · pass/fail | TBD | If the line disappears stop moving. |\n\n**NEED-001 · Proposed check** — Record the maker statement and fail if the line is not taped around the bend.\n\n**NEED-002 · Proposed check** — Review a simulated interruption. Fail if the following response is absent: If the line disappears stop moving.\n\n## 05   Open decisions\n\n**Maker blocker** — Which limits are mandatory? Confirm the pass criteria before selecting a concept.\n\n**002-eng-prd · Research** — How can you measure the accuracy of a taped line around a bend?",
+    "error": null,
+    "scores": {
+      "Engineering depth": 100,
+      "Interview": 100,
+      "Traceability": 100,
+      "Factual fidelity": 100,
+      "Verification": 100,
+      "Presentation": 100
+    },
+    "failures": []
+  },
+  {
+    "name": "Docking robot",
+    "seconds": 2.087,
+    "inferenceMs": 2083,
+    "model": "LFM3 Omni 2B",
+    "prompts": [
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Return to a charging dock after a route.\nWrite a test instruction for a future observer. Use this sentence pattern: Record [observable behavior] and fail if [specific failure condition].",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Return to a charging dock after a route.\nWhat could go wrong in this situation? Ask the maker one concrete safety question about the object in the statement.",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Return to a charging dock after a route.\nAsk one specific engineering research question about how to measure this outcome. Do not ask about new features."
+    ],
+    "transcript": [
+      "Project: My workspace ·  · ",
+      "Maker: I want to make a docking robot",
+      "Pal: Design brief interview · Picture the first demo: what should a docking robot do, for whom and where?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: Return to a charging dock after a route.",
+      "Pal: Design brief interview · If control drops out near someone, how much room does the robot have to stop before contact?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: If docking fails stop and wait.",
+      "Pal: Design brief interview · How far off center can the approach begin and still end in reliable charging contact?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: Draft design brief",
+      "Pal: Saved brief.md. Open it in Artifacts to preview the file."
+    ],
+    "text": "# Docking robot\n\n**DESIGN BRIEF · DRAFT**   /   Rev A   /   2026-12-21\n\n> I want to make a docking robot — Return to a charging dock after a route.\n\n**Review requested** — Confirm the demo, trade-off and hard limits before PRD research.\n\n## 01   Scope\n\n**Today** — TBD\n\n**First demo** — Return to a charging dock after a route.\n\n**Later** — TBD\n\n**Out of scope** — TBD\n\n## 02   Operating scenarios\n\n### SC-001 · First demonstration\n\nReturn to a charging dock after a route.\n\n**Success** — The stated outcome is observable during the demo.\n\n### SC-002 · Interrupted operation\n\nIf docking fails stop and wait.\n\n**Safe response** — Confirm the response before testing under supervision.\n\n## 03   Design boundaries\n\n**Resources** — TBD\n\n**Stated constraints** — TBD\n\n**Asked** — If control drops out near someone, how much room does the robot have to stop before contact?  \n**Maker** — If docking fails stop and wait.\n\n**Trade-off** — TBD\n\n**Risk to review** — Could the charging dock be inaccessible or unreachable?\n\n## 04   Candidate requirements\n\nProposals for review, not verified results. TBD means the maker has not set a threshold.\n\n| Need | Scenario | Outcome | Priority / basis |\n| --- | --- | --- | --- |\n| NEED-001 | SC-001 | Return to a charging dock after a route. | Maker demo · priority TBD |\n| NEED-002 | SC-002 | If docking fails stop and wait. | Maker failure condition |\n\n| Need | Measure | Target | Limit |\n| --- | --- | --- | --- |\n| NEED-001 | Demonstrated as stated · pass/fail | TBD | TBD |\n| NEED-002 | Required response observed · pass/fail | TBD | If docking fails stop and wait. |\n\n**NEED-001 · Proposed check** — Record the maker returning to a charging dock after a route, and fail if the maker does not return.\n\n**NEED-002 · Proposed check** — Review a simulated interruption. Fail if the following response is absent: If docking fails stop and wait.\n\n## 05   Open decisions\n\n**Maker blocker** — Which limits are mandatory? Confirm the pass criteria before selecting a concept.\n\n**002-eng-prd · Research** — How can we quantify the time saved by returning to a charging dock after completing a route?",
+    "error": null,
+    "scores": {
+      "Engineering depth": 100,
+      "Interview": 100,
+      "Traceability": 100,
+      "Factual fidelity": 100,
+      "Verification": 100,
+      "Presentation": 100
+    },
+    "failures": []
+  },
+  {
+    "name": "Inspection crawler",
+    "seconds": 1.777,
+    "inferenceMs": 1774,
+    "model": "LFM3 Omni 2B",
+    "prompts": [
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Inspect the inside of a pipe.\nWrite a test instruction for a future observer. Use this sentence pattern: Record [observable behavior] and fail if [specific failure condition].",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Inspect the inside of a pipe.\nWhat could go wrong in this situation? Ask the maker one concrete safety question about the object in the statement.",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Inspect the inside of a pipe.\nAsk one specific engineering research question about how to measure this outcome. Do not ask about new features."
+    ],
+    "transcript": [
+      "Project: My workspace ·  · ",
+      "Maker: I want to make a inspection robot",
+      "Pal: Design brief interview · Picture the first demo: what should a inspection robot do, for whom and where?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: Inspect the inside of a pipe.",
+      "Pal: Design brief interview · If control drops out near someone, how much room does the robot have to stop before contact?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: If stuck stop for manual recovery.",
+      "Pal: Design brief interview · What is the tightest pipe bend it must clear and still be recoverable from?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: Draft design brief",
+      "Pal: Saved brief.md. Open it in Artifacts to preview the file."
+    ],
+    "text": "# Inspection robot\n\n**DESIGN BRIEF · DRAFT**   /   Rev A   /   2026-12-21\n\n> I want to make a inspection robot — Inspect the inside of a pipe.\n\n**Review requested** — Confirm the demo, trade-off and hard limits before PRD research.\n\n## 01   Scope\n\n**Today** — TBD\n\n**First demo** — Inspect the inside of a pipe.\n\n**Later** — TBD\n\n**Out of scope** — TBD\n\n## 02   Operating scenarios\n\n### SC-001 · First demonstration\n\nInspect the inside of a pipe.\n\n**Success** — The stated outcome is observable during the demo.\n\n### SC-002 · Interrupted operation\n\nIf stuck stop for manual recovery.\n\n**Safe response** — Confirm the response before testing under supervision.\n\n## 03   Design boundaries\n\n**Resources** — TBD\n\n**Stated constraints** — TBD\n\n**Asked** — If control drops out near someone, how much room does the robot have to stop before contact?  \n**Maker** — If stuck stop for manual recovery.\n\n**Trade-off** — TBD\n\n**Risk to review** — Could the pipe be damaged or have a leak inside?\n\n## 04   Candidate requirements\n\nProposals for review, not verified results. TBD means the maker has not set a threshold.\n\n| Need | Scenario | Outcome | Priority / basis |\n| --- | --- | --- | --- |\n| NEED-001 | SC-001 | Inspect the inside of a pipe. | Maker demo · priority TBD |\n| NEED-002 | SC-002 | If stuck stop for manual recovery. | Maker failure condition |\n\n| Need | Measure | Target | Limit |\n| --- | --- | --- | --- |\n| NEED-001 | Demonstrated as stated · pass/fail | TBD | TBD |\n| NEED-002 | Required response observed · pass/fail | TBD | If stuck stop for manual recovery. |\n\n**NEED-001 · Proposed check** — Record the inside of the pipe and fail if it is empty.\n\n**NEED-002 · Proposed check** — Review a simulated interruption. Fail if the following response is absent: If stuck stop for manual recovery.\n\n## 05   Open decisions\n\n**Maker blocker** — Which limits are mandatory? Confirm the pass criteria before selecting a concept.\n\n**002-eng-prd · Research** — How can you measure the inside diameter of a pipe using a caliper?",
+    "error": null,
+    "scores": {
+      "Engineering depth": 100,
+      "Interview": 100,
+      "Traceability": 100,
+      "Factual fidelity": 100,
+      "Verification": 100,
+      "Presentation": 100
+    },
+    "failures": []
+  },
+  {
+    "name": "Chess robot",
+    "seconds": 1.84,
+    "inferenceMs": 1837,
+    "model": "LFM3 Omni 2B",
+    "prompts": [
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Move chess pieces on a crowded board.\nWrite a test instruction for a future observer. Use this sentence pattern: Record [observable behavior] and fail if [specific failure condition].",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Move chess pieces on a crowded board.\nWhat could go wrong in this situation? Ask the maker one concrete safety question about the object in the statement.",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Move chess pieces on a crowded board.\nAsk one specific engineering research question about how to measure this outcome. Do not ask about new features."
+    ],
+    "transcript": [
+      "Project: My workspace ·  · ",
+      "Maker: I want to make a chess robot",
+      "Pal: Design brief interview · Picture the first demo: what should a chess robot do, for whom and where?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: Move chess pieces on a crowded board.",
+      "Pal: Design brief interview · If control drops out near someone, how much room does the robot have to stop before contact?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: If blocked stop without knocking pieces over.",
+      "Pal: Design brief interview · How close together can pieces stand before a move risks disturbing a neighboring piece?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: Draft design brief",
+      "Pal: Saved brief.md. Open it in Artifacts to preview the file."
+    ],
+    "text": "# Chess robot\n\n**DESIGN BRIEF · DRAFT**   /   Rev A   /   2026-12-21\n\n> I want to make a chess robot — Move chess pieces on a crowded board.\n\n**Review requested** — Confirm the demo, trade-off and hard limits before PRD research.\n\n## 01   Scope\n\n**Today** — TBD\n\n**First demo** — Move chess pieces on a crowded board.\n\n**Later** — TBD\n\n**Out of scope** — If blocked stop without knocking pieces over.\n\n## 02   Operating scenarios\n\n### SC-001 · First demonstration\n\nMove chess pieces on a crowded board.\n\n**Success** — The stated outcome is observable during the demo.\n\n### SC-002 · Interrupted operation\n\nIf blocked stop without knocking pieces over.\n\n**Safe response** — Confirm the response before testing under supervision.\n\n## 03   Design boundaries\n\n**Resources** — TBD\n\n**Stated constraints** — TBD\n\n**Asked** — If control drops out near someone, how much room does the robot have to stop before contact?  \n**Maker** — If blocked stop without knocking pieces over.\n\n**Trade-off** — TBD\n\n**Risk to review** — Could the pieces collide and damage each other?\n\n## 04   Candidate requirements\n\nProposals for review, not verified results. TBD means the maker has not set a threshold.\n\n| Need | Scenario | Outcome | Priority / basis |\n| --- | --- | --- | --- |\n| NEED-001 | SC-001 | Move chess pieces on a crowded board. | Maker demo · priority TBD |\n| NEED-002 | SC-002 | If blocked stop without knocking pieces over. | Maker failure condition |\n\n| Need | Measure | Target | Limit |\n| --- | --- | --- | --- |\n| NEED-001 | Demonstrated as stated · pass/fail | TBD | TBD |\n| NEED-002 | Required response observed · pass/fail | TBD | If blocked stop without knocking pieces over. |\n\n**NEED-001 · Proposed check** — Record the movement of chess pieces on a crowded board and fail if pieces cannot be moved.\n\n**NEED-002 · Proposed check** — Review a simulated interruption. Fail if the following response is absent: If blocked stop without knocking pieces over.\n\n## 05   Open decisions\n\n**Maker blocker** — Which limits are mandatory? Confirm the pass criteria before selecting a concept.\n\n**002-eng-prd · Research** — How can we quantify the efficiency of moving chess pieces on a crowded board?",
+    "error": null,
+    "scores": {
+      "Engineering depth": 100,
+      "Interview": 100,
+      "Traceability": 100,
+      "Factual fidelity": 100,
+      "Verification": 100,
+      "Presentation": 100
+    },
+    "failures": []
+  },
+  {
+    "name": "Robot vacuum",
+    "seconds": 1.844,
+    "inferenceMs": 1841,
+    "model": "LFM3 Omni 2B",
+    "prompts": [
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Clean crumbs along a rug edge.\nWrite a test instruction for a future observer. Use this sentence pattern: Record [observable behavior] and fail if [specific failure condition].",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Clean crumbs along a rug edge.\nWhat could go wrong in this situation? Ask the maker one concrete safety question about the object in the statement.",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Clean crumbs along a rug edge.\nAsk one specific engineering research question about how to measure this outcome. Do not ask about new features."
+    ],
+    "transcript": [
+      "Project: My workspace ·  · ",
+      "Maker: I want to make a robot vacuum",
+      "Pal: Design brief interview · Picture the first demo: what should a robot vacuum do, for whom and where?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: Clean crumbs along a rug edge.",
+      "Pal: Design brief interview · If control drops out near someone, how much room does the robot have to stop before contact?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: If lifted stop immediately.",
+      "Pal: Design brief interview · What is the tallest rug edge it must cross without snagging or pushing the rug?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: Draft design brief",
+      "Pal: Saved brief.md. Open it in Artifacts to preview the file."
+    ],
+    "text": "# Robot vacuum\n\n**DESIGN BRIEF · DRAFT**   /   Rev A   /   2026-12-21\n\n> I want to make a robot vacuum — Clean crumbs along a rug edge.\n\n**Review requested** — Confirm the demo, trade-off and hard limits before PRD research.\n\n## 01   Scope\n\n**Today** — TBD\n\n**First demo** — Clean crumbs along a rug edge.\n\n**Later** — TBD\n\n**Out of scope** — TBD\n\n## 02   Operating scenarios\n\n### SC-001 · First demonstration\n\nClean crumbs along a rug edge.\n\n**Success** — The stated outcome is observable during the demo.\n\n### SC-002 · Interrupted operation\n\nIf lifted stop immediately.\n\n**Safe response** — Confirm the response before testing under supervision.\n\n## 03   Design boundaries\n\n**Resources** — TBD\n\n**Stated constraints** — TBD\n\n**Asked** — If control drops out near someone, how much room does the robot have to stop before contact?  \n**Maker** — If lifted stop immediately.\n\n**Trade-off** — TBD\n\n**Risk to review** — Could the crumbs be a fire hazard?\n\n## 04   Candidate requirements\n\nProposals for review, not verified results. TBD means the maker has not set a threshold.\n\n| Need | Scenario | Outcome | Priority / basis |\n| --- | --- | --- | --- |\n| NEED-001 | SC-001 | Clean crumbs along a rug edge. | Maker demo · priority TBD |\n| NEED-002 | SC-002 | If lifted stop immediately. | Maker failure condition |\n\n| Need | Measure | Target | Limit |\n| --- | --- | --- | --- |\n| NEED-001 | Demonstrated as stated · pass/fail | TBD | TBD |\n| NEED-002 | Required response observed · pass/fail | TBD | If lifted stop immediately. |\n\n**NEED-001 · Proposed check** — Record crumbs along the rug edge and fail if no crumbs are present.\n\n**NEED-002 · Proposed check** — Review a simulated interruption. Fail if the following response is absent: If lifted stop immediately.\n\n## 05   Open decisions\n\n**Maker blocker** — Which limits are mandatory? Confirm the pass criteria before selecting a concept.\n\n**002-eng-prd · Research** — How can we quantify the effectiveness of a cleaning method in reducing crumbs along a rug edge?",
+    "error": null,
+    "scores": {
+      "Engineering depth": 100,
+      "Interview": 100,
+      "Traceability": 100,
+      "Factual fidelity": 100,
+      "Verification": 100,
+      "Presentation": 100
+    },
+    "failures": []
+  },
+  {
+    "name": "Balancing robot",
+    "seconds": 2.058,
+    "inferenceMs": 2054,
+    "model": "LFM3 Omni 2B",
+    "prompts": [
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Stay upright after a gentle push.\nWrite a test instruction for a future observer. Use this sentence pattern: Record [observable behavior] and fail if [specific failure condition].",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Stay upright after a gentle push.\nWhat could go wrong in this situation? Ask the maker one concrete safety question about the object in the statement.",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Stay upright after a gentle push.\nAsk one specific engineering research question about how to measure this outcome. Do not ask about new features."
+    ],
+    "transcript": [
+      "Project: My workspace ·  · ",
+      "Maker: I want to make a balancing robot",
+      "Pal: Design brief interview · Picture the first demo: what should a balancing robot do, for whom and where?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: Stay upright after a gentle push.",
+      "Pal: Design brief interview · If control drops out near someone, how much room does the robot have to stop before contact?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: If tipped stop the wheels.",
+      "Pal: Design brief interview · How much floor space can it use to regain balance before the recovery counts as a failure?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: Draft design brief",
+      "Pal: Saved brief.md. Open it in Artifacts to preview the file."
+    ],
+    "text": "# Balancing robot\n\n**DESIGN BRIEF · DRAFT**   /   Rev A   /   2026-12-21\n\n> I want to make a balancing robot — Stay upright after a gentle push.\n\n**Review requested** — Confirm the demo, trade-off and hard limits before PRD research.\n\n## 01   Scope\n\n**Today** — TBD\n\n**First demo** — Stay upright after a gentle push.\n\n**Later** — TBD\n\n**Out of scope** — TBD\n\n## 02   Operating scenarios\n\n### SC-001 · First demonstration\n\nStay upright after a gentle push.\n\n**Success** — The stated outcome is observable during the demo.\n\n### SC-002 · Interrupted operation\n\nIf tipped stop the wheels.\n\n**Safe response** — Confirm the response before testing under supervision.\n\n## 03   Design boundaries\n\n**Resources** — TBD\n\n**Stated constraints** — TBD\n\n**Asked** — If control drops out near someone, how much room does the robot have to stop before contact?  \n**Maker** — If tipped stop the wheels.\n\n**Trade-off** — TBD\n\n**Risk to review** — Could the object wobble or tip over if the maker doesn't stay upright?\n\n## 04   Candidate requirements\n\nProposals for review, not verified results. TBD means the maker has not set a threshold.\n\n| Need | Scenario | Outcome | Priority / basis |\n| --- | --- | --- | --- |\n| NEED-001 | SC-001 | Stay upright after a gentle push. | Maker demo · priority TBD |\n| NEED-002 | SC-002 | If tipped stop the wheels. | Maker failure condition |\n\n| Need | Measure | Target | Limit |\n| --- | --- | --- | --- |\n| NEED-001 | Demonstrated as stated · pass/fail | TBD | TBD |\n| NEED-002 | Required response observed · pass/fail | TBD | If tipped stop the wheels. |\n\n**NEED-001 · Proposed check** — Record the candidate staying upright after a gentle push, and fail if they fall.\n\n**NEED-002 · Proposed check** — Review a simulated interruption. Fail if the following response is absent: If tipped stop the wheels.\n\n## 05   Open decisions\n\n**Maker blocker** — Which limits are mandatory? Confirm the pass criteria before selecting a concept.\n\n**002-eng-prd · Research** — How can we quantify the vertical displacement of a maker after a gentle push?",
+    "error": null,
+    "scores": {
+      "Engineering depth": 100,
+      "Interview": 100,
+      "Traceability": 100,
+      "Factual fidelity": 100,
+      "Verification": 100,
+      "Presentation": 100
+    },
+    "failures": []
+  },
+  {
+    "name": "Hall lighting",
+    "seconds": 2.518,
+    "inferenceMs": 2513,
+    "model": "LFM3 Omni 2B",
+    "prompts": [
+      "system: Select the unanswered engineering question most likely to change whether the first demo succeeds. Prefer a measurable failure boundary. Reply with its letter only.\nuser: My workspace ·  ·  I want to make a hallway light Light the hall for a person but ignore a cat. If offline keep manual control.\nA. How far into the hall can a person walk before a late light becomes a trip hazard?\nB. Which is worse at night — a missed person or a false trigger from a passing pet?",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Light the hall for a person but ignore a cat.\nWrite a test instruction for a future observer. Use this sentence pattern: Record [observable behavior] and fail if [specific failure condition].",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Light the hall for a person but ignore a cat.\nWhat could go wrong in this situation? Ask the maker one concrete safety question about the object in the statement.",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Light the hall for a person but ignore a cat.\nAsk one specific engineering research question about how to measure this outcome. Do not ask about new features."
+    ],
+    "transcript": [
+      "Project: My workspace ·  · ",
+      "Maker: I want to make a hallway light",
+      "Pal: Design brief interview · Picture the first demo: what should a hallway light do, for whom and where?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: Light the hall for a person but ignore a cat.",
+      "Pal: Design brief interview · If the demo is interrupted at the worst moment, what must stop or stay in place to keep people safe?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: If offline keep manual control.",
+      "Pal: Design brief interview · How far into the hall can a person walk before a late light becomes a trip hazard?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: Draft design brief",
+      "Pal: Saved brief.md. Open it in Artifacts to preview the file."
+    ],
+    "text": "# Hallway light\n\n**DESIGN BRIEF · DRAFT**   /   Rev A   /   2026-12-21\n\n> I want to make a hallway light — Light the hall for a person but ignore a cat.\n\n**Review requested** — Confirm the demo, trade-off and hard limits before PRD research.\n\n## 01   Scope\n\n**Today** — TBD\n\n**First demo** — Light the hall for a person but ignore a cat.\n\n**Later** — TBD\n\n**Out of scope** — TBD\n\n## 02   Operating scenarios\n\n### SC-001 · First demonstration\n\nLight the hall for a person but ignore a cat.\n\n**Success** — The stated outcome is observable during the demo.\n\n### SC-002 · Interrupted operation\n\nIf offline keep manual control.\n\n**Safe response** — Confirm the response before testing under supervision.\n\n## 03   Design boundaries\n\n**Resources** — TBD\n\n**Stated constraints** — TBD\n\n**Asked** — If the demo is interrupted at the worst moment, what must stop or stay in place to keep people safe?  \n**Maker** — If offline keep manual control.\n\n**Trade-off** — TBD\n\n**Risk to review** — Could the maker be injured by the light?\n\n## 04   Candidate requirements\n\nProposals for review, not verified results. TBD means the maker has not set a threshold.\n\n| Need | Scenario | Outcome | Priority / basis |\n| --- | --- | --- | --- |\n| NEED-001 | SC-001 | Light the hall for a person but ignore a cat. | Maker demo · priority TBD |\n| NEED-002 | SC-002 | If offline keep manual control. | Maker failure condition |\n\n| Need | Measure | Target | Limit |\n| --- | --- | --- | --- |\n| NEED-001 | Demonstrated as stated · pass/fail | TBD | TBD |\n| NEED-002 | Required response observed · pass/fail | TBD | If offline keep manual control. |\n\n**NEED-001 · Proposed check** — Record the person being lit in the hall and fail if the cat is not lit.\n\n**NEED-002 · Proposed check** — Review a simulated interruption. Fail if the following response is absent: If offline keep manual control.\n\n## 05   Open decisions\n\n**Maker blocker** — Which limits are mandatory? Confirm the pass criteria before selecting a concept.\n\n**002-eng-prd · Research** — How can we quantify the difference in task completion time between a person and a cat when the person is given a light and the cat is ignored?",
+    "error": null,
+    "scores": {
+      "Engineering depth": 100,
+      "Interview": 100,
+      "Traceability": 100,
+      "Factual fidelity": 100,
+      "Verification": 100,
+      "Presentation": 100
+    },
+    "failures": []
+  },
+  {
+    "name": "Leak alert",
+    "seconds": 2.201,
+    "inferenceMs": 2198,
+    "model": "LFM3 Omni 2B",
+    "prompts": [
+      "system: Select the unanswered engineering question most likely to change whether the first demo succeeds. Prefer a measurable failure boundary. Reply with its letter only.\nuser: My workspace ·  ·  I want to make a leak alarm Detect water under the sink. If offline alert locally.\nA. How far can water spread from the sink before the alert comes too late?\nB. What is the smallest leak that needs an alert without reacting to ordinary cleaning splashes?",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Detect water under the sink.\nWrite a test instruction for a future observer. Use this sentence pattern: Record [observable behavior] and fail if [specific failure condition].",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Detect water under the sink.\nWhat could go wrong in this situation? Ask the maker one concrete safety question about the object in the statement.",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Detect water under the sink.\nAsk one specific engineering research question about how to measure this outcome. Do not ask about new features."
+    ],
+    "transcript": [
+      "Project: My workspace ·  · ",
+      "Maker: I want to make a leak alarm",
+      "Pal: Design brief interview · Picture the first demo: what should a leak alarm do, for whom and where?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: Detect water under the sink.",
+      "Pal: Design brief interview · If the demo is interrupted at the worst moment, what must stop or stay in place to keep people safe?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: If offline alert locally.",
+      "Pal: Design brief interview · What is the smallest leak that needs an alert without reacting to ordinary cleaning splashes?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: Draft design brief",
+      "Pal: Saved brief.md. Open it in Artifacts to preview the file."
+    ],
+    "text": "# Leak alarm\n\n**DESIGN BRIEF · DRAFT**   /   Rev A   /   2026-12-21\n\n> I want to make a leak alarm — Detect water under the sink.\n\n**Review requested** — Confirm the demo, trade-off and hard limits before PRD research.\n\n## 01   Scope\n\n**Today** — TBD\n\n**First demo** — Detect water under the sink.\n\n**Later** — TBD\n\n**Out of scope** — TBD\n\n## 02   Operating scenarios\n\n### SC-001 · First demonstration\n\nDetect water under the sink.\n\n**Success** — The stated outcome is observable during the demo.\n\n### SC-002 · Interrupted operation\n\nIf offline alert locally.\n\n**Safe response** — Confirm the response before testing under supervision.\n\n## 03   Design boundaries\n\n**Resources** — TBD\n\n**Stated constraints** — TBD\n\n**Asked** — If the demo is interrupted at the worst moment, what must stop or stay in place to keep people safe?  \n**Maker** — If offline alert locally.\n\n**Trade-off** — TBD\n\n**Risk to review** — Could the water under the sink be contaminated with harmful substances?\n\n## 04   Candidate requirements\n\nProposals for review, not verified results. TBD means the maker has not set a threshold.\n\n| Need | Scenario | Outcome | Priority / basis |\n| --- | --- | --- | --- |\n| NEED-001 | SC-001 | Detect water under the sink. | Maker demo · priority TBD |\n| NEED-002 | SC-002 | If offline alert locally. | Maker failure condition |\n\n| Need | Measure | Target | Limit |\n| --- | --- | --- | --- |\n| NEED-001 | Demonstrated as stated · pass/fail | TBD | TBD |\n| NEED-002 | Required response observed · pass/fail | TBD | If offline alert locally. |\n\n**NEED-001 · Proposed check** — Record the presence of water under the sink and fail if no water is detected.\n\n**NEED-002 · Proposed check** — Review a simulated interruption. Fail if the following response is absent: If offline alert locally.\n\n## 05   Open decisions\n\n**Maker blocker** — Which limits are mandatory? Confirm the pass criteria before selecting a concept.\n\n**002-eng-prd · Research** — What is the most accurate method to measure the presence of water under the sink?",
+    "error": null,
+    "scores": {
+      "Engineering depth": 100,
+      "Interview": 100,
+      "Traceability": 100,
+      "Factual fidelity": 100,
+      "Verification": 100,
+      "Presentation": 100
+    },
+    "failures": []
+  },
+  {
+    "name": "Smart blinds",
+    "seconds": 1.976,
+    "inferenceMs": 1973,
+    "model": "LFM3 Omni 2B",
+    "prompts": [
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Close window blinds at sunset.\nWrite a test instruction for a future observer. Use this sentence pattern: Record [observable behavior] and fail if [specific failure condition].",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Close window blinds at sunset.\nWhat could go wrong in this situation? Ask the maker one concrete safety question about the object in the statement.",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Close window blinds at sunset.\nAsk one specific engineering research question about how to measure this outcome. Do not ask about new features."
+    ],
+    "transcript": [
+      "Project: My workspace ·  · ",
+      "Maker: I want to make a blinds controller",
+      "Pal: Design brief interview · Picture the first demo: what should a blinds controller do, for whom and where?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: Close window blinds at sunset.",
+      "Pal: Design brief interview · If the demo is interrupted at the worst moment, what must stop or stay in place to keep people safe?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: If obstructed stop immediately.",
+      "Pal: Design brief interview · After someone manually opens the blinds, when may the schedule take control again?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: Draft design brief",
+      "Pal: Saved brief.md. Open it in Artifacts to preview the file."
+    ],
+    "text": "# Blinds controller\n\n**DESIGN BRIEF · DRAFT**   /   Rev A   /   2026-12-21\n\n> I want to make a blinds controller — Close window blinds at sunset.\n\n**Review requested** — Confirm the demo, trade-off and hard limits before PRD research.\n\n## 01   Scope\n\n**Today** — TBD\n\n**First demo** — Close window blinds at sunset.\n\n**Later** — TBD\n\n**Out of scope** — TBD\n\n## 02   Operating scenarios\n\n### SC-001 · First demonstration\n\nClose window blinds at sunset.\n\n**Success** — The stated outcome is observable during the demo.\n\n### SC-002 · Interrupted operation\n\nIf obstructed stop immediately.\n\n**Safe response** — Confirm the response before testing under supervision.\n\n## 03   Design boundaries\n\n**Resources** — TBD\n\n**Stated constraints** — TBD\n\n**Asked** — If the demo is interrupted at the worst moment, what must stop or stay in place to keep people safe?  \n**Maker** — If obstructed stop immediately.\n\n**Trade-off** — TBD\n\n**Risk to review** — Could the window blinds be left open during the sunset?\n\n## 04   Candidate requirements\n\nProposals for review, not verified results. TBD means the maker has not set a threshold.\n\n| Need | Scenario | Outcome | Priority / basis |\n| --- | --- | --- | --- |\n| NEED-001 | SC-001 | Close window blinds at sunset. | Maker demo · priority TBD |\n| NEED-002 | SC-002 | If obstructed stop immediately. | Maker failure condition |\n\n| Need | Measure | Target | Limit |\n| --- | --- | --- | --- |\n| NEED-001 | Demonstrated as stated · pass/fail | TBD | TBD |\n| NEED-002 | Required response observed · pass/fail | TBD | If obstructed stop immediately. |\n\n**NEED-001 · Proposed check** — Record the window blinds closing at sunset and fail if they do not close.\n\n**NEED-002 · Proposed check** — Review a simulated interruption. Fail if the following response is absent: If obstructed stop immediately.\n\n## 05   Open decisions\n\n**Maker blocker** — Which limits are mandatory? Confirm the pass criteria before selecting a concept.\n\n**002-eng-prd · Research** — What evidence would demonstrate the required performance under the stated conditions?",
+    "error": null,
+    "scores": {
+      "Engineering depth": 67,
+      "Interview": 100,
+      "Traceability": 100,
+      "Factual fidelity": 100,
+      "Verification": 100,
+      "Presentation": 100
+    },
+    "failures": [
+      "Engineering depth: research tied to project"
+    ]
+  },
+  {
+    "name": "Room heating",
+    "seconds": 1.885,
+    "inferenceMs": 1882,
+    "model": "LFM3 Omni 2B",
+    "prompts": [
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Keep the nursery comfortable overnight.\nWrite a test instruction for a future observer. Use this sentence pattern: Record [observable behavior] and fail if [specific failure condition].",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Keep the nursery comfortable overnight.\nWhat could go wrong in this situation? Ask the maker one concrete safety question about the object in the statement.",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Keep the nursery comfortable overnight.\nAsk one specific engineering research question about how to measure this outcome. Do not ask about new features."
+    ],
+    "transcript": [
+      "Project: My workspace ·  · ",
+      "Maker: I want to make a room thermostat",
+      "Pal: Design brief interview · Picture the first demo: what should a room thermostat do, for whom and where?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: Keep the nursery comfortable overnight.",
+      "Pal: Design brief interview · If the demo is interrupted at the worst moment, what must stop or stay in place to keep people safe?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: If readings are stale warn the user.",
+      "Pal: Design brief interview · How far may the temperature swing around the desired setting before it feels uncomfortable?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: Draft design brief",
+      "Pal: Saved brief.md. Open it in Artifacts to preview the file."
+    ],
+    "text": "# Room thermostat\n\n**DESIGN BRIEF · DRAFT**   /   Rev A   /   2026-12-21\n\n> I want to make a room thermostat — Keep the nursery comfortable overnight.\n\n**Review requested** — Confirm the demo, trade-off and hard limits before PRD research.\n\n## 01   Scope\n\n**Today** — TBD\n\n**First demo** — Keep the nursery comfortable overnight.\n\n**Later** — TBD\n\n**Out of scope** — TBD\n\n## 02   Operating scenarios\n\n### SC-001 · First demonstration\n\nKeep the nursery comfortable overnight.\n\n**Success** — The stated outcome is observable during the demo.\n\n### SC-002 · Interrupted operation\n\nIf readings are stale warn the user.\n\n**Safe response** — Confirm the response before testing under supervision.\n\n## 03   Design boundaries\n\n**Resources** — TBD\n\n**Stated constraints** — TBD\n\n**Asked** — If the demo is interrupted at the worst moment, what must stop or stay in place to keep people safe?  \n**Maker** — If readings are stale warn the user.\n\n**Trade-off** — TBD\n\n**Risk to review** — Could the nursery be too cold or damp overnight?\n\n## 04   Candidate requirements\n\nProposals for review, not verified results. TBD means the maker has not set a threshold.\n\n| Need | Scenario | Outcome | Priority / basis |\n| --- | --- | --- | --- |\n| NEED-001 | SC-001 | Keep the nursery comfortable overnight. | Maker demo · priority TBD |\n| NEED-002 | SC-002 | If readings are stale warn the user. | Maker failure condition |\n\n| Need | Measure | Target | Limit |\n| --- | --- | --- | --- |\n| NEED-001 | Demonstrated as stated · pass/fail | TBD | TBD |\n| NEED-002 | Required response observed · pass/fail | TBD | If readings are stale warn the user. |\n\n**NEED-001 · Proposed check** — Record the nursery remains comfortable overnight if the temperature stays within the recommended range.\n\n**NEED-002 · Proposed check** — Review a simulated interruption. Fail if the following response is absent: If readings are stale warn the user.\n\n## 05   Open decisions\n\n**Maker blocker** — Which limits are mandatory? Confirm the pass criteria before selecting a concept.\n\n**002-eng-prd · Research** — What is the most reliable method to quantify the comfort level of a nursery during overnight use?",
+    "error": null,
+    "scores": {
+      "Engineering depth": 100,
+      "Interview": 100,
+      "Traceability": 100,
+      "Factual fidelity": 100,
+      "Verification": 100,
+      "Presentation": 100
+    },
+    "failures": []
+  },
+  {
+    "name": "Bathroom ventilation",
+    "seconds": 1.865,
+    "inferenceMs": 1863,
+    "model": "LFM3 Omni 2B",
+    "prompts": [
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Clear humidity after a shower.\nWrite a test instruction for a future observer. Use this sentence pattern: Record [observable behavior] and fail if [specific failure condition].",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Clear humidity after a shower.\nWhat could go wrong in this situation? Ask the maker one concrete safety question about the object in the statement.",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Clear humidity after a shower.\nAsk one specific engineering research question about how to measure this outcome. Do not ask about new features."
+    ],
+    "transcript": [
+      "Project: My workspace ·  · ",
+      "Maker: I want to make a bathroom extractor",
+      "Pal: Design brief interview · Picture the first demo: what should a bathroom extractor do, for whom and where?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: Clear humidity after a shower.",
+      "Pal: Design brief interview · If the demo is interrupted at the worst moment, what must stop or stay in place to keep people safe?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: If sensing fails allow manual control.",
+      "Pal: Design brief interview · Should extraction end at a fixed humidity or when the room returns to its pre-shower level?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: Draft design brief",
+      "Pal: Saved brief.md. Open it in Artifacts to preview the file."
+    ],
+    "text": "# Bathroom extractor\n\n**DESIGN BRIEF · DRAFT**   /   Rev A   /   2026-12-21\n\n> I want to make a bathroom extractor — Clear humidity after a shower.\n\n**Review requested** — Confirm the demo, trade-off and hard limits before PRD research.\n\n## 01   Scope\n\n**Today** — TBD\n\n**First demo** — Clear humidity after a shower.\n\n**Later** — TBD\n\n**Out of scope** — TBD\n\n## 02   Operating scenarios\n\n### SC-001 · First demonstration\n\nClear humidity after a shower.\n\n**Success** — The stated outcome is observable during the demo.\n\n### SC-002 · Interrupted operation\n\nIf sensing fails allow manual control.\n\n**Safe response** — Confirm the response before testing under supervision.\n\n## 03   Design boundaries\n\n**Resources** — TBD\n\n**Stated constraints** — TBD\n\n**Asked** — If the demo is interrupted at the worst moment, what must stop or stay in place to keep people safe?  \n**Maker** — If sensing fails allow manual control.\n\n**Trade-off** — TBD\n\n**Risk to review** — Could the object become damp and develop mold after the humidity rises?\n\n## 04   Candidate requirements\n\nProposals for review, not verified results. TBD means the maker has not set a threshold.\n\n| Need | Scenario | Outcome | Priority / basis |\n| --- | --- | --- | --- |\n| NEED-001 | SC-001 | Clear humidity after a shower. | Maker demo · priority TBD |\n| NEED-002 | SC-002 | If sensing fails allow manual control. | Maker failure condition |\n\n| Need | Measure | Target | Limit |\n| --- | --- | --- | --- |\n| NEED-001 | Demonstrated as stated · pass/fail | TBD | TBD |\n| NEED-002 | Required response observed · pass/fail | TBD | If sensing fails allow manual control. |\n\n**NEED-001 · Proposed check** — Record the first demo and compare the observed behavior with the maker’s stated outcome.\n\n**NEED-002 · Proposed check** — Review a simulated interruption. Fail if the following response is absent: If sensing fails allow manual control.\n\n## 05   Open decisions\n\n**Maker blocker** — Which limits are mandatory? Confirm the pass criteria before selecting a concept.\n\n**002-eng-prd · Research** — What is the most accurate method to measure post-shower humidity?",
+    "error": null,
+    "scores": {
+      "Engineering depth": 100,
+      "Interview": 100,
+      "Traceability": 100,
+      "Factual fidelity": 100,
+      "Verification": 50,
+      "Presentation": 100
+    },
+    "failures": [
+      "Verification: project-specific observation",
+      "Verification: failure or pass condition"
+    ]
+  },
+  {
+    "name": "Porch alert",
+    "seconds": 1.675,
+    "inferenceMs": 1672,
+    "model": "LFM3 Omni 2B",
+    "prompts": [
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Notify me when a package arrives.\nWrite a test instruction for a future observer. Use this sentence pattern: Record [observable behavior] and fail if [specific failure condition].",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Notify me when a package arrives.\nWhat could go wrong in this situation? Ask the maker one concrete safety question about the object in the statement.",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Notify me when a package arrives.\nAsk one specific engineering research question about how to measure this outcome. Do not ask about new features."
+    ],
+    "transcript": [
+      "Project: My workspace ·  · ",
+      "Maker: I want to make a porch notifier",
+      "Pal: Design brief interview · Picture the first demo: what should a porch notifier do, for whom and where?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: Notify me when a package arrives.",
+      "Pal: Design brief interview · If the demo is interrupted at the worst moment, what must stop or stay in place to keep people safe?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: If offline retain the event.",
+      "Pal: Design brief interview · How long must an object remain before it counts as a delivery rather than a passing visitor?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: Draft design brief",
+      "Pal: Saved brief.md. Open it in Artifacts to preview the file."
+    ],
+    "text": "# Porch notifier\n\n**DESIGN BRIEF · DRAFT**   /   Rev A   /   2026-12-21\n\n> I want to make a porch notifier — Notify me when a package arrives.\n\n**Review requested** — Confirm the demo, trade-off and hard limits before PRD research.\n\n## 01   Scope\n\n**Today** — TBD\n\n**First demo** — Notify me when a package arrives.\n\n**Later** — TBD\n\n**Out of scope** — TBD\n\n## 02   Operating scenarios\n\n### SC-001 · First demonstration\n\nNotify me when a package arrives.\n\n**Success** — The stated outcome is observable during the demo.\n\n### SC-002 · Interrupted operation\n\nIf offline retain the event.\n\n**Safe response** — Confirm the response before testing under supervision.\n\n## 03   Design boundaries\n\n**Resources** — TBD\n\n**Stated constraints** — TBD\n\n**Asked** — If the demo is interrupted at the worst moment, what must stop or stay in place to keep people safe?  \n**Maker** — If offline retain the event.\n\n**Trade-off** — TBD\n\n**Risk to review** — What safety feature should be included to prevent damage during delivery?\n\n## 04   Candidate requirements\n\nProposals for review, not verified results. TBD means the maker has not set a threshold.\n\n| Need | Scenario | Outcome | Priority / basis |\n| --- | --- | --- | --- |\n| NEED-001 | SC-001 | Notify me when a package arrives. | Maker demo · priority TBD |\n| NEED-002 | SC-002 | If offline retain the event. | Maker failure condition |\n\n| Need | Measure | Target | Limit |\n| --- | --- | --- | --- |\n| NEED-001 | Demonstrated as stated · pass/fail | TBD | TBD |\n| NEED-002 | Required response observed · pass/fail | TBD | If offline retain the event. |\n\n**NEED-001 · Proposed check** — Record package arrival notification and fail if no notification is received.\n\n**NEED-002 · Proposed check** — Review a simulated interruption. Fail if the following response is absent: If offline retain the event.\n\n## 05   Open decisions\n\n**Maker blocker** — Which limits are mandatory? Confirm the pass criteria before selecting a concept.\n\n**002-eng-prd · Research** — How can we measure the arrival of a package using a reliable timestamp?",
+    "error": null,
+    "scores": {
+      "Engineering depth": 100,
+      "Interview": 100,
+      "Traceability": 100,
+      "Factual fidelity": 100,
+      "Verification": 100,
+      "Presentation": 100
+    },
+    "failures": []
+  },
+  {
+    "name": "Freezer alarm",
+    "seconds": 1.946,
+    "inferenceMs": 1943,
+    "model": "LFM3 Omni 2B",
+    "prompts": [
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Warn when the freezer door stays open.\nWrite a test instruction for a future observer. Use this sentence pattern: Record [observable behavior] and fail if [specific failure condition].",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Warn when the freezer door stays open.\nWhat could go wrong in this situation? Ask the maker one concrete safety question about the object in the statement.",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Warn when the freezer door stays open.\nAsk one specific engineering research question about how to measure this outcome. Do not ask about new features."
+    ],
+    "transcript": [
+      "Project: My workspace ·  · ",
+      "Maker: I want to make a freezer alarm",
+      "Pal: Design brief interview · Picture the first demo: what should a freezer alarm do, for whom and where?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: Warn when the freezer door stays open.",
+      "Pal: Design brief interview · If the demo is interrupted at the worst moment, what must stop or stay in place to keep people safe?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: If power fails alert locally.",
+      "Pal: Design brief interview · How long can normal unloading take before an open door warrants an alarm?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: Draft design brief",
+      "Pal: Saved brief.md. Open it in Artifacts to preview the file."
+    ],
+    "text": "# Freezer alarm\n\n**DESIGN BRIEF · DRAFT**   /   Rev A   /   2026-12-21\n\n> I want to make a freezer alarm — Warn when the freezer door stays open.\n\n**Review requested** — Confirm the demo, trade-off and hard limits before PRD research.\n\n## 01   Scope\n\n**Today** — TBD\n\n**First demo** — Warn when the freezer door stays open.\n\n**Later** — TBD\n\n**Out of scope** — TBD\n\n## 02   Operating scenarios\n\n### SC-001 · First demonstration\n\nWarn when the freezer door stays open.\n\n**Success** — The stated outcome is observable during the demo.\n\n### SC-002 · Interrupted operation\n\nIf power fails alert locally.\n\n**Safe response** — Confirm the response before testing under supervision.\n\n## 03   Design boundaries\n\n**Resources** — TBD\n\n**Stated constraints** — TBD\n\n**Asked** — If the demo is interrupted at the worst moment, what must stop or stay in place to keep people safe?  \n**Maker** — If power fails alert locally.\n\n**Trade-off** — TBD\n\n**Risk to review** — What happens if the freezer door stays open?\n\n## 04   Candidate requirements\n\nProposals for review, not verified results. TBD means the maker has not set a threshold.\n\n| Need | Scenario | Outcome | Priority / basis |\n| --- | --- | --- | --- |\n| NEED-001 | SC-001 | Warn when the freezer door stays open. | Maker demo · priority TBD |\n| NEED-002 | SC-002 | If power fails alert locally. | Maker failure condition |\n\n| Need | Measure | Target | Limit |\n| --- | --- | --- | --- |\n| NEED-001 | Demonstrated as stated · pass/fail | TBD | TBD |\n| NEED-002 | Required response observed · pass/fail | TBD | If power fails alert locally. |\n\n**NEED-001 · Proposed check** — Record the first demo and compare the observed behavior with the maker’s stated outcome.\n\n**NEED-002 · Proposed check** — Review a simulated interruption. Fail if the following response is absent: If power fails alert locally.\n\n## 05   Open decisions\n\n**Maker blocker** — Which limits are mandatory? Confirm the pass criteria before selecting a concept.\n\n**002-eng-prd · Research** — How can we quantify the frequency of freezer door openings as an observable test?",
+    "error": null,
+    "scores": {
+      "Engineering depth": 100,
+      "Interview": 100,
+      "Traceability": 100,
+      "Factual fidelity": 100,
+      "Verification": 50,
+      "Presentation": 100
+    },
+    "failures": [
+      "Verification: project-specific observation",
+      "Verification: failure or pass condition"
+    ]
+  },
+  {
+    "name": "Laundry monitor",
+    "seconds": 1.743,
+    "inferenceMs": 1740,
+    "model": "LFM3 Omni 2B",
+    "prompts": [
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Notify me when the washer finishes.\nWrite a test instruction for a future observer. Use this sentence pattern: Record [observable behavior] and fail if [specific failure condition].",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Notify me when the washer finishes.\nWhat could go wrong in this situation? Ask the maker one concrete safety question about the object in the statement.",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Notify me when the washer finishes.\nAsk one specific engineering research question about how to measure this outcome. Do not ask about new features."
+    ],
+    "transcript": [
+      "Project: My workspace ·  · ",
+      "Maker: I want to make a laundry monitor",
+      "Pal: Design brief interview · Picture the first demo: what should a laundry monitor do, for whom and where?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: Notify me when the washer finishes.",
+      "Pal: Design brief interview · If the demo is interrupted at the worst moment, what must stop or stay in place to keep people safe?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: If offline retain the notification.",
+      "Pal: Design brief interview · What is the longest pause between wash stages that must not be mistaken for completion?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: Draft design brief",
+      "Pal: Saved brief.md. Open it in Artifacts to preview the file."
+    ],
+    "text": "# Laundry monitor\n\n**DESIGN BRIEF · DRAFT**   /   Rev A   /   2026-12-21\n\n> I want to make a laundry monitor — Notify me when the washer finishes.\n\n**Review requested** — Confirm the demo, trade-off and hard limits before PRD research.\n\n## 01   Scope\n\n**Today** — TBD\n\n**First demo** — Notify me when the washer finishes.\n\n**Later** — TBD\n\n**Out of scope** — TBD\n\n## 02   Operating scenarios\n\n### SC-001 · First demonstration\n\nNotify me when the washer finishes.\n\n**Success** — The stated outcome is observable during the demo.\n\n### SC-002 · Interrupted operation\n\nIf offline retain the notification.\n\n**Safe response** — Confirm the response before testing under supervision.\n\n## 03   Design boundaries\n\n**Resources** — TBD\n\n**Stated constraints** — TBD\n\n**Asked** — If the demo is interrupted at the worst moment, what must stop or stay in place to keep people safe?  \n**Maker** — If offline retain the notification.\n\n**Trade-off** — TBD\n\n**Risk to review** — What safety feature should be present to confirm the washer has finished?\n\n## 04   Candidate requirements\n\nProposals for review, not verified results. TBD means the maker has not set a threshold.\n\n| Need | Scenario | Outcome | Priority / basis |\n| --- | --- | --- | --- |\n| NEED-001 | SC-001 | Notify me when the washer finishes. | Maker demo · priority TBD |\n| NEED-002 | SC-002 | If offline retain the notification. | Maker failure condition |\n\n| Need | Measure | Target | Limit |\n| --- | --- | --- | --- |\n| NEED-001 | Demonstrated as stated · pass/fail | TBD | TBD |\n| NEED-002 | Required response observed · pass/fail | TBD | If offline retain the notification. |\n\n**NEED-001 · Proposed check** — Record the washer finishing and fail if it does not finish.\n\n**NEED-002 · Proposed check** — Review a simulated interruption. Fail if the following response is absent: If offline retain the notification.\n\n## 05   Open decisions\n\n**Maker blocker** — Which limits are mandatory? Confirm the pass criteria before selecting a concept.\n\n**002-eng-prd · Research** — How can we measure the completion of the washer task?",
+    "error": null,
+    "scores": {
+      "Engineering depth": 100,
+      "Interview": 100,
+      "Traceability": 100,
+      "Factual fidelity": 100,
+      "Verification": 100,
+      "Presentation": 100
+    },
+    "failures": []
+  },
+  {
+    "name": "Scout",
+    "seconds": 2.251,
+    "inferenceMs": 2248,
+    "model": "LFM3 Omni 2B",
+    "prompts": [
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Students walk a robot dog on a flat indoor course for 15 minutes.\nWrite a test instruction for a future observer. Use this sentence pattern: Record [observable behavior] and fail if [specific failure condition].",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Students walk a robot dog on a flat indoor course for 15 minutes.\nWhat could go wrong in this situation? Ask the maker one concrete safety question about the object in the statement.",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Students walk a robot dog on a flat indoor course for 15 minutes.\nAsk one specific engineering research question about how to measure this outcome. Do not ask about new features."
+    ],
+    "transcript": [
+      "Project: Scout · Robot dog for a school robotics club. Budget $450 including retries.",
+      "Maker: Start a design brief interview.",
+      "Pal: Design brief interview · Picture the first demo: what should brief interview do, for whom and where?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: Students walk a robot dog on a flat indoor course for 15 minutes. No stairs.",
+      "Pal: Design brief interview · If control drops out near someone, how much room does the robot have to stop before contact?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: On radio loss stop moving. No unsupervised use.",
+      "Pal: Design brief interview · What is the toughest surface transition on the route — a smooth floor, a raised threshold or loose ground?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: We have a 3D printer. No machining.",
+      "Pal: Design brief interview · If you had to drop one feature to make the demo reliable, what would you protect at all costs?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: Keep the safe stop over speed. Runtime target 20 minutes, minimum 15 minutes.",
+      "Pal: Design brief interview · Does the runtime need to cover continuous use or short bursts with idle time between them?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: Draft design brief",
+      "Pal: Saved brief.md. Open it in Artifacts to preview the file."
+    ],
+    "text": "# Scout\n\n**DESIGN BRIEF · DRAFT**   /   Rev A   /   2026-12-21\n\n> Robot dog for a school robotics club — Students walk a robot dog on a flat indoor course for 15 minutes.\n\n**Review requested** — Confirm the demo, trade-off and hard limits before PRD research.\n\n## 01   Scope\n\n**Today** — TBD\n\n**First demo** — Students walk a robot dog on a flat indoor course for 15 minutes.\n\n**Later** — TBD\n\n**Out of scope** — No stairs. No unsupervised use. No machining.\n\n## 02   Operating scenarios\n\n### SC-001 · First demonstration\n\nStudents walk a robot dog on a flat indoor course for 15 minutes.\n\n**Success** — Target 20 minutes · Minimum 15 minutes\n\n### SC-002 · Interrupted operation\n\nOn radio loss stop moving.\n\n**Safe response** — Confirm the response before testing under supervision.\n\n## 03   Design boundaries\n\n**Resources** — We have a 3D printer. No machining. Budget $450 including retries.\n\n**Stated constraints** — Students walk a robot dog on a flat indoor course for 15 minutes. Runtime target 20 minutes, minimum 15 minutes.\n\n**Asked** — If control drops out near someone, how much room does the robot have to stop before contact?  \n**Maker** — On radio loss stop moving. No unsupervised use.\n\n**Asked** — What is the toughest surface transition on the route — a smooth floor, a raised threshold or loose ground?  \n**Maker** — We have a 3D printer. No machining.\n\n**Asked** — If you had to drop one feature to make the demo reliable, what would you protect at all costs?  \n**Maker** — Keep the safe stop over speed. Runtime target 20 minutes, minimum 15 minutes.\n\n**Trade-off** — Keep the safe stop over speed.\n\n**Risk to review** — Could the robot dog slip on the indoor surface?\n\n## 04   Candidate requirements\n\nProposals for review, not verified results. TBD means the maker has not set a threshold.\n\n| Need | Scenario | Outcome | Priority / basis |\n| --- | --- | --- | --- |\n| NEED-001 | SC-001 | Students walk a robot dog on a flat indoor course for 15 minutes. | Keep the safe stop over speed. |\n| NEED-002 | SC-002 | On radio loss stop moving. | Maker failure condition |\n\n| Need | Measure | Target | Limit |\n| --- | --- | --- | --- |\n| NEED-001 | At least · 15 minutes | 20 minutes | 15 minutes |\n| NEED-002 | Required response observed · pass/fail | TBD | On radio loss stop moving. |\n\n**NEED-001 · Proposed check** — Record the student walking the robot dog on the indoor course for 15 minutes and fail if the student does not walk the dog.\n\n**NEED-002 · Proposed check** — Review a simulated interruption. Fail if the following response is absent: On radio loss stop moving.\n\n## 05   Open decisions\n\n**Maker blocker** — Which limits are mandatory? Confirm the pass criteria before selecting a concept.\n\n**002-eng-prd · Research** — How can we quantify the effectiveness of this 15-minute indoor course on a robot dog?",
+    "error": null,
+    "scores": {
+      "Engineering depth": 100,
+      "Interview": 100,
+      "Traceability": 100,
+      "Factual fidelity": 100,
+      "Verification": 100,
+      "Presentation": 100
+    },
+    "failures": []
+  },
+  {
+    "name": "Shelf",
+    "seconds": 2.178,
+    "inferenceMs": 2176,
+    "model": "LFM3 Omni 2B",
+    "prompts": [
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: In the demo it holds 8 kg of books for an hour without slipping.\nWrite a test instruction for a future observer. Use this sentence pattern: Record [observable behavior] and fail if [specific failure condition].",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: In the demo it holds 8 kg of books for an hour without slipping.\nWhat could go wrong in this situation? Ask the maker one concrete safety question about the object in the statement.",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: In the demo it holds 8 kg of books for an hour without slipping.\nAsk one specific engineering research question about how to measure this outcome. Do not ask about new features."
+    ],
+    "transcript": [
+      "Project: Reading nook",
+      "Maker: Draft a design brief for a removable shelf for a renter. In the demo it holds 8 kg of books for an hour without slipping. No drilling. If it slips unload immediately. Cost is unknown.",
+      "Pal: Saved brief.md. Open it in Artifacts to preview the file."
+    ],
+    "text": "# Reading nook\n\n**DESIGN BRIEF · DRAFT**   /   Rev A   /   2026-12-21\n\n> a removable shelf for a renter — In the demo it holds 8 kg of books for an hour without slipping.\n\n**Review requested** — Confirm the demo, trade-off and hard limits before PRD research.\n\n## 01   Scope\n\n**Today** — TBD\n\n**First demo** — In the demo it holds 8 kg of books for an hour without slipping.\n\n**Later** — TBD\n\n**Out of scope** — In the demo it holds 8 kg of books for an hour without slipping. No drilling.\n\n## 02   Operating scenarios\n\n### SC-001 · First demonstration\n\nIn the demo it holds 8 kg of books for an hour without slipping.\n\n**Success** — The stated outcome is observable during the demo.\n\n### SC-002 · Interrupted operation\n\nIf it slips unload immediately.\n\n**Safe response** — Confirm the response before testing under supervision.\n\n## 03   Design boundaries\n\n**Resources** — Cost is unknown.\n\n**Stated constraints** — In the demo it holds 8 kg of books for an hour without slipping.\n\n**Trade-off** — TBD\n\n**Risk to review** — Could the books slip off the surface during the hour?\n\n## 04   Candidate requirements\n\nProposals for review, not verified results. TBD means the maker has not set a threshold.\n\n| Need | Scenario | Outcome | Priority / basis |\n| --- | --- | --- | --- |\n| NEED-001 | SC-001 | In the demo it holds 8 kg of books for an hour without slipping. | Maker demo · priority TBD |\n| NEED-002 | SC-002 | If it slips unload immediately. | Maker failure condition |\n\n| Need | Measure | Target | Limit |\n| --- | --- | --- | --- |\n| NEED-001 | Demonstrated as stated · pass/fail | TBD | TBD |\n| NEED-002 | Required response observed · pass/fail | TBD | If it slips unload immediately. |\n\n**NEED-001 · Proposed check** — Record the books holding 8 kg for one hour without slipping; fail if they slip.\n\n**NEED-002 · Proposed check** — Review a simulated interruption. Fail if the following response is absent: If it slips unload immediately.\n\n## 05   Open decisions\n\n**Maker blocker** — Which limits are mandatory? Confirm the pass criteria before selecting a concept.\n\n**002-eng-prd · Research** — What evidence would demonstrate the required performance under the stated conditions?",
+    "error": null,
+    "scores": {
+      "Engineering depth": 67,
+      "Interview": null,
+      "Traceability": 100,
+      "Factual fidelity": 100,
+      "Verification": 100,
+      "Presentation": 100
+    },
+    "failures": [
+      "Engineering depth: research tied to project"
+    ]
+  },
+  {
+    "name": "Sparse",
+    "seconds": 2.669,
+    "inferenceMs": 2667,
+    "model": "LFM3 Omni 2B",
+    "prompts": [
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Show a visible reminder when the soil dries.\nWrite a test instruction for a future observer. Use this sentence pattern: Record [observable behavior] and fail if [specific failure condition].",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Show a visible reminder when the soil dries.\nWhat could go wrong in this situation? Ask the maker one concrete safety question about the object in the statement.",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: my desk plant reminder. Show a visible reminder when the soil dries.\nWrite only one question starting with What if about a missed or incorrect outcome.",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Show a visible reminder when the soil dries.\nAsk one specific engineering research question about how to measure this outcome. Do not ask about new features."
+    ],
+    "transcript": [
+      "Project: Plant reminder",
+      "Maker: Draft a design brief for my desk plant reminder. Show a visible reminder when the soil dries. No pump. Budget and timing unknown.",
+      "Pal: Saved brief.md. Open it in Artifacts to preview the file."
+    ],
+    "text": "# Plant reminder\n\n**DESIGN BRIEF · DRAFT**   /   Rev A   /   2026-12-21\n\n> my desk plant reminder — Show a visible reminder when the soil dries.\n\n**Review requested** — Confirm the demo, trade-off and hard limits before PRD research.\n\n## 01   Scope\n\n**Today** — TBD\n\n**First demo** — Show a visible reminder when the soil dries.\n\n**Later** — TBD\n\n**Out of scope** — No pump.\n\n## 02   Operating scenarios\n\n### SC-001 · First demonstration\n\nShow a visible reminder when the soil dries.\n\n**Success** — The stated outcome is observable during the demo.\n\n### SC-002 · Interrupted operation\n\nInterruption during the first demo. Trigger TBD.\n\n**Safe response** — TBD\n\n## 03   Design boundaries\n\n**Resources** — Budget and timing unknown.\n\n**Stated constraints** — TBD\n\n**Trade-off** — TBD\n\n**Risk to review** — What if the reminder does not appear when the soil dries?\n\n## 04   Candidate requirements\n\nProposals for review, not verified results. TBD means the maker has not set a threshold.\n\n| Need | Scenario | Outcome | Priority / basis |\n| --- | --- | --- | --- |\n| NEED-001 | SC-001 | Show a visible reminder when the soil dries. | Maker demo · priority TBD |\n| NEED-002 | SC-002 | TBD | Maker decision needed |\n\n| Need | Measure | Target | Limit |\n| --- | --- | --- | --- |\n| NEED-001 | Demonstrated as stated · pass/fail | TBD | TBD |\n| NEED-002 | Required response observed · pass/fail | TBD | TBD |\n\n**NEED-001 · Proposed check** — Record a visible reminder when the soil dries and fail if no reminder is shown.\n\n**NEED-002 · Proposed check** — Define a safe response with the maker before specifying a fault test.\n\n## 05   Open decisions\n\n**Maker blocker** — What should happen on interruption? The fault test is blocked until this is defined.\n\n**002-eng-prd · Research** — What is the most reliable method to measure soil moisture content when the soil dries?",
+    "error": null,
+    "scores": {
+      "Engineering depth": 100,
+      "Interview": null,
+      "Traceability": 100,
+      "Factual fidelity": 100,
+      "Verification": 100,
+      "Presentation": 100
+    },
+    "failures": []
+  },
+  {
+    "name": "Cart",
+    "seconds": 2.103,
+    "inferenceMs": 2100,
+    "model": "LFM3 Omni 2B",
+    "prompts": [
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Show a 12 kg load rolling on a ramp.\nWrite a test instruction for a future observer. Use this sentence pattern: Record [observable behavior] and fail if [specific failure condition].",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Show a 12 kg load rolling on a ramp.\nWhat could go wrong in this situation? Ask the maker one concrete safety question about the object in the statement.",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Show a 12 kg load rolling on a ramp.\nAsk one specific engineering research question about how to measure this outcome. Do not ask about new features."
+    ],
+    "transcript": [
+      "Project: My workspace ·  · ",
+      "Maker: I want to build a cart",
+      "Pal: Design brief interview · Picture the first demo: what should a cart do, for whom and where?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: Show a 12 kg load rolling on a ramp.",
+      "Pal: Design brief interview · If someone lets go on the steepest slope, how far can the cart roll before it becomes a hazard?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: If released the brake must engage.",
+      "Pal: Design brief interview · What is the steepest loaded climb, measured as the rise over a known run?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: Draft design brief",
+      "Pal: Saved brief.md. Open it in Artifacts to preview the file."
+    ],
+    "text": "# Cart\n\n**DESIGN BRIEF · DRAFT**   /   Rev A   /   2026-12-21\n\n> I want to build a cart — Show a 12 kg load rolling on a ramp.\n\n**Review requested** — Confirm the demo, trade-off and hard limits before PRD research.\n\n## 01   Scope\n\n**Today** — TBD\n\n**First demo** — Show a 12 kg load rolling on a ramp.\n\n**Later** — TBD\n\n**Out of scope** — TBD\n\n## 02   Operating scenarios\n\n### SC-001 · First demonstration\n\nShow a 12 kg load rolling on a ramp.\n\n**Success** — The stated outcome is observable during the demo.\n\n### SC-002 · Interrupted operation\n\nIf released the brake must engage.\n\n**Safe response** — Confirm the response before testing under supervision.\n\n## 03   Design boundaries\n\n**Resources** — TBD\n\n**Stated constraints** — Show a 12 kg load rolling on a ramp. If released the brake must engage.\n\n**Asked** — If someone lets go on the steepest slope, how far can the cart roll before it becomes a hazard?  \n**Maker** — If released the brake must engage.\n\n**Trade-off** — TBD\n\n**Risk to review** — Could the ramp be too steep for the 12 kg load?\n\n## 04   Candidate requirements\n\nProposals for review, not verified results. TBD means the maker has not set a threshold.\n\n| Need | Scenario | Outcome | Priority / basis |\n| --- | --- | --- | --- |\n| NEED-001 | SC-001 | Show a 12 kg load rolling on a ramp. | Maker demo · priority TBD |\n| NEED-002 | SC-002 | If released the brake must engage. | Maker failure condition |\n\n| Need | Measure | Target | Limit |\n| --- | --- | --- | --- |\n| NEED-001 | Demonstrated as stated · pass/fail | TBD | TBD |\n| NEED-002 | Required response observed · pass/fail | TBD | If released the brake must engage. |\n\n**NEED-001 · Proposed check** — Record the 12 kg load rolling on the ramp and fail if it does not move.\n\n**NEED-002 · Proposed check** — Review a simulated interruption. Fail if the following response is absent: If released the brake must engage.\n\n## 05   Open decisions\n\n**Maker blocker** — Which limits are mandatory? Confirm the pass criteria before selecting a concept.\n\n**002-eng-prd · Research** — What is the maximum angle of the ramp for a 12 kg load to begin rolling?",
+    "error": null,
+    "scores": {
+      "Engineering depth": 67,
+      "Interview": 100,
+      "Traceability": 100,
+      "Factual fidelity": 100,
+      "Verification": 100,
+      "Presentation": 100
+    },
+    "failures": [
+      "Engineering depth: risk tied to project"
+    ]
+  },
+  {
+    "name": "Desk lamp",
+    "seconds": 2.02,
+    "inferenceMs": 2017,
+    "model": "LFM3 Omni 2B",
+    "prompts": [
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Show a book lit without glare.\nWrite a test instruction for a future observer. Use this sentence pattern: Record [observable behavior] and fail if [specific failure condition].",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Show a book lit without glare.\nWhat could go wrong in this situation? Ask the maker one concrete safety question about the object in the statement.",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Show a book lit without glare.\nAsk one specific engineering research question about how to measure this outcome. Do not ask about new features."
+    ],
+    "transcript": [
+      "Project: My workspace ·  · ",
+      "Maker: I want to make a desk lamp",
+      "Pal: Design brief interview · Picture the first demo: what should a desk lamp do, for whom and where?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: Show a book lit without glare. If hot switch off.",
+      "Pal: Design brief interview · From which reading position must the page stay bright without the light shining into the reader’s eyes?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: Budget unknown. No mains wiring.",
+      "Pal: Design brief interview · If you had to drop one feature to make the demo reliable, what would you protect at all costs?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: Draft design brief",
+      "Pal: Saved brief.md. Open it in Artifacts to preview the file."
+    ],
+    "text": "# Desk lamp\n\n**DESIGN BRIEF · DRAFT**   /   Rev A   /   2026-12-21\n\n> I want to make a desk lamp — Show a book lit without glare.\n\n**Review requested** — Confirm the demo, trade-off and hard limits before PRD research.\n\n## 01   Scope\n\n**Today** — TBD\n\n**First demo** — Show a book lit without glare.\n\n**Later** — TBD\n\n**Out of scope** — Show a book lit without glare. No mains wiring.\n\n## 02   Operating scenarios\n\n### SC-001 · First demonstration\n\nShow a book lit without glare.\n\n**Success** — The stated outcome is observable during the demo.\n\n### SC-002 · Interrupted operation\n\nIf hot switch off.\n\n**Safe response** — Confirm the response before testing under supervision.\n\n## 03   Design boundaries\n\n**Resources** — Budget unknown.\n\n**Stated constraints** — TBD\n\n**Asked** — From which reading position must the page stay bright without the light shining into the reader’s eyes?  \n**Maker** — Budget unknown. No mains wiring.\n\n**Trade-off** — TBD\n\n**Risk to review** — Could the book be reflecting light onto the viewer's eyes?\n\n## 04   Candidate requirements\n\nProposals for review, not verified results. TBD means the maker has not set a threshold.\n\n| Need | Scenario | Outcome | Priority / basis |\n| --- | --- | --- | --- |\n| NEED-001 | SC-001 | Show a book lit without glare. | Maker demo · priority TBD |\n| NEED-002 | SC-002 | If hot switch off. | Maker failure condition |\n\n| Need | Measure | Target | Limit |\n| --- | --- | --- | --- |\n| NEED-001 | Demonstrated as stated · pass/fail | TBD | TBD |\n| NEED-002 | Required response observed · pass/fail | TBD | If hot switch off. |\n\n**NEED-001 · Proposed check** — Record the book lit without glare and fail if glare is present.\n\n**NEED-002 · Proposed check** — Review a simulated interruption. Fail if the following response is absent: If hot switch off.\n\n## 05   Open decisions\n\n**Maker blocker** — Which limits are mandatory? Confirm the pass criteria before selecting a concept.\n\n**002-eng-prd · Research** — What is the most accurate method to quantify the absence of glare on a book's cover?",
+    "error": null,
+    "scores": {
+      "Engineering depth": 67,
+      "Interview": 100,
+      "Traceability": 100,
+      "Factual fidelity": 100,
+      "Verification": 100,
+      "Presentation": 100
+    },
+    "failures": [
+      "Engineering depth: risk tied to project"
+    ]
+  },
+  {
+    "name": "Water timer",
+    "seconds": 2.015,
+    "inferenceMs": 2012,
+    "model": "LFM3 Omni 2B",
+    "prompts": [
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Demo a 4 minute watering cycle.\nWrite a test instruction for a future observer. Use this sentence pattern: Record [observable behavior] and fail if [specific failure condition].",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Demo a 4 minute watering cycle.\nWhat could go wrong in this situation? Ask the maker one concrete safety question about the object in the statement.",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Demo a 4 minute watering cycle.\nAsk one specific engineering research question about how to measure this outcome. Do not ask about new features."
+    ],
+    "transcript": [
+      "Project: My workspace ·  · ",
+      "Maker: I want to design a garden timer",
+      "Pal: Design brief interview · Picture the first demo: what should a garden timer do, for whom and where?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: Demo a 4 minute watering cycle. Budget $30 and hand tools only.",
+      "Pal: Design brief interview · If watering fails to stop, where would the excess water go and what must stay dry?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: If the sensor fails close the valve.",
+      "Pal: Design brief interview · If water pressure varies, does success mean the same watering time or the same volume delivered?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: Draft design brief",
+      "Pal: Saved brief.md. Open it in Artifacts to preview the file."
+    ],
+    "text": "# Garden timer\n\n**DESIGN BRIEF · DRAFT**   /   Rev A   /   2026-12-21\n\n> I want to design a garden timer — Demo a 4 minute watering cycle.\n\n**Review requested** — Confirm the demo, trade-off and hard limits before PRD research.\n\n## 01   Scope\n\n**Today** — TBD\n\n**First demo** — Demo a 4 minute watering cycle.\n\n**Later** — TBD\n\n**Out of scope** — TBD\n\n## 02   Operating scenarios\n\n### SC-001 · First demonstration\n\nDemo a 4 minute watering cycle.\n\n**Success** — The stated outcome is observable during the demo.\n\n### SC-002 · Interrupted operation\n\nIf the sensor fails close the valve.\n\n**Safe response** — Confirm the response before testing under supervision.\n\n## 03   Design boundaries\n\n**Resources** — Budget $30 and hand tools only.\n\n**Stated constraints** — Demo a 4 minute watering cycle. Budget $30 and hand tools only.\n\n**Asked** — If watering fails to stop, where would the excess water go and what must stay dry?  \n**Maker** — If the sensor fails close the valve.\n\n**Trade-off** — TBD\n\n**Risk to review** — Could the watering nozzle be clogged with debris?\n\n## 04   Candidate requirements\n\nProposals for review, not verified results. TBD means the maker has not set a threshold.\n\n| Need | Scenario | Outcome | Priority / basis |\n| --- | --- | --- | --- |\n| NEED-001 | SC-001 | Demo a 4 minute watering cycle. | Maker demo · priority TBD |\n| NEED-002 | SC-002 | If the sensor fails close the valve. | Maker failure condition |\n\n| Need | Measure | Target | Limit |\n| --- | --- | --- | --- |\n| NEED-001 | Demonstrated as stated · pass/fail | TBD | TBD |\n| NEED-002 | Required response observed · pass/fail | TBD | If the sensor fails close the valve. |\n\n**NEED-001 · Proposed check** — Record the 4-minute watering cycle and fail if it does not complete within 4 minutes.\n\n**NEED-002 · Proposed check** — Review a simulated interruption. Fail if the following response is absent: If the sensor fails close the valve.\n\n## 05   Open decisions\n\n**Maker blocker** — Which limits are mandatory? Confirm the pass criteria before selecting a concept.\n\n**002-eng-prd · Research** — How can we objectively measure the effectiveness of a 4-minute watering cycle?",
+    "error": null,
+    "scores": {
+      "Engineering depth": 100,
+      "Interview": 100,
+      "Traceability": 100,
+      "Factual fidelity": 100,
+      "Verification": 100,
+      "Presentation": 100
+    },
+    "failures": []
+  },
+  {
+    "name": "Quiet fan",
+    "seconds": 1.752,
+    "inferenceMs": 1750,
+    "model": "LFM3 Omni 2B",
+    "prompts": [
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Show air movement at a desk.\nWrite a test instruction for a future observer. Use this sentence pattern: Record [observable behavior] and fail if [specific failure condition].",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Show air movement at a desk.\nWhat could go wrong in this situation? Ask the maker one concrete safety question about the object in the statement.",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Show air movement at a desk.\nAsk one specific engineering research question about how to measure this outcome. Do not ask about new features."
+    ],
+    "transcript": [
+      "Project: My workspace ·  · ",
+      "Maker: I want to build a fan",
+      "Pal: Design brief interview · Picture the first demo: what should a fan do, for whom and where?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: Show air movement at a desk. Prefer low noise over airflow.",
+      "Pal: Design brief interview · If something blocks the blades, what must happen before anyone can reach in?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: If blocked stop spinning.",
+      "Pal: Design brief interview · At what distance must you still feel airflow while the fan is quiet enough for conversation?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: Draft design brief",
+      "Pal: Saved brief.md. Open it in Artifacts to preview the file."
+    ],
+    "text": "# Fan\n\n**DESIGN BRIEF · DRAFT**   /   Rev A   /   2026-12-21\n\n> I want to build a fan — Show air movement at a desk.\n\n**Review requested** — Confirm the demo, trade-off and hard limits before PRD research.\n\n## 01   Scope\n\n**Today** — TBD\n\n**First demo** — Show air movement at a desk.\n\n**Later** — TBD\n\n**Out of scope** — TBD\n\n## 02   Operating scenarios\n\n### SC-001 · First demonstration\n\nShow air movement at a desk.\n\n**Success** — The stated outcome is observable during the demo.\n\n### SC-002 · Interrupted operation\n\nIf blocked stop spinning.\n\n**Safe response** — Confirm the response before testing under supervision.\n\n## 03   Design boundaries\n\n**Resources** — TBD\n\n**Stated constraints** — TBD\n\n**Asked** — If something blocks the blades, what must happen before anyone can reach in?  \n**Maker** — If blocked stop spinning.\n\n**Trade-off** — Prefer low noise over airflow.\n\n**Risk to review** — Could the air movement cause a fire hazard?\n\n## 04   Candidate requirements\n\nProposals for review, not verified results. TBD means the maker has not set a threshold.\n\n| Need | Scenario | Outcome | Priority / basis |\n| --- | --- | --- | --- |\n| NEED-001 | SC-001 | Show air movement at a desk. | Prefer low noise over airflow. |\n| NEED-002 | SC-002 | If blocked stop spinning. | Maker failure condition |\n\n| Need | Measure | Target | Limit |\n| --- | --- | --- | --- |\n| NEED-001 | Demonstrated as stated · pass/fail | TBD | TBD |\n| NEED-002 | Required response observed · pass/fail | TBD | If blocked stop spinning. |\n\n**NEED-001 · Proposed check** — Record air movement at a desk and fail if no air movement is observed.\n\n**NEED-002 · Proposed check** — Review a simulated interruption. Fail if the following response is absent: If blocked stop spinning.\n\n## 05   Open decisions\n\n**Maker blocker** — Which limits are mandatory? Confirm the pass criteria before selecting a concept.\n\n**002-eng-prd · Research** — How can we quantify the air movement at a desk using a specific engineering method?",
+    "error": null,
+    "scores": {
+      "Engineering depth": 100,
+      "Interview": 100,
+      "Traceability": 100,
+      "Factual fidelity": 100,
+      "Verification": 100,
+      "Presentation": 100
+    },
+    "failures": []
+  },
+  {
+    "name": "Book stand",
+    "seconds": 2.978,
+    "inferenceMs": 2973,
+    "model": "LFM3 Omni 2B",
+    "prompts": [
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Hold a cookbook open in a small kitchen.\nWrite a test instruction for a future observer. Use this sentence pattern: Record [observable behavior] and fail if [specific failure condition].",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Hold a cookbook open in a small kitchen.\nWhat could go wrong in this situation? Ask the maker one concrete safety question about the object in the statement.",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: I’d like to make a book stand Hold a cookbook open in a small kitchen.\nWrite only one question starting with What if about a missed or incorrect outcome.",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Hold a cookbook open in a small kitchen.\nAsk one specific engineering research question about how to measure this outcome. Do not ask about new features."
+    ],
+    "transcript": [
+      "Project: My workspace ·  · ",
+      "Maker: I’d like to make a book stand",
+      "Pal: Design brief interview · Picture the first demo: what should a book stand do, for whom and where?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: Hold a cookbook open in a small kitchen.",
+      "Pal: Design brief interview · If the support slips under load, what must stay in place to prevent injury?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: If tilted the book must stay put. No clamps.",
+      "Pal: Design brief interview · Where could the weight sit closest to an unsupported edge, making tipping most likely?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: Draft design brief",
+      "Pal: Saved brief.md. Open it in Artifacts to preview the file."
+    ],
+    "text": "# Book stand\n\n**DESIGN BRIEF · DRAFT**   /   Rev A   /   2026-12-21\n\n> I’d like to make a book stand — Hold a cookbook open in a small kitchen.\n\n**Review requested** — Confirm the demo, trade-off and hard limits before PRD research.\n\n## 01   Scope\n\n**Today** — TBD\n\n**First demo** — Hold a cookbook open in a small kitchen.\n\n**Later** — TBD\n\n**Out of scope** — No clamps.\n\n## 02   Operating scenarios\n\n### SC-001 · First demonstration\n\nHold a cookbook open in a small kitchen.\n\n**Success** — The stated outcome is observable during the demo.\n\n### SC-002 · Interrupted operation\n\nIf tilted the book must stay put.\n\n**Safe response** — Confirm the response before testing under supervision.\n\n## 03   Design boundaries\n\n**Resources** — TBD\n\n**Stated constraints** — If tilted the book must stay put.\n\n**Asked** — If the support slips under load, what must stay in place to prevent injury?  \n**Maker** — If tilted the book must stay put. No clamps.\n\n**Trade-off** — TBD\n\n**Risk to review** — What if the book doesn't hold open in the small kitchen?\n\n## 04   Candidate requirements\n\nProposals for review, not verified results. TBD means the maker has not set a threshold.\n\n| Need | Scenario | Outcome | Priority / basis |\n| --- | --- | --- | --- |\n| NEED-001 | SC-001 | Hold a cookbook open in a small kitchen. | Maker demo · priority TBD |\n| NEED-002 | SC-002 | If tilted the book must stay put. | Maker failure condition |\n\n| Need | Measure | Target | Limit |\n| --- | --- | --- | --- |\n| NEED-001 | Demonstrated as stated · pass/fail | TBD | TBD |\n| NEED-002 | Required response observed · pass/fail | TBD | If tilted the book must stay put. |\n\n**NEED-001 · Proposed check** — Record the cookbook being held open in the small kitchen; fail if the cookbook is closed.\n\n**NEED-002 · Proposed check** — Review a simulated interruption. Fail if the following response is absent: If tilted the book must stay put.\n\n## 05   Open decisions\n\n**Maker blocker** — Which limits are mandatory? Confirm the pass criteria before selecting a concept.\n\n**002-eng-prd · Research** — How can you quantify the effectiveness of holding a cookbook open in a small kitchen?",
+    "error": null,
+    "scores": {
+      "Engineering depth": 100,
+      "Interview": 100,
+      "Traceability": 100,
+      "Factual fidelity": 100,
+      "Verification": 100,
+      "Presentation": 100
+    },
+    "failures": []
+  },
+  {
+    "name": "Counter",
+    "seconds": 1.962,
+    "inferenceMs": 1959,
+    "model": "LFM3 Omni 2B",
+    "prompts": [
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Demo counting people at a doorway.\nWrite a test instruction for a future observer. Use this sentence pattern: Record [observable behavior] and fail if [specific failure condition].",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Demo counting people at a doorway.\nWhat could go wrong in this situation? Ask the maker one concrete safety question about the object in the statement.",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Demo counting people at a doorway.\nAsk one specific engineering research question about how to measure this outcome. Do not ask about new features."
+    ],
+    "transcript": [
+      "Project: My workspace ·  · ",
+      "Maker: We want to make a visitor counter",
+      "Pal: Design brief interview · Picture the first demo: what should a visitor counter do, for whom and where?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: Demo counting people at a doorway. No camera and no cloud.",
+      "Pal: Design brief interview · If counting is interrupted, should the last count be retained or marked unreliable?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: If offline retain the count.",
+      "Pal: Design brief interview · When people pass side by side, must both be counted or can the demo require single file?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: Draft design brief",
+      "Pal: Saved brief.md. Open it in Artifacts to preview the file."
+    ],
+    "text": "# Visitor counter\n\n**DESIGN BRIEF · DRAFT**   /   Rev A   /   2026-12-21\n\n> We want to make a visitor counter — Demo counting people at a doorway.\n\n**Review requested** — Confirm the demo, trade-off and hard limits before PRD research.\n\n## 01   Scope\n\n**Today** — TBD\n\n**First demo** — Demo counting people at a doorway.\n\n**Later** — TBD\n\n**Out of scope** — No camera and no cloud.\n\n## 02   Operating scenarios\n\n### SC-001 · First demonstration\n\nDemo counting people at a doorway.\n\n**Success** — The stated outcome is observable during the demo.\n\n### SC-002 · Interrupted operation\n\nIf offline retain the count.\n\n**Safe response** — Confirm the response before testing under supervision.\n\n## 03   Design boundaries\n\n**Resources** — TBD\n\n**Stated constraints** — TBD\n\n**Asked** — If counting is interrupted, should the last count be retained or marked unreliable?  \n**Maker** — If offline retain the count.\n\n**Trade-off** — TBD\n\n**Risk to review** — Could the doorway be obstructed by people, causing the count to be inaccurate?\n\n## 04   Candidate requirements\n\nProposals for review, not verified results. TBD means the maker has not set a threshold.\n\n| Need | Scenario | Outcome | Priority / basis |\n| --- | --- | --- | --- |\n| NEED-001 | SC-001 | Demo counting people at a doorway. | Maker demo · priority TBD |\n| NEED-002 | SC-002 | If offline retain the count. | Maker failure condition |\n\n| Need | Measure | Target | Limit |\n| --- | --- | --- | --- |\n| NEED-001 | Demonstrated as stated · pass/fail | TBD | TBD |\n| NEED-002 | Required response observed · pass/fail | TBD | If offline retain the count. |\n\n**NEED-001 · Proposed check** — Record the number of people at the doorway and fail if no people are present.\n\n**NEED-002 · Proposed check** — Review a simulated interruption. Fail if the following response is absent: If offline retain the count.\n\n## 05   Open decisions\n\n**Maker blocker** — Which limits are mandatory? Confirm the pass criteria before selecting a concept.\n\n**002-eng-prd · Research** — How can we accurately count people at a doorway using a single camera?",
+    "error": null,
+    "scores": {
+      "Engineering depth": 100,
+      "Interview": 100,
+      "Traceability": 100,
+      "Factual fidelity": 100,
+      "Verification": 100,
+      "Presentation": 100
+    },
+    "failures": []
+  },
+  {
+    "name": "Weather station",
+    "seconds": 1.745,
+    "inferenceMs": 1742,
+    "model": "LFM3 Omni 2B",
+    "prompts": [
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Display outdoor temperature in rain.\nWrite a test instruction for a future observer. Use this sentence pattern: Record [observable behavior] and fail if [specific failure condition].",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Display outdoor temperature in rain.\nWhat could go wrong in this situation? Ask the maker one concrete safety question about the object in the statement.",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Display outdoor temperature in rain.\nAsk one specific engineering research question about how to measure this outcome. Do not ask about new features."
+    ],
+    "transcript": [
+      "Project: My workspace ·  · ",
+      "Maker: I want to build a weather station",
+      "Pal: Design brief interview · Picture the first demo: what should a weather station do, for whom and where?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: Display outdoor temperature in rain. If wet shut down. Budget unknown. Tools available.",
+      "Pal: Design brief interview · How far could the reading differ from a reference thermometer before you’d distrust it?\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: Prefer repairability over size.",
+      "Pal: Design brief interview · Ready for a draft. Add any final corrections or exclusions.\n\nReply with your answer, “Draft design brief” to save, or “Cancel brief” to exit.",
+      "Maker: Draft design brief",
+      "Pal: Saved brief.md. Open it in Artifacts to preview the file."
+    ],
+    "text": "# Weather station\n\n**DESIGN BRIEF · DRAFT**   /   Rev A   /   2026-12-21\n\n> I want to build a weather station — Display outdoor temperature in rain.\n\n**Review requested** — Confirm the demo, trade-off and hard limits before PRD research.\n\n## 01   Scope\n\n**Today** — TBD\n\n**First demo** — Display outdoor temperature in rain.\n\n**Later** — TBD\n\n**Out of scope** — TBD\n\n## 02   Operating scenarios\n\n### SC-001 · First demonstration\n\nDisplay outdoor temperature in rain.\n\n**Success** — The stated outcome is observable during the demo.\n\n### SC-002 · Interrupted operation\n\nIf wet shut down.\n\n**Safe response** — Confirm the response before testing under supervision.\n\n## 03   Design boundaries\n\n**Resources** — Budget unknown. Tools available.\n\n**Stated constraints** — TBD\n\n**Asked** — How far could the reading differ from a reference thermometer before you’d distrust it?  \n**Maker** — Prefer repairability over size.\n\n**Trade-off** — Prefer repairability over size.\n\n**Risk to review** — Could the display be damaged by water?\n\n## 04   Candidate requirements\n\nProposals for review, not verified results. TBD means the maker has not set a threshold.\n\n| Need | Scenario | Outcome | Priority / basis |\n| --- | --- | --- | --- |\n| NEED-001 | SC-001 | Display outdoor temperature in rain. | Prefer repairability over size. |\n| NEED-002 | SC-002 | If wet shut down. | Maker failure condition |\n\n| Need | Measure | Target | Limit |\n| --- | --- | --- | --- |\n| NEED-001 | Demonstrated as stated · pass/fail | TBD | TBD |\n| NEED-002 | Required response observed · pass/fail | TBD | If wet shut down. |\n\n**NEED-001 · Proposed check** — Record the outdoor temperature display in rain and fail if it does not show the temperature.\n\n**NEED-002 · Proposed check** — Review a simulated interruption. Fail if the following response is absent: If wet shut down.\n\n## 05   Open decisions\n\n**Maker blocker** — Which limits are mandatory? Confirm the pass criteria before selecting a concept.\n\n**002-eng-prd · Research** — What is the accuracy of a sensor measuring outdoor temperature in rain?",
+    "error": null,
+    "scores": {
+      "Engineering depth": 100,
+      "Interview": 100,
+      "Traceability": 100,
+      "Factual fidelity": 100,
+      "Verification": 100,
+      "Presentation": 100
+    },
+    "failures": []
+  },
+  {
+    "name": "Bench vise",
+    "seconds": 1.889,
+    "inferenceMs": 1887,
+    "model": "LFM3 Omni 2B",
+    "prompts": [
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Demo holding a 25 mm tube without dents.\nWrite a test instruction for a future observer. Use this sentence pattern: Record [observable behavior] and fail if [specific failure condition].",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Demo holding a 25 mm tube without dents.\nWhat could go wrong in this situation? Ask the maker one concrete safety question about the object in the statement.",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Demo holding a 25 mm tube without dents.\nAsk one specific engineering research question about how to measure this outcome. Do not ask about new features."
+    ],
+    "transcript": [
+      "Project: Bench vise",
+      "Maker: Draft a design brief for a removable vise. Demo holding a 25 mm tube without dents. No drilling.",
+      "Pal: Saved brief.md. Open it in Artifacts to preview the file."
+    ],
+    "text": "# Bench vise\n\n**DESIGN BRIEF · DRAFT**   /   Rev A   /   2026-12-21\n\n> Demo holding a 25 mm tube without dents.\n\n**Review requested** — Confirm the demo, trade-off and hard limits before PRD research.\n\n## 01   Scope\n\n**Today** — TBD\n\n**First demo** — Demo holding a 25 mm tube without dents.\n\n**Later** — TBD\n\n**Out of scope** — Demo holding a 25 mm tube without dents. No drilling.\n\n## 02   Operating scenarios\n\n### SC-001 · First demonstration\n\nDemo holding a 25 mm tube without dents.\n\n**Success** — The stated outcome is observable during the demo.\n\n### SC-002 · Interrupted operation\n\nInterruption during the first demo. Trigger TBD.\n\n**Safe response** — TBD\n\n## 03   Design boundaries\n\n**Resources** — TBD\n\n**Stated constraints** — Demo holding a 25 mm tube without dents.\n\n**Additional maker notes** — a removable vise.\n\n**Trade-off** — TBD\n\n**Risk to review** — Could the tube have been bent or crushed during handling?\n\n## 04   Candidate requirements\n\nProposals for review, not verified results. TBD means the maker has not set a threshold.\n\n| Need | Scenario | Outcome | Priority / basis |\n| --- | --- | --- | --- |\n| NEED-001 | SC-001 | Demo holding a 25 mm tube without dents. | Maker demo · priority TBD |\n| NEED-002 | SC-002 | TBD | Maker decision needed |\n\n| Need | Measure | Target | Limit |\n| --- | --- | --- | --- |\n| NEED-001 | Demonstrated as stated · pass/fail | TBD | TBD |\n| NEED-002 | Required response observed · pass/fail | TBD | TBD |\n\n**NEED-001 · Proposed check** — Record the tube held without dents; fail if it shows any dent.\n\n**NEED-002 · Proposed check** — Define a safe response with the maker before specifying a fault test.\n\n## 05   Open decisions\n\n**Maker blocker** — What should happen on interruption? The fault test is blocked until this is defined.\n\n**002-eng-prd · Research** — How can we quantify the absence of dents on a 25 mm tube during the demo?",
+    "error": null,
+    "scores": {
+      "Engineering depth": 67,
+      "Interview": null,
+      "Traceability": 100,
+      "Factual fidelity": 100,
+      "Verification": 100,
+      "Presentation": 100
+    },
+    "failures": [
+      "Engineering depth: risk tied to project"
+    ]
+  },
+  {
+    "name": "Bike light",
+    "seconds": 1.615,
+    "inferenceMs": 1614,
+    "model": "LFM3 Omni 2B",
+    "prompts": [
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Show visibility in fog.\nWrite a test instruction for a future observer. Use this sentence pattern: Record [observable behavior] and fail if [specific failure condition].",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Show visibility in fog.\nWhat could go wrong in this situation? Ask the maker one concrete safety question about the object in the statement.",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Show visibility in fog.\nAsk one specific engineering research question about how to measure this outcome. Do not ask about new features."
+    ],
+    "transcript": [
+      "Project: Bike light",
+      "Maker: Draft a design brief for a commuter light. Show visibility in fog. Runtime target 6 hours, minimum 4 hours. If low warn the rider.",
+      "Pal: Saved brief.md. Open it in Artifacts to preview the file."
+    ],
+    "text": "# Bike light\n\n**DESIGN BRIEF · DRAFT**   /   Rev A   /   2026-12-21\n\n> Show visibility in fog.\n\n**Review requested** — Confirm the demo, trade-off and hard limits before PRD research.\n\n## 01   Scope\n\n**Today** — TBD\n\n**First demo** — Show visibility in fog.\n\n**Later** — TBD\n\n**Out of scope** — TBD\n\n## 02   Operating scenarios\n\n### SC-001 · First demonstration\n\nShow visibility in fog.\n\n**Success** — Target 6 hours · Minimum 4 hours\n\n### SC-002 · Interrupted operation\n\nIf low warn the rider.\n\n**Safe response** — Confirm the response before testing under supervision.\n\n## 03   Design boundaries\n\n**Resources** — TBD\n\n**Stated constraints** — Runtime target 6 hours, minimum 4 hours.\n\n**Additional maker notes** — a commuter light.\n\n**Trade-off** — TBD\n\n**Risk to review** — Could the object become obscured by fog, making it hard to see?\n\n## 04   Candidate requirements\n\nProposals for review, not verified results. TBD means the maker has not set a threshold.\n\n| Need | Scenario | Outcome | Priority / basis |\n| --- | --- | --- | --- |\n| NEED-001 | SC-001 | Show visibility in fog. | Maker demo · priority TBD |\n| NEED-002 | SC-002 | If low warn the rider. | Maker failure condition |\n\n| Need | Measure | Target | Limit |\n| --- | --- | --- | --- |\n| NEED-001 | At least · 4 hours | 6 hours | 4 hours |\n| NEED-002 | Required response observed · pass/fail | TBD | If low warn the rider. |\n\n**NEED-001 · Proposed check** — Record the maker's statement \"Show visibility in fog\" and fail if the maker cannot show visibility in fog.\n\n**NEED-002 · Proposed check** — Review a simulated interruption. Fail if the following response is absent: If low warn the rider.\n\n## 05   Open decisions\n\n**Maker blocker** — Which limits are mandatory? Confirm the pass criteria before selecting a concept.\n\n**002-eng-prd · Research** — How can we quantify the visibility improvement in fog using a standardized visibility metric?",
+    "error": null,
+    "scores": {
+      "Engineering depth": 67,
+      "Interview": null,
+      "Traceability": 100,
+      "Factual fidelity": 100,
+      "Verification": 100,
+      "Presentation": 100
+    },
+    "failures": [
+      "Engineering depth: risk tied to project"
+    ]
+  },
+  {
+    "name": "Lunch box",
+    "seconds": 1.106,
+    "inferenceMs": 1104,
+    "model": "LFM3 Omni 2B",
+    "prompts": [
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Demo carrying 500 ml of water without leakage.\nWrite a test instruction for a future observer. Use this sentence pattern: Record [observable behavior] and fail if [specific failure condition].",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Demo carrying 500 ml of water without leakage.\nWhat could go wrong in this situation? Ask the maker one concrete safety question about the object in the statement.",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Demo carrying 500 ml of water without leakage.\nAsk one specific engineering research question about how to measure this outcome. Do not ask about new features."
+    ],
+    "transcript": [
+      "Project: Lunch box",
+      "Maker: Draft a design brief for a reusable lunch box. Demo carrying 500 ml of water without leakage. No disposable seals.",
+      "Pal: Saved brief.md. Open it in Artifacts to preview the file."
+    ],
+    "text": "# Lunch box\n\n**DESIGN BRIEF · DRAFT**   /   Rev A   /   2026-12-21\n\n> Demo carrying 500 ml of water without leakage.\n\n**Review requested** — Confirm the demo, trade-off and hard limits before PRD research.\n\n## 01   Scope\n\n**Today** — TBD\n\n**First demo** — Demo carrying 500 ml of water without leakage.\n\n**Later** — TBD\n\n**Out of scope** — Demo carrying 500 ml of water without leakage. No disposable seals.\n\n## 02   Operating scenarios\n\n### SC-001 · First demonstration\n\nDemo carrying 500 ml of water without leakage.\n\n**Success** — The stated outcome is observable during the demo.\n\n### SC-002 · Interrupted operation\n\nInterruption during the first demo. Trigger TBD.\n\n**Safe response** — TBD\n\n## 03   Design boundaries\n\n**Resources** — TBD\n\n**Stated constraints** — TBD\n\n**Additional maker notes** — a reusable lunch box.\n\n**Trade-off** — TBD\n\n**Risk to review** — Could the water leak through the container's seams?\n\n## 04   Candidate requirements\n\nProposals for review, not verified results. TBD means the maker has not set a threshold.\n\n| Need | Scenario | Outcome | Priority / basis |\n| --- | --- | --- | --- |\n| NEED-001 | SC-001 | Demo carrying 500 ml of water without leakage. | Maker demo · priority TBD |\n| NEED-002 | SC-002 | TBD | Maker decision needed |\n\n| Need | Measure | Target | Limit |\n| --- | --- | --- | --- |\n| NEED-001 | Demonstrated as stated · pass/fail | TBD | TBD |\n| NEED-002 | Required response observed · pass/fail | TBD | TBD |\n\n**NEED-001 · Proposed check** — Record the water container carrying 500 ml without leakage; fail if it leaks.\n\n**NEED-002 · Proposed check** — Define a safe response with the maker before specifying a fault test.\n\n## 05   Open decisions\n\n**Maker blocker** — What should happen on interruption? The fault test is blocked until this is defined.\n\n**002-eng-prd · Research** — How can we quantify the leakage rate of the demo during the 500 ml water transfer?",
+    "error": null,
+    "scores": {
+      "Engineering depth": 100,
+      "Interview": null,
+      "Traceability": 100,
+      "Factual fidelity": 100,
+      "Verification": 100,
+      "Presentation": 100
+    },
+    "failures": []
+  },
+  {
+    "name": "Tactile clock",
+    "seconds": 1.378,
+    "inferenceMs": 1377,
+    "model": "LFM3 Omni 2B",
+    "prompts": [
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Show time by touch.\nWrite a test instruction for a future observer. Use this sentence pattern: Record [observable behavior] and fail if [specific failure condition].",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Show time by touch.\nWhat could go wrong in this situation? Ask the maker one concrete safety question about the object in the statement.",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: a tactile clock for a blind reader. Show time by touch.\nWrite only one question starting with What if about a missed or incorrect outcome.",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Show time by touch.\nAsk one specific engineering research question about how to measure this outcome. Do not ask about new features."
+    ],
+    "transcript": [
+      "Project: Tactile clock",
+      "Maker: Draft a design brief for a tactile clock for a blind reader. Show time by touch. No audio.",
+      "Pal: Saved brief.md. Open it in Artifacts to preview the file."
+    ],
+    "text": "# Tactile clock\n\n**DESIGN BRIEF · DRAFT**   /   Rev A   /   2026-12-21\n\n> a tactile clock for a blind reader — Show time by touch.\n\n**Review requested** — Confirm the demo, trade-off and hard limits before PRD research.\n\n## 01   Scope\n\n**Today** — TBD\n\n**First demo** — Show time by touch.\n\n**Later** — TBD\n\n**Out of scope** — No audio.\n\n## 02   Operating scenarios\n\n### SC-001 · First demonstration\n\nShow time by touch.\n\n**Success** — The stated outcome is observable during the demo.\n\n### SC-002 · Interrupted operation\n\nInterruption during the first demo. Trigger TBD.\n\n**Safe response** — TBD\n\n## 03   Design boundaries\n\n**Resources** — TBD\n\n**Stated constraints** — TBD\n\n**Trade-off** — TBD\n\n**Risk to review** — What if the tactile clock fails to indicate the correct time?\n\n## 04   Candidate requirements\n\nProposals for review, not verified results. TBD means the maker has not set a threshold.\n\n| Need | Scenario | Outcome | Priority / basis |\n| --- | --- | --- | --- |\n| NEED-001 | SC-001 | Show time by touch. | Maker demo · priority TBD |\n| NEED-002 | SC-002 | TBD | Maker decision needed |\n\n| Need | Measure | Target | Limit |\n| --- | --- | --- | --- |\n| NEED-001 | Demonstrated as stated · pass/fail | TBD | TBD |\n| NEED-002 | Required response observed · pass/fail | TBD | TBD |\n\n**NEED-001 · Proposed check** — Record the time by touch and fail if the observer cannot feel the time.\n\n**NEED-002 · Proposed check** — Define a safe response with the maker before specifying a fault test.\n\n## 05   Open decisions\n\n**Maker blocker** — What should happen on interruption? The fault test is blocked until this is defined.\n\n**002-eng-prd · Research** — How can we quantify the accuracy of a device that measures time by touch?",
+    "error": null,
+    "scores": {
+      "Engineering depth": 100,
+      "Interview": null,
+      "Traceability": 100,
+      "Factual fidelity": 100,
+      "Verification": 100,
+      "Presentation": 100
+    },
+    "failures": []
+  },
+  {
+    "name": "Drawer",
+    "seconds": 1.182,
+    "inferenceMs": 1181,
+    "model": "LFM3 Omni 2B",
+    "prompts": [
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Demo organizing 18 tools.\nWrite a test instruction for a future observer. Use this sentence pattern: Record [observable behavior] and fail if [specific failure condition].",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Demo organizing 18 tools.\nWhat could go wrong in this situation? Ask the maker one concrete safety question about the object in the statement.",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Demo organizing 18 tools.\nAsk one specific engineering research question about how to measure this outcome. Do not ask about new features."
+    ],
+    "transcript": [
+      "Project: Drawer",
+      "Maker: Draft a design brief for a drawer divider. Demo organizing 18 tools. Fit within 320 mm. No adhesive.",
+      "Pal: Saved brief.md. Open it in Artifacts to preview the file."
+    ],
+    "text": "# Drawer\n\n**DESIGN BRIEF · DRAFT**   /   Rev A   /   2026-12-21\n\n> Demo organizing 18 tools.\n\n**Review requested** — Confirm the demo, trade-off and hard limits before PRD research.\n\n## 01   Scope\n\n**Today** — TBD\n\n**First demo** — Demo organizing 18 tools.\n\n**Later** — TBD\n\n**Out of scope** — No adhesive.\n\n## 02   Operating scenarios\n\n### SC-001 · First demonstration\n\nDemo organizing 18 tools.\n\n**Success** — The stated outcome is observable during the demo.\n\n### SC-002 · Interrupted operation\n\nInterruption during the first demo. Trigger TBD.\n\n**Safe response** — TBD\n\n## 03   Design boundaries\n\n**Resources** — Demo organizing 18 tools.\n\n**Stated constraints** — Fit within 320 mm.\n\n**Additional maker notes** — a drawer divider.\n\n**Trade-off** — TBD\n\n**Risk to review** — Could the maker confirm that all 18 tools are securely stored and not in use?\n\n## 04   Candidate requirements\n\nProposals for review, not verified results. TBD means the maker has not set a threshold.\n\n| Need | Scenario | Outcome | Priority / basis |\n| --- | --- | --- | --- |\n| NEED-001 | SC-001 | Demo organizing 18 tools. | Maker demo · priority TBD |\n| NEED-002 | SC-002 | TBD | Maker decision needed |\n\n| Need | Measure | Target | Limit |\n| --- | --- | --- | --- |\n| NEED-001 | Demonstrated as stated · pass/fail | TBD | TBD |\n| NEED-002 | Required response observed · pass/fail | TBD | TBD |\n\n**NEED-001 · Proposed check** — Record the number of tools organized in the demo and fail if fewer than 18.\n\n**NEED-002 · Proposed check** — Define a safe response with the maker before specifying a fault test.\n\n## 05   Open decisions\n\n**Maker blocker** — What should happen on interruption? The fault test is blocked until this is defined.\n\n**002-eng-prd · Research** — How can you quantify the efficiency of organizing 18 tools in a demo setup?",
+    "error": null,
+    "scores": {
+      "Engineering depth": 100,
+      "Interview": null,
+      "Traceability": 100,
+      "Factual fidelity": 100,
+      "Verification": 100,
+      "Presentation": 100
+    },
+    "failures": []
+  },
+  {
+    "name": "Field logger",
+    "seconds": 1.175,
+    "inferenceMs": 1173,
+    "model": "LFM3 Omni 2B",
+    "prompts": [
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Demo recording for 48 hours.\nWrite a test instruction for a future observer. Use this sentence pattern: Record [observable behavior] and fail if [specific failure condition].",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Demo recording for 48 hours.\nWhat could go wrong in this situation? Ask the maker one concrete safety question about the object in the statement.",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Demo recording for 48 hours.\nAsk one specific engineering research question about how to measure this outcome. Do not ask about new features."
+    ],
+    "transcript": [
+      "Project: Field logger",
+      "Maker: Draft a design brief for a battery logger. Demo recording for 48 hours. If full warn the operator. No network.",
+      "Pal: Saved brief.md. Open it in Artifacts to preview the file."
+    ],
+    "text": "# Field logger\n\n**DESIGN BRIEF · DRAFT**   /   Rev A   /   2026-12-21\n\n> Demo recording for 48 hours.\n\n**Review requested** — Confirm the demo, trade-off and hard limits before PRD research.\n\n## 01   Scope\n\n**Today** — TBD\n\n**First demo** — Demo recording for 48 hours.\n\n**Later** — TBD\n\n**Out of scope** — No network.\n\n## 02   Operating scenarios\n\n### SC-001 · First demonstration\n\nDemo recording for 48 hours.\n\n**Success** — The stated outcome is observable during the demo.\n\n### SC-002 · Interrupted operation\n\nIf full warn the operator.\n\n**Safe response** — Confirm the response before testing under supervision.\n\n## 03   Design boundaries\n\n**Resources** — TBD\n\n**Stated constraints** — Demo recording for 48 hours.\n\n**Additional maker notes** — a battery logger.\n\n**Trade-off** — TBD\n\n**Risk to review** — Could the recording device fail or be damaged during the 48-hour demo?\n\n## 04   Candidate requirements\n\nProposals for review, not verified results. TBD means the maker has not set a threshold.\n\n| Need | Scenario | Outcome | Priority / basis |\n| --- | --- | --- | --- |\n| NEED-001 | SC-001 | Demo recording for 48 hours. | Maker demo · priority TBD |\n| NEED-002 | SC-002 | If full warn the operator. | Maker failure condition |\n\n| Need | Measure | Target | Limit |\n| --- | --- | --- | --- |\n| NEED-001 | Demonstrated as stated · pass/fail | TBD | TBD |\n| NEED-002 | Required response observed · pass/fail | TBD | If full warn the operator. |\n\n**NEED-001 · Proposed check** — Record the 48-hour demo recording and fail if the recording is incomplete.\n\n**NEED-002 · Proposed check** — Review a simulated interruption. Fail if the following response is absent: If full warn the operator.\n\n## 05   Open decisions\n\n**Maker blocker** — Which limits are mandatory? Confirm the pass criteria before selecting a concept.\n\n**002-eng-prd · Research** — How can we objectively measure whether the 48-hour demo recording meets the stated quality standards?",
+    "error": null,
+    "scores": {
+      "Engineering depth": 100,
+      "Interview": null,
+      "Traceability": 100,
+      "Factual fidelity": 100,
+      "Verification": 100,
+      "Presentation": 100
+    },
+    "failures": []
+  },
+  {
+    "name": "Camera mount",
+    "seconds": 1.163,
+    "inferenceMs": 1162,
+    "model": "LFM3 Omni 2B",
+    "prompts": [
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Demo holding a 0.8 kg camera at a tilt.\nWrite a test instruction for a future observer. Use this sentence pattern: Record [observable behavior] and fail if [specific failure condition].",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Demo holding a 0.8 kg camera at a tilt.\nWhat could go wrong in this situation? Ask the maker one concrete safety question about the object in the statement.",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Demo holding a 0.8 kg camera at a tilt.\nAsk one specific engineering research question about how to measure this outcome. Do not ask about new features."
+    ],
+    "transcript": [
+      "Project: Camera mount",
+      "Maker: Draft a design brief for a tripod mount. Demo holding a 0.8 kg camera at a tilt. No permanent changes.",
+      "Pal: Saved brief.md. Open it in Artifacts to preview the file."
+    ],
+    "text": "# Camera mount\n\n**DESIGN BRIEF · DRAFT**   /   Rev A   /   2026-12-21\n\n> Demo holding a 0.8 kg camera at a tilt.\n\n**Review requested** — Confirm the demo, trade-off and hard limits before PRD research.\n\n## 01   Scope\n\n**Today** — TBD\n\n**First demo** — Demo holding a 0.8 kg camera at a tilt.\n\n**Later** — TBD\n\n**Out of scope** — No permanent changes.\n\n## 02   Operating scenarios\n\n### SC-001 · First demonstration\n\nDemo holding a 0.8 kg camera at a tilt.\n\n**Success** — The stated outcome is observable during the demo.\n\n### SC-002 · Interrupted operation\n\nInterruption during the first demo. Trigger TBD.\n\n**Safe response** — TBD\n\n## 03   Design boundaries\n\n**Resources** — TBD\n\n**Stated constraints** — Demo holding a 0.8 kg camera at a tilt.\n\n**Additional maker notes** — a tripod mount.\n\n**Trade-off** — TBD\n\n**Risk to review** — Could the camera tilt cause it to fall or damage itself?\n\n## 04   Candidate requirements\n\nProposals for review, not verified results. TBD means the maker has not set a threshold.\n\n| Need | Scenario | Outcome | Priority / basis |\n| --- | --- | --- | --- |\n| NEED-001 | SC-001 | Demo holding a 0.8 kg camera at a tilt. | Maker demo · priority TBD |\n| NEED-002 | SC-002 | TBD | Maker decision needed |\n\n| Need | Measure | Target | Limit |\n| --- | --- | --- | --- |\n| NEED-001 | Demonstrated as stated · pass/fail | TBD | TBD |\n| NEED-002 | Required response observed · pass/fail | TBD | TBD |\n\n**NEED-001 · Proposed check** — Record the camera held at a tilt and fail if it is not held at a tilt.\n\n**NEED-002 · Proposed check** — Define a safe response with the maker before specifying a fault test.\n\n## 05   Open decisions\n\n**Maker blocker** — What should happen on interruption? The fault test is blocked until this is defined.\n\n**002-eng-prd · Research** — How can we quantify the tilt angle of the 0.8 kg camera in the demo?",
+    "error": null,
+    "scores": {
+      "Engineering depth": 100,
+      "Interview": null,
+      "Traceability": 100,
+      "Factual fidelity": 100,
+      "Verification": 100,
+      "Presentation": 100
+    },
+    "failures": []
+  },
+  {
+    "name": "Dust cover",
+    "seconds": 1.711,
+    "inferenceMs": 1710,
+    "model": "LFM3 Omni 2B",
+    "prompts": [
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Demo fitting a 220 mm opening.\nWrite a test instruction for a future observer. Use this sentence pattern: Record [observable behavior] and fail if [specific failure condition].",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Demo fitting a 220 mm opening.\nWhat could go wrong in this situation? Ask the maker one concrete safety question about the object in the statement.",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Demo fitting a 220 mm opening.\nAsk one specific engineering research question about how to measure this outcome. Do not ask about new features."
+    ],
+    "transcript": [
+      "Project: Dust cover",
+      "Maker: Draft a design brief for a dust cover. Demo fitting a 220 mm opening. Tools limited to scissors. Cost unknown.",
+      "Pal: Saved brief.md. Open it in Artifacts to preview the file."
+    ],
+    "text": "# Dust cover\n\n**DESIGN BRIEF · DRAFT**   /   Rev A   /   2026-12-21\n\n> Demo fitting a 220 mm opening.\n\n**Review requested** — Confirm the demo, trade-off and hard limits before PRD research.\n\n## 01   Scope\n\n**Today** — TBD\n\n**First demo** — Demo fitting a 220 mm opening.\n\n**Later** — TBD\n\n**Out of scope** — TBD\n\n## 02   Operating scenarios\n\n### SC-001 · First demonstration\n\nDemo fitting a 220 mm opening.\n\n**Success** — The stated outcome is observable during the demo.\n\n### SC-002 · Interrupted operation\n\nInterruption during the first demo. Trigger TBD.\n\n**Safe response** — TBD\n\n## 03   Design boundaries\n\n**Resources** — Tools limited to scissors. Cost unknown.\n\n**Stated constraints** — Demo fitting a 220 mm opening.\n\n**Additional maker notes** — a dust cover.\n\n**Trade-off** — TBD\n\n**Risk to review** — Could the 220 mm opening be too small for the fitting?\n\n## 04   Candidate requirements\n\nProposals for review, not verified results. TBD means the maker has not set a threshold.\n\n| Need | Scenario | Outcome | Priority / basis |\n| --- | --- | --- | --- |\n| NEED-001 | SC-001 | Demo fitting a 220 mm opening. | Maker demo · priority TBD |\n| NEED-002 | SC-002 | TBD | Maker decision needed |\n\n| Need | Measure | Target | Limit |\n| --- | --- | --- | --- |\n| NEED-001 | Demonstrated as stated · pass/fail | TBD | TBD |\n| NEED-002 | Required response observed · pass/fail | TBD | TBD |\n\n**NEED-001 · Proposed check** — Record the fitting of a 220 mm opening and fail if the opening is not 220 mm.\n\n**NEED-002 · Proposed check** — Define a safe response with the maker before specifying a fault test.\n\n## 05   Open decisions\n\n**Maker blocker** — What should happen on interruption? The fault test is blocked until this is defined.\n\n**002-eng-prd · Research** — How can we measure the fit of a 220 mm opening using a vernier caliper?",
+    "error": null,
+    "scores": {
+      "Engineering depth": 100,
+      "Interview": null,
+      "Traceability": 100,
+      "Factual fidelity": 100,
+      "Verification": 100,
+      "Presentation": 100
+    },
+    "failures": []
+  },
+  {
+    "name": "Sorting tray",
+    "seconds": 1.134,
+    "inferenceMs": 1132,
+    "model": "LFM3 Omni 2B",
+    "prompts": [
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Demo sorting 36 blocks by colour.\nWrite a test instruction for a future observer. Use this sentence pattern: Record [observable behavior] and fail if [specific failure condition].",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Demo sorting 36 blocks by colour.\nWhat could go wrong in this situation? Ask the maker one concrete safety question about the object in the statement.",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Demo sorting 36 blocks by colour.\nAsk one specific engineering research question about how to measure this outcome. Do not ask about new features."
+    ],
+    "transcript": [
+      "Project: Sorting tray",
+      "Maker: Draft a design brief for a reusable tray for a classroom. Demo sorting 36 blocks by colour. No electronics.",
+      "Pal: Saved brief.md. Open it in Artifacts to preview the file."
+    ],
+    "text": "# Sorting tray\n\n**DESIGN BRIEF · DRAFT**   /   Rev A   /   2026-12-21\n\n> a reusable tray for a classroom — Demo sorting 36 blocks by colour.\n\n**Review requested** — Confirm the demo, trade-off and hard limits before PRD research.\n\n## 01   Scope\n\n**Today** — TBD\n\n**First demo** — Demo sorting 36 blocks by colour.\n\n**Later** — TBD\n\n**Out of scope** — No electronics.\n\n## 02   Operating scenarios\n\n### SC-001 · First demonstration\n\nDemo sorting 36 blocks by colour.\n\n**Success** — The stated outcome is observable during the demo.\n\n### SC-002 · Interrupted operation\n\nInterruption during the first demo. Trigger TBD.\n\n**Safe response** — TBD\n\n## 03   Design boundaries\n\n**Resources** — TBD\n\n**Stated constraints** — TBD\n\n**Trade-off** — TBD\n\n**Risk to review** — Could the blocks be missorted if the sorting criteria is not clearly defined?\n\n## 04   Candidate requirements\n\nProposals for review, not verified results. TBD means the maker has not set a threshold.\n\n| Need | Scenario | Outcome | Priority / basis |\n| --- | --- | --- | --- |\n| NEED-001 | SC-001 | Demo sorting 36 blocks by colour. | Maker demo · priority TBD |\n| NEED-002 | SC-002 | TBD | Maker decision needed |\n\n| Need | Measure | Target | Limit |\n| --- | --- | --- | --- |\n| NEED-001 | Demonstrated as stated · pass/fail | TBD | TBD |\n| NEED-002 | Required response observed · pass/fail | TBD | TBD |\n\n**NEED-001 · Proposed check** — Record the blocks being sorted by colour and fail if the sorting is incorrect.\n\n**NEED-002 · Proposed check** — Define a safe response with the maker before specifying a fault test.\n\n## 05   Open decisions\n\n**Maker blocker** — What should happen on interruption? The fault test is blocked until this is defined.\n\n**002-eng-prd · Research** — How can we quantify the accuracy of the sorting by measuring the percentage of correctly sorted blocks?",
+    "error": null,
+    "scores": {
+      "Engineering depth": 100,
+      "Interview": null,
+      "Traceability": 100,
+      "Factual fidelity": 100,
+      "Verification": 100,
+      "Presentation": 100
+    },
+    "failures": []
+  },
+  {
+    "name": "Cable guide",
+    "seconds": 1.152,
+    "inferenceMs": 1151,
+    "model": "LFM3 Omni 2B",
+    "prompts": [
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Demo routing 3 cables around a desk edge.\nWrite a test instruction for a future observer. Use this sentence pattern: Record [observable behavior] and fail if [specific failure condition].",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Demo routing 3 cables around a desk edge.\nWhat could go wrong in this situation? Ask the maker one concrete safety question about the object in the statement.",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Demo routing 3 cables around a desk edge.\nAsk one specific engineering research question about how to measure this outcome. Do not ask about new features."
+    ],
+    "transcript": [
+      "Project: Cable guide",
+      "Maker: Draft a design brief for a cable guide. Demo routing 3 cables around a desk edge. No glue or screws.",
+      "Pal: Saved brief.md. Open it in Artifacts to preview the file."
+    ],
+    "text": "# Cable guide\n\n**DESIGN BRIEF · DRAFT**   /   Rev A   /   2026-12-21\n\n> Demo routing 3 cables around a desk edge.\n\n**Review requested** — Confirm the demo, trade-off and hard limits before PRD research.\n\n## 01   Scope\n\n**Today** — TBD\n\n**First demo** — Demo routing 3 cables around a desk edge.\n\n**Later** — TBD\n\n**Out of scope** — No glue or screws.\n\n## 02   Operating scenarios\n\n### SC-001 · First demonstration\n\nDemo routing 3 cables around a desk edge.\n\n**Success** — The stated outcome is observable during the demo.\n\n### SC-002 · Interrupted operation\n\nInterruption during the first demo. Trigger TBD.\n\n**Safe response** — TBD\n\n## 03   Design boundaries\n\n**Resources** — TBD\n\n**Stated constraints** — TBD\n\n**Additional maker notes** — a cable guide.\n\n**Trade-off** — TBD\n\n**Risk to review** — Could the cables be pinched or crushed by the desk edge?\n\n## 04   Candidate requirements\n\nProposals for review, not verified results. TBD means the maker has not set a threshold.\n\n| Need | Scenario | Outcome | Priority / basis |\n| --- | --- | --- | --- |\n| NEED-001 | SC-001 | Demo routing 3 cables around a desk edge. | Maker demo · priority TBD |\n| NEED-002 | SC-002 | TBD | Maker decision needed |\n\n| Need | Measure | Target | Limit |\n| --- | --- | --- | --- |\n| NEED-001 | Demonstrated as stated · pass/fail | TBD | TBD |\n| NEED-002 | Required response observed · pass/fail | TBD | TBD |\n\n**NEED-001 · Proposed check** — Record the cables being routed around the desk edge and fail if they are not routed around it.\n\n**NEED-002 · Proposed check** — Define a safe response with the maker before specifying a fault test.\n\n## 05   Open decisions\n\n**Maker blocker** — What should happen on interruption? The fault test is blocked until this is defined.\n\n**002-eng-prd · Research** — How can you quantify the effectiveness of routing three cables around a desk edge?",
+    "error": null,
+    "scores": {
+      "Engineering depth": 100,
+      "Interview": null,
+      "Traceability": 100,
+      "Factual fidelity": 100,
+      "Verification": 100,
+      "Presentation": 100
+    },
+    "failures": []
+  },
+  {
+    "name": "Door alert",
+    "seconds": 1.332,
+    "inferenceMs": 1330,
+    "model": "LFM3 Omni 2B",
+    "prompts": [
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Show an indicator when open.\nWrite a test instruction for a future observer. Use this sentence pattern: Record [observable behavior] and fail if [specific failure condition].",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Show an indicator when open.\nWhat could go wrong in this situation? Ask the maker one concrete safety question about the object in the statement.",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Show an indicator when open. Show an indicator when open.\nWrite only one question starting with What if about a missed or incorrect outcome.",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Show an indicator when open.\nAsk one specific engineering research question about how to measure this outcome. Do not ask about new features."
+    ],
+    "transcript": [
+      "Project: Door alert",
+      "Maker: Draft a design brief for an offline door alert. Show an indicator when open. No sound. If power fails show unknown.",
+      "Pal: Saved brief.md. Open it in Artifacts to preview the file."
+    ],
+    "text": "# Door alert\n\n**DESIGN BRIEF · DRAFT**   /   Rev A   /   2026-12-21\n\n> Show an indicator when open.\n\n**Review requested** — Confirm the demo, trade-off and hard limits before PRD research.\n\n## 01   Scope\n\n**Today** — TBD\n\n**First demo** — Show an indicator when open.\n\n**Later** — TBD\n\n**Out of scope** — No sound.\n\n## 02   Operating scenarios\n\n### SC-001 · First demonstration\n\nShow an indicator when open.\n\n**Success** — The stated outcome is observable during the demo.\n\n### SC-002 · Interrupted operation\n\nIf power fails show unknown.\n\n**Safe response** — Confirm the response before testing under supervision.\n\n## 03   Design boundaries\n\n**Resources** — TBD\n\n**Stated constraints** — TBD\n\n**Additional maker notes** — an offline door alert.\n\n**Trade-off** — TBD\n\n**Risk to review** — What if the indicator does not appear when the system is open?\n\n## 04   Candidate requirements\n\nProposals for review, not verified results. TBD means the maker has not set a threshold.\n\n| Need | Scenario | Outcome | Priority / basis |\n| --- | --- | --- | --- |\n| NEED-001 | SC-001 | Show an indicator when open. | Maker demo · priority TBD |\n| NEED-002 | SC-002 | If power fails show unknown. | Maker failure condition |\n\n| Need | Measure | Target | Limit |\n| --- | --- | --- | --- |\n| NEED-001 | Demonstrated as stated · pass/fail | TBD | TBD |\n| NEED-002 | Required response observed · pass/fail | TBD | If power fails show unknown. |\n\n**NEED-001 · Proposed check** — Record an indicator when the maker statement is open, and fail if the indicator does not appear.\n\n**NEED-002 · Proposed check** — Review a simulated interruption. Fail if the following response is absent: If power fails show unknown.\n\n## 05   Open decisions\n\n**Maker blocker** — Which limits are mandatory? Confirm the pass criteria before selecting a concept.\n\n**002-eng-prd · Research** — How can we measure the open indicator in this system?",
+    "error": null,
+    "scores": {
+      "Engineering depth": 100,
+      "Interview": null,
+      "Traceability": 100,
+      "Factual fidelity": 100,
+      "Verification": 100,
+      "Presentation": 100
+    },
+    "failures": []
+  },
+  {
+    "name": "Seed storage",
+    "seconds": 1.194,
+    "inferenceMs": 1193,
+    "model": "LFM3 Omni 2B",
+    "prompts": [
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Demo keeping 24 packets separate.\nWrite a test instruction for a future observer. Use this sentence pattern: Record [observable behavior] and fail if [specific failure condition].",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Demo keeping 24 packets separate.\nWhat could go wrong in this situation? Ask the maker one concrete safety question about the object in the statement.",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Demo keeping 24 packets separate.\nAsk one specific engineering research question about how to measure this outcome. Do not ask about new features."
+    ],
+    "transcript": [
+      "Project: Seed storage",
+      "Maker: Draft a design brief for a seed organizer. Demo keeping 24 packets separate. Must fit a shallow drawer.",
+      "Pal: Saved brief.md. Open it in Artifacts to preview the file."
+    ],
+    "text": "# Seed storage\n\n**DESIGN BRIEF · DRAFT**   /   Rev A   /   2026-12-21\n\n> Demo keeping 24 packets separate.\n\n**Review requested** — Confirm the demo, trade-off and hard limits before PRD research.\n\n## 01   Scope\n\n**Today** — TBD\n\n**First demo** — Demo keeping 24 packets separate.\n\n**Later** — TBD\n\n**Out of scope** — TBD\n\n## 02   Operating scenarios\n\n### SC-001 · First demonstration\n\nDemo keeping 24 packets separate.\n\n**Success** — The stated outcome is observable during the demo.\n\n### SC-002 · Interrupted operation\n\nInterruption during the first demo. Trigger TBD.\n\n**Safe response** — TBD\n\n## 03   Design boundaries\n\n**Resources** — TBD\n\n**Stated constraints** — Must fit a shallow drawer.\n\n**Additional maker notes** — a seed organizer.\n\n**Trade-off** — TBD\n\n**Risk to review** — Could the maker accidentally combine the 24 packets during the demo?\n\n## 04   Candidate requirements\n\nProposals for review, not verified results. TBD means the maker has not set a threshold.\n\n| Need | Scenario | Outcome | Priority / basis |\n| --- | --- | --- | --- |\n| NEED-001 | SC-001 | Demo keeping 24 packets separate. | Maker demo · priority TBD |\n| NEED-002 | SC-002 | TBD | Maker decision needed |\n\n| Need | Measure | Target | Limit |\n| --- | --- | --- | --- |\n| NEED-001 | Demonstrated as stated · pass/fail | TBD | TBD |\n| NEED-002 | Required response observed · pass/fail | TBD | TBD |\n\n**NEED-001 · Proposed check** — Record the number of separate packets kept during the demo; fail if fewer than 24 packets are kept.\n\n**NEED-002 · Proposed check** — Define a safe response with the maker before specifying a fault test.\n\n## 05   Open decisions\n\n**Maker blocker** — What should happen on interruption? The fault test is blocked until this is defined.\n\n**002-eng-prd · Research** — How can we quantify the separation of 24 packets in the demo?",
+    "error": null,
+    "scores": {
+      "Engineering depth": 100,
+      "Interview": null,
+      "Traceability": 100,
+      "Factual fidelity": 100,
+      "Verification": 100,
+      "Presentation": 100
+    },
+    "failures": []
+  },
+  {
+    "name": "Folding stool",
+    "seconds": 0.923,
+    "inferenceMs": 921,
+    "model": "LFM3 Omni 2B",
+    "prompts": [
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Show the latch locking.\nWrite a test instruction for a future observer. Use this sentence pattern: Record [observable behavior] and fail if [specific failure condition].",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Show the latch locking.\nWhat could go wrong in this situation? Ask the maker one concrete safety question about the object in the statement.",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Show the latch locking.\nAsk one specific engineering research question about how to measure this outcome. Do not ask about new features."
+    ],
+    "transcript": [
+      "Project: Folding stool",
+      "Maker: Draft a design brief for a folding stool. Show the latch locking. If unlocked prohibit use. Load rating unknown.",
+      "Pal: Saved brief.md. Open it in Artifacts to preview the file."
+    ],
+    "text": "# Folding stool\n\n**DESIGN BRIEF · DRAFT**   /   Rev A   /   2026-12-21\n\n> Show the latch locking.\n\n**Review requested** — Confirm the demo, trade-off and hard limits before PRD research.\n\n## 01   Scope\n\n**Today** — TBD\n\n**First demo** — Show the latch locking.\n\n**Later** — TBD\n\n**Out of scope** — TBD\n\n## 02   Operating scenarios\n\n### SC-001 · First demonstration\n\nShow the latch locking.\n\n**Success** — The stated outcome is observable during the demo.\n\n### SC-002 · Interrupted operation\n\nIf unlocked prohibit use.\n\n**Safe response** — Confirm the response before testing under supervision.\n\n## 03   Design boundaries\n\n**Resources** — TBD\n\n**Stated constraints** — TBD\n\n**Additional maker notes** — a folding stool. Load rating unknown.\n\n**Trade-off** — TBD\n\n**Risk to review** — Could the latch fail to lock properly?\n\n## 04   Candidate requirements\n\nProposals for review, not verified results. TBD means the maker has not set a threshold.\n\n| Need | Scenario | Outcome | Priority / basis |\n| --- | --- | --- | --- |\n| NEED-001 | SC-001 | Show the latch locking. | Maker demo · priority TBD |\n| NEED-002 | SC-002 | If unlocked prohibit use. | Maker failure condition |\n\n| Need | Measure | Target | Limit |\n| --- | --- | --- | --- |\n| NEED-001 | Demonstrated as stated · pass/fail | TBD | TBD |\n| NEED-002 | Required response observed · pass/fail | TBD | If unlocked prohibit use. |\n\n**NEED-001 · Proposed check** — Record the latch locking and fail if it does not lock.\n\n**NEED-002 · Proposed check** — Review a simulated interruption. Fail if the following response is absent: If unlocked prohibit use.\n\n## 05   Open decisions\n\n**Maker blocker** — Which limits are mandatory? Confirm the pass criteria before selecting a concept.\n\n**002-eng-prd · Research** — How can we quantify the degree of latch locking using a standardized test?",
+    "error": null,
+    "scores": {
+      "Engineering depth": 100,
+      "Interview": null,
+      "Traceability": 100,
+      "Factual fidelity": 100,
+      "Verification": 100,
+      "Presentation": 100
+    },
+    "failures": []
+  },
+  {
+    "name": "Pet scale",
+    "seconds": 1.209,
+    "inferenceMs": 1207,
+    "model": "LFM3 Omni 2B",
+    "prompts": [
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Display weight without restraining the cat.\nWrite a test instruction for a future observer. Use this sentence pattern: Record [observable behavior] and fail if [specific failure condition].",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Display weight without restraining the cat.\nWhat could go wrong in this situation? Ask the maker one concrete safety question about the object in the statement.",
+      "system: You are an engineering reviewer. Propose candidate requirements as observable tests.. Reply with ONE short sentence. No labels. No new numbers, parts or features.\nuser: Maker statement: Display weight without restraining the cat.\nAsk one specific engineering research question about how to measure this outcome. Do not ask about new features."
+    ],
+    "transcript": [
+      "Project: Pet scale",
+      "Maker: Draft a design brief for a scale for a cat. Display weight without restraining the cat. If moving flag the reading.",
+      "Pal: Saved brief.md. Open it in Artifacts to preview the file."
+    ],
+    "text": "# Pet scale\n\n**DESIGN BRIEF · DRAFT**   /   Rev A   /   2026-12-21\n\n> a scale for a cat — Display weight without restraining the cat.\n\n**Review requested** — Confirm the demo, trade-off and hard limits before PRD research.\n\n## 01   Scope\n\n**Today** — TBD\n\n**First demo** — Display weight without restraining the cat.\n\n**Later** — TBD\n\n**Out of scope** — Display weight without restraining the cat.\n\n## 02   Operating scenarios\n\n### SC-001 · First demonstration\n\nDisplay weight without restraining the cat.\n\n**Success** — The stated outcome is observable during the demo.\n\n### SC-002 · Interrupted operation\n\nIf moving flag the reading.\n\n**Safe response** — Confirm the response before testing under supervision.\n\n## 03   Design boundaries\n\n**Resources** — TBD\n\n**Stated constraints** — TBD\n\n**Trade-off** — TBD\n\n**Risk to review** — Could the cat's weight cause the object to fall or break?\n\n## 04   Candidate requirements\n\nProposals for review, not verified results. TBD means the maker has not set a threshold.\n\n| Need | Scenario | Outcome | Priority / basis |\n| --- | --- | --- | --- |\n| NEED-001 | SC-001 | Display weight without restraining the cat. | Maker demo · priority TBD |\n| NEED-002 | SC-002 | If moving flag the reading. | Maker failure condition |\n\n| Need | Measure | Target | Limit |\n| --- | --- | --- | --- |\n| NEED-001 | Demonstrated as stated · pass/fail | TBD | TBD |\n| NEED-002 | Required response observed · pass/fail | TBD | If moving flag the reading. |\n\n**NEED-001 · Proposed check** — Record the cat's weight display without restraining the cat; fail if the display is blocked or the cat is restrained.\n\n**NEED-002 · Proposed check** — Review a simulated interruption. Fail if the following response is absent: If moving flag the reading.\n\n## 05   Open decisions\n\n**Maker blocker** — Which limits are mandatory? Confirm the pass criteria before selecting a concept.\n\n**002-eng-prd · Research** — How can we measure the weight of the cat without restraining it?",
+    "error": null,
+    "scores": {
+      "Engineering depth": 100,
+      "Interview": null,
+      "Traceability": 100,
+      "Factual fidelity": 100,
+      "Verification": 100,
+      "Presentation": 100
+    },
+    "failures": []
+  }
+]

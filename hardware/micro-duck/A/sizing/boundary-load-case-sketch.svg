@@ -1,0 +1,147 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="760" viewBox="0 0 1180 760" role="img" aria-label="micro-duck sizing boundary and load-case sketch">
+  <title>micro-duck MDUCK-SIZ-A-001 Rev A — sizing boundary and load-case sketch (schematic, not to scale)</title>
+  <style>
+    text { font-family: -apple-system, Helvetica, Arial, sans-serif; fill: #1b1f23; }
+    .t { font-size: 14px; } .s { font-size: 11px; fill: #4a5158; }
+    .h { font-size: 16px; font-weight: 700; } .b { font-size: 12px; font-weight: 700; }
+    .dash { stroke-dasharray: 5 4; fill: none; }
+    .arrow { marker-end: url(#ah); stroke: #b3261e; stroke-width: 2; fill: none; }
+    .force { marker-end: url(#ahb); stroke: #1f5fa8; stroke-width: 2.5; fill: none; }
+  </style>
+  <defs>
+    <marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#b3261e"/></marker>
+    <marker id="ahb" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#1f5fa8"/></marker>
+  </defs>
+  <rect x="8" y="8" width="1164" height="744" rx="10" fill="#fbfcfd" stroke="#c9d1d9"/>
+  <text x="28" y="36" class="h">micro-duck Option A — sizing boundary and load-case sketch</text>
+  <text x="28" y="56" class="s">MDUCK-SIZ-A-001 Rev A · 2026-12-20 · schematic (not to scale) · assumptions labelled · no measured data</text>
+
+  <!-- LEFT: stair free body -->
+  <rect x="24" y="76" width="548" height="644" rx="8" fill="#ffffff" stroke="#d7dee5"/>
+  <text x="40" y="100" class="b">A. Stair geometry, support polygon and free body (REQ-003/005/007/008)</text>
+
+  <!-- stair steps -->
+  <path d="M 60 640 L 200 640 L 200 520 L 340 520 L 340 400 L 480 400 L 480 280 L 548 280" fill="none" stroke="#8a949e" stroke-width="2"/>
+  <rect x="60" y="640" width="488" height="18" fill="#eaeef1"/>
+  <text x="70" y="682" class="s">rise R = 180 mm · going G = 280 mm · ≥3 steps · quasi-static 2–4 s/step</text>
+
+  <!-- leg on step: hip at (300, 300) scaled: 140 mm = 110 px, foot 120x80 -->
+  <!-- stance foot on upper tread y=400, foot height ~14px; ankle 40mm above sole = 31px -->
+  <!-- make simple two-link leg from hip (330, 250) to knee (395, 350) to ankle (330, 445)? use scale 0.8 px/mm -->
+  <line x1="330" y1="250" x2="398" y2="352" stroke="#1b1f23" stroke-width="7" stroke-linecap="round"/>
+  <line x1="398" y1="352" x2="330" y2="445" stroke="#1b1f23" stroke-width="7" stroke-linecap="round"/>
+  <circle cx="330" cy="250" r="9" fill="#e07b00" stroke="#1b1f23" stroke-width="2"/>
+  <circle cx="398" cy="352" r="9" fill="#e07b00" stroke="#1b1f23" stroke-width="2"/>
+  <circle cx="330" cy="445" r="8" fill="#f2c94c" stroke="#1b1f23" stroke-width="2"/>
+  <!-- foot on tread y=400 -->
+  <rect x="276" y="386" width="108" height="14" rx="5" fill="#f2994a" stroke="#1b1f23" stroke-width="2"/>
+  <text x="338" y="242" class="s">hip (H = 315.8–320 mm)</text>
+  <text x="405" y="345" class="s">knee ≤140° (stop 145°)</text>
+  <text x="338" y="462" class="s">ankle axis 40 mm</text>
+  <text x="240" y="378" class="s">foot 120 × 80 mm</text>
+  <!-- COM -->
+  <circle cx="330" cy="190" r="7" fill="#1f5fa8"/>
+  <line x1="330" y1="190" x2="330" y2="380" class="dash" stroke="#1f5fa8"/>
+  <text x="342" y="186" class="s">COM (assumed h=0.243 m)</text>
+  <line x1="330" y1="190" x2="330" y2="245" class="force"/>
+  <text x="270" y="218" class="s">W = m g</text>
+  <text x="205" y="204" class="s">6.50 kg → 63.8 N</text>
+  <!-- support polygon and margin -->
+  <rect x="276" y="386" width="108" height="14" fill="none" stroke="#1f5fa8" stroke-width="1.5" class="dash"/>
+  <text x="392" y="398" class="s">support patch 120×80</text>
+  <text x="392" y="414" class="s">single foot: ±40 mm half-width</text>
+  <text x="392" y="430" class="s">COM offset ≤25 mm keeps 15 mm margin</text>
+  <!-- torque arc at knee -->
+  <path d="M 376 330 A 28 28 0 0 1 418 348" fill="none" stroke="#b3261e" stroke-width="2" marker-end="url(#ah)"/>
+  <text x="430" y="322" class="s">M_push = 0.7 m g ℓ = 6.25 Nm</text>
+  <text x="430" y="338" class="s">dynamic 1.5–2.0× → 9.4–12.5 Nm</text>
+
+  <!-- geometry equations box -->
+  <rect x="44" y="492" width="508" height="104" rx="6" fill="#f6f8fa" stroke="#d7dee5"/>
+  <text x="56" y="512" class="b">Geometry closure (brief §7.1 recomputed):</text>
+  <text x="56" y="532" class="t">d = 2L cos(φ/2) = 2×140×cos70° = 95.8 mm</text>
+  <text x="56" y="552" class="t">H_req = 180 + 40 + 95.8 = 315.8 mm; straight leg 320.0 mm (+4.2 mm)</text>
+  <text x="56" y="572" class="t">10° tiptoe +13.9 mm → 333.9 mm (+18.1 mm); neutral H=305 mm</text>
+  <text x="56" y="590" class="s">Swing clearance ≥5 mm, nosing ≤15 mm and 180 poses are verified by EXP-01 (NOT RUN).</text>
+
+  <!-- tip-over callout -->
+  <rect x="44" y="608" width="508" height="92" rx="6" fill="#fff7f5" stroke="#e6b8ae"/>
+  <text x="56" y="628" class="b">Overturning / push (separate from joint torque):</text>
+  <text x="56" y="648" class="t">F_tip = m g d / h = 63.8×0.040/0.243 = 10.5 N (edge); 6.6 N preserves 15 mm margin</text>
+  <text x="56" y="668" class="t">KE(0.3 m/s) = ½×6.5×0.3² = 0.29 J vs tip energy to edge 0.21 J</text>
+  <text x="56" y="686" class="s">h_COM is an allocation estimate (±0.04 m); TEST-005/006 must measure push and stair stability.</text>
+
+  <!-- RIGHT: power boundary -->
+  <rect x="592" y="76" width="564" height="644" rx="8" fill="#ffffff" stroke="#d7dee5"/>
+  <text x="608" y="100" class="b">B. Power and energy boundary at voltage extremes (REQ-034/035/041)</text>
+
+  <!-- pack -->
+  <rect x="620" y="150" width="166" height="112" rx="8" fill="#e8f1fb" stroke="#1f5fa8" stroke-width="2"/>
+  <text x="634" y="176" class="b">6S Li-ion pack</text>
+  <text x="634" y="196" class="t">90–100 Wh · 4.0–4.5 Ah</text>
+  <text x="634" y="214" class="t">19.8–25.2 V (22.2 nom)</text>
+  <text x="634" y="232" class="t">15 A cont / 25 A pulse</text>
+  <text x="634" y="250" class="s">≈0.80 kg · BMS + fuse</text>
+  <!-- bus -->
+  <line x1="786" y1="206" x2="852" y2="206" stroke="#1b1f23" stroke-width="3"/>
+  <text x="792" y="196" class="s">24 V bus</text>
+  <text x="792" y="228" class="s">fused</text>
+  <rect x="852" y="170" width="120" height="72" rx="6" fill="#fff3e0" stroke="#e07b00" stroke-width="2"/>
+  <text x="864" y="194" class="b">24 V bus</text>
+  <text x="864" y="212" class="s">18.0–25.2 V arch</text>
+  <text x="864" y="228" class="s">19.8–25.2 V basis</text>
+
+  <!-- converters and rails -->
+  <rect x="620" y="310" width="150" height="86" rx="6" fill="#f6f8fa" stroke="#8a949e"/>
+  <text x="632" y="332" class="b">12 V rail</text>
+  <text x="632" y="350" class="t">1.6 A / 2.0 A limit</text>
+  <text x="632" y="368" class="s">19.2 W out · η≈0.90</text>
+  <text x="632" y="384" class="s">input 0.85–1.08 A</text>
+
+  <rect x="620" y="414" width="150" height="86" rx="6" fill="#f6f8fa" stroke="#8a949e"/>
+  <text x="632" y="436" class="b">5 V rail</text>
+  <text x="632" y="454" class="t">1.0 A / 2.0 A limit</text>
+  <text x="632" y="472" class="s">5.0 W out · η≈0.90</text>
+  <text x="632" y="488" class="s">input 0.22–0.28 A</text>
+
+  <rect x="620" y="518" width="150" height="86" rx="6" fill="#f6f8fa" stroke="#8a949e"/>
+  <text x="632" y="540" class="b">6–8 V servo rail</text>
+  <text x="632" y="558" class="t">5.3 A / 6.0 A limit</text>
+  <text x="632" y="576" class="s">42.4 W at 8 V · η≈0.90</text>
+  <text x="632" y="592" class="s">input 1.87–2.38 A</text>
+
+  <!-- loads -->
+  <rect x="840" y="300" width="300" height="104" rx="6" fill="#f6f8fa" stroke="#8a949e"/>
+  <text x="852" y="322" class="b">Jetson Orin Nano Super 8 GB</text>
+  <text x="852" y="340" class="t">7–25 W modes · 15 W nominal</text>
+  <text x="852" y="358" class="s">carrier/sensors/audio/character</text>
+  <text x="852" y="376" class="s">15 W profile total output 35.6–36.1 W</text>
+  <text x="852" y="394" class="s">heavy 65 W · EXP-04 NOT RUN</text>
+
+  <rect x="840" y="424" width="300" height="96" rx="6" fill="#f6f8fa" stroke="#8a949e"/>
+  <text x="852" y="446" class="b">Legs (10 QDD, direct 24 V)</text>
+  <text x="852" y="464" class="t">Architecture avg 3.5 A / peak 18.0 A</text>
+  <text x="852" y="482" class="s">= 77.7 W avg at 22.2 V vs brief 15–20 W motion</text>
+  <text x="852" y="500" class="s">stair energy 15.3 J/step → 3.8–7.7 W average</text>
+
+  <rect x="840" y="540" width="300" height="92" rx="6" fill="#f6f8fa" stroke="#8a949e"/>
+  <text x="852" y="562" class="b">Character + services</text>
+  <text x="852" y="580" class="t">neck 3×50 g · tail 40 g · eye ring ≤0.35 A</text>
+  <text x="852" y="598" class="s">iris display 1.28 in · camera · audio</text>
+  <text x="852" y="616" class="s">character energy +0.3–0.8 W (+0.3–0.8 Wh/h)</text>
+
+  <!-- connectors -->
+  <line x1="770" y1="353" x2="840" y2="353" stroke="#8a949e" stroke-width="1.5" class="dash"/>
+  <line x1="770" y1="458" x2="840" y2="458" stroke="#8a949e" stroke-width="1.5" class="dash"/>
+  <line x1="770" y1="562" x2="840" y2="562" stroke="#8a949e" stroke-width="1.5" class="dash"/>
+  <line x1="912" y1="242" x2="912" y2="300" stroke="#1b1f23" stroke-width="2"/>
+  <line x1="912" y1="404" x2="912" y2="424" stroke="#8a949e" stroke-width="1.5" class="dash"/>
+  <line x1="972" y1="242" x2="972" y2="540" stroke="#8a949e" stroke-width="1.5" class="dash"/>
+
+  <!-- balance box -->
+  <rect x="608" y="632" width="532" height="70" rx="6" fill="#fff7f5" stroke="#e6b8ae"/>
+  <text x="620" y="652" class="b">Flagged conflicts (see §5):</text>
+  <text x="620" y="670" class="s">• 5.1 A avg = 113 W at 22.2 V → 38–42 min at 80% DoD, not 60 min (REQ-034)</text>
+  <text x="620" y="686" class="s">• 21.2 A peak = 509 W at 24 V → 25.7 A at 19.8 V &gt; 25 A pulse; 12 V rail at 80% limit</text>
+</svg>

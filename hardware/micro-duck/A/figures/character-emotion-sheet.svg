@@ -1,0 +1,247 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" width="1200" height="900">
+  <style>
+    text { font-family: Helvetica, Arial, sans-serif; fill: #1c1c1c; }
+    .t { font-size: 24px; font-weight: 700; }
+    .st { font-size: 12.5px; fill: #555; }
+    .pt { font-size: 14px; font-weight: 700; }
+    .lg { font-size: 10.2px; }
+    .sm { font-size: 9.5px; }
+    .bd { font-size: 10px; font-weight: 700; fill: #ffffff; }
+  </style>
+  <rect x="0" y="0" width="1200" height="900" fill="#faf8f4"/>
+  <text class="t" x="30" y="36">micro-duck Option A — character and emotion sheet (Rev A issue 2, 2026-12-20)</text>
+  <text class="st" x="30" y="58">Labelled concept sketch: droid/used-future charm + Pixar-style emotion, keeping all N-02 cues and white/orange/yellow palette. Not to fabrication scale. Not a licensed likeness.</text>
+
+  <rect x="20" y="74" width="575" height="408" rx="12" fill="#ffffff" stroke="#d8d2c6" stroke-width="1.5"/>
+  <text class="pt" x="38" y="98">Front view — head, eye and neck callouts</text>
+  <g id="front-figure">
+    <path d="M 190 236 Q 166 196 150 168" fill="none" stroke="#222" stroke-width="2.5" stroke-linecap="round"/><circle cx="150" cy="167" r="4" fill="#f28c28" stroke="#222" stroke-width="1.2"/>
+    <path d="M 216 236 Q 236 198 250 172" fill="none" stroke="#222" stroke-width="2.5" stroke-linecap="round"/><circle cx="250" cy="171" r="4" fill="#f28c28" stroke="#222" stroke-width="1.2"/>
+    <circle cx="202" cy="300" r="76" fill="#ffffff" stroke="#222" stroke-width="3"/>
+    <rect x="164" y="244" width="76" height="9" rx="4.5" fill="#1e1e1e"/>
+    <line x1="168" y1="261" x2="190" y2="257" stroke="#222" stroke-width="3" stroke-linecap="round"/><line x1="236" y1="261" x2="214" y2="257" stroke="#222" stroke-width="3" stroke-linecap="round"/>
+    <circle cx="202" cy="296" r="38" fill="none" stroke="#f28c28" stroke-width="6" stroke-dasharray="7 2"/>
+    <circle cx="202" cy="296" r="31" fill="#161616"/>
+    <circle cx="202" cy="296" r="24" fill="none" stroke="#ffb04d" stroke-width="2" stroke-dasharray="1.5 4.5" stroke-linecap="round"/>
+    <circle cx="202" cy="296" r="13" fill="#000" stroke="#555" stroke-width="1.5"/><circle cx="197" cy="291" r="3.5" fill="#ffffff"/>
+    <ellipse cx="202" cy="356" rx="24" ry="8" fill="#f28c28" stroke="#222" stroke-width="2"/>
+    <circle cx="148" cy="340" r="2.2" fill="#555"/><circle cx="156" cy="340" r="2.2" fill="#555"/><circle cx="164" cy="340" r="2.2" fill="#555"/><circle cx="148" cy="349" r="2.2" fill="#555"/><circle cx="156" cy="349" r="2.2" fill="#555"/><circle cx="164" cy="349" r="2.2" fill="#555"/>
+    <rect x="188" y="376" width="28" height="16" rx="4" fill="#1e1e1e"/>
+    <rect x="160" y="392" width="84" height="10" rx="5" fill="#cfc9bd" stroke="#222" stroke-width="1.2"/>
+    <rect x="150" y="402" width="104" height="66" rx="20" fill="#ffffff" stroke="#222" stroke-width="2.5"/>
+    <line x1="160" y1="438" x2="244" y2="438" stroke="#f28c28" stroke-width="5" stroke-linecap="round"/>
+    <rect x="186" y="432" width="32" height="10" rx="2" fill="#f4f1ea" stroke="#222" stroke-width="1"/>
+    <ellipse cx="150" cy="430" rx="9" ry="16" fill="#e8e5df" stroke="#222" stroke-width="1.5" stroke-dasharray="4 2"/>
+    <rect x="176" y="416" width="32" height="12" rx="3" fill="#f28c28" opacity="0.85"/>
+    <rect x="122" y="458" width="20" height="36" rx="5" fill="#1e1e1e"/><rect x="262" y="458" width="20" height="36" rx="5" fill="#1e1e1e"/>
+  </g>
+  <g class="lg">
+    <circle cx="286" cy="124" r="9" fill="#1a1a1a"/><text class="bd" x="286" y="127" text-anchor="middle">1</text><text x="300" y="121">Addressable LED ring: 24–35 LEDs, ≥50 Hz,</text><text x="300" y="134">≤0.35 A at 5 V; warm orange identity.</text>
+    <circle cx="286" cy="162" r="9" fill="#1a1a1a"/><text class="bd" x="286" y="165" text-anchor="middle">2</text><text x="300" y="159">Inner 1.28 in round iris display behind lens</text><text x="300" y="172">glass, ≥30 fps; shows blink, squint, arc,</text><text x="300" y="185">gaze, sleepy lids, sparkle, privacy icon.</text>
+    <circle cx="286" cy="210" r="9" fill="#1a1a1a"/><text class="bd" x="286" y="213" text-anchor="middle">3</text><text x="300" y="207">Camera lens barrel = physical pupil; shutter</text><text x="300" y="220">closes over barrel; passive radial iris bezel.</text>
+    <circle cx="286" cy="246" r="9" fill="#1a1a1a"/><text class="bd" x="286" y="249" text-anchor="middle">4</text><text x="300" y="243">Dark visor slot + 2 spring-return brow vanes</text><text x="300" y="256">(passive, finger-safe, closed backing).</text>
+    <circle cx="286" cy="282" r="9" fill="#1a1a1a"/><text class="bd" x="286" y="285" text-anchor="middle">5</text><text x="300" y="279">Two swept-back flexible antennae, 30 + 40–45 mm,</text><text x="300" y="292">ball tips, ≈3 g each, vertical ≤25 mm (≤490 mm).</text>
+    <circle cx="286" cy="318" r="9" fill="#1a1a1a"/><text class="bd" x="286" y="321" text-anchor="middle">6</text><text x="300" y="315">Six mic ports + mute indicator unchanged;</text><text x="300" y="328">orange chin trim kept from reference.</text>
+    <circle cx="286" cy="354" r="9" fill="#1a1a1a"/><text class="bd" x="286" y="357" text-anchor="middle">7</text><text x="300" y="351">3-DOF neck U-yoke: pan ±70°, tilt −25°/+35°,</text><text x="300" y="364">roll ±20°; 3 ≈50 g smart servos, no stack gain.</text>
+    <circle cx="286" cy="390" r="9" fill="#1a1a1a"/><text class="bd" x="286" y="393" text-anchor="middle">8</text><text x="300" y="387">Droid details: panel grooves 0.5–1.0 mm, orange</text><text x="300" y="400">hazard chevrons, MD-01 plate, worn two-tone</text><text x="300" y="413">shell, recessed fasteners, chamfers ≥R3.</text>
+    <text x="300" y="442" font-style="italic" fill="#555">Exposed black hip/knee actuators and white</text><text x="300" y="455" font-style="italic" fill="#555">thigh covers stay as reference cues.</text>
+    <text x="300" y="474" font-weight="700">White / orange / yellow only · original design.</text>
+  </g>
+
+  <rect x="605" y="74" width="575" height="408" rx="12" fill="#ffffff" stroke="#d8d2c6" stroke-width="1.5"/>
+  <text class="pt" x="623" y="98">Side / rear view — tail, wing caps and body callouts</text>
+  <g id="side-figure">
+    <circle cx="720" cy="230" r="55" fill="#ffffff" stroke="#222" stroke-width="3"/>
+    <rect x="694" y="180" width="42" height="6" rx="3" fill="#1e1e1e"/>
+    <path d="M 700 176 Q 680 146 668 132" fill="none" stroke="#222" stroke-width="2.5" stroke-linecap="round"/><circle cx="668" cy="131" r="3.5" fill="#f28c28"/>
+    <path d="M 742 176 Q 762 148 776 134" fill="none" stroke="#222" stroke-width="2.5" stroke-linecap="round"/><circle cx="776" cy="133" r="3.5" fill="#f28c28"/>
+    <circle cx="676" cy="230" r="26" fill="none" stroke="#f28c28" stroke-width="5" stroke-dasharray="6 2"/>
+    <circle cx="676" cy="230" r="20" fill="#161616"/><circle cx="676" cy="230" r="9" fill="#000" stroke="#555" stroke-width="1.5"/>
+    <rect x="700" y="286" width="34" height="14" rx="4" fill="#1e1e1e"/>
+    <rect x="684" y="300" width="76" height="22" rx="8" fill="#e8e5df" stroke="#222" stroke-width="1.5"/>
+    <rect x="680" y="322" width="100" height="82" rx="24" fill="#ffffff" stroke="#222" stroke-width="3"/>
+    <path d="M 690 336 h 80" stroke="#bdb7ab" stroke-width="1.2"/><path d="M 690 390 h 80" stroke="#bdb7ab" stroke-width="1.2"/>
+    <rect x="664" y="366" width="18" height="9" rx="2" fill="#f28c28"/><text x="668" y="373" font-size="6" fill="#fff" font-weight="700">MD-01</text>
+    <ellipse cx="790" cy="342" rx="22" ry="12" fill="#e8e5df" stroke="#222" stroke-width="1.5" stroke-dasharray="4 2"/>
+    <rect x="706" y="404" width="28" height="26" rx="5" fill="#1e1e1e"/>
+    <path d="M 792 392 Q 826 380 846 340 Q 858 374 830 402 L 798 412 Z" fill="#ffffff" stroke="#222" stroke-width="2"/>
+    <path d="M 820 386 Q 842 364 852 342 Q 854 366 834 392 Z" fill="#f28c28" stroke="#222" stroke-width="1.2"/>
+    <path d="M 843 382 q 12 8 20 4" fill="none" stroke="#2f6f9f" stroke-width="1.5" stroke-dasharray="3 2"/>
+    <circle cx="846" cy="340" r="5" fill="none" stroke="#2f6f9f" stroke-width="1.5" stroke-dasharray="3 2"/>
+    <text class="sm" x="852" y="330" fill="#2f6f9f">wag ±30°</text>
+  </g>
+  <g class="lg">
+    <circle cx="878" cy="126" r="9" fill="#1a1a1a"/><text class="bd" x="878" y="129" text-anchor="middle">9</text><text x="892" y="123">1-DOF spring-damped tail (2 links, ≤0.02 kg</text><text x="892" y="136">moving, micro servo ≈40 g): wag ±30°,</text><text x="892" y="149">1.5–3 Hz, tip ≤1.0 m/s and ≤0.01 J; centred</text><text x="892" y="162">and locked in stair mode; clears riser.</text>
+    <circle cx="878" cy="190" r="9" fill="#1a1a1a"/><text class="bd" x="878" y="193" text-anchor="middle">10</text><text x="892" y="187">Passive decorative wing caps (≈50 × 25 mm,</text><text x="892" y="200">compliant, ≈4 g each): lag and flutter on</text><text x="892" y="213">bounce, no powered DOF; clear of vents.</text>
+    <circle cx="878" cy="242" r="9" fill="#1a1a1a"/><text class="bd" x="878" y="245" text-anchor="middle">11</text><text x="892" y="239">Two-tone droid shell: warm off-white + light</text><text x="892" y="252">warm-grey inserts, panel lines, sealed worn</text><text x="892" y="265">matte finish, wipe-clean, no flaking.</text>
+    <circle cx="878" cy="294" r="9" fill="#1a1a1a"/><text class="bd" x="878" y="297" text-anchor="middle">12</text><text x="892" y="291">Identity plate "MD-01" 30 × 12 mm; small orange</text><text x="892" y="304">hazard-style chevrons on rear pelvis and</text><text x="892" y="317">charge-port marking; visible recessed fasteners.</text>
+    <circle cx="878" cy="346" r="9" fill="#1a1a1a"/><text class="bd" x="878" y="349" text-anchor="middle">13</text><text x="892" y="343">White thigh covers, exposed black brackets and</text><text x="892" y="356">rounded orange feet with yellow soles kept.</text>
+    <circle cx="878" cy="384" r="9" fill="#1a1a1a"/><text class="bd" x="878" y="387" text-anchor="middle">14</text><text x="892" y="381">Pinch guards, thermal paths, camera shutter,</text><text x="892" y="394">mic mute and stair FOV are unchanged;</text><text x="892" y="407">safety MCU overrides the eye ring ≤100 ms.</text>
+    <circle cx="878" cy="432" r="9" fill="#1a1a1a"/><text class="bd" x="878" y="435" text-anchor="middle">15</text><text x="892" y="429">Total 14 powered DOF: 10 leg + 3 neck + 1 tail.</text><text x="892" y="442">Mass 6.50 kg budget (6.67 kg upper case);</text><text x="892" y="455">parts $4,000–7,400; no licensed likeness.</text>
+  </g>
+
+  <rect x="20" y="492" width="1160" height="268" rx="12" fill="#ffffff" stroke="#d8d2c6" stroke-width="1.5"/>
+  <text class="pt" x="36" y="576">Eight core emotion states — eye, brow, head tilt, body and tail (see brief Section 7.7 for full table)</text>
+  <text class="sm" x="1120" y="490"> </text>
+  
+  <g id="card-1">
+    <rect x="30" y="500" width="137" height="236" rx="10" fill="#ffffff" stroke="#d8d2c6" stroke-width="1.5"/>
+    <text x="98" y="522" text-anchor="middle" font-size="11.5" font-weight="700">Neutral</text>
+    <g transform="rotate(0 98 566)">
+      <line x1="82" y1="540" x2="74" y2="526" stroke="#222" stroke-width="2"/><circle cx="74" cy="525" r="2.2" fill="#f28c28"/>
+      <line x1="114" y1="540" x2="122" y2="528" stroke="#222" stroke-width="2"/><circle cx="122" cy="527" r="2.2" fill="#f28c28"/>
+      <circle cx="98" cy="566" r="27" fill="#ffffff" stroke="#222" stroke-width="2"/>
+      <rect x="79" y="541" width="38" height="5" rx="2.5" fill="#1e1e1e"/>
+      <circle cx="98" cy="568" r="16" fill="#f28c28" stroke="#222" stroke-width="1.5"/>
+      <circle cx="98" cy="568" r="11" fill="#161616"/>
+      <path transform="translate(30,498)" d="M52,64 a12,12 0 1,1 0.1,0" fill="none" stroke="#ffd27a" stroke-width="1.6"/>
+    </g>
+    <text x="37" y="612" font-size="8.8" fill="#2f6f9f">Neck: head 0° roll</text>
+    <text x="37" y="627" font-size="8.8">Body: tail sway ±3°</text>
+    <text x="37" y="642" font-size="8.8">Tail: iris open, blink</text>
+    <text x="37" y="657" font-size="8.8">Eye: ring orange 60%</text>
+    <text x="37" y="672" font-size="8.8">LED: undefined</text>
+    <text x="37" y="692" font-size="8" fill="#666">quiet presence</text>
+  </g>
+  <g id="card-2">
+    <rect x="173" y="500" width="137" height="236" rx="10" fill="#ffffff" stroke="#d8d2c6" stroke-width="1.5"/>
+    <text x="241" y="522" text-anchor="middle" font-size="11.5" font-weight="700">Curious tilt</text>
+    <g transform="rotate(-12 241 566)">
+      <line x1="225" y1="540" x2="217" y2="526" stroke="#222" stroke-width="2"/><circle cx="217" cy="525" r="2.2" fill="#f28c28"/>
+      <line x1="257" y1="540" x2="265" y2="528" stroke="#222" stroke-width="2"/><circle cx="265" cy="527" r="2.2" fill="#f28c28"/>
+      <circle cx="241" cy="566" r="27" fill="#ffffff" stroke="#222" stroke-width="2"/>
+      <rect x="222" y="541" width="38" height="5" rx="2.5" fill="#1e1e1e"/>
+      <circle cx="241" cy="568" r="16" fill="#f28c28" stroke="#222" stroke-width="1.5"/>
+      <circle cx="241" cy="568" r="11" fill="#161616"/>
+      <path transform="translate(173,498)" d="M50,62 a15,15 0 1,1 0.1,0" fill="none" stroke="#ffd27a" stroke-width="1.6"/>
+    </g>
+    <text x="180" y="612" font-size="8.8" fill="#2f6f9f">Neck: roll ±12–18°</text>
+    <text x="180" y="627" font-size="8.8">Body: tail perk ±15°</text>
+    <text x="180" y="642" font-size="8.8">Tail: pupil dilates</text>
+    <text x="180" y="657" font-size="8.8">Eye: ring chase to source</text>
+    <text x="180" y="672" font-size="8.8">LED: undefined</text>
+    <text x="180" y="692" font-size="8" fill="#666">curious chirp</text>
+  </g>
+  <g id="card-3">
+    <rect x="316" y="500" width="137" height="236" rx="10" fill="#ffffff" stroke="#d8d2c6" stroke-width="1.5"/>
+    <text x="384" y="522" text-anchor="middle" font-size="11.5" font-weight="700">Happy</text>
+    <g transform="rotate(5 384 566)">
+      <line x1="368" y1="540" x2="360" y2="526" stroke="#222" stroke-width="2"/><circle cx="360" cy="525" r="2.2" fill="#f28c28"/>
+      <line x1="400" y1="540" x2="408" y2="528" stroke="#222" stroke-width="2"/><circle cx="408" cy="527" r="2.2" fill="#f28c28"/>
+      <circle cx="384" cy="566" r="27" fill="#ffffff" stroke="#222" stroke-width="2"/>
+      <rect x="365" y="541" width="38" height="5" rx="2.5" fill="#1e1e1e"/>
+      <circle cx="384" cy="568" r="16" fill="#f28c28" stroke="#222" stroke-width="1.5"/>
+      <circle cx="384" cy="568" r="11" fill="#161616"/>
+      <path transform="translate(316,498)" d="M48,66 q8,-10 16,0 M48,66 q8,10 16,0" fill="none" stroke="#ffd27a" stroke-width="1.6"/>
+    </g>
+    <text x="323" y="612" font-size="8.8" fill="#2f6f9f">Neck: roll ±6° alt.</text>
+    <text x="323" y="627" font-size="8.8">Body: bounce 5–10 mm</text>
+    <text x="323" y="642" font-size="8.8">Tail: tail ±30° 2–2.5 Hz</text>
+    <text x="323" y="657" font-size="8.8">Eye: arc eyes, gold ring</text>
+    <text x="323" y="672" font-size="8.8">LED: undefined</text>
+    <text x="323" y="692" font-size="8" fill="#666">bright trill</text>
+  </g>
+  <g id="card-4">
+    <rect x="459" y="500" width="137" height="236" rx="10" fill="#ffffff" stroke="#d8d2c6" stroke-width="1.5"/>
+    <text x="527" y="522" text-anchor="middle" font-size="11.5" font-weight="700">Shy droop</text>
+    <g transform="rotate(14 527 566)">
+      <line x1="511" y1="540" x2="503" y2="526" stroke="#222" stroke-width="2"/><circle cx="503" cy="525" r="2.2" fill="#f28c28"/>
+      <line x1="543" y1="540" x2="551" y2="528" stroke="#222" stroke-width="2"/><circle cx="551" cy="527" r="2.2" fill="#f28c28"/>
+      <circle cx="527" cy="566" r="27" fill="#ffffff" stroke="#222" stroke-width="2"/>
+      <rect x="508" y="541" width="38" height="5" rx="2.5" fill="#1e1e1e"/>
+      <circle cx="527" cy="568" r="16" fill="#f28c28" stroke="#222" stroke-width="1.5"/>
+      <circle cx="527" cy="568" r="11" fill="#161616"/>
+      <path transform="translate(459,498)" d="M50,68 q10,6 20,0" fill="none" stroke="#ffd27a" stroke-width="1.6"/>
+    </g>
+    <text x="466" y="612" font-size="8.8" fill="#2f6f9f">Neck: roll 8–12°</text>
+    <text x="466" y="627" font-size="8.8">Body: pan away 25–35°</text>
+    <text x="466" y="642" font-size="8.8">Tail: tilt down 10–15°</text>
+    <text x="466" y="657" font-size="8.8">Eye: dim ring 35%</text>
+    <text x="466" y="672" font-size="8.8">LED: undefined</text>
+    <text x="466" y="692" font-size="8" fill="#666">soft coo</text>
+  </g>
+  <g id="card-5">
+    <rect x="602" y="500" width="137" height="236" rx="10" fill="#ffffff" stroke="#d8d2c6" stroke-width="1.5"/>
+    <text x="670" y="522" text-anchor="middle" font-size="11.5" font-weight="700">Sleepy blink</text>
+    <g transform="rotate(16 670 566)">
+      <line x1="654" y1="540" x2="646" y2="526" stroke="#222" stroke-width="2"/><circle cx="646" cy="525" r="2.2" fill="#f28c28"/>
+      <line x1="686" y1="540" x2="694" y2="528" stroke="#222" stroke-width="2"/><circle cx="694" cy="527" r="2.2" fill="#f28c28"/>
+      <circle cx="670" cy="566" r="27" fill="#ffffff" stroke="#222" stroke-width="2"/>
+      <rect x="651" y="541" width="38" height="5" rx="2.5" fill="#1e1e1e"/>
+      <circle cx="670" cy="568" r="16" fill="#f28c28" stroke="#222" stroke-width="1.5"/>
+      <circle cx="670" cy="568" r="11" fill="#161616"/>
+      <path transform="translate(602,498)" d="M48,64 h24 M52,72 q8,4 16,0" fill="none" stroke="#ffd27a" stroke-width="1.6"/>
+    </g>
+    <text x="609" y="612" font-size="8.8" fill="#2f6f9f">Neck: droop 15–20°</text>
+    <text x="609" y="627" font-size="8.8">Body: fold to rest</text>
+    <text x="609" y="642" font-size="8.8">Tail: tail low, no wag</text>
+    <text x="609" y="657" font-size="8.8">Eye: slow blink 0.8–1.5 s</text>
+    <text x="609" y="672" font-size="8.8">LED: undefined</text>
+    <text x="609" y="692" font-size="8" fill="#666">yawn tone</text>
+  </g>
+  <g id="card-6">
+    <rect x="745" y="500" width="137" height="236" rx="10" fill="#ffffff" stroke="#d8d2c6" stroke-width="1.5"/>
+    <text x="813" y="522" text-anchor="middle" font-size="11.5" font-weight="700">Stair game face</text>
+    <g transform="rotate(8 813 566)">
+      <line x1="797" y1="540" x2="789" y2="526" stroke="#222" stroke-width="2"/><circle cx="789" cy="525" r="2.2" fill="#f28c28"/>
+      <line x1="829" y1="540" x2="837" y2="528" stroke="#222" stroke-width="2"/><circle cx="837" cy="527" r="2.2" fill="#f28c28"/>
+      <circle cx="813" cy="566" r="27" fill="#ffffff" stroke="#222" stroke-width="2"/>
+      <rect x="794" y="541" width="38" height="5" rx="2.5" fill="#1e1e1e"/>
+      <circle cx="813" cy="568" r="16" fill="#f28c28" stroke="#222" stroke-width="1.5"/>
+      <circle cx="813" cy="568" r="11" fill="#161616"/>
+      <path transform="translate(745,498)" d="M48,62 l20,6 M48,68 l20,6" fill="none" stroke="#ffd27a" stroke-width="1.6"/>
+    </g>
+    <text x="752" y="612" font-size="8.8" fill="#2f6f9f">Neck: roll LOCKED 0°</text>
+    <text x="752" y="627" font-size="8.8">Body: tilt down 8°</text>
+    <text x="752" y="642" font-size="8.8">Tail: tail centred lock</text>
+    <text x="752" y="657" font-size="8.8">Eye: narrow squint, steady ring</text>
+    <text x="752" y="672" font-size="8.8">LED: undefined</text>
+    <text x="752" y="692" font-size="8" fill="#666">ready chirp</text>
+  </g>
+  <g id="card-7">
+    <rect x="888" y="500" width="137" height="236" rx="10" fill="#ffffff" stroke="#d8d2c6" stroke-width="1.5"/>
+    <text x="956" y="522" text-anchor="middle" font-size="11.5" font-weight="700">Greeting</text>
+    <g transform="rotate(-14 956 566)">
+      <line x1="940" y1="540" x2="932" y2="526" stroke="#222" stroke-width="2"/><circle cx="932" cy="525" r="2.2" fill="#f28c28"/>
+      <line x1="972" y1="540" x2="980" y2="528" stroke="#222" stroke-width="2"/><circle cx="980" cy="527" r="2.2" fill="#f28c28"/>
+      <circle cx="956" cy="566" r="27" fill="#ffffff" stroke="#222" stroke-width="2"/>
+      <rect x="937" y="541" width="38" height="5" rx="2.5" fill="#1e1e1e"/>
+      <circle cx="956" cy="568" r="16" fill="#f28c28" stroke="#222" stroke-width="1.5"/>
+      <circle cx="956" cy="568" r="11" fill="#161616"/>
+      <path transform="translate(888,498)" d="M50,66 a14,10 0 1,1 0.1,0" fill="none" stroke="#ffd27a" stroke-width="1.6"/>
+    </g>
+    <text x="895" y="612" font-size="8.8" fill="#2f6f9f">Neck: tilt up 15–20°</text>
+    <text x="895" y="627" font-size="8.8">Body: one small bounce</text>
+    <text x="895" y="642" font-size="8.8">Tail: 3 wags ±25°</text>
+    <text x="895" y="657" font-size="8.8">Eye: wide eye → arc, wake</text>
+    <text x="895" y="672" font-size="8.8">LED: undefined</text>
+    <text x="895" y="692" font-size="8" fill="#666">Good morning</text>
+  </g>
+  <g id="card-8">
+    <rect x="1031" y="500" width="137" height="236" rx="10" fill="#ffffff" stroke="#d8d2c6" stroke-width="1.5"/>
+    <text x="1099" y="522" text-anchor="middle" font-size="11.5" font-weight="700">Celebration</text>
+    <g transform="rotate(-5 1099 566)">
+      <line x1="1083" y1="540" x2="1075" y2="526" stroke="#222" stroke-width="2"/><circle cx="1075" cy="525" r="2.2" fill="#f28c28"/>
+      <line x1="1115" y1="540" x2="1123" y2="528" stroke="#222" stroke-width="2"/><circle cx="1123" cy="527" r="2.2" fill="#f28c28"/>
+      <circle cx="1099" cy="566" r="27" fill="#ffffff" stroke="#222" stroke-width="2"/>
+      <rect x="1080" y="541" width="38" height="5" rx="2.5" fill="#1e1e1e"/>
+      <circle cx="1099" cy="568" r="16" fill="#f28c28" stroke="#222" stroke-width="1.5"/>
+      <circle cx="1099" cy="568" r="11" fill="#161616"/>
+      <path transform="translate(1031,498)" d="M50,64 l6,-8 l6,8 l6,-8 l6,8" fill="none" stroke="#ffd27a" stroke-width="1.6"/>
+    </g>
+    <text x="1038" y="612" font-size="8.8" fill="#2f6f9f">Neck: tilt up 20°</text>
+    <text x="1038" y="627" font-size="8.8">Body: bounce 8–10 mm</text>
+    <text x="1038" y="642" font-size="8.8">Tail: fast wag ≤3 Hz</text>
+    <text x="1038" y="657" font-size="8.8">Eye: sparkle, white pulses</text>
+    <text x="1038" y="672" font-size="8.8">LED: undefined</text>
+    <text x="1038" y="692" font-size="8" fill="#666">fanfare</text>
+  </g>
+
+  <rect x="20" y="772" width="1160" height="112" rx="12" fill="#ffffff" stroke="#d8d2c6" stroke-width="1.5"/>
+  <text class="pt" x="36" y="794">Animation rules, update rates and safety precedence</text>
+  <text class="lg" x="36" y="812">Rates: emotion tick 50 Hz · eye display ≥30 fps · LED ring ≥50 Hz · event-to-eye ≤200 ms (target ≤150 ms) · safety MCU fault override of ring ≤100 ms.</text>
+  <text class="lg" x="36" y="828">Stair mode: head roll locked 0°, tilt limited to scan range, tail centred, bounce disabled, expression from eye/LED only — stair sensing and FOV unchanged.</text>
+  <text class="lg" x="36" y="844">Flat floor only: happy/celebration bounce 5–10 mm at ≤1.5 Hz, gated by COM/stability monitor (≤1.9 mm COM shift); cancelled on tilt, stall or low battery.</text>
+  <text class="lg" x="36" y="860">Ring states: orange 60% neutral · bright gold-orange chase happy/greeting · dim amber 10–35% sleepy/shy · steady 100% stair game face · green-white privacy · amber/red pulse fault.</text>
+  <text class="lg" x="36" y="876" fill="#555" font-style="italic">Emotional design does not change the research-grade safety status: pinch guards, thermal paths, camera shutter/mic mute and stair sensing take precedence.</text>
+</svg>

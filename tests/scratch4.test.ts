@@ -1,0 +1,3 @@
+import { writeFileSync } from "node:fs"; import { it } from "vitest"; import { make, tools } from "./machineKit"; import { FAMILIES } from "../src/bench/machine";
+// lists where each part ended up
+it("where", async () => { await tools(); const [id, set] = (process.env.JOB ?? "heli|{}").split("|"), f = FAMILIES[id], b = make(f, { ...f.ready[0].set, ...JSON.parse(set || "{}") }); writeFileSync(process.env.OUT!, b.m.items.map((i, n) => `${i.key} link ${i.link} at ${i.at.map((v) => v.toFixed(0))} size ${b.bulk[n].hi.map((v, k) => (v - b.bulk[n].lo[k]).toFixed(0))} kg ${b.bulk[n].kg.toFixed(4)}`).join("\n") + "\n" + b.m.facts.map((x) => `${x.label} ${x.value.toFixed(2)} ${x.unit}`).join("\n") + "\n"); });

@@ -1,0 +1,14 @@
+import { appendFileSync, writeFileSync } from "node:fs";
+import { it } from "vitest";
+import { kit } from "../src/bench/mcp/kit";
+import { memory, toolbox } from "../src/bench/studio/tools";
+import type { Piece, Said } from "../src/bench/tools/tool";
+const OUT = process.env.OUT!, m = new Map(), box = toolbox(async () => ({ ...(await kit()), store: memory(m), site: "https://example.test/bench.html" }));
+it("goes through the tools", async () => {
+  writeFileSync(OUT + "/log.txt", ""); let n = 0;
+  const call = async (name: string, args: Record<string, unknown>) => { const t = performance.now(); let r: Said; try { r = await box.find((x) => x.name === name)!.run(args, {}); } catch (e) { r = { say: `THREW ${(e as Error).stack}`, failed: true }; } appendFileSync(OUT + "/log.txt", `\n=== ${name} ${JSON.stringify(args)}  ${Math.round(performance.now() - t)} ms${r.failed ? "  FAILED" : ""}\n${r.say}\n`); for (const p of (r.pieces ?? []) as Piece[]) if (p.type === "image") writeFileSync(`${OUT}/${String(++n).padStart(2, "0")}-${name}.png`, Buffer.from(p.data, "base64")); return r; };
+  const jobs = (process.env.JOBS ?? "a").split(",");
+  if (jobs.includes("a")) { await call("catalogue", {}); await call("catalogue", { kind: "two legs" }); await call("start_design", { words: "a robot duck that follows my kids around the flat and films them", name: "Waddle" }); await call("read_design", { id: "waddle" }); await call("check_design", { id: "waddle" }); await call("change_design", { id: "waddle", set: { "legs.hip": 999 } }); await call("change_design", { id: "waddle", color: "yellow", accent: "orange", must: [{ measure: "kg", is: "at most", value: 1.2 }] }); await call("find_fixes", { id: "waddle", measure: "price", better: "less" }); }
+  if (jobs.includes("b")) { await call("start_design", { words: "a drone that carries 800 g and flies for 25 minutes", name: "Mule" }); await call("find_fixes", { id: "mule" }); await call("check_design", { id: "mule" }); await call("study_design", { id: "mule" }); await call("run_in_simulator", { id: "mule", jobs: [{ do: "take off" }], pictures: 2 }); await call("run_in_simulator", { id: "mule", seconds: 30, pictures: 3 }); }
+  if (jobs.includes("c")) { await call("start_design", { words: "something to sort my lego" }); await call("start_design", { words: "something to sort my lego", kind: "jointed arm", parts: ["camera", "grip"], name: "Bricky", color: "blue" }); await call("read_design", { id: "bricky" }); await call("study_design", { id: "bricky" }); await call("look_at_design", { id: "bricky", part: "camera" }); await call("look_at_design", { id: "bricky", open: 1, from: "right" }); await call("share_design", { id: "bricky" }); await call("list_designs", {}); await call("start_design", { words: "a microwave" }); await call("read_design", { id: "nope" }); }
+}, 170000);

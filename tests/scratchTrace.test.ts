@@ -1,0 +1,7 @@
+import { writeFileSync } from "node:fs"; import { it } from "vitest"; import { compose, construct } from "../src/bench/machine/blocks/compose"; import { Sim } from "../src/bench/machine/play"; import { tools } from "./machineKit";
+const L = { color: "#ece5cf", accent: "#ff501d", label: "TEST" };
+it("trace", async () => { const { k, e } = await tools(), b = construct(k, e, compose({ ask: "", name: "T", sort: "robot", look: L, way: "two legs", like: "duck", extras: ["camera", "face"] } as never)), o: string[] = [];
+  const g0 = new Sim(e, b, undefined, { seed: 1 }); o.push("gait " + g0.w.gait(0).gait.map((x) => x.toFixed(4)).join(" ")); g0.free();
+  for (const [seed, idle, ahead] of [[1, 0, 1], [1, 0.4, 1], [2, 0, 1], [2, 0.4, 0]] as const) { const s = new Sim(e, b, undefined, { seed }); o.push(`\nseed ${seed} idle ${idle} ahead ${ahead}`); s.go(0); while (s.w.t < idle) s.go(0.01); if (ahead) s.run(b.m.play.self); let next = 0; const st = s.w.t;
+    while (s.w.t - st < 4) { s.go(0.01); if (s.w.t - st >= next) { next += 0.06; const g = s.w.gait(0); o.push(`${(s.w.t - st).toFixed(2)} mv ${+g.moving} sw ${g.swing} thr ${g.through.toFixed(2)} n ${g.steps} at ${s.at.map((x) => x.toFixed(3)).join(",")} tip ${g.tip.slice(0, 2).map((x) => x.toFixed(3)).join(",")} next ${g.next.slice(0, 2).map((x) => x.toFixed(3)).join(",")} v ${g.speed.slice(0, 2).map((x) => x.toFixed(2)).join(",")} yaw ${g.yaw.toFixed(2)} ${g.fell ? "FELL" : ""}`); if (g.fell) break; } } s.free(); }
+  writeFileSync(process.env.OUT!, o.join("\n")); }, 60000);

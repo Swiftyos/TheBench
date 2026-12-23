@@ -1,0 +1,91 @@
+// What gets saved and shared: the words, what was settled, and every number that isn't the usual one. Everything else is worked out again from this.
+import type { Kernel } from "../geometry";
+import { FAMILIES } from "../machine";
+import { compose, construct, type Answers } from "../machine/blocks/compose";
+import { EXTRAS, SORTS, type Extra, type Sort, type SortId } from "../machine/blocks/interview";
+import { KINDS, type Decision, type Kit } from "../machine/blocks/kit";
+import { settle, type Set, type Slot, type Value } from "../machine/family";
+import { assemble, cost, type Built, type Fact } from "../machine/model";
+import type { Engine } from "../sim/engine";
+import { thingOf } from "../things";
+
+/** Something the person's own words ask for, as a number the bench can check. */
+export type Must = { id: string; /** What is measured, in words. */ label: string; op: ">=" | "<=" | "~"; value: number; unit: string; /** The words it came from. */ words: string; /** Came from "bigger" or "smaller". The next one replaces it. */ size?: true };
+export type Goal = { id: string; label: string; better: "less" | "more"; because?: string };
+export type Entry = Decision & { who: "you" | "model" | "bench" };
+export type Brief = { musts: Must[]; goals: Goal[]; /** Numbers or wishes the bench can't measure. Said out loud, never dropped. */ loose: string[] };
+export type Plan = {
+  v: 1; ask: string; name: string; blurb: string; sort: SortId; way: string; extras: Extra[]; like?: string; /** How the real thing does its job, in the model's words. */ works: string;
+  tune: Record<string, Value>; /** Knobs the person set or named. Nothing may change these but the person. */ locked: string[]; look: Answers["look"]; brief: Brief; log: Entry[]; /** Which model made the choices. */ by?: string;
+};
+export type Knob = Slot & { key: string; of: string; now: Value; locked: boolean; /** The kind of block it belongs to, or the family. */ kind?: string };
+/** Aircraft have their own rules; everything else is put together from blocks. */
+export const FLIES: Record<string, string> = { drone: "drone", plane: "plane", jet: "jet", "tilt wing": "vtol", helicopter: "heli", jetpack: "jetpack", rocket: "rocket", "space rocket": "launcher" };
+/** Whether this Bench has ever heard of that way of building it. */
+export const known = (p: Pick<Plan, "sort" | "way">) => Object.hasOwn((SORTS[p.sort] as Sort | undefined)?.ways ?? {}, p.way);
+export const familyOf = (p: Pick<Plan, "sort" | "way">) => (p.sort === "aircraft" ? FAMILIES[FLIES[p.way] ?? "drone"] : p.sort === "thing" ? thingOf(p.way) : undefined);
+export const answersOf = (p: Plan): Answers => { const { minutes, load, ...tune } = p.tune; return { ask: p.ask, name: p.name, sort: p.sort, way: p.way, extras: p.extras, look: p.look, like: p.like, tune, ...(typeof minutes === "number" ? { minutes } : {}), ...(typeof load === "number" ? { load } : {}) }; };
+const setOf = (p: Plan): Set => { const f = familyOf(p)!, has = (id: string) => f.slots.some((s) => s.id === id); return settle(f, { ...(has("camera") ? { camera: p.extras.includes("camera") } : has("carry") && p.extras.includes("camera") ? { carry: "camera" } : {}), ...Object.fromEntries((["lights", "ai"] as const).filter(has).map((x) => [x, p.extras.includes(x)])), ...(has("gps") && p.extras.includes("gps") ? { gps: true } : {}), ...p.tune }); };
+/** On an aircraft these are parts and settings at once. */
+const FITTED: Extra[] = ["camera", "gps", "lights", "ai"];
+/** The parts this very way of building can have. There's a place for a camera on a helicopter and none on a jet. */
+export function partsFor(p: Pick<Plan, "sort" | "way">): Extra[] { const all = (SORTS[p.sort] as Sort | undefined)?.extras ?? [], f = p.sort === "aircraft" ? familyOf(p) : undefined; return f ? all.filter((x) => f.slots.some((s) => s.id === x || (x === "camera" && s.id === "carry"))) : all; }
+/** Whether it has that part now, which on an aircraft may be because that's the usual. */
+export const hasPart = (p: Plan, x: Extra): boolean => { const f = p.sort === "aircraft" && FITTED.includes(x) ? familyOf(p) : undefined; return f?.slots.some((s) => s.id === x) ? setOf(p)[x] === true : p.extras.includes(x); };
+export const withPart = (p: Plan, x: Extra, on: boolean): Plan => (p.sort === "aircraft" && familyOf(p)?.slots.some((s) => s.id === x) ? turn(p, { [x]: on }) : { ...p, extras: on ? [...new Set([...p.extras, x])] : p.extras.filter((y) => y !== x) });
+/** What a part is called, for saying it out loud. */
+export const partName = (p: Pick<Plan, "sort">, x: Extra): string => (p.sort === "aircraft" && x === "ai" ? "a small computer and camera that name what they see" : EXTRAS[x]);
+const MINUTES: Slot = { id: "minutes", name: "Running time", unit: "min", says: "minutes on one charge", min: 5, max: 1440, step: 5, usual: 60 }, LOAD: Slot = { id: "load", name: "Carries", unit: "kg", says: "kilograms it has to carry or lift", min: 0, max: 200, step: 0.05, usual: 0 };
+/** Settled by the way it moves. Only a change of way may touch these. */
+export const WAY = /^(legs\.(legs|bird)|wheels\.plan|head\.like|who)$/;
+const allowed = (s: Slot, now: Set): Slot => ("pick" in s && s.can ? { ...s, pick: Object.fromEntries(Object.entries(s.pick).filter(([id]) => s.can!(now).includes(id))) } : s);
+/** Every number and choice in a design, with what it is now. */
+export function knobs(p: Plan): Knob[] {
+  if (!known(p)) return [];
+  const locked = (key: string) => p.locked.includes(key) || WAY.test(key), f = familyOf(p);
+  if (f) { const now = setOf(p); return f.slots.map((s) => ({ ...allowed(s, now), key: s.id, of: f.name, now: now[s.id], locked: locked(s.id), kind: f.id })); }
+  const o = compose(answersOf(p)), out: Knob[] = o.blocks.flatMap((b) => { const K = KINDS[b.kind], now = settle({ slots: K.slots }, b.set), here = { ...now, walks: o.blocks.some((x) => x.kind === "legs"), floats: o.blocks.some((x) => x.kind === "cushion") }; return K.slots.map((s) => ({ ...allowed(s, here), key: `${b.id}.${s.id}`, of: K.name, now: now[s.id], locked: locked(`${b.id}.${s.id}`), kind: b.kind })); });
+  if (!o.plug) out.push({ ...MINUTES, key: "minutes", of: "Whole thing", now: o.minutes, locked: locked("minutes") }); if (o.load !== undefined) out.push({ ...LOAD, key: "load", of: "Whole thing", now: o.load, locked: locked("load") }); return out;
+}
+/** Named choices already worked out from their words and their parts: a block of keys lies flat, and a thermometer shows the temperature. What's on a screen is only asked when nothing gave it away, which is when the recipe has it saying "what it's doing". A box with no screen has nothing to show. */
+export function workedOut(p: Plan): string[] {
+  const ks = knobs(p), screen = ks.some((k) => k.kind === "screen"); let bare = new Map<string, Value | undefined>(); try { bare = new Map(knobs({ ...p, ask: "", works: "", extras: [] }).map((k) => [k.key, k.now])); } catch { /* then nothing counts as worked out */ }
+  const job = ks.find((k) => k.name === "Screen shows"), shows = (k: Knob) => k === job || (k.kind === "screen" && k.key.endsWith(".shows"));
+  // The case and its screen each say what's shown. It's one question, so knowing one is knowing both.
+  return ks.filter((k) => "pick" in k && (job && shows(k) ? !screen || job.now !== "panel" : bare.has(k.key) && bare.get(k.key) !== k.now)).map((k) => k.key);
+}
+/** `trim` is what the screws left out of a rough build weigh and cost. */
+export type Made = Built & { kit?: Kit; trim?: { kg: number; price: number } };
+/** `rough` leaves the screws out, for looking at many versions quickly, and counts them at this much. Anything that gets offered is built in full. */
+export function build(kernel: Kernel, e: Engine, p: Plan, rough?: { kg: number; price: number }): Made {
+  // A design from a newer Bench, or a damaged one, may go about it in a way this one has never heard of. Building something else in its place would be a lie.
+  if (!known(p)) throw new Error(`This Bench doesn't know how to build "${p.way}". ${p.sort in SORTS ? `It can do ${Object.keys(SORTS[p.sort].ways).slice(0, 12).join(", ")}.` : ""}`.trim());
+  const f = familyOf(p); if (f) { const m = f.build(setOf(p), p.look, e); m.name = p.name; if (f.only) m.only = f.only; return assemble(kernel, e, m); } const b = construct(kernel, e, compose(answersOf(p)), 6, !!rough); return rough ? Object.assign(b, { trim: rough }) : b; }
+/** What its screws weigh and cost, or nothing if it's a kind of machine that has none worked out. */
+export function trimOf(kernel: Kernel, e: Engine, p: Plan, full: Made): { kg: number; price: number } | undefined { if (!full.m.fasten || full.trim) return full.trim; const none = { kg: 0, price: 0 }, b = build(kernel, e, p, none); return { kg: Math.max(0, full.kg - b.kg), price: Math.max(0, cost(full) - cost(b)) }; }
+export function turn(p: Plan, set: Record<string, Value>): Plan {
+  const tune = { ...p.tune, ...set }; if (p.sort !== "aircraft") return { ...p, tune };
+  // Kept in the list of parts alone, so the list and the settings can't disagree. GPS is fitted unless somebody says no, so only the no is a setting.
+  let extras = p.extras; for (const x of FITTED) if (typeof set[x] === "boolean" && familyOf(p)?.slots.some((s) => s.id === x)) { extras = set[x] ? [...new Set([...extras, x])] : extras.filter((y) => y !== x); if (set[x] || x !== "gps") delete tune[x]; } return { ...p, extras, tune };
+}
+
+// ---- what can be measured without running it ----
+export type Measure = Fact & { /** Words that point at this one. */ hint?: RegExp };
+const HINTS: Record<string, RegExp> = {
+  kg: /weigh|heav|light(er|weight)?\b/, price: /cost|budget|price|spend|cheap|afford|under [£$€]|quid|bucks/, tall: /tall|high|height/, wide: /wide|width|across/, long: /long|length|deep|depth/, minutes: /fl(y|ies|ying|ight)|battery|charge|runs?|last|minutes? (of|in)/, speed: /speed|fast|km|mph/, top: /top speed|flat out|as fast/, cruise: /cruis/, range: /range|far|away|distance/, span: /span|wing/, payload: /carr|payload|parcel|lift|deliver|drop/, load: /carr|payload|lift|hold|load|support|deliver/, height: /tall|high|height/, holds: /litre|liter|\bml\b|\bholds?\b|capacity|volume|room for/, serves: /people|serves?|portions?|guests?/,
+};
+/** Everything known about a design once it's built, with a word on which way is better. */
+export function measures(b: Made): Measure[] {
+  const s = b.hi.map((v, i) => v - b.lo[i]), own: Fact[] = [{ id: "kg", label: b.m.facts.some((f) => f.id === "mass") ? "Weighs empty" : "Weighs", value: b.kg + (b.trim?.kg ?? 0) - b.m.items.reduce((a, x, i) => a + (x.own ? b.bulk[i].kg : 0), 0), unit: "kg", better: "less" }, { id: "price", label: "Parts cost", value: cost(b) + (b.trim?.price ?? 0), unit: "$", better: "less" }, { id: "long", label: "Length", value: s[0], unit: "mm" }, { id: "wide", label: "Width", value: s[1], unit: "mm" }, { id: "tall", label: "Height", value: s[2], unit: "mm" }, { id: "parts", label: "Different parts to make", value: new Set(b.m.items.filter((i) => i.how !== "buy" && !i.own).map((i) => i.type)).size, unit: "", better: "less" }];
+  return [...b.m.facts, ...own.filter((x) => !b.m.facts.some((y) => y.id === x.id) && !(x.value === 0 && (x.id === "price" || x.id === "parts")))].map((x) => ({ ...x, hint: HINTS[x.id] }));
+}
+/** "as light as it can be", for saying what matters most. */
+const WISHES: Record<string, string> = { kg: "as light as it can be", price: "as cheap as it can be", long: "as short as it can be", wide: "as narrow as it can be", tall: "as low as it can be", parts: "as few parts to make as it can have", minutes: "as long as it can run on one charge", speed: "as fast as it can go", top: "as fast as it can go flat out", cruise: "as fast as it can cruise", range: "as far as it can go", lift: "as much lift as it can have", thrust: "as much push as it can have", load: "as much as it can carry", payload: "as much as it can carry", watts: "as little power as it can use", stall: "as slow and gentle as it can fly" };
+/** Labels are either something it does ("Stays under 10 °C for", "Holds") or the name of something ("Parts cost"), and the wish has to read right for both. */
+const DOING = /^(?:stays|keeps|holds|runs|carries|lifts|leans|reaches|lasts|flies|takes|walks|uses|goes|covers|gives|stands|throws|sees|drives|cruises|climbs|warms|cools|glides|swims|rolls|floats|copes)\b/;
+export function wish(m: { id: string; label: string; better?: "less" | "more" }): string {
+  const known = WISHES[m.id]; if (known) return known; const t = m.label.charAt(0).toLowerCase() + m.label.slice(1), more = (m.better ?? "more") === "more", does = DOING.exec(t)?.[0]; if (!does) return / (?:works|runs|sits|gets|bends|is) at$/.test(t) ? `${t.replace(/ at$/, "")} as ${more ? "much" : "little"} as it can` : `${more ? "more" : "less"} ${t}`;
+  if (/ for$/.test(t)) return `${t} as ${more ? "long" : "short a time"} as it can`; if (/ at$/.test(t)) return `${t.slice(0, -3)} as ${more ? "fast" : "slowly"} as it can`; const rest = t.slice(does.length); return `${does} as ${more ? (/^(?:leans|reaches|goes|flies|glides|sees)$/.test(does) ? "far" : "much") : "little"} as it can${rest}`;
+}
+export const wayWords = (p: Pick<Plan, "sort" | "way">) => (SORTS[p.sort].ways as Record<string, string>)[p.way] ?? p.way;
+export const say = (v: number, unit: string) => { const a = Math.abs(v), n = a >= 100 ? Math.round(v).toLocaleString("en-GB") : a >= 10 ? String(Math.round(v * 10) / 10) : String(Math.round(v * 100) / 100); return unit === "$" ? `$${n}` : unit === "%" || unit === "°" || unit === "×" ? n + unit : unit ? `${n} ${unit}` : n; };

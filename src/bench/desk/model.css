@@ -1,0 +1,6 @@
+/* What the parts for this Mac add to the Bench's own look. Lime is only ever the next thing to do, and the small dot of something that's running. */
+.m-on::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--acid);margin-right:8px;vertical-align:1px}.m-on strong,.u-run strong{color:var(--ink);font-weight:600}
+.m-link{color:var(--ink);text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--faint);overflow-wrap:anywhere}.m-link:hover{text-decoration-color:var(--ink)}
+.m-rows{display:grid;gap:6px}.m-steps{margin:0;padding-left:18px;display:grid;gap:12px;color:var(--dim)}.m-steps.one{padding-left:0;list-style:none}.m-steps span{display:block;margin-top:4px}
+.m-steps code{display:block;margin-top:6px;background:var(--g0);color:var(--ink);border-radius:8px;padding:9px 11px;font:11.5px ui-monospace,SFMono-Regular,monospace;user-select:all;-webkit-user-select:all;cursor:text}
+.m-send a{text-decoration:none}.m-send{display:grid;gap:7px}.m-send p{font-size:12px}

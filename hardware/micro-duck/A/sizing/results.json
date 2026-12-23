@@ -1,0 +1,851 @@
+{
+  "meta": {
+    "document": "MDUCK-SIZ-A-001",
+    "revision": "A",
+    "issue_date": "2026-12-20",
+    "units": "SI internally; torque Nm, force N, energy J, power W, energy Wh, speed rad/s and rpm",
+    "note": "All candidate classes are placeholders; no vendor datasheet/curve values are asserted; selection WITHHELD"
+  },
+  "inputs": {
+    "masses_kg": {
+      "working": 6.5,
+      "upper": 6.67,
+      "ceiling": 7.5
+    },
+    "mass_arch_kg": 6.48,
+    "g_m_s2": 9.81,
+    "leg_L_m": 0.14,
+    "ankle_h_m": 0.04,
+    "foot_m": [
+      0.12,
+      0.08
+    ],
+    "hip_m": [
+      0.3,
+      0.32
+    ],
+    "stair_m": [
+      0.18,
+      0.28
+    ],
+    "knee_deg": [
+      140.0,
+      145.0
+    ],
+    "push_factor": 0.7,
+    "lever_m": 0.14,
+    "dynamic_factor": [
+      1.5,
+      2.0
+    ],
+    "walk_speed_m_s": 0.3,
+    "backdrive_max_Nm": 0.5,
+    "J_ref_max_kg_m2": 0.00042,
+    "bus_V": [
+      19.8,
+      22.2,
+      25.2
+    ],
+    "arch_bus_floor_V": 18.0,
+    "pack_A": [
+      15.0,
+      25.0
+    ],
+    "pack_Wh": [
+      90.0,
+      100.0
+    ],
+    "DoD": 0.8,
+    "eta_pack": [
+      0.75,
+      0.85
+    ]
+  },
+  "geometry": {
+    "d_140_mm": 95.766,
+    "d_140_law_of_cosines_mm": 95.766,
+    "H_req_mm": 315.77,
+    "straight_leg_H_mm": 320.0,
+    "straight_margin_mm": 4.23,
+    "tiptoe_add_mm": 13.89,
+    "H_tiptoe_mm": 333.9,
+    "tiptoe_margin_mm": 18.13,
+    "knee_deg_at_H320_flat_on_upper_tread": 138.2,
+    "knee_deg_at_H315p8_flat_on_upper_tread": 140.0,
+    "knee_deg_neutral_flat_H305": 37.7
+  },
+  "mass_com": {
+    "assumed_com_height_m": 0.243,
+    "sum_mass_kg": 6.5,
+    "sensitivity_h_m": [
+      0.2,
+      0.28
+    ],
+    "architecture_total_kg": 6.48,
+    "brief_total_kg": 6.5,
+    "conflict": "Architecture allocates 6.48 kg (SYS-03 QDD 2.20 kg vs brief 2.59 kg; ankle 2x0.10 vs 2x0.20 kg) and claims +0.02 kg margin to 6.50 kg; brief working budget sums to 6.50 kg (zero margin to target)."
+  },
+  "load_cases": {
+    "stair_push_static_Nm": {
+      "working": 6.249,
+      "upper": 6.412,
+      "ceiling": 7.21
+    },
+    "stair_dynamic_peak_Nm": {
+      "working": [
+        9.37,
+        12.5
+      ],
+      "upper": [
+        9.62,
+        12.82
+      ],
+      "ceiling": [
+        10.82,
+        14.42
+      ]
+    },
+    "stance_hold_Nm_per_leg": {
+      "working": 1.441,
+      "upper": 1.479,
+      "ceiling": 1.663
+    },
+    "stair_rms_Nm": {
+      "working": 4.63,
+      "upper": 4.76,
+      "ceiling": 5.35
+    },
+    "mixed_hour_rms_Nm": {
+      "working": 3.85,
+      "upper": 3.95,
+      "ceiling": 4.44
+    },
+    "stair_energy_J_per_step": 11.48,
+    "stair_energy_electrical_J_per_step_eta075": 15.3,
+    "stair_energy_3steps_J_mech": 34.43,
+    "stair_avg_power_W_per_step_at_4s_2s": [
+      3.83,
+      7.65
+    ],
+    "stair_energy_electrical_3steps_J_eta075": 45.91
+  },
+  "overturning": {
+    "single_foot_half_width_m": 0.04,
+    "single_foot_half_length_m": 0.06,
+    "margin_target_m": 0.015,
+    "max_lateral_com_offset_m": 0.025,
+    "max_long_com_offset_m": 0.045,
+    "h_com_m": 0.243,
+    "tip_force_edge_working_N": 10.48,
+    "tip_force_15mm_margin_working_N": 6.55,
+    "tip_force_edge_upper_N": 10.76,
+    "tip_force_15mm_margin_upper_N": 6.72,
+    "tip_force_edge_ceiling_N": 12.1,
+    "tip_energy_to_edge_J": 0.208,
+    "tip_energy_15mm_reserve_J": 0.082,
+    "KE_walk_working_J": 0.292,
+    "KE_walk_upper_J": 0.3,
+    "KE_walk_ceiling_J": 0.337,
+    "KE_over_tip_energy_ratio": 1.4,
+    "stop_decel_assumed_m_s2": 1.0,
+    "stop_distance_m": 0.045,
+    "reaction_travel_m": 0.06,
+    "total_stop_travel_m": 0.105,
+    "available_0p5m_margin_m": 0.395,
+    "stop_force_N": 6.5,
+    "required_mu": 0.102,
+    "stop_power_W": 1.95,
+    "sensitivity_tip_force_edge_N_h020_h028": [
+      12.75,
+      9.11
+    ],
+    "sensitivity_tip_force_15mm_N_h020_h028": [
+      7.97,
+      5.69
+    ]
+  },
+  "power_energy": {
+    "P_out_nominal_W": [
+      35.6,
+      36.1
+    ],
+    "P_out_low_W": [
+      27.6,
+      28.1
+    ],
+    "P_out_heavy_W": 65.0,
+    "P_pack_nominal_W": [
+      41.88,
+      48.13
+    ],
+    "P_pack_low_W": [
+      32.47,
+      37.47
+    ],
+    "P_pack_heavy_W": [
+      76.47,
+      86.67
+    ],
+    "pack_required_Wh_80pct": {
+      "nominal": [
+        52.4,
+        60.2
+      ],
+      "heavy": [
+        95.6,
+        108.3
+      ],
+      "low": [
+        40.6,
+        46.8
+      ]
+    },
+    "runtime_h_at_80pct": {
+      "nominal": [
+        1.5,
+        1.91
+      ],
+      "heavy": [
+        0.83,
+        1.05
+      ],
+      "low": [
+        1.92,
+        2.46
+      ]
+    },
+    "avg_current_A": {
+      "nominal": {
+        "19.8": [
+          2.12,
+          2.43
+        ],
+        "22.2": [
+          1.89,
+          2.17
+        ],
+        "25.2": [
+          1.66,
+          1.91
+        ]
+      },
+      "heavy": {
+        "19.8": [
+          3.86,
+          4.38
+        ],
+        "22.2": [
+          3.44,
+          3.9
+        ],
+        "25.2": [
+          3.03,
+          3.44
+        ]
+      },
+      "low": {
+        "19.8": [
+          1.64,
+          1.89
+        ],
+        "22.2": [
+          1.46,
+          1.69
+        ],
+        "25.2": [
+          1.29,
+          1.49
+        ]
+      }
+    },
+    "used_DoD_at_1h_90_100Wh_pct": {
+      "nominal": [
+        41.9,
+        53.5
+      ],
+      "heavy": [
+        76.5,
+        96.3
+      ]
+    },
+    "rails": {
+      "12V": {
+        "vout_V": 12.0,
+        "iout_A": 1.6,
+        "pout_W": 19.2,
+        "eta_assumed": 0.9,
+        "pin_W": 21.333,
+        "loss_W": 2.133,
+        "input_A_at_19p8": 1.077,
+        "input_A_at_22p2": 0.961,
+        "input_A_at_25p2": 0.847,
+        "current_limit_A": 2.0,
+        "utilisation_pct": 80.0,
+        "derated_80pct_A": 1.6,
+        "derated_margin_A": 0.0
+      },
+      "5V": {
+        "vout_V": 5.0,
+        "iout_A": 1.0,
+        "pout_W": 5.0,
+        "eta_assumed": 0.9,
+        "pin_W": 5.556,
+        "loss_W": 0.556,
+        "input_A_at_19p8": 0.281,
+        "input_A_at_22p2": 0.25,
+        "input_A_at_25p2": 0.22,
+        "current_limit_A": 2.0,
+        "utilisation_pct": 50.0,
+        "derated_80pct_A": 1.6,
+        "derated_margin_A": 0.6
+      },
+      "servo_6_8V_at_8V": {
+        "vout_V": 8.0,
+        "iout_A": 5.3,
+        "pout_W": 42.4,
+        "eta_assumed": 0.9,
+        "pin_W": 47.111,
+        "loss_W": 4.711,
+        "input_A_at_19p8": 2.379,
+        "input_A_at_22p2": 2.122,
+        "input_A_at_25p2": 1.869,
+        "current_limit_A": 6.0,
+        "utilisation_pct": 88.3,
+        "derated_80pct_A": 4.800000000000001,
+        "derated_margin_A": -0.5
+      }
+    },
+    "inrush_assumed": {
+      "C_bus_assumed_F": 0.0012,
+      "R_bus_assumed_ohm": 0.05,
+      "E_cap_at_25p2_J": 0.381,
+      "I_peak_no_precharge_A": 504.0,
+      "tau_no_precharge_ms": 0.06,
+      "I_precharge_initial_A": 1.15,
+      "tau_precharge_ms": 26.4,
+      "t_5tau_precharge_ms": 132.0
+    },
+    "regen": {
+      "KE_stop_working_J": 0.292,
+      "KE_stop_upper_J": 0.3,
+      "KE_stop_ceiling_J": 0.337,
+      "10_stops_J": 2.92,
+      "share_of_hour_energy_pct": 0.0019,
+      "5deg_1m_potential_J": 5.56
+    },
+    "events": {
+      "0p5m_sep_available_m": 0.5,
+      "stop_travel_m": 0.105,
+      "slope_limit_deg": 5.0
+    }
+  },
+  "architecture_consistency": {
+    "arch_mass_allocation_kg": 6.48,
+    "arch_mass_parts": {
+      "SYS-01": 0.96,
+      "SYS-02": 1.2,
+      "SYS-03": 2.2,
+      "SYS-04": 1.1,
+      "SYS-05": 0.34,
+      "SYS-06": 0.08,
+      "SYS-07": 0.4,
+      "SYS-08": 0.09,
+      "SYS-09": 0.11
+    },
+    "brief_working_mass_kg": 6.5,
+    "arch_margin_to_6p5_kg": 0.02,
+    "qdd_alloc_kg": 2.2,
+    "brief_actuators_kg": 2.59,
+    "arch_avg_A": 5.1,
+    "arch_peak_A": 21.2,
+    "arch_avg_power_W": {
+      "19.8": 101.0,
+      "22.2": 113.2,
+      "25.2": 128.5,
+      "18.0": 91.8
+    },
+    "arch_peak_power_W": {
+      "19.8": 419.8,
+      "22.2": 470.6,
+      "25.2": 534.2,
+      "18.0": 381.6
+    },
+    "arch_peak_at_24V_W": 508.8,
+    "arch_peak_current_constP_A": {
+      "19.8": 25.7,
+      "22.2": 22.92,
+      "25.2": 20.19,
+      "18.0": 28.27
+    },
+    "arch_runtime": {
+      "at_19p8_80pct": [
+        0.71,
+        0.79
+      ],
+      "at_22p2_80pct": [
+        0.64,
+        0.71
+      ],
+      "at_25p2_80pct": [
+        0.56,
+        0.62
+      ],
+      "required_pack_wh_at_80pct_22p2": 141.5,
+      "required_pack_wh_at_100pct_22p2": 113.2
+    },
+    "nominal_avg_current_A_at_22p2": [
+      1.89,
+      2.17
+    ],
+    "arch_avg_exceeds_nominal_by_factor": 2.35,
+    "pack_cont_derated_A": 12.0,
+    "pack_pulse_derated_A": 20.0,
+    "peak_margin_raw_A": 3.8,
+    "peak_margin_derated_A": -1.2,
+    "peak_current_at_19p8_constP_A": 25.7,
+    "peak_current_at_18p0_constP_A": 28.27,
+    "walking_peak_current_A_150_250W_at_19p8": [
+      7.58,
+      12.63
+    ],
+    "walking_peak_current_A_150_250W_at_25p2": [
+      5.95,
+      9.92
+    ],
+    "conflicts": [
+      "Mass: architecture 6.48 kg vs brief/REQ-010 6.50 kg working; SYS-03 QDD 2.20 vs brief 2.59 kg; +0.02 kg margin is allocation-dependent.",
+      "24 V average: 5.1 A = 113.2 W at 22.2 V; 1 h needs 113.2 Wh (141.5 Wh pack at 80% DoD) vs REQ-034 35.6-36.1 Wh and 90-100 Wh pack; runtime at 80% DoD 0.64-0.71 h (38-42 min) at 22.2 V.",
+      "24 V peak: 21.2 A at 24 V = 508.8 W; 25 A raw pulse margin 3.8 A (15.2%), 80% derated 20 A fails by 1.2 A; at 19.8 V constant power 25.70 A exceeds 25 A; at 18.0 V 28.27 A.",
+      "Bus floor: architecture 18.0-25.2 V vs sizing basis 19.8-25.2 V (6S 3.3-4.2 V/cell); currents +10% at 18.0 V.",
+      "Rails: 12 V 1.6 A vs 2.0 A is exactly 80% (zero derate margin); servo 5.3 A vs 6.0 A is 88% (derated 4.8 A fails by 0.5 A); 5 V 1.0 A is 50% (pass).",
+      "Heavy case: 65 W output = 76.5-86.7 W pack; at 80% DoD needs 95.6-108.3 Wh, so 100 Wh pack only passes if eta>=0.81; 90 Wh fails; load shedding needed."
+    ]
+  },
+  "power_loss": {
+    "fold_drop_h_m": 0.155,
+    "gravitational_energy_J": 9.88,
+    "friction_dissipation_J_at_0p5Nm": 3.01,
+    "residual_kinetic_energy_J": 6.88,
+    "equivalent_speed_m_s": 1.45,
+    "reflected_inertia_energy_bound_J": 0.00282,
+    "reflected_inertia_energy_geared_C_J": 0.084,
+    "geared_to_QDD_ratio": 29.8,
+    "note": "Backdrive <=0.5 Nm cannot hold 6.25 Nm stair pose; fold friction dissipates only ~3 J of ~9.9 J gravitational drop."
+  },
+  "per_axis": [
+    {
+      "joint": "Hip pitch L",
+      "count": 1,
+      "candidate_class": "Q1 placeholder 15-20 Nm peak / 4-6 Nm cont (0.35 kg)",
+      "limiting_req": "REQ-030/032/033",
+      "peak_demand_Nm_working": 12.498,
+      "peak_demand_Nm_upper": 12.825,
+      "peak_demand_Nm_ceiling": 14.421,
+      "peak_duration_s": "dynamic 0.2-0.5 s; quasi-static push 1-2 s/step; EXP-03 12 Nm for >=2 s; stair hold continuous",
+      "rms_Nm_working": 4.63,
+      "rms_Nm_upper": 4.76,
+      "rms_Nm_ceiling": 5.35,
+      "speed_peak_rad_s": 3.27,
+      "speed_peak_rpm": 31.2,
+      "holding_load_Nm_working": 6.249,
+      "holding_load_Nm_upper": 6.412,
+      "holding_load_Nm_ceiling": 7.21,
+      "backdrive_reflected_inertia": "J_ref=J_m*G^2 <=4.2e-4 kg m^2 (WITHHELD: J_m,G missing); backdrive<=0.5 Nm < 6.25 Nm hold; stair hold needs powered torque or hard stop",
+      "selection": "WITHHELD - no vendor continuous torque/speed curve; stair hold 6.25-7.21 Nm > 4-6 Nm cont class"
+    },
+    {
+      "joint": "Hip pitch R",
+      "count": 1,
+      "candidate_class": "Q1 placeholder 15-20 Nm peak / 4-6 Nm cont (0.35 kg)",
+      "limiting_req": "REQ-030/032/033",
+      "peak_demand_Nm_working": 12.498,
+      "peak_demand_Nm_upper": 12.825,
+      "peak_demand_Nm_ceiling": 14.421,
+      "peak_duration_s": "dynamic 0.2-0.5 s; quasi-static push 1-2 s/step; EXP-03 12 Nm for >=2 s; stair hold continuous",
+      "rms_Nm_working": 4.63,
+      "rms_Nm_upper": 4.76,
+      "rms_Nm_ceiling": 5.35,
+      "speed_peak_rad_s": 3.27,
+      "speed_peak_rpm": 31.2,
+      "holding_load_Nm_working": 6.249,
+      "holding_load_Nm_upper": 6.412,
+      "holding_load_Nm_ceiling": 7.21,
+      "backdrive_reflected_inertia": "J_ref=J_m*G^2 <=4.2e-4 kg m^2 (WITHHELD: J_m,G missing); backdrive<=0.5 Nm < 6.25 Nm hold; stair hold needs powered torque or hard stop",
+      "selection": "WITHHELD - no vendor continuous torque/speed curve; stair hold 6.25-7.21 Nm > 4-6 Nm cont class"
+    },
+    {
+      "joint": "Knee pitch L",
+      "count": 1,
+      "candidate_class": "Q1 placeholder 15-20 Nm peak / 4-6 Nm cont (0.35 kg)",
+      "limiting_req": "REQ-030/032/033",
+      "peak_demand_Nm_working": 12.498,
+      "peak_demand_Nm_upper": 12.825,
+      "peak_demand_Nm_ceiling": 14.421,
+      "peak_duration_s": "dynamic 0.2-0.5 s; quasi-static push 1-2 s/step; EXP-03 12 Nm for >=2 s; stair hold continuous",
+      "rms_Nm_working": 4.63,
+      "rms_Nm_upper": 4.76,
+      "rms_Nm_ceiling": 5.35,
+      "speed_peak_rad_s": 7.85,
+      "speed_peak_rpm": 75.0,
+      "holding_load_Nm_working": 6.249,
+      "holding_load_Nm_upper": 6.412,
+      "holding_load_Nm_ceiling": 7.21,
+      "backdrive_reflected_inertia": "J_ref=J_m*G^2 <=4.2e-4 kg m^2 (WITHHELD: J_m,G missing); backdrive<=0.5 Nm < 6.25 Nm hold; stair hold needs powered torque or hard stop",
+      "selection": "WITHHELD - no vendor continuous torque/speed curve; stair hold 6.25-7.21 Nm > 4-6 Nm cont class"
+    },
+    {
+      "joint": "Knee pitch R",
+      "count": 1,
+      "candidate_class": "Q1 placeholder 15-20 Nm peak / 4-6 Nm cont (0.35 kg)",
+      "limiting_req": "REQ-030/032/033",
+      "peak_demand_Nm_working": 12.498,
+      "peak_demand_Nm_upper": 12.825,
+      "peak_demand_Nm_ceiling": 14.421,
+      "peak_duration_s": "dynamic 0.2-0.5 s; quasi-static push 1-2 s/step; EXP-03 12 Nm for >=2 s; stair hold continuous",
+      "rms_Nm_working": 4.63,
+      "rms_Nm_upper": 4.76,
+      "rms_Nm_ceiling": 5.35,
+      "speed_peak_rad_s": 7.85,
+      "speed_peak_rpm": 75.0,
+      "holding_load_Nm_working": 6.249,
+      "holding_load_Nm_upper": 6.412,
+      "holding_load_Nm_ceiling": 7.21,
+      "backdrive_reflected_inertia": "J_ref=J_m*G^2 <=4.2e-4 kg m^2 (WITHHELD: J_m,G missing); backdrive<=0.5 Nm < 6.25 Nm hold; stair hold needs powered torque or hard stop",
+      "selection": "WITHHELD - no vendor continuous torque/speed curve; stair hold 6.25-7.21 Nm > 4-6 Nm cont class"
+    },
+    {
+      "joint": "Hip roll L",
+      "count": 1,
+      "candidate_class": "Q2 placeholder 5-10 Nm peak / 1.5-3 Nm cont (0.15 kg)",
+      "limiting_req": "REQ-030 class / REQ-033",
+      "peak_demand_Nm_working": 3.665,
+      "peak_demand_Nm_upper": 3.761,
+      "peak_demand_Nm_ceiling": 4.229,
+      "peak_duration_s": "swing/shift 0.2-0.3 s; stance hold continuous",
+      "rms_Nm_working": 1.84,
+      "rms_Nm_upper": 1.89,
+      "rms_Nm_ceiling": 2.12,
+      "speed_peak_rad_s": 2.18,
+      "speed_peak_rpm": 20.8,
+      "holding_load_Nm_working": 1.594,
+      "holding_load_Nm_upper": 1.636,
+      "holding_load_Nm_ceiling": 1.839,
+      "backdrive_reflected_inertia": "J_ref=J_m*G^2 <=4.2e-4 kg m^2 (WITHHELD); backdrive<=0.5 Nm < 1.59-1.84 Nm static moment",
+      "selection": "WITHHELD - class is placeholder; derated continuous and ceiling peak marginal"
+    },
+    {
+      "joint": "Hip roll R",
+      "count": 1,
+      "candidate_class": "Q2 placeholder 5-10 Nm peak / 1.5-3 Nm cont (0.15 kg)",
+      "limiting_req": "REQ-030 class / REQ-033",
+      "peak_demand_Nm_working": 3.665,
+      "peak_demand_Nm_upper": 3.761,
+      "peak_demand_Nm_ceiling": 4.229,
+      "peak_duration_s": "swing/shift 0.2-0.3 s; stance hold continuous",
+      "rms_Nm_working": 1.84,
+      "rms_Nm_upper": 1.89,
+      "rms_Nm_ceiling": 2.12,
+      "speed_peak_rad_s": 2.18,
+      "speed_peak_rpm": 20.8,
+      "holding_load_Nm_working": 1.594,
+      "holding_load_Nm_upper": 1.636,
+      "holding_load_Nm_ceiling": 1.839,
+      "backdrive_reflected_inertia": "J_ref=J_m*G^2 <=4.2e-4 kg m^2 (WITHHELD); backdrive<=0.5 Nm < 1.59-1.84 Nm static moment",
+      "selection": "WITHHELD - class is placeholder; derated continuous and ceiling peak marginal"
+    },
+    {
+      "joint": "Hip yaw L",
+      "count": 1,
+      "candidate_class": "Q2 placeholder 5-10 Nm peak / 1.5-3 Nm cont (0.15 kg)",
+      "limiting_req": "REQ-011 class / REQ-033",
+      "peak_demand_Nm_working": 2.052,
+      "peak_demand_Nm_upper": 2.106,
+      "peak_demand_Nm_ceiling": 2.368,
+      "peak_duration_s": "turn 0.3-1.0 s; intermittent 10% duty",
+      "rms_Nm_working": 0.65,
+      "rms_Nm_upper": 0.67,
+      "rms_Nm_ceiling": 0.75,
+      "speed_peak_rad_s": 2.36,
+      "speed_peak_rpm": 22.5,
+      "holding_load_Nm_working": 1.722,
+      "holding_load_Nm_upper": 1.767,
+      "holding_load_Nm_ceiling": 1.987,
+      "backdrive_reflected_inertia": "J_ref=J_m*G^2 <=4.2e-4 kg m^2 (WITHHELD); friction turn torque 1.72 Nm > backdrive 0.5 Nm",
+      "selection": "WITHHELD - placeholder class; vendor curve absent"
+    },
+    {
+      "joint": "Hip yaw R",
+      "count": 1,
+      "candidate_class": "Q2 placeholder 5-10 Nm peak / 1.5-3 Nm cont (0.15 kg)",
+      "limiting_req": "REQ-011 class / REQ-033",
+      "peak_demand_Nm_working": 2.052,
+      "peak_demand_Nm_upper": 2.106,
+      "peak_demand_Nm_ceiling": 2.368,
+      "peak_duration_s": "turn 0.3-1.0 s; intermittent 10% duty",
+      "rms_Nm_working": 0.65,
+      "rms_Nm_upper": 0.67,
+      "rms_Nm_ceiling": 0.75,
+      "speed_peak_rad_s": 2.36,
+      "speed_peak_rpm": 22.5,
+      "holding_load_Nm_working": 1.722,
+      "holding_load_Nm_upper": 1.767,
+      "holding_load_Nm_ceiling": 1.987,
+      "backdrive_reflected_inertia": "J_ref=J_m*G^2 <=4.2e-4 kg m^2 (WITHHELD); friction turn torque 1.72 Nm > backdrive 0.5 Nm",
+      "selection": "WITHHELD - placeholder class; vendor curve absent"
+    },
+    {
+      "joint": "Ankle pitch L",
+      "count": 1,
+      "candidate_class": "Q3 placeholder 6-10 Nm peak / 2-4 Nm cont (0.20 kg brief; 0.10 kg arch)",
+      "limiting_req": "REQ-031/032/033",
+      "peak_demand_Nm_working": 7.142,
+      "peak_demand_Nm_upper": 7.328,
+      "peak_demand_Nm_ceiling": 8.24,
+      "peak_duration_s": "push-off 0.5-1 s; dynamic 0.2 s; hold continuous",
+      "rms_Nm_working": 1.36,
+      "rms_Nm_upper": 1.39,
+      "rms_Nm_ceiling": 1.57,
+      "speed_peak_rad_s": 1.31,
+      "speed_peak_rpm": 12.5,
+      "holding_load_Nm_working": 3.571,
+      "holding_load_Nm_upper": 3.664,
+      "holding_load_Nm_ceiling": 4.12,
+      "backdrive_reflected_inertia": "J_ref=J_m*G^2 <=4.2e-4 kg m^2 (WITHHELD); backdrive<=0.5 Nm < 3.57-4.12 Nm stair push",
+      "selection": "WITHHELD - continuous curve missing; peak 7.1-8.2 Nm needs upper class; mass conflict 0.10 vs 0.20 kg"
+    },
+    {
+      "joint": "Ankle pitch R",
+      "count": 1,
+      "candidate_class": "Q3 placeholder 6-10 Nm peak / 2-4 Nm cont (0.20 kg brief; 0.10 kg arch)",
+      "limiting_req": "REQ-031/032/033",
+      "peak_demand_Nm_working": 7.142,
+      "peak_demand_Nm_upper": 7.328,
+      "peak_demand_Nm_ceiling": 8.24,
+      "peak_duration_s": "push-off 0.5-1 s; dynamic 0.2 s; hold continuous",
+      "rms_Nm_working": 1.36,
+      "rms_Nm_upper": 1.39,
+      "rms_Nm_ceiling": 1.57,
+      "speed_peak_rad_s": 1.31,
+      "speed_peak_rpm": 12.5,
+      "holding_load_Nm_working": 3.571,
+      "holding_load_Nm_upper": 3.664,
+      "holding_load_Nm_ceiling": 4.12,
+      "backdrive_reflected_inertia": "J_ref=J_m*G^2 <=4.2e-4 kg m^2 (WITHHELD); backdrive<=0.5 Nm < 3.57-4.12 Nm stair push",
+      "selection": "WITHHELD - continuous curve missing; peak 7.1-8.2 Nm needs upper class; mass conflict 0.10 vs 0.20 kg"
+    },
+    {
+      "joint": "Ankle roll L (passive)",
+      "count": 1,
+      "candidate_class": "Passive elastomer/spring, 0 powered DOF (Q4)",
+      "limiting_req": "REQ-003/031",
+      "peak_demand_Nm_working": 1.59,
+      "peak_demand_Nm_upper": 1.64,
+      "peak_demand_Nm_ceiling": 1.84,
+      "peak_duration_s": "static/cyclic; no actuator",
+      "rms_Nm_working": 0.0,
+      "rms_Nm_upper": 0.0,
+      "rms_Nm_ceiling": 0.0,
+      "speed_peak_rad_s": 0.0,
+      "speed_peak_rpm": 0.0,
+      "holding_load_Nm_working": 1.59,
+      "holding_load_Nm_upper": 1.64,
+      "holding_load_Nm_ceiling": 1.84,
+      "backdrive_reflected_inertia": "No actuator, no reflected inertia; spring-return +-15 deg; placeholder stiffness 10-20 Nm/rad gives 4.6-9.1 deg at 1.59 Nm (ASSUMED, test needed)",
+      "selection": "PASS as passive concept; stiffness/end-stop to be verified (TEST-004/006)"
+    },
+    {
+      "joint": "Ankle roll R (passive)",
+      "count": 1,
+      "candidate_class": "Passive elastomer/spring, 0 powered DOF (Q4)",
+      "limiting_req": "REQ-003/031",
+      "peak_demand_Nm_working": 1.59,
+      "peak_demand_Nm_upper": 1.64,
+      "peak_demand_Nm_ceiling": 1.84,
+      "peak_duration_s": "static/cyclic; no actuator",
+      "rms_Nm_working": 0.0,
+      "rms_Nm_upper": 0.0,
+      "rms_Nm_ceiling": 0.0,
+      "speed_peak_rad_s": 0.0,
+      "speed_peak_rpm": 0.0,
+      "holding_load_Nm_working": 1.59,
+      "holding_load_Nm_upper": 1.64,
+      "holding_load_Nm_ceiling": 1.84,
+      "backdrive_reflected_inertia": "No actuator, no reflected inertia; spring-return +-15 deg; placeholder stiffness 10-20 Nm/rad gives 4.6-9.1 deg at 1.59 Nm (ASSUMED, test needed)",
+      "selection": "PASS as passive concept; stiffness/end-stop to be verified (TEST-004/006)"
+    },
+    {
+      "joint": "Neck pan",
+      "count": 1,
+      "candidate_class": "S1 placeholder 50 g smart servo stall >=0.45-0.50 Nm at 6-8 V (45-55 g)",
+      "limiting_req": "REQ-019/023/033",
+      "peak_demand_Nm_working": 0.353,
+      "peak_demand_Nm_upper": 0.424,
+      "peak_demand_Nm_ceiling": 0.424,
+      "peak_duration_s": "emotion move 0.2-1.0 s; pose hold continuous",
+      "rms_Nm_working": 0.17,
+      "rms_Nm_upper": 0.2,
+      "rms_Nm_ceiling": 0.2,
+      "speed_peak_rad_s": 3.14,
+      "speed_peak_rpm": 30.0,
+      "holding_load_Nm_working": 0.118,
+      "holding_load_Nm_upper": 0.141,
+      "holding_load_Nm_ceiling": 0.141,
+      "backdrive_reflected_inertia": "Gear train/backdrive unknown; rotor + gear ratio missing; head drop 0.118 Nm on power loss -> pinch TEST-002",
+      "selection": "WITHHELD - continuous torque/speed/backdrive curves missing; stall only"
+    },
+    {
+      "joint": "Neck tilt",
+      "count": 1,
+      "candidate_class": "S1 placeholder 50 g smart servo stall >=0.45-0.50 Nm at 6-8 V (45-55 g)",
+      "limiting_req": "REQ-019/023/033",
+      "peak_demand_Nm_working": 0.353,
+      "peak_demand_Nm_upper": 0.424,
+      "peak_demand_Nm_ceiling": 0.424,
+      "peak_duration_s": "emotion move 0.2-1.0 s; pose hold continuous",
+      "rms_Nm_working": 0.17,
+      "rms_Nm_upper": 0.2,
+      "rms_Nm_ceiling": 0.2,
+      "speed_peak_rad_s": 3.14,
+      "speed_peak_rpm": 30.0,
+      "holding_load_Nm_working": 0.118,
+      "holding_load_Nm_upper": 0.141,
+      "holding_load_Nm_ceiling": 0.141,
+      "backdrive_reflected_inertia": "Gear train/backdrive unknown; rotor + gear ratio missing; head drop 0.118 Nm on power loss -> pinch TEST-002",
+      "selection": "WITHHELD - continuous torque/speed/backdrive curves missing; stall only"
+    },
+    {
+      "joint": "Neck roll",
+      "count": 1,
+      "candidate_class": "S1 placeholder 50 g smart servo stall >=0.45-0.50 Nm at 6-8 V (45-55 g)",
+      "limiting_req": "REQ-019/023/033",
+      "peak_demand_Nm_working": 0.041,
+      "peak_demand_Nm_upper": 0.049,
+      "peak_demand_Nm_ceiling": 0.049,
+      "peak_duration_s": "emotion move 0.2-1.0 s; pose hold continuous",
+      "rms_Nm_working": 0.17,
+      "rms_Nm_upper": 0.2,
+      "rms_Nm_ceiling": 0.2,
+      "speed_peak_rad_s": 3.49,
+      "speed_peak_rpm": 33.3,
+      "holding_load_Nm_working": 0.118,
+      "holding_load_Nm_upper": 0.141,
+      "holding_load_Nm_ceiling": 0.141,
+      "backdrive_reflected_inertia": "Gear train/backdrive unknown; rotor + gear ratio missing; head drop 0.118 Nm on power loss -> pinch TEST-002",
+      "selection": "WITHHELD - continuous torque/speed/backdrive curves missing; stall only"
+    },
+    {
+      "joint": "Tail wag",
+      "count": 1,
+      "candidate_class": "S2 placeholder 40 g micro servo stall >=0.08-0.12 Nm",
+      "limiting_req": "REQ-021/033",
+      "peak_demand_Nm_working": 0.086,
+      "peak_demand_Nm_upper": 0.086,
+      "peak_demand_Nm_ceiling": 0.086,
+      "peak_duration_s": "wag 1.5-3 Hz; 10% active assumed; hold spring-centred",
+      "rms_Nm_working": 0.02,
+      "rms_Nm_upper": 0.02,
+      "rms_Nm_ceiling": 0.02,
+      "speed_peak_rad_s": 9.87,
+      "speed_peak_rpm": 94.2,
+      "holding_load_Nm_working": 0.011,
+      "holding_load_Nm_upper": 0.011,
+      "holding_load_Nm_ceiling": 0.011,
+      "backdrive_reflected_inertia": "Spring centres tail; gear backdrive unknown; tip KE <=0.01 J at <=1.0 m/s; L 0.12 m at 3 Hz = 1.19 m/s FAIL",
+      "selection": "WITHHELD - continuous/speed curves missing; tip-speed vs length conflict"
+    }
+  ],
+  "candidates": [
+    {
+      "class": "Q1 hip/knee pitch",
+      "limiting_req": "REQ-030/032",
+      "case": "Stair push + dynamic peak + 1 h mixed",
+      "rating_source": "Requirement placeholder only (no vendor datasheet/curve)",
+      "derating_basis": "80% of 4-6 Nm cont = 3.2-4.8 Nm; 80% of 15-20 Nm peak = 12-16 Nm; peak <=2 s",
+      "demand": "6.25-7.21 Nm quasi-static hold; 9.37-14.42 Nm dynamic peak; RMS 3.85-5.35 Nm",
+      "capacity": "3.2-4.8 Nm derated cont; 12-16 Nm derated peak",
+      "margin": "Cont: -2.6 to -0.6 Nm at working (FAIL all but top corner); peak: +2.6 to +1.6 Nm working, +0.4 to +1.6 Nm ceiling (PASS top, FAIL lower derated)",
+      "limiting_failure": "Continuous stair hold 6.25-7.21 Nm exceeds 4-6 Nm class; thermal curve missing",
+      "selection": "WITHHELD"
+    },
+    {
+      "class": "Q2 hip roll/yaw",
+      "limiting_req": "REQ-030 class/REQ-033",
+      "case": "Single-support roll, turn in place",
+      "rating_source": "Architecture 0.15 kg class only; rating assumed placeholder",
+      "derating_basis": "80% of 5-10 Nm peak = 4-8 Nm; 80% of 1.5-3 Nm cont = 1.2-2.4 Nm",
+      "demand": "Roll peak 3.67-4.23 Nm, RMS 1.84-2.13 Nm; yaw peak 2.05-2.37 Nm, RMS 0.65-0.75 Nm",
+      "capacity": "4-8 Nm derated peak; 1.2-2.4 Nm derated cont",
+      "margin": "Roll peak +0.33 to +3.77 Nm (ceiling lower fails); roll cont -0.64 to +0.27 Nm (lower fails); yaw +1.6 to +5.6 Nm",
+      "limiting_failure": "Placeholder class not requirement-derived; roll continuous marginal at ceiling",
+      "selection": "WITHHELD"
+    },
+    {
+      "class": "Q3 ankle pitch",
+      "limiting_req": "REQ-031/032",
+      "case": "Stair push, tiptoe, flat stance",
+      "rating_source": "REQ-031 peak only; continuous assumed placeholder",
+      "derating_basis": "80% of 6-10 Nm peak = 4.8-8 Nm; 80% of 2-4 Nm cont = 1.6-3.2 Nm",
+      "demand": "Peak 7.14-8.24 Nm; hourly RMS 1.36-1.57 Nm; stair hold 3.57-4.12 Nm",
+      "capacity": "4.8-8 Nm derated peak; 1.6-3.2 Nm derated cont",
+      "margin": "Peak -2.34 to +0.86 Nm (lower fails); cont RMS +0.24 to +1.84 Nm (pass); hold +0.38 to -0.92 Nm (ceiling fails)",
+      "limiting_failure": "Peak 7.1-8.2 Nm needs upper half of class; mass conflict 0.10 vs 0.20 kg",
+      "selection": "WITHHELD"
+    },
+    {
+      "class": "S1 neck pan/tilt/roll",
+      "limiting_req": "REQ-019/023",
+      "case": "Head pose hold, roll 20 deg in 0.2 s",
+      "rating_source": "REQ-019 stall >=0.45-0.50 Nm at 6-8 V; no continuous/speed curve",
+      "derating_basis": "80% of stall = 0.36-0.40 Nm used as peak proxy (stall is not continuous rating)",
+      "demand": "Static 0.118 Nm (adverse 0.141); dynamic 0.235-0.353 Nm (adverse 0.424); roll profile 0.041 Nm recomputed (brief 0.07); RMS 0.171 Nm",
+      "capacity": "0.36-0.40 Nm stall-derived peak proxy; continuous unknown",
+      "margin": "Dynamic adverse -0.064 to +0.024 Nm at lower/upper stall; working passes; continuous unknown",
+      "limiting_failure": "Stall is not a thermal/speed rating; reflected rotor inertia and backdrive unknown",
+      "selection": "WITHHELD"
+    },
+    {
+      "class": "S2 tail",
+      "limiting_req": "REQ-021",
+      "case": "Wag +-30 deg at 1.5-3 Hz",
+      "rating_source": "REQ-021 stall >=0.08-0.12 Nm; no continuous/speed curve",
+      "derating_basis": "80% of stall = 0.064-0.096 Nm peak proxy",
+      "demand": "Static 0.011 Nm; peak 0.046-0.086 Nm; RMS 0.019 Nm; tip speed 1.085 m/s at 110 mm/3 Hz",
+      "capacity": "0.064-0.096 Nm stall-derived proxy; speed unknown",
+      "margin": "Peak +0.018 to +0.050 Nm at upper stall; lower stall fails tip-concentrated case; tip speed +8.5% over 1.0 m/s limit at 110 mm",
+      "limiting_failure": "Length-speed conflict at 3 Hz; continuous/speed curves missing",
+      "selection": "WITHHELD"
+    }
+  ],
+  "sensitivity": {
+    "com_height_m_0p20_tip_force_edge_N": 12.75,
+    "com_height_m_0p28_tip_force_edge_N": 9.11,
+    "com_height_m_0p20_tip_force_15mm_N": 7.97,
+    "com_height_m_0p28_tip_force_15mm_N": 5.69,
+    "mass_ceiling_torque_Nm": 7.21,
+    "mass_ceiling_peak_Nm": 14.42,
+    "tail_length_max_m_for_1m_s_at_3Hz": 0.1013,
+    "tail_tip_speed_m_s_L100_L110_L120": [
+      0.987,
+      1.086,
+      1.184
+    ],
+    "tail_freq_max_Hz_at_L120": 2.53,
+    "neck_roll_recomputed_Nm": 0.041,
+    "neck_roll_brief_Nm": 0.07,
+    "neck_roll_discrepancy_Nm": 0.029,
+    "stair_torque_recomputed_Nm": 6.25,
+    "stair_torque_brief_Nm": 6.3,
+    "stair_torque_discrepancy_Nm": 0.05,
+    "stair_energy_recomputed_J": 11.48,
+    "stair_energy_sensitivity_7p5kg_J": 13.24,
+    "H_req_recomputed_mm": 315.77,
+    "H_req_brief_mm": 315.8,
+    "H_req_discrepancy_mm": 0.034,
+    "heavy_runtime_at_eta075_h": 0.83,
+    "heavy_runtime_at_eta085_h": 1.05,
+    "architecture_avg_runtime_at_22p2_h": [
+      0.64,
+      0.71
+    ]
+  }
+}

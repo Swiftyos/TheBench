@@ -1,9 +1,9 @@
 phase,status,reviewer,date,evidence,notes
-robot-concept,DRAFT,,,,Reopened 2026-12-20: user changed scope to knee-high home walker with stair/jump capability
-robot-requirements,DRAFT,,,,
-robot-standards,DRAFT,,,,
-robot-architecture,DRAFT,,,,
-robot-sizing,DRAFT,,,,
+robot-concept,REVIEW,,,brief.md,Option A 14-DOF QDD stair-walking family duck with droid/Pixar character layer proposed; owner decision pending
+robot-requirements,DRAFT,,,requirements.csv,63 REQs cover N-01..N-19 and EMO items; 18 OPEN bounds; owner gate pending
+robot-standards,BLOCKED,,,standards.csv; hazards.csv,29 standards screened with 13 BLOCKED; 29 hazards mapped to REQ and planned TEST-001..029; qualified review pending
+robot-architecture,REVIEW,,,architecture.md; interfaces.csv,Option A 14-DOF architecture with 10 subsystems and 33 interfaces; mass margin +0.02 kg working; 15 OPEN items
+robot-sizing,BLOCKED,,,sizing.md; sizing/,Stair demand 6.25 Nm and 140 mm geometry confirmed; C-01..C-06 power/mass conflicts; component selection withheld pending vendor curves
 robot-cad,DRAFT,,,,
 robot-electronics,DRAFT,,,,
 robot-simulation,DRAFT,,,,

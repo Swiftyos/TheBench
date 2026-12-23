@@ -1,0 +1,195 @@
+//! The bridge to the browser: numbers in, numbers out. Big answers go to one shared list the page reads straight after the call.
+use crate::{aero::*, fluid::*, frame::*, math::*, mesh::*, motion::*, solid::*, walk::*};
+use std::cell::UnsafeCell;
+struct Shared<T>(UnsafeCell<T>); unsafe impl<T> Sync for Shared<T> {}
+static OUT: Shared<Vec<f64>> = Shared(UnsafeCell::new(Vec::new())); static BYTES: Shared<Vec<u8>> = Shared(UnsafeCell::new(Vec::new())); static OOPS: Shared<String> = Shared(UnsafeCell::new(String::new()));
+fn give(v: Vec<f64>) -> usize { let n = v.len(); unsafe { *OUT.0.get() = v; } n }
+fn list<'a>(p: *const f64, n: usize) -> &'a [f64] { if n == 0 { &[] } else { unsafe { std::slice::from_raw_parts(p, n) } } }
+fn raw<'a>(p: *const u8, n: usize) -> &'a [u8] { if n == 0 { &[] } else { unsafe { std::slice::from_raw_parts(p, n) } } }
+fn own<T>(x: T) -> *mut T { Box::into_raw(Box::new(x)) }
+fn oops(s: String) -> usize { unsafe { *OOPS.0.get() = s; } 0 }
+
+#[no_mangle] pub extern "C" fn begin() { std::panic::set_hook(Box::new(|i| { oops(i.to_string()); })); }
+#[no_mangle] pub extern "C" fn out() -> *const f64 { unsafe { (&*OUT.0.get()).as_ptr() } }
+#[no_mangle] pub extern "C" fn out_bytes() -> *const u8 { unsafe { (&*BYTES.0.get()).as_ptr() } }
+#[no_mangle] pub extern "C" fn oops_at() -> *const u8 { unsafe { (&*OOPS.0.get()).as_ptr() } }
+#[no_mangle] pub extern "C" fn oops_len() -> usize { unsafe { (&*OOPS.0.get()).len() } }
+#[no_mangle] pub extern "C" fn room(bytes: usize) -> *mut f64 { let mut v: Vec<f64> = Vec::with_capacity(bytes.div_ceil(8)); let p = v.as_mut_ptr(); std::mem::forget(v); p }
+#[no_mangle] pub extern "C" fn unroom(p: *mut f64, bytes: usize) { unsafe { drop(Vec::from_raw_parts(p, 0, bytes.div_ceil(8))) } }
+
+// ---- motion ----
+pub struct World { pub sim: Sim, pub walkers: Vec<Walker>, inp: Vec<f64>, tick: f64, next: f64 }
+/// Reads a description of a world: records of [tag, count, numbers...].
+pub fn read(t: &[f64]) -> Result<World, String> {
+    let mut s = Sim::new(); let mut late = vec![]; let mut i = 0; let v = |a: &[f64], k: usize| v3(a[k], a[k + 1], a[k + 2]);
+    while i + 1 < t.len() {
+        let (tag, n) = (t[i] as i32, t[i + 1] as usize); if i + 2 + n > t.len() { return Err(format!("record {tag} runs off the end")); } let a = &t[i + 2..i + 2 + n]; i += 2 + n;
+        match tag {
+            1 => { let kind = match a[1] as i32 { 0 => Kind::Fixed, 1 => Kind::Free, 2 => Kind::Hinge, _ => Kind::Slide }; let mut b = Body::new(a[0] as i32, kind, v(a, 2), v(a, 5), a[17], v(a, 18), M3(v3(a[21], a[24], a[25]), v3(a[24], a[22], a[26]), v3(a[25], a[26], a[23]))); b.r0 = M3::from(&a[8..17]); b.lo = a[27]; b.hi = a[28]; b.damping = a[29]; b.friction = a[30]; b.armature = a[31]; if b.parent >= s.bodies.len() as i32 { return Err("a body came before its parent".into()); } let k = s.add(b); if matches!(kind, Kind::Hinge | Kind::Slide) { let q = s.bodies[k].qi; s.q[q] = a[32]; } }
+            2 => { let k = s.motor(a[0] as usize, a[1] as u8, a[2], a[3], a[4], a[5]); s.motors[k].target = a[6]; if a[1] == 0.0 { s.motors[k].out = a[6]; } }
+            3 => s.probes.push(Probe { body: a[0] as usize, p: v(a, 1), r: a[4], mu: a[5], k: a[6], c: a[7], load: 0.0 }),
+            4 => s.wheels.push(Wheel { body: a[0] as usize, p: v(a, 1), axis: v(a, 4), r: a[7], hw: a[8], mu: a[9], grip: a[10], crr: a[11], k: a[12], c: a[13], load: 0.0 }),
+            5 => s.solids.push(Solid { body: a[0] as i32, form: match a[1] as i32 { 0 => Form::Ball(a[2]), 1 => Form::Box(v(a, 2)), _ => Form::Rod(a[2], a[3]) }, p: v(a, 5), r: M3::from(&a[8..17]), mu: a[17], bounce: a[18], belt: v(a, 19), tag: a[22], on: true }),
+            6 => { let k = a[11] as usize; let r = &a[12 + 2 * k..]; s.rotors.push(Rotor { body: a[0] as usize, p: v(a, 1), axis: v(a, 4), dir: a[7], d: a[8], j0: a[9], dj: a[10], ct: a[12..12 + k].to_vec(), cq: a[12 + k..12 + 2 * k].to_vec(), inertia: r[0], ke: r[1], ohm: r[2], i0: r[3], imax: r[4], lag: r[5], hub: r[6], pack: r[7] as usize, throttle: 0.0, coll: r[8], tilt: [0.0; 2], flap: [0.0; 2], omega: 0.0, thrust: 0.0, torque: 0.0, amps: 0.0, wash: 0.0 }); }
+            7 => s.strips.push(Strip { body: a[0] as usize, p: v(a, 1), fwd: v(a, 4), up: v(a, 7), area: a[10], cla: a[11], a0: a[12], clmax: a[13], cd0: a[14], ind: a[15], ctrl: a[16] as i32, gain: a[17], wash: a[18] as i32, washk: a[19], group: a[20] as usize, from: a[21] as i32, eps: a[22], cl: 0.0, alpha: 0.0 }),
+            8 => s.drags.push(Drag { body: a[0] as usize, p: v(a, 1), cda: v(a, 4) }), 9 => s.jets.push(Jet { body: a[0] as usize, p: v(a, 1), dir: v(a, 4), thrust: 0.0 }), 10 => s.hulls.push(Hull { body: a[0] as usize, p: v(a, 1), vol: a[4], size: a[5], cda: v(a, 6) }),
+            11 => s.field = Some(Field { x0: a[0], y0: a[1], dx: a[2], nx: a[3] as usize, ny: a[4] as usize, h: a[5..].to_vec() }),
+            12 => s.env = Env { rho: a[0], wind: v(a, 1), gust: a[4], water: a[5], wave: a[6], wavelen: a[7], ground: a[8] != 0.0, g: a[9], iters: a[10] as usize, mu: a[11], shear: a[12] != 0.0 },
+            13 => s.packs.push(Pack { chem: a[0] as u8, cells: a[1], ah: a[2], ohm: a[3], soc: a[4], volts: a[1] * Pack::rest(a[0] as u8, a[4]), amps: 0.0, extra: a[5] }),
+            14 => { let q = s.bodies[a[0] as usize].qi; for (k, x) in a[1..].iter().enumerate() { s.q[q + k] = *x; } }
+            15 => { s.pose(); let (p, q) = (a[0] as usize, a[1] as usize); let rel = s.bodies[p].r.t() * s.bodies[q].r; s.welds.push(Weld { a: p, b: q, pa: v(a, 2), pb: v(a, 5), rel, stiff_turn: a[8] != 0.0, on: a[9] != 0.0, force: 0.0 }); }
+            16 => late.push(a.to_vec()), _ => return Err(format!("no such record: {tag}")),
+        }
+    }
+    let nb = s.bodies.len(); let bad = |i: usize| i >= nb; if s.motors.iter().any(|m| bad(m.body)) || s.probes.iter().any(|m| bad(m.body)) || s.wheels.iter().any(|m| bad(m.body)) || s.rotors.iter().any(|m| bad(m.body)) || s.strips.iter().any(|m| bad(m.body)) || s.solids.iter().any(|m| m.body >= nb as i32) { return Err("something is fixed to a body that is not there".into()); }
+    s.pose(); let mut walkers = vec![]; for a in late { let n = a[1] as usize; let legs: Vec<_> = (0..n).map(|k| { let l = &a[2 + k * 6..]; (l[0] as usize, v3(l[1], l[2], l[3]), l[4] != 0.0, l[5] as usize) }).collect(); let g = &a[2 + n * 6..]; let gait = if g.len() > Gait::N && g[0] != 0.0 { Gait::from(&g[1..]) } else { Gait::NONE }; let base = a[0] as usize; walkers.push(Walker::new(&mut s, base, &legs, gait)); }
+    let mut w = World { sim: s, walkers, inp: vec![], tick: 0.01, next: 0.0 }; w.fill(); Ok(w)
+}
+impl World {
+    /// The page writes its wishes here: motors, rotors (throttle, blade pitch, tilt, tilt), 32 control channels, jets, welds, wind, gust, extra amps per pack.
+    fn fill(&mut self) { let s = &self.sim; let mut v = vec![]; v.extend(s.motors.iter().map(|m| m.target)); for r in &s.rotors { v.extend([r.throttle, r.coll, r.tilt[0], r.tilt[1]]); } v.extend(&s.ctrl); v.extend(s.jets.iter().map(|j| j.thrust)); v.extend(s.welds.iter().map(|w| if w.on { 1.0 } else { 0.0 })); v.extend([s.env.wind.x, s.env.wind.y, s.env.wind.z, s.env.gust]); v.extend(s.packs.iter().map(|p| p.extra)); self.inp = v; }
+    fn take(&mut self) {
+        let v = &self.inp; let s = &mut self.sim; let mut k = 0; let legs: Vec<usize> = self.walkers.iter().filter(|w| w.on).flat_map(|w| w.legs.iter().flat_map(|l| l.motors.iter().copied())).collect();
+        for (i, m) in s.motors.iter_mut().enumerate() { if !legs.contains(&i) { m.target = v[k]; } k += 1; } for r in &mut s.rotors { r.throttle = v[k]; r.coll = v[k + 1]; r.tilt = [v[k + 2], v[k + 3]]; k += 4; } let n = s.ctrl.len(); s.ctrl.copy_from_slice(&v[k..k + n]); k += n;
+        for j in &mut s.jets { j.thrust = v[k]; k += 1; } for i in 0..s.welds.len() { let on = v[k] > 0.5; k += 1; if on && !s.welds[i].on { let (a, b) = (s.welds[i].a, s.welds[i].b); let (ra, rb) = (s.bodies[a].r, s.bodies[b].r); let mid = s.bodies[b].world(s.welds[i].pb); s.welds[i].pa = ra.inv(mid - s.bodies[a].p); s.welds[i].rel = ra.t() * rb; } s.welds[i].on = on; }
+        s.env.wind = v3(v[k], v[k + 1], v[k + 2]); s.env.gust = v[k + 3]; k += 4; for p in &mut s.packs { p.extra = v[k]; k += 1; }
+    }
+    fn go(&mut self, dt: f64, n: usize) { self.take(); for _ in 0..n { if self.sim.t >= self.next - 1e-9 { for w in &mut self.walkers { w.tick(&mut self.sim, self.tick); } self.next = self.sim.t + self.tick; } self.sim.step(dt); } self.sim.shoves.clear(); }
+    /// Bodies (13 each: place, turn, speed, spin), motors (3), rotors (5), probe loads, wheel loads, wing slices (2), packs (3), welds, then time, balance point, gust, touches.
+    fn look(&mut self) -> Vec<f64> {
+        let s = &mut self.sim; s.pose(); let mut v = Vec::with_capacity(s.bodies.len() * 13 + 200); for b in &s.bodies { let q = Quat::of(b.r); v.extend([b.p.x, b.p.y, b.p.z, q.w, q.x, q.y, q.z, b.vp.x, b.vp.y, b.vp.z, b.w.x, b.w.y, b.w.z]); } for m in &s.motors { let b = &s.bodies[m.body]; v.extend([s.q[b.qi], s.v[b.vi], m.out]); } for r in &s.rotors { v.extend([r.omega, r.thrust, r.torque, r.amps, r.wash]); }
+        v.extend(s.probes.iter().map(|p| p.load)); v.extend(s.wheels.iter().map(|p| p.load)); for p in &s.strips { v.extend([p.cl, p.alpha]); } for p in &s.packs { v.extend([p.volts, p.amps, p.soc]); } v.extend(s.welds.iter().map(|w| w.force)); let c = if s.bodies.is_empty() { V3::ZERO } else { s.com(0) }; v.extend([s.t, c.x, c.y, c.z, s.blow.x, s.blow.y, s.blow.z, s.hits as f64]); v
+    }
+}
+#[no_mangle] pub extern "C" fn world_new(p: *const f64, n: usize) -> *mut World { match read(list(p, n)) { Ok(w) => own(w), Err(e) => { oops(e); std::ptr::null_mut() } } }
+#[no_mangle] pub extern "C" fn world_copy(w: &World) -> *mut World { own(World { sim: w.sim.clone(), walkers: w.walkers.clone(), inp: w.inp.clone(), tick: w.tick, next: w.next }) }
+#[no_mangle] pub extern "C" fn world_free(w: *mut World) { if !w.is_null() { unsafe { drop(Box::from_raw(w)) } } }
+#[no_mangle] pub extern "C" fn world_in(w: &mut World) -> *mut f64 { w.inp.as_mut_ptr() }
+#[no_mangle] pub extern "C" fn world_in_len(w: &World) -> usize { w.inp.len() }
+#[no_mangle] pub extern "C" fn world_step(w: &mut World, dt: f64, n: usize) { w.go(dt, n) }
+#[no_mangle] pub extern "C" fn world_look(w: &mut World) -> usize { give(w.look()) }
+#[no_mangle] pub extern "C" fn world_push(w: &mut World, body: usize, px: f64, py: f64, pz: f64, fx: f64, fy: f64, fz: f64) { w.sim.shoves.push((body, v3(px, py, pz), v3(fx, fy, fz))) }
+/// Many rays at once: six numbers each in, distance and what was hit out.
+#[no_mangle] pub extern "C" fn world_rays(w: &World, p: *const f64, n: usize, max: f64, skip: i32) -> usize { let a = list(p, n * 6); give((0..n).flat_map(|i| { let r = &a[i * 6..]; let (d, h) = w.sim.ray(v3(r[0], r[1], r[2]), v3(r[3], r[4], r[5]).unit(), max, skip); [d, h as f64] }).collect()) }
+/// Puts a body somewhere (its joint numbers) and stops it.
+#[no_mangle] pub extern "C" fn world_put(w: &mut World, body: usize, p: *const f64, n: usize, stop: i32) { let a = list(p, n); let b = &w.sim.bodies[body]; let (q, v, k) = (b.qi, b.vi, b.kind); w.sim.q[q..q + n].copy_from_slice(a); if stop != 0 { let m = if k == Kind::Free { 6 } else { 1 }; w.sim.v[v..v + m].iter_mut().for_each(|x| *x = 0.0); } }
+#[no_mangle] pub extern "C" fn world_speed(w: &mut World, body: usize, p: *const f64, n: usize) { let v = w.sim.bodies[body].vi; w.sim.v[v..v + n].copy_from_slice(list(p, n)); }
+/// Small changes while running. what: 1 solid (0-2 place, 3 on, 4-6 belt, 7 grip), 2 motor (0 kp, 1 kd, 2 max, 3 mode), 3 probe (0 grip), 4 wheel (0 grip, 1 cornering), 5 world (0 water, 1 gravity, 2 ground grip, 3 wave, 4 air), 6 body (0 mass, 1 friction, 2 lo, 3 hi), 7 control period, 8 rotor (0 current limit, 1 diameter), 9 pack (0 charge).
+#[no_mangle] pub extern "C" fn world_set(w: &mut World, what: i32, i: usize, f: i32, x: f64) {
+    let s = &mut w.sim; match (what, f) { (1, 0) => s.solids[i].p.x = x, (1, 1) => s.solids[i].p.y = x, (1, 2) => s.solids[i].p.z = x, (1, 3) => s.solids[i].on = x != 0.0, (1, 4) => s.solids[i].belt.x = x, (1, 5) => s.solids[i].belt.y = x, (1, 6) => s.solids[i].belt.z = x, (1, 7) => s.solids[i].mu = x, (2, 0) => s.motors[i].kp = x, (2, 1) => s.motors[i].kd = x, (2, 2) => s.motors[i].max = x, (2, 3) => s.motors[i].mode = x as u8,
+        (3, _) => s.probes[i].mu = x, (4, 0) => s.wheels[i].mu = x, (4, _) => s.wheels[i].grip = x, (5, 0) => s.env.water = x, (5, 1) => s.env.g = x, (5, 2) => s.env.mu = x, (5, 3) => s.env.wave = x, (5, _) => s.env.rho = x, (6, 0) => s.bodies[i].mass = x, (6, 1) => s.bodies[i].friction = x, (6, 2) => s.bodies[i].lo = x, (6, _) => s.bodies[i].hi = x, (7, _) => w.tick = x, (8, 0) => s.rotors[i].imax = x, (8, _) => s.rotors[i].d = x, (9, _) => s.packs[i].soc = x, _ => {} }
+}
+#[no_mangle] pub extern "C" fn world_seed(w: &mut World, s: f64) { w.sim.seed(s as u64) }
+#[no_mangle] pub extern "C" fn walk_want(w: &mut World, i: usize, x: f64, y: f64, turn: f64, up: f64, roll: f64, pitch: f64, on: i32) { if let Some(k) = w.walkers.get_mut(i) { k.want = v3(x, y, turn); k.pose = v3(up, roll, pitch); k.on = on != 0; } }
+/// Fell, moving, steps, how far through the step, which feet are up, facing, tipping point, next step, speed, then the gait.
+#[no_mangle] pub extern "C" fn walk_look(w: &World, i: usize) -> usize { let k = &w.walkers[i]; let v = k.velocity(); let mut o = vec![k.fell as i32 as f64, k.moving as i32 as f64, k.steps as f64, k.t / k.gait.period.max(1e-6), k.swing as f64, k.yaw, k.tip.x, k.tip.y, k.tip.z, k.plan.x, k.plan.y, k.plan.z, v.x, v.y, v.z]; o.extend(k.gait.list()); give(o) }
+/// Picks a fallen robot up and stands it where it is.
+#[no_mangle] pub extern "C" fn walk_up(w: &mut World, i: usize) { let base = w.walkers[i].base; let q = w.sim.bodies[base].qi; let v = w.sim.bodies[base].vi; let yaw = w.walkers[i].yaw; let z = w.walkers[i].gait.height; let (x, y) = (w.sim.q[q], w.sim.q[q + 1]); let g = w.sim.ground_at(x, y).0; w.sim.q[q + 2] = g + z + 0.002; let h = Quat::of(M3::turn(V3::Z, yaw)); w.sim.q[q + 3] = h.w; w.sim.q[q + 4] = h.x; w.sim.q[q + 5] = h.y; w.sim.q[q + 6] = h.z; w.sim.v[v..].iter_mut().for_each(|a| *a = 0.0); let legs = w.walkers[i].legs.clone(); for l in &legs { for (k, &b) in l.chain.iter().enumerate() { if w.sim.bodies[b].kind == Kind::Hinge { let q = w.sim.bodies[b].qi; w.sim.q[q] = l.rest[k]; } } } let spec: Vec<_> = legs.iter().map(|l| (l.foot, l.sole, l.flat, l.group)).collect(); let gait = w.walkers[i].gait; w.sim.pose(); w.walkers[i] = Walker::new(&mut w.sim, base, &spec, gait); }
+
+/// Learning to walk, a round at a time so the page can show it.
+pub struct School { start: World, tune: crate::tune::Tune, fast: f64, walker: usize }
+impl School { fn mark(&self, g: Gait) -> Marks { let mut s = self.start.sim.clone(); let mut w = self.start.walkers[self.walker].clone(); w.gait = g; course(&mut s, &mut w, self.fast, 0.001) } }
+#[no_mangle] pub extern "C" fn school_new(p: *const f64, n: usize, fast: f64, size: usize, seed: f64) -> *mut School { match read(list(p, n)) { Ok(w) if !w.walkers.is_empty() => { let (s, lo, hi) = range(&w.walkers[0].gait); own(School { tune: crate::tune::Tune::new(&s, &lo, &hi, 0.12, size, seed as u64), start: w, fast, walker: 0 }) } Ok(_) => { oops("it has no legs".into()); std::ptr::null_mut() } Err(e) => { oops(e); std::ptr::null_mut() } } }
+/// One round. Gives back the marks of the best so far, then its gait.
+#[no_mangle] pub extern "C" fn school_round(s: &mut School) -> usize { let g = s.tune.ask(); let v: Vec<f64> = g.iter().map(|x| s.mark(Gait::from(x)).cost).collect(); s.tune.tell(&v); school_mark(s) }
+#[no_mangle] pub extern "C" fn school_mark(s: &School) -> usize { let b = &s.tune.best.1; let g = Gait::from(b); let m = s.mark(g); let mut o = vec![m.cost, m.fell as i32 as f64, m.ahead, m.back, m.side, m.turn, m.wobble, m.effort]; o.extend(g.list()); give(o) }
+#[no_mangle] pub extern "C" fn school_free(s: *mut School) { unsafe { drop(Box::from_raw(s)) } }
+
+// ---- frames ----
+/// Nodes (place, held bits, lump, lump spin), members (a, b, kind, three sizes, E, G, density, up, pieces), cases (pull, loads), modes wanted.
+#[no_mangle] pub extern "C" fn frame_run(p: *const f64, n: usize) -> usize {
+    let t = list(p, n); let mut i = 0; let mut f = Frame::default(); let mut nx = || { let v = t[i]; i += 1; v };
+    let nn = nx() as usize; for _ in 0..nn { let p = v3(nx(), nx(), nx()); let k = f.node(p); let bits = nx() as u32; for d in 0..6 { f.fixed[k][d] = bits >> d & 1 == 1; } let (m, j) = (nx(), nx()); if m > 0.0 { f.lumps.push((k, m, j)); } }
+    let nm = nx() as usize; let mut from = vec![]; for k in 0..nm { let (a, b, kind, s1, s2, s3, e, g, rho) = (nx() as usize, nx() as usize, nx() as i32, nx(), nx(), nx(), nx(), nx(), nx()); let up = v3(nx(), nx(), nx()); let n = (nx() as usize).max(1); let sec = match kind { 0 => Section::bar(s1, s2, e, g, rho), 1 => Section::tube(s1, s2, e, g, rho), _ => Section::boxed(s1, s2, s3, e, g, rho) }; let was = f.members.len(); f.run(a, b, sec, up, n); for _ in was..f.members.len() { from.push(k as f64); } }
+    let nc = nx() as usize; let mut cases = vec![]; for _ in 0..nc { let felt = v3(nx(), nx(), nx()); let nl = nx() as usize; let mut loads = vec![]; for _ in 0..nl { let k = nx() as usize; loads.push((k, v3(nx(), nx(), nx()), v3(nx(), nx(), nx()))); } cases.push(Case { loads, felt }); } let want = nx() as usize;
+    let mut o = vec![f.nodes.len() as f64, f.members.len() as f64, f.weight()]; for p in &f.nodes { o.extend([p.x, p.y, p.z]); } for (m, k) in f.members.iter().zip(&from) { o.extend([m.a as f64, m.b as f64, *k]); }
+    if nc > 0 { let s = match f.solve() { Ok(s) => s, Err(e) => return oops(e) }; for c in &cases { let a = f.load(&s, c); for u in &a.move_ { o.extend(u); } o.extend(&a.stress); o.extend(&a.axial); o.push(f.buckle(&s, &a).map_or(0.0, |b| b.0)); o.push(a.reaction.len() as f64); for (n, r, m) in &a.reaction { o.extend([*n as f64, r.x, r.y, r.z, m.x, m.y, m.z]); } } }
+    if want > 0 { let r = f.ring(want); o.push(r.len() as f64); for (hz, x) in r { o.push(hz); for u in &x { o.extend(u); } } } else { o.push(0.0); } give(o)
+}
+// ---- solid parts ----
+#[no_mangle] pub extern "C" fn block_new(nx: usize, ny: usize, nz: usize, h: f64, fill: *const u8) -> *mut Block { let mut b = Block::new(nx, ny, nz, h); for (a, f) in b.fill.iter_mut().zip(raw(fill, nx * ny * nz)) { *a = if *f > 0 { 1.0 } else { 0.0 }; } own(b) }
+#[no_mangle] pub extern "C" fn block_free(b: *mut Block) { unsafe { drop(Box::from_raw(b)) } }
+#[no_mangle] pub extern "C" fn block_hold(b: &mut Block, ax: f64, ay: f64, az: f64, bx: f64, by: f64, bz: f64, bits: i32) -> usize { b.hold(v3(ax, ay, az), v3(bx, by, bz), [bits & 1 != 0, bits & 2 != 0, bits & 4 != 0]) }
+#[no_mangle] pub extern "C" fn block_press(b: &mut Block, ax: f64, ay: f64, az: f64, bx: f64, by: f64, bz: f64, fx: f64, fy: f64, fz: f64) -> usize { b.press(v3(ax, ay, az), v3(bx, by, bz), v3(fx, fy, fz)) }
+#[no_mangle] pub extern "C" fn block_felt(b: &mut Block, rho: f64, ax: f64, ay: f64, az: f64) { b.felt(rho, v3(ax, ay, az)) }
+/// Rounds, what is left over, most movement, worst stress, then three moves and one stress per corner.
+#[no_mangle] pub extern "C" fn block_bend(b: &Block, e: f64, nu: f64, tol: f64) -> usize { let br = Brick::new(nu); match b.bend(e, nu, tol, None, &br) { Ok(a) => { let most = a.move_.chunks(3).map(|u| (u[0] * u[0] + u[1] * u[1] + u[2] * u[2]).sqrt()).fold(0.0, f64::max); let worst = a.stress.iter().copied().fold(0.0, f64::max); let mut o = vec![a.rounds as f64, a.left, most, worst]; o.extend(&a.move_); o.extend(&a.stress); give(o) } Err(e) => oops(e) } }
+#[no_mangle] pub extern "C" fn block_lighten(b: &mut Block, keep: f64, rounds: usize, held: *const u8) -> usize { let h: Vec<bool> = raw(held, b.fill.len()).iter().map(|x| *x > 0).collect(); match b.lighten(keep, &h, rounds, &Brick::new(0.33), |_, _| true) { Ok(d) => give(d), Err(e) => oops(e) } }
+#[no_mangle] pub extern "C" fn warm_run(nx: usize, ny: usize, nz: usize, h: f64, skin: f64, k: *const f64, watts: *const f64, sink: *const f64) -> usize { let n = nx * ny * nz; let mut w = Warm::new(nx, ny, nz, h, skin); w.k.copy_from_slice(list(k, n)); w.watts.copy_from_slice(list(watts, n)); w.sink.copy_from_slice(list(sink, n)); give(w.settle()) }
+// ---- wind tunnel ----
+#[no_mangle] pub extern "C" fn tunnel_new(nx: usize, ny: usize, nz: usize, shape: *const u8, speed: f64, thick: f64, eddy: f64, sides: i32, floor: i32) -> *mut Tunnel { let s: Vec<bool> = raw(shape, nx * ny * nz).iter().map(|x| *x > 0).collect(); let e = |k: i32| match k { 1 => Edge::Wrap, 2 => Edge::Road, _ => Edge::Open }; own(Tunnel::new(nx, ny, nz, &s, speed as f32, thick as f32, eddy as f32, e(sides), e(floor))) }
+#[no_mangle] pub extern "C" fn tunnel_free(t: *mut Tunnel) { unsafe { drop(Box::from_raw(t)) } }
+/// Steps so far, then the force averaged over these steps, and how much it swings.
+#[no_mangle] pub extern "C" fn tunnel_run(t: &mut Tunnel, n: usize) -> usize { let (mut a, mut b) = (V3::ZERO, V3::ZERO); for _ in 0..n { t.step(); let f = t.force; a += f; b += v3(f.x * f.x, f.y * f.y, f.z * f.z); } let k = 1.0 / n as f64; let m = a * k; let s = b * k - v3(m.x * m.x, m.y * m.y, m.z * m.z); give(vec![t.steps as f64, m.x, m.y, m.z, s.x.max(0.0).sqrt(), s.y.max(0.0).sqrt(), s.z.max(0.0).sqrt()]) }
+/// Air speed (three numbers, as a share of the wind) on every `skip`th cell.
+#[no_mangle] pub extern "C" fn tunnel_wind(t: &Tunnel, skip: usize) -> usize { let mut o = vec![]; let k = 1.0 / t.speed as f64; for z in (0..t.nz).step_by(skip) { for y in (0..t.ny).step_by(skip) { for x in (0..t.nx).step_by(skip) { let u = t.wind(x, y, z) * k; o.extend([u.x, u.y, u.z]); } } } give(o) }
+/// Pressure of the air touching the shape: cell x, y, z and pressure.
+#[no_mangle] pub extern "C" fn tunnel_skin(t: &Tunnel) -> usize { give(t.skin().into_iter().flat_map(|(x, y, z, p)| [x as f64, y as f64, z as f64, p]).collect()) }
+// ---- wings, propellers, jets ----
+/// Patches (13 numbers each), how many are wing, point to take moments about, then flights: alpha, beta, spin rates, three controls.
+#[no_mangle] pub extern "C" fn wing_run(p: *const f64, n: usize) -> usize {
+    let t = list(p, n); let np = t[0] as usize; let ps: Vec<Patch> = (0..np).map(|i| { let a = &t[1 + i * 16..]; Patch { lead: [v3(a[0], a[1], a[2]), v3(a[3], a[4], a[5])], chord: [a[6], a[7]], twist: [a[8], a[9]], ns: a[10] as usize, nc: a[11] as usize, flap: a[12], channel: a[13] as i32, mirror: a[14], tip: a[15] != 0.0 } }).collect(); let r = &t[1 + np * 16..]; let about = v3(r[1], r[2], r[3]); let nf = r[4] as usize;
+    let l = match Lattice::new(&ps, r[0] as usize) { Ok(l) => l, Err(e) => return oops(e) }; let (cla, np, k) = l.summary(about); let mut o = vec![l.area, cla, np, k]; for i in 0..nf { let a = &r[5 + i * 8..]; let f = l.fly(a[0], a[1], v3(a[2], a[3], a[4]), &a[5..8], about); o.extend([f.f.x, f.f.y, f.f.z, f.m.x, f.m.y, f.m.z, f.drag, f.strips.len() as f64]); for (p, m, area, lift) in &f.strips { o.extend([*p as f64, m.x, m.y, m.z, *area, *lift]); } } give(o)
+}
+/// Thrust and torque numbers over advance ratio for a propeller known only by its label.
+#[no_mangle] pub extern "C" fn prop_table(d: f64, pitch: f64, blades: f64, wide: i32, n: f64, j0: f64, dj: f64, count: usize, rho: f64) -> usize { let (mut a, b) = Prop::typical(d, pitch, blades, wide != 0).table(n, j0, dj, count, rho); a.extend(b); give(a) }
+#[no_mangle] pub extern "C" fn prop_run(d: f64, pitch: f64, blades: f64, wide: i32, n: f64, v: f64, rho: f64) -> usize { let s = Prop::typical(d, pitch, blades, wide != 0).run(n, v, rho); give(vec![s.thrust, s.torque, s.ct, s.cp]) }
+#[no_mangle] pub extern "C" fn jet_run(ratio: f64, hot: f64, flow: f64, squeeze: f64, drive: f64, burn: f64, share: f64, v: f64, t0: f64, p0: f64) -> usize { let b = Turbine { ratio, hot, flow, squeeze, drive, burn }.run(share, v, t0, p0); give(vec![b.thrust, b.fuel, b.exhaust, b.egt]) }
+// ---- shapes ----
+#[no_mangle] pub extern "C" fn mesh_new(v: *const f32, nv: usize, t: *const u32, nt: usize) -> *mut Mesh { let (v, t) = unsafe { (std::slice::from_raw_parts(v, nv * 3), std::slice::from_raw_parts(t, nt * 3)) }; own(Mesh { v: v.chunks(3).map(|a| v3(a[0] as f64, a[1] as f64, a[2] as f64)).collect(), t: t.chunks(3).map(|a| [a[0], a[1], a[2]]).collect() }) }
+#[no_mangle] pub extern "C" fn mesh_free(m: *mut Mesh) { unsafe { drop(Box::from_raw(m)) } }
+#[no_mangle] pub extern "C" fn mesh_bulk(m: &Mesh) -> usize { let (v, c, i) = m.bulk(); let (a, b) = m.size(); give(vec![v, c.x, c.y, c.z, i.0.x, i.1.y, i.2.z, i.0.y, i.0.z, i.1.z, m.area(), a.x, a.y, a.z, b.x, b.y, b.z]) }
+#[no_mangle] pub extern "C" fn mesh_cubes(m: &Mesh, h: f64, a: usize, b: usize, c: usize, d: usize, e: usize, f: usize) -> usize { let k = m.cubes(h, [a, b, c, d, e, f]); unsafe { *BYTES.0.get() = k.on.iter().map(|x| *x as u8).collect(); } give(vec![k.nx as f64, k.ny as f64, k.nz as f64, k.lo.x, k.lo.y, k.lo.z, k.count() as f64]) }
+#[no_mangle] pub extern "C" fn mesh_print(m: &Mesh, h: f64, span: f64) -> usize { give(m.print(h, span).iter().flat_map(|w| [w.up as f64, w.tall, w.foot, w.prop, w.hang, w.cost]).collect()) }
+#[no_mangle] pub extern "C" fn mesh_thin(m: &Mesh, tries: usize) -> usize { let (t, p) = m.thinnest(tries); give(vec![t, p.x, p.y, p.z]) }
+
+pub mod grown {
+use super::{give, list, oops, own, raw, BYTES}; use crate::{field::*, math::*, mesh::Mesh};
+
+
+// ---- shapes as distances, and the quick solver ----
+fn put<T>(v: &[T]) -> usize { let b = unsafe { std::slice::from_raw_parts(v.as_ptr() as *const u8, std::mem::size_of_val(v)) }; unsafe { *BYTES.0.get() = b.to_vec(); } v.len() }
+fn floats<'a>(p: *const f32, n: usize) -> &'a [f32] { if n == 0 { &[] } else { unsafe { std::slice::from_raw_parts(p, n) } } }
+#[no_mangle] pub extern "C" fn field_of(m: &Mesh, h: f64, pad: usize) -> *mut Field { let r = Field::room(m, h, pad); own(Field::of(m, r.n, h, r.lo, 2.5, true)) }
+#[no_mangle] pub extern "C" fn field_as(like: &Field, m: &Mesh, deep: i32) -> *mut Field { own(Field::of(m, like.n, like.h, like.lo, 4.0, deep != 0)) }
+/// For every point, the number that belongs to the nearest triangle of a shape. `v` has one for each.
+#[no_mangle] pub extern "C" fn field_tag(like: &Field, m: &Mesh, v: *const f32) -> *mut Field { let (mut f, who) = Field::near(m, like.n, like.h, like.lo, 2.5, true); let v = floats(v, m.t.len()); for (f, w) in f.v.iter_mut().zip(who) { *f = v.get(w as usize).copied().unwrap_or(0.0); } own(f) }
+#[no_mangle] pub extern "C" fn field_copy(f: &Field) -> *mut Field { own(f.clone()) }
+#[no_mangle] pub extern "C" fn field_free(f: *mut Field) { unsafe { drop(Box::from_raw(f)) } }
+#[no_mangle] pub extern "C" fn field_look(f: &Field) -> usize { give(vec![f.n[0] as f64, f.n[1] as f64, f.n[2] as f64, f.h, f.lo.x, f.lo.y, f.lo.z, f.volume()]) }
+#[no_mangle] pub extern "C" fn field_read(f: &Field) -> usize { put(&f.v) }
+#[no_mangle] pub extern "C" fn field_flip(f: &mut Field) { for v in &mut f.v { *v = -*v; } }
+#[no_mangle] pub extern "C" fn field_grow(f: &mut Field, d: f64, by: Option<&Field>) { let d = d as f32; match by { Some(b) => for (v, b) in f.v.iter_mut().zip(&b.v) { *v -= b * d; }, None => for v in &mut f.v { *v -= d; } } }
+/// 0 joins two shapes, 1 keeps what they share, 2 cuts the second from the first. `k` rounds the corner between them.
+#[no_mangle] pub extern "C" fn field_mix(f: &mut Field, o: &Field, how: i32, k: f64) { let k = k as f32; for (v, o) in f.v.iter_mut().zip(&o.v) { *v = match how { 0 => soft(*v, *o, k), 1 => -soft(-*v, -*o, k), _ => -soft(-*v, *o, k) }; } }
+#[no_mangle] pub extern "C" fn field_lattice(like: &Field, kind: usize, cell: f64, tall: f64, up: usize, wall: f64, by: Option<&Field>, side: usize) -> *mut Field { own(like.filled(KINDS[kind.min(5)], cell as f32, tall as f32, up, wall as f32, by, side)) }
+#[no_mangle] pub extern "C" fn field_spread(like: &Field, nx: usize, ny: usize, nz: usize, h: f64, x: f64, y: f64, z: f64, v: *const f32) -> *mut Field { own(like.spread([nx, ny, nz], h, v3(x, y, z), floats(v, nx * ny * nz))) }
+#[no_mangle] pub extern "C" fn field_sample(f: &Field, nx: usize, ny: usize, nz: usize, h: f64, x: f64, y: f64, z: f64) -> usize { put(&f.sample([nx, ny, nz], h, v3(x, y, z))) }
+#[no_mangle] pub extern "C" fn field_thick(f: &Field, reach: f64) -> *mut Field { own(f.thick(reach)) }
+#[no_mangle] pub extern "C" fn field_trim(f: &mut Field, part: &Field, r: f64) { f.trim(part, r) }
+#[no_mangle] pub extern "C" fn field_tie(f: &mut Field, part: &Field, pads: &Field, r: f64) -> usize { f.tie(part, pads, r) }
+#[no_mangle] pub extern "C" fn field_prune(f: &mut Field, part: &Field, pads: &Field) -> usize { f.prune(part, pads) }
+#[no_mangle] pub extern "C" fn field_firm(f: &Field, part: &Field, r: f64) -> *mut Field { own(f.firm(part, r)) }
+#[no_mangle] pub extern "C" fn field_level(f: &mut Field, part: &Field, pads: &Field, keep: f64, deep: f64) { f.level(part, pads, keep, deep as f32) }
+#[no_mangle] pub extern "C" fn field_hollow(f: &Field, part: &Field, pads: &Field, tiny: usize) -> *mut Field { own(f.hollow(part, pads, tiny)) }
+#[no_mangle] pub extern "C" fn field_mesh(f: &Field, fill: i32, rounds: usize, tiny: f64) -> usize { let m = f.mesh(fill != 0, rounds); let m = if tiny >= 0.0 { sift(m, tiny) } else { m }; let mut b: Vec<u32> = Vec::with_capacity((m.v.len() + m.t.len()) * 3); for p in &m.v { b.extend([p.x, p.y, p.z].map(|v| (v as f32).to_bits())); } for t in &m.t { b.extend(t); } put(&b); give(vec![m.v.len() as f64, m.t.len() as f64]) }
+#[no_mangle] pub extern "C" fn mesh_share(m: &Mesh, nx: usize, ny: usize, nz: usize, h: f64, x: f64, y: f64, z: f64, sub: usize) -> usize { put(&share(m, [nx, ny, nz], h, v3(x, y, z), sub)) }
+
+#[no_mangle] pub extern "C" fn press_new(nx: usize, ny: usize, nz: usize, h: f64, e: f64, nu: f64, fill: *const f32) -> *mut Press { own(Press::new([nx, ny, nz], h, e, nu, floats(fill, nx * ny * nz))) }
+#[no_mangle] pub extern "C" fn press_free(p: *mut Press) { unsafe { drop(Box::from_raw(p)) } }
+#[no_mangle] pub extern "C" fn press_stuff(p: &mut Press, fill: *const f32) { let n = p.n[0] * p.n[1] * p.n[2]; p.stuff(floats(fill, n)) }
+#[no_mangle] pub extern "C" fn press_hold(p: &mut Press, ax: f64, ay: f64, az: f64, bx: f64, by: f64, bz: f64, bits: i32) -> usize { p.hold(v3(ax, ay, az), v3(bx, by, bz), [bits & 1 != 0, bits & 2 != 0, bits & 4 != 0], V3::ZERO) }
+#[no_mangle] pub extern "C" fn press_push(p: &mut Press, ax: f64, ay: f64, az: f64, bx: f64, by: f64, bz: f64, fx: f64, fy: f64, fz: f64) -> usize { p.push(v3(ax, ay, az), v3(bx, by, bz), v3(fx, fy, fz)) }
+#[no_mangle] pub extern "C" fn press_loose(p: &mut Press) -> usize { p.loose() }
+#[no_mangle] pub extern "C" fn press_solve(p: &mut Press, tol: f64, most: usize) -> usize { let (n, left) = p.solve(tol, most); give(vec![n as f64, left]) }
+#[no_mangle] pub extern "C" fn press_hurt(p: &Press, bond: f64, spread: f64) -> usize { let u = p.hurt(bond, spread); give(vec![u.far, u.give, u.worst[0], u.worst[1], u.worst[2], u.peak[0], u.peak[1], u.peak[2], u.at.x, u.at.y, u.at.z, p.live() as f64]) }
+#[no_mangle] pub extern "C" fn press_bow(p: &mut Press, need: f64, tol: f64, most: usize) -> usize { let (n, at, it) = p.bow(need, tol, most); give(vec![n, at.x, at.y, at.z, it as f64]) }
+#[no_mangle] pub extern "C" fn press_felt(p: &Press, bond: f64, up: usize) -> usize { put(&p.felt_by(bond, up)) }
+#[no_mangle] pub extern "C" fn press_squeeze(p: &Press, reach: f64) -> usize { put(&p.squeeze(reach)) }
+#[no_mangle] pub extern "C" fn press_lighten(p: &mut Press, there: *const f32, stay: *const u8, deep: *const f32, thin: f64, keep: f64, rounds: usize, from: *const f32) -> usize { let n = p.n[0] * p.n[1] * p.n[2]; match p.lighten(floats(there, n), raw(stay, n), floats(deep, n), thin as f32, keep, rounds, if from.is_null() { None } else { Some(floats(from, n)) }, |_, _| ()) { Ok(d) => put(&d), Err(e) => oops(e) } }
+/// `t` is [step, kind or -1, cell, tall, thinnest and thickest wall, thinnest and thickest skin, stress limit, bond between layers, which way is up, spare against buckling].
+#[no_mangle] pub extern "C" fn press_walls(p: &mut Press, deep: *const f32, pad: *const f32, there: *const f32, wide: *const f32, t: *const f64, rounds: usize) -> usize {
+    let n = p.n[0] * p.n[1] * p.n[2]; let t = list(t, 12); let f = |i: usize| t[i] as f32; let j = Job { deep: floats(deep, n), pad: floats(pad, n), there: floats(there, n), wide: if wide.is_null() { None } else { Some(floats(wide, n)) }, h: f(0), kind: if t[1] < 0.0 { None } else { Some(KINDS[(t[1] as usize).min(5)]) }, cell: f(2), tall: f(3), wall: [f(4), f(5)], skin: [f(6), f(7)], limit: f(8), bond: t[9], up: t[10] as usize, spare: f(11) };
+    match p.walls(&j, rounds) { Ok((mut w, s)) => { w.extend(s); put(&w) } Err(e) => oops(e) }
+}
+}

@@ -1,0 +1,23 @@
+[package]
+name = "bench-engine"
+version = "0.1.0"
+edition = "2021"
+description = "Physics for the Bench: motion, strength, vibration, air, heat and making. No outside libraries."
+publish = false
+
+[lib]
+name = "engine"
+crate-type = ["cdylib", "rlib"]
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+
+# Tests check numbers against known answers, so they need real speed.
+[profile.test]
+opt-level = 3
+debug = false
+
+[workspace]

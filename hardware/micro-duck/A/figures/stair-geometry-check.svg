@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 660" width="1200" height="660">
+  <style>
+    text { font-family: Helvetica, Arial, sans-serif; fill: #1c1c1c; }
+    .t { font-size: 24px; font-weight: 700; }
+    .st { font-size: 13px; fill: #555; }
+    .pt { font-size: 15px; font-weight: 700; }
+    .sm { font-size: 11px; }
+    .mono { font-family: Menlo, Consolas, monospace; font-size: 11.5px; }
+    .bad { fill: #c0392b; font-weight: 700; }
+    .good { fill: #2e7d32; font-weight: 700; }
+  </style>
+  <rect x="0" y="0" width="1200" height="660" fill="#faf8f4"/>
+  <text class="t" x="30" y="36">Stair geometry first-order check — correcting the prior draft numbers</text>
+  <text class="st" x="30" y="60">All views at 1 px = 2 mm; stair 180 mm rise × 280 mm going; flat foot 120 mm long × 80 mm wide; ankle axis 40 mm above sole. Rev A, 2026-12-20.</text>
+
+  <!-- ============ PANEL 1: DRAFT ============ -->
+  <rect x="20" y="78" width="572" height="562" rx="14" fill="#ffffff" stroke="#d8d2c6" stroke-width="1.5"/>
+  <text class="pt" x="40" y="104">Draft numbers (superseded): L = 130 mm, hip 245 mm, knee 135°</text>
+  <rect x="380" y="360" width="180" height="250" fill="#e6ddcb" stroke="#b9ae98" stroke-width="1.5"/>
+  <rect x="230" y="450" width="150" height="160" fill="#efe8da" stroke="#b9ae98" stroke-width="1.5"/>
+  <rect x="70" y="540" width="160" height="70" fill="#e6ddcb" stroke="#b9ae98" stroke-width="1.5"/>
+  <text class="sm" x="300" y="520" fill="#6b5e45">step 1 (tread top at 180 mm)</text>
+  <text class="sm" x="440" y="520" fill="#6b5e45">step 2</text>
+
+  <!-- hip at (250, 417.5) -->
+  <ellipse cx="250" cy="398" rx="24" ry="15" fill="#ffffff" stroke="#222222" stroke-width="2"/>
+  <text class="sm" x="250" y="402" text-anchor="middle">6.5 kg</text>
+  <!-- stance ankle (190, 520) knee (242.8, 482.1) -->
+  <line x1="250" y1="417.5" x2="242.8" y2="482.1" stroke="#222222" stroke-width="6" stroke-linecap="round"/>
+  <line x1="242.8" y1="482.1" x2="190" y2="520" stroke="#444444" stroke-width="5" stroke-linecap="round"/>
+  <rect x="170" y="520" width="60" height="20" rx="9" fill="#f28c28" stroke="#222222" stroke-width="1.5"/>
+  <rect x="173" y="535" width="54" height="5" rx="2.5" fill="#f2c230"/>
+  <!-- swing leg folded at 135 deg: hip (250,417.5), ankle (252,467.25), knee (312.2, 436.4) -->
+  <line x1="250" y1="417.5" x2="312.2" y2="436.4" stroke="#222222" stroke-width="6" stroke-linecap="round"/>
+  <line x1="312.2" y1="436.4" x2="252" y2="467.25" stroke="#444444" stroke-width="5" stroke-linecap="round"/>
+  <!-- dashed foot at max reach: sole at y=487.25 -->
+  <rect x="222" y="467.25" width="60" height="20" rx="9" fill="none" stroke="#c0392b" stroke-width="2" stroke-dasharray="5 4"/>
+  <line x1="200" y1="450" x2="380" y2="450" stroke="#2f6f9f" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <text class="sm" x="384" y="454" fill="#2f6f9f">180 mm target level</text>
+  <line x1="140" y1="487.25" x2="390" y2="487.25" stroke="#c0392b" stroke-width="1.5" stroke-dasharray="4 4"/>
+  <text class="sm" x="90" y="503" fill="#c0392b">max sole 105.5 mm</text>
+  <line x1="330" y1="450" x2="330" y2="487.25" stroke="#c0392b" stroke-width="2" marker-start="url(#a1)" marker-end="url(#a2)"/>
+  <text class="sm" x="338" y="474" fill="#c0392b">short by 74.5 mm</text>
+  <circle cx="250" cy="417.5" r="6" fill="#1a1a1a" stroke="#ffffff" stroke-width="1.5"/>
+  <circle cx="242.8" cy="482.1" r="5.5" fill="#f28c28" stroke="#222222" stroke-width="1.5"/>
+  <circle cx="312.2" cy="436.4" r="5.5" fill="#c0392b" stroke="#222222" stroke-width="1.5"/>
+  <circle cx="190" cy="520" r="4.5" fill="#1a1a1a"/>
+  <circle cx="252" cy="467.25" r="4.5" fill="#1a1a1a"/>
+
+  <text class="mono" x="40" y="140">d(135°) = 2 × 130 × cos(67.5°) = 99.5 mm</text>
+  <text class="mono" x="40" y="160">Hip at 245 mm: ankle at most 245 − 99.5 = 145.5 mm</text>
+  <text class="mono" x="40" y="180">Sole at most 145.5 − 40 = 105.5 mm under 180 mm rise</text>
+  <text class="mono bad" x="40" y="200">Even at 150°: d = 67.3 mm → sole 137.7 mm under 180 mm</text>
+  <text class="mono" x="40" y="226">A 130 mm thigh/shank with hip at 245 mm cannot reach</text>
+  <text class="mono" x="40" y="246">the upper tread, even fully folded. Two causes: legs too</text>
+  <text class="mono" x="40" y="266">short and hip working height too low for a 180 mm step.</text>
+  <rect x="40" y="586" width="532" height="38" rx="8" fill="#fdecea" stroke="#c0392b" stroke-width="1.5"/>
+  <text x="306" y="610" text-anchor="middle" class="bad" font-size="13">DRAFT GEOMETRY FAILS the 180 mm rise — numbers corrected in Rev A</text>
+
+  <!-- ============ PANEL 2: REFINED ============ -->
+  <rect x="608" y="78" width="572" height="562" rx="14" fill="#ffffff" stroke="#d8d2c6" stroke-width="1.5"/>
+  <text class="pt" x="628" y="104">Refined: thigh 140 mm, shank 140 mm, hip 300–320 mm, knee 140° limit</text>
+  <rect x="1050" y="270" width="120" height="340" fill="#efe8da" stroke="#b9ae98" stroke-width="1.5"/>
+  <rect x="910" y="360" width="140" height="250" fill="#e6ddcb" stroke="#b9ae98" stroke-width="1.5"/>
+  <rect x="770" y="450" width="140" height="160" fill="#efe8da" stroke="#b9ae98" stroke-width="1.5"/>
+  <rect x="620" y="540" width="150" height="70" fill="#e6ddcb" stroke="#b9ae98" stroke-width="1.5"/>
+  <text class="sm" x="790" y="520" fill="#6b5e45">step 1 (180 mm)</text>
+  <text class="sm" x="930" y="520" fill="#6b5e45">step 2 (360 mm)</text>
+  <text class="sm" x="1060" y="520" fill="#6b5e45">step 3</text>
+
+  <!-- hip (770, 390); stance ankle (730,520), knee (765.9,459.9); swing ankle (796.3,430), knee (838.1,373.9) -->
+  <ellipse cx="770" cy="370" rx="24" ry="15" fill="#ffffff" stroke="#222222" stroke-width="2"/>
+  <text class="sm" x="770" y="374" text-anchor="middle">6.5 kg</text>
+  <line x1="770" y1="390" x2="765.9" y2="459.9" stroke="#222222" stroke-width="6" stroke-linecap="round"/>
+  <line x1="765.9" y1="459.9" x2="730" y2="520" stroke="#444444" stroke-width="5" stroke-linecap="round"/>
+  <rect x="710" y="520" width="60" height="20" rx="9" fill="#f28c28" stroke="#222222" stroke-width="1.5"/>
+  <rect x="713" y="535" width="54" height="5" rx="2.5" fill="#f2c230"/>
+  <line x1="770" y1="390" x2="838.1" y2="373.9" stroke="#222222" stroke-width="6" stroke-linecap="round"/>
+  <line x1="838.1" y1="373.9" x2="796.3" y2="430" stroke="#444444" stroke-width="5" stroke-linecap="round"/>
+  <rect x="776.3" y="430" width="60" height="20" rx="9" fill="#f28c28" stroke="#222222" stroke-width="1.5"/>
+  <rect x="779.3" y="445" width="54" height="5" rx="2.5" fill="#f2c230"/>
+  <circle cx="770" cy="390" r="6" fill="#1a1a1a" stroke="#ffffff" stroke-width="1.5"/>
+  <circle cx="765.9" cy="459.9" r="5.5" fill="#f28c28" stroke="#222222" stroke-width="1.5"/>
+  <circle cx="838.1" cy="373.9" r="5.5" fill="#2e7d32" stroke="#222222" stroke-width="1.5"/>
+  <circle cx="730" cy="520" r="4.5" fill="#1a1a1a"/>
+  <circle cx="796.3" cy="430" r="4.5" fill="#1a1a1a"/>
+
+  <line x1="770" y1="450" x2="910" y2="450" stroke="#2f6f9f" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <line x1="836" y1="330" x2="836" y2="430" stroke="#2e7d32" stroke-width="2" marker-start="url(#a3)" marker-end="url(#a4)"/>
+  <text class="sm" x="844" y="344" fill="#2e7d32">180 mm: swing sole</text>
+  <text class="sm" x="844" y="357" fill="#2e7d32">lands flat on tread 1</text>
+  <line x1="770" y1="540" x2="770" y2="390" stroke="#2f6f9f" stroke-width="2" marker-start="url(#a1)" marker-end="url(#a2)"/>
+  <text class="sm" x="700" y="300" text-anchor="middle" fill="#2f6f9f">hip 300 mm</text>
+  <line x1="770" y1="270" x2="910" y2="270" stroke="#2f6f9f" stroke-width="1.5" marker-start="url(#a1)" marker-end="url(#a2)"/>
+  <text class="sm" x="840" y="264" text-anchor="middle" fill="#2f6f9f">280 mm going</text>
+
+  <text class="mono" x="628" y="140">d(140°) = 2 × 140 × cos(70°) = 95.8 mm</text>
+  <text class="mono" x="628" y="160">Required hip: H = 180 + 40 + 95.8 = 315.8 mm</text>
+  <text class="mono" x="628" y="180">Straight stance: H = 2 × 140 + 40 = 320 mm (margin 4.2 mm)</text>
+  <text class="mono good" x="628" y="200">Tiptoe 10° on 120 mm foot: +80 × sin 10° = +13.9 mm → H ≈ 334 mm</text>
+  <text class="mono" x="628" y="226">Stance leg 272 mm ≤ 280 mm; swing leg folded to 95.8 mm;</text>
+  <text class="mono" x="628" y="246">overall height 450–470 mm stays inside 400–500 mm target.</text>
+  <rect x="628" y="586" width="532" height="38" rx="8" fill="#e8f5e9" stroke="#2e7d32" stroke-width="1.5"/>
+  <text x="894" y="610" text-anchor="middle" class="good" font-size="13">REFINED GEOMETRY CLOSES the 180 mm step — to confirm in EXP-01 mock-up</text>
+
+  <defs>
+    <marker id="a1" markerWidth="8" markerHeight="8" refX="1" refY="4" orient="auto"><path d="M8,0 L0,4 L8,8 z" fill="#c0392b"/></marker>
+    <marker id="a2" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#c0392b"/></marker>
+    <marker id="a3" markerWidth="8" markerHeight="8" refX="1" refY="4" orient="auto"><path d="M8,0 L0,4 L8,8 z" fill="#2e7d32"/></marker>
+    <marker id="a4" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#2e7d32"/></marker>
+  </defs>
+</svg>

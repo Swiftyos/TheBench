@@ -1,0 +1,97 @@
+// What a machine's screens show. The painters draw on an ordinary canvas. Where there isn't one, `slate` stands in: a small canvas made of sums, which knows what the painters use and skips the rest.
+import type { Built } from "./model";
+import type { Brain, Sim } from "./play";
+import type { Picture } from "./shoot";
+
+type P = [number, number]; type Paints = NonNullable<Brain["paint"]>;
+const { PI, abs, min, max, floor, ceil, hypot, sqrt } = Math;
+
+// ---- colours ----
+/** Colours people write as words, as browsers read them. */
+const NAMED = new Map("black 000 white fff silver c0c0c0 gray 808080 grey 808080 dimgray 696969 lightgray d3d3d3 lightgrey d3d3d3 darkgray a9a9a9 slategray 708090 red f00 maroon 800000 crimson dc143c firebrick b22222 tomato ff6347 coral ff7f50 salmon fa8072 orange ffa500 gold ffd700 yellow ff0 khaki f0e68c olive 808000 lime 0f0 green 008000 darkgreen 006400 forestgreen 228b22 teal 008080 cyan 0ff aqua 0ff turquoise 40e0d0 skyblue 87ceeb steelblue 4682b4 royalblue 4169e1 blue 00f navy 000080 indigo 4b0082 purple 800080 violet ee82ee lavender e6e6fa magenta f0f fuchsia f0f pink ffc0cb brown a52a2a chocolate d2691e sienna a0522d tan d2b48c beige f5f5dc ivory fffff0".match(/\w+ \w+/g)!.map((p) => p.split(" ") as [string, string]));
+/** Red, green, blue and how solid it is, each 0 to 1. */
+export function tint(c: string): [number, number, number, number] {
+  const t = c.trim().toLowerCase(), f = /^rgba?\(([^)]+)\)$/.exec(t)?.[1].split(/[\s,/]+/).filter(Boolean); if (f) return [0, 1, 2, 3].map((i) => (f[i] === undefined ? 1 : parseFloat(f[i]) / (f[i].endsWith("%") ? 100 : i < 3 ? 255 : 1))) as [number, number, number, number]; if (t === "transparent") return [0, 0, 0, 0];
+  const h = /^#([\da-f]{3,8})$/.exec(t)?.[1] ?? NAMED.get(t) ?? "888888", s = h.length < 6 ? h.replace(/./g, "$&$&") : h; return [0, 2, 4, 6].map((i) => (i < s.length ? parseInt(s.slice(i, i + 2), 16) / 255 : 1)) as [number, number, number, number];
+}
+
+// ---- letters ----
+// Strokes on a grid: across, then up. Letters stand on 2, small ones reach 7, capitals 9, and tails hang down to 0. A place said twice is a dot.
+const L: Record<string, string> = {
+  A: "02 29 42|14 34", B: "02 09 39 48 47 36 06|36 45 43 32 02", C: "48 39 19 08 03 12 32 43", D: "02 09 29 48 43 22 02", E: "39 09 02 32|06 26", F: "39 09 02|06 26", G: "48 39 19 08 03 12 32 43 45 25", H: "02 09|42 49|06 46", I: "02 09", J: "39 33 22 12 03", K: "02 09|49 05|16 42", L: "09 02 32", M: "02 09 24 34 59 52", N: "02 09 42 49", O: "12 03 08 19 39 48 43 32 12", P: "02 09 39 48 46 35 05", Q: "12 03 08 19 39 48 43 32 12|24 42", R: "02 09 39 48 46 35 05|25 42", S: "48 39 19 08 07 16 35 44 43 32 12 03", T: "09 49|29 22", U: "09 03 12 32 43 49", V: "09 22 49", W: "09 12 38 52 69", X: "02 49|09 42", Y: "09 25 49|25 22", Z: "09 49 02 42",
+  a: "06 17 27 36 32|35 15 04 03 12 22 33", b: "09 02|03 12 22 33 36 27 17 06", c: "36 27 17 06 03 12 22 33", d: "39 32|33 22 12 03 06 17 27 36", e: "05 35 36 27 17 06 03 12 22 33", f: "29 19 18 12|07 27", g: "37 31 20 10 01|33 22 12 03 06 17 27 36", h: "09 02|06 17 27 36 32", i: "02 07|09 09", j: "17 11 00|19 19", k: "09 02|37 04|15 32", l: "09 02", m: "02 07|06 17 27 36 32|36 47 57 66 62", n: "02 07|06 17 27 36 32", o: "12 03 06 17 27 36 33 22 12", p: "07 00|03 12 22 33 36 27 17 06", q: "37 30|33 22 12 03 06 17 27 36", r: "02 07|06 17 27", s: "36 27 17 06 15 24 33 22 12 03", t: "19 13 22|07 27", u: "07 03 12 22 33|37 32", v: "07 22 47", w: "07 12 36 52 67", x: "02 37|07 32", y: "07 22|47 10", z: "07 37 02 32",
+  "0": "12 03 08 19 29 38 33 22 12", "1": "07 19 12", "2": "08 19 29 38 36 02 32", "3": "08 19 29 38 37 26 16|26 35 33 22 12 03", "4": "22 29 04 34", "5": "39 09 06 26 35 33 22 12 03", "6": "38 29 19 08 03 12 22 33 35 26 16 05", "7": "09 39 12", "8": "16 07 08 19 29 38 37 26 16 05 03 12 22 33 35 26", "9": "03 12 22 33 38 29 19 08 06 15 25 36",
+  ".": "02 02", ",": "02 01", ":": "06 06|03 03", ";": "06 06|03 02", "!": "09 05|02 02", "?": "08 19 29 38 37 15 14|12 12", "'": "09 07", '"': "09 07|29 27", "-": "05 25", "+": "05 45|27 23", "=": "04 34|06 36", "/": "02 39", "(": "19 07 04 12", ")": "09 17 14 02", "[": "19 09 02 12", "]": "09 19 12 02", "<": "37 05 33", ">": "07 35 03", "%": "02 49|08 08|43 43", "°": "08 19 28 17 08", "&": "42 07 08 19 28 27 04 03 12 22 44", "#": "12 19|32 39|04 44|07 47", "*": "25 29|06 48|08 46", "$": "48 39 19 08 07 16 35 44 43 32 12 03|21 20|29 29", "_": "01 41", "|": "00 09", "~": "05 16 35 46", "@": "35 25 15 14 34 45 48 39 19 08 03 12 32", "×": "03 37|07 33", "€": "48 39 19 08 03 12 32 43|05 25", "£": "38 29 18 13 02 32|05 25", "²": "18 29 38 17 37", "³": "19 39 28 37 17", "µ": "00 07|03 12 22 33|37 32",
+  "▲": "03 27 43 03", "▼": "07 23 47 07", "▶": "02 08 45 02", "◀": "42 48 05 42", "→": "05 45|27 45 23", "←": "45 05|27 05 23", "↑": "22 29|07 29 47", "↓": "29 22|04 22 44", "●": "25 25", "•": "15 15", "✓": "05 22 48", "♪": "02 12 19 37", "…": "02 02|22 22|42 42",
+}, SAME: Record<string, string> = { "’": "'", "‘": "'", "“": '"', "”": '"', "\u00a0": " ", "·": "•" };
+L["–"] = L["—"] = "05 45";
+const ACROSS = 0.085, UP = 0.1, shapes = new Map<string, { runs: P[][]; wide: number }>();
+/** One letter's strokes, and how wide it is. Accents are left off, and what it doesn't know is a gap. */
+function letter(ch: string): { runs: P[][]; wide: number } {
+  const had = shapes.get(ch); if (had) return had; const g = L[ch] ?? L[SAME[ch]] ?? L[ch.normalize("NFD")[0]], runs = g ? g.split("|").map((r) => r.split(" ").map((q): P => [+q[0], +q[1]])) : [], out = { runs, wide: g ? max(...runs.flat().map((p) => p[0])) : 1.4 }; shapes.set(ch, out); return out;
+}
+const fontOf = (f: string) => { const px = +(/([\d.]+)px/.exec(f)?.[1] ?? 10), heavy = /\b(bold|[6-9]00)\b/.test(f); return { px, pen: px * (heavy ? 0.125 : 0.085) }; }, gap = (px: number, pen: number) => pen + px * 0.07;
+const wideOf = (text: string, f: string) => { const { px, pen } = fontOf(f); return [...text].reduce((a, ch) => a + letter(ch).wide * ACROSS * px + gap(px, pen), 0); };
+
+// ---- the canvas ----
+/** Colour that changes along a line, or out from a point. */
+type Fade = { from: P; to: P; r?: [number, number]; stops: [number, [number, number, number, number]][]; addColorStop(at: number, c: string): void };
+const FRESH = { fillStyle: "#000" as string | Fade, strokeStyle: "#000" as string | Fade, lineWidth: 1, lineCap: "butt", lineJoin: "miter", font: "10px sans-serif", textAlign: "start", textBaseline: "alphabetic", globalAlpha: 1, m: [1, 0, 0, 1, 0, 0] };
+/** A clear sheet and a pen for it. The pen is used like a browser's own, and `pic` holds whatever has been drawn so far. */
+export function slate(w: number, h: number): { c: CanvasRenderingContext2D; pic: Picture } {
+  const pic: Picture = { rgba: new Uint8Array(w * h * 4), w, h }, how = new Float32Array(w * h), s = { ...FRESH }, kept: (typeof FRESH)[] = []; let path: { p: P[]; shut?: boolean }[] = [], x0 = w, y0 = h, x1 = 0, y1 = 0;
+  const to = (x: number, y: number): P => [s.m[0] * x + s.m[2] * y + s.m[4], s.m[1] * x + s.m[3] * y + s.m[5]], scale = () => sqrt(abs(s.m[0] * s.m[3] - s.m[1] * s.m[2])), touch = (a: number, b: number, c: number, d: number) => { x0 = min(x0, max(0, floor(a))); y0 = min(y0, max(0, floor(b))); x1 = max(x1, min(w, ceil(c))); y1 = max(y1, min(h, ceil(d))); };
+  /** The colour of an ink at one dot. */
+  const inkOf = (ink: string | Fade): ((x: number, y: number) => number[]) => {
+    if (typeof ink === "string") { const c = tint(ink); return () => c; } const { stops } = ink; if (!stops.length) return () => [0, 0, 0, 0]; const l = [...stops].sort((a, b) => a[0] - b[0]), a = to(...ink.from), b = to(...ink.to), k = scale(), dx = b[0] - a[0], dy = b[1] - a[1], long = dx * dx + dy * dy || 1, ramp = Array.from({ length: 257 }, (_, n) => { const t = n / 256; let i = 0; while (i < l.length && l[i][0] < t) i++; if (!i) return l[0][1]; if (i === l.length) return l[i - 1][1]; const [p, q] = [l[i - 1], l[i]], f = (t - p[0]) / (q[0] - p[0] || 1); return p[1].map((v, n) => v + (q[1][n] - v) * f); });
+    return (x, y) => { const t = ink.r ? (hypot(x + 0.5 - b[0], y + 0.5 - b[1]) / k - ink.r[0]) / (ink.r[1] - ink.r[0] || 1) : ((x + 0.5 - a[0]) * dx + (y + 0.5 - a[1]) * dy) / long; return ramp[(min(1, max(0, t)) * 256 + 0.5) | 0]; };
+  };
+  /** Lays the ink on wherever something has been marked, and clears the marks. */
+  const lay = (ink: string | Fade) => { const at = inkOf(ink), out = pic.rgba; for (let y = y0; y < y1; y++) for (let x = x0, i = y * w + x0; x < x1; x++, i++) { const k = how[i]; if (!k) continue; how[i] = 0; const c = at(x, y), a = min(1, k) * c[3] * s.globalAlpha, j = i * 4, under = (out[j + 3] / 255) * (1 - a), all = a + under; if (all <= 0) continue; for (let n = 0; n < 3; n++) out[j + n] = (c[n] * 255 * a + out[j + n] * under) / all + 0.5; out[j + 3] = all * 255 + 0.5; } x0 = w; y0 = h; x1 = y1 = 0; };
+  const run = (y: number, a: number, b: number, k: number) => { a = min(w, max(0, a)); b = min(w, max(0, b)); if (b <= a) return; const i = floor(a), j = floor(b), o = y * w; if (i === j) { how[o + i] += (b - a) * k; return; } how[o + i] += (i + 1 - a) * k; for (let q = i + 1; q < j; q++) how[o + q] += k; if (j < w) how[o + j] += (b - j) * k; };
+  /** Marks the inside of some outlines, looking four times down each dot and exactly across it. */
+  const flood = (subs: P[][], even = false) => {
+    const e = subs.flatMap((p) => p.map((a, i): [P, P] => [a, p[(i + 1) % p.length]])).filter(([a, b]) => a[1] !== b[1]); if (!e.length) return; const xs = e.flat().map((p) => p[0]), ys = e.flat().map((p) => p[1]), top = max(0, floor(min(...ys))), end = min(h, ceil(max(...ys))); touch(min(...xs), top, max(...xs), end);
+    for (let y = top; y < end; y++) for (let q = 0; q < 4; q++) { const at = y + (q + 0.5) / 4, hits: P[] = []; for (const [a, b] of e) if (a[1] <= at !== b[1] <= at) hits.push([a[0] + ((at - a[1]) / (b[1] - a[1])) * (b[0] - a[0]), a[1] < b[1] ? 1 : -1]); hits.sort((a, b) => a[0] - b[0]); let turns = 0, from = 0; for (const [x, d] of hits) { const was = even ? turns & 1 : turns; turns += d; const is = even ? turns & 1 : turns; if (!was && is) from = x; else if (was && !is) run(y, from, x, 0.25); } }
+  };
+  /** Marks everything within half a pen of a line. Corners come out round. Ends are cut square unless `round`. */
+  const draw = (p: P[], pen: number, round: boolean, shut = false) => {
+    const l = shut ? [...p, p[0]] : p, r = max(0.35, pen / 2), n = l.length - 1; if (n < 0) return; for (let k = 0; k < max(1, n); k++) {
+      const a = l[k], b = l[min(n, k + 1)], long = hypot(b[0] - a[0], b[1] - a[1]), ux = long ? (b[0] - a[0]) / long : 1, uy = long ? (b[1] - a[1]) / long : 0, cutA = !round && !shut && k === 0 && long > 0, cutB = !round && !shut && k === n - 1 && long > 0, X0 = max(0, floor(min(a[0], b[0]) - r - 1)), X1 = min(w, ceil(max(a[0], b[0]) + r + 1)), Y0 = max(0, floor(min(a[1], b[1]) - r - 1)), Y1 = min(h, ceil(max(a[1], b[1]) + r + 1)); touch(X0, Y0, X1, Y1);
+      for (let y = Y0; y < Y1; y++) for (let x = X0; x < X1; x++) { const px = x + 0.5 - a[0], py = y + 0.5 - a[1], t = px * ux + py * uy, off = abs(px * uy - py * ux); let k1 = r + 0.5 - (t < 0 && !cutA ? hypot(t, off) : t > long && !cutB ? hypot(t - long, off) : off); if (cutA) k1 = min(k1, t + 0.5); if (cutB) k1 = min(k1, long - t + 0.5); if (k1 > 0) { const i = y * w + x; how[i] = max(how[i], min(1, k1)); } }
+    }
+  };
+  const last = () => (path.length ? path[path.length - 1] : (path.push({ p: [] }), path[0])), go = (x: number, y: number) => void last().p.push(to(x, y)), here = (): P => { const p = last().p.at(-1) ?? to(0, 0), [a, b, c, d, e, f] = s.m, k = a * d - b * c || 1; return [(d * (p[0] - e) - c * (p[1] - f)) / k, (a * (p[1] - f) - b * (p[0] - e)) / k]; };
+  const ring = (x: number, y: number, rx: number, ry: number, turn: number, a: number, b: number, back = false) => { const TAU = 2 * PI, by = back ? (a - b >= TAU ? -TAU : -((((a - b) % TAU) + TAU) % TAU)) : b - a >= TAU ? TAU : (((b - a) % TAU) + TAU) % TAU, n = min(96, max(8, ceil((max(rx, ry) * scale() * abs(by)) / 2.5))), c = Math.cos(turn), t = Math.sin(turn); for (let i = 0; i <= n; i++) { const q = a + (by * i) / n, u = rx * Math.cos(q), v = ry * Math.sin(q); go(x + u * c - v * t, y + u * t + v * c); } };
+  const bend = (...c: P[]) => { const a = here(); for (let i = 1; i <= 16; i++) { const t = i / 16; let l = [a, ...c]; while (l.length > 1) l = l.slice(1).map((q, k): P => [l[k][0] + (q[0] - l[k][0]) * t, l[k][1] + (q[1] - l[k][1]) * t]); go(...l[0]); } };
+  const write = (text: string, x: number, y: number, most?: number) => { const { px, pen } = fontOf(s.font), wide = wideOf(text, s.font), k = most && wide > most ? most / wide : 1, base = y + px * ({ middle: 0.32, top: 0.78, hanging: 0.7, bottom: -0.2, ideographic: -0.2 }[s.textBaseline as string] ?? 0); let at = x - wide * k * ({ center: 0.5, right: 1, end: 1 }[s.textAlign as string] ?? 0); for (const ch of text) { const g = letter(ch); at += (gap(px, pen) / 2) * k; for (const r of g.runs) draw(r.map(([a, b]) => to(at + a * ACROSS * px * k, base - (b - 2) * UP * px)), pen * scale(), true); at += (g.wide * ACROSS * px + gap(px, pen) / 2) * k; } };
+  const fade = (from: P, end: P, r?: [number, number]): Fade => { const f: Fade = { from, to: end, r, stops: [], addColorStop: (at, c) => void f.stops.push([at, tint(c)]) }; return f; }, by = (a: number, b: number, c: number, d: number, e: number, f: number) => { const m = s.m; s.m = [m[0] * a + m[2] * b, m[1] * a + m[3] * b, m[0] * c + m[2] * d, m[1] * c + m[3] * d, m[0] * e + m[2] * f + m[4], m[1] * e + m[3] * f + m[5]]; }, block = (x: number, y: number, a: number, b: number): P[] => [to(x, y), to(x + a, y), to(x + a, y + b), to(x, y + b)];
+  const pen = Object.assign(s, {
+    canvas: { width: w, height: h }, save: () => void kept.push({ ...s, m: [...s.m] }), restore: () => { const k = kept.pop(); if (k) for (const n of Object.keys(FRESH) as (keyof typeof FRESH)[]) (s as Record<string, unknown>)[n] = k[n]; },
+    translate: (x: number, y: number) => by(1, 0, 0, 1, x, y), scale: (x: number, y: number) => by(x, 0, 0, y, 0, 0), rotate: (a: number) => by(Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a), 0, 0), transform: by, setTransform: (...m: number[]) => { s.m = m.length === 6 ? m : [...FRESH.m]; }, resetTransform: () => { s.m = [...FRESH.m]; },
+    beginPath: () => { path = []; }, closePath: () => { const l = last(); if (l.p.length) { l.shut = true; path.push({ p: [l.p[0]] }); } }, moveTo: (x: number, y: number) => void path.push({ p: [to(x, y)] }), lineTo: go, quadraticCurveTo: (a: number, b: number, x: number, y: number) => bend([a, b], [x, y]), bezierCurveTo: (a: number, b: number, c: number, d: number, x: number, y: number) => bend([a, b], [c, d], [x, y]),
+    arc: (x: number, y: number, r: number, a: number, b: number, back?: boolean) => ring(x, y, r, r, 0, a, b, back), ellipse: ring, rect: (x: number, y: number, a: number, b: number) => { path.push({ p: block(x, y, a, b), shut: true }, { p: [to(x, y)] }); },
+    roundRect: (x: number, y: number, a: number, b: number, r: number | number[] = 0) => { const q = [r].flat(), most = min(abs(a), abs(b)) / 2, [p, n, e, f] = [q[0], q[1] ?? q[0], q[2] ?? q[0], q[3] ?? q[1] ?? q[0]].map((v) => min(most, max(0, v ?? 0))); path.push({ p: [], shut: true }); ring(x + p, y + p, p, p, 0, PI, 1.5 * PI); ring(x + a - n, y + n, n, n, 0, 1.5 * PI, 2 * PI); ring(x + a - e, y + b - e, e, e, 0, 0, PI / 2); ring(x + f, y + b - f, f, f, 0, PI / 2, PI); path.push({ p: [to(x, y)] }); },
+    fill: (rule?: string) => { flood(path.map((l) => l.p).filter((p) => p.length > 2), rule === "evenodd"); lay(s.fillStyle); }, stroke: () => { for (const l of path) if (l.p.length > 1) draw(l.p, s.lineWidth * scale(), s.lineCap === "round", l.shut); lay(s.strokeStyle); },
+    fillRect: (x: number, y: number, a: number, b: number) => { flood([block(x, y, a, b)]); lay(s.fillStyle); }, strokeRect: (x: number, y: number, a: number, b: number) => { draw(block(x, y, a, b), s.lineWidth * scale(), false, true); lay(s.strokeStyle); }, clearRect: (x: number, y: number, a: number, b: number) => { flood([block(x, y, a, b)]); for (let i = y0; i < y1; i++) for (let j = x0; j < x1; j++) { const q = i * w + j; if (how[q] >= 0.5) pic.rgba.fill(0, q * 4, q * 4 + 4); how[q] = 0; } x0 = w; y0 = h; x1 = y1 = 0; },
+    fillText: (t: string, x: number, y: number, most?: number) => { write(String(t), x, y, most); lay(s.fillStyle); }, measureText: (t: string) => { const { px } = fontOf(s.font); return { width: wideOf(String(t), s.font), actualBoundingBoxAscent: px * 0.7, actualBoundingBoxDescent: 0, fontBoundingBoxAscent: px, fontBoundingBoxDescent: px * 0.2 }; },
+    createLinearGradient: (a: number, b: number, c: number, d: number) => fade([a, b], [c, d]), createRadialGradient: (a: number, b: number, r: number, c: number, d: number, R: number) => fade([a, b], [c, d], [r, R]), getLineDash: () => [],
+  });
+  // Anything else a painter asks for does nothing, so a new kind of flourish never costs somebody the picture.
+  return { pic, c: new Proxy(pen, { get: (o, k) => (k in o ? (o as Record<PropertyKey, unknown>)[k] : () => undefined) }) as unknown as CanvasRenderingContext2D };
+}
+
+// ---- what they show ----
+/** Stands for whatever a painter asks of a world that isn't there. As a number it's nought, and it can be called or looked into for ever. */
+const NOTHING: any = new Proxy(() => NOTHING, { get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : k === Symbol.iterator ? () => [][Symbol.iterator]() : k === "then" ? undefined : NOTHING), apply: () => NOTHING });
+const resting = new WeakMap<Built, Paints>();
+/** The painters for a machine that's standing still, a moment after it was switched on. They're written for a running one, so they get a stand-in for it. */
+export function atRest(b: Built): Paints {
+  const had = resting.get(b); if (had) return had; let out: Paints = {};
+  if (b.m.screens.length) try { const spot = () => [0, 0, 0], flat = [1, 0, 0, 0, 1, 0, 0, 0, 1], sim = { b, e: NOTHING, o: {}, clock: 10 * 3600 + 8 * 60, doing: "", said: "", broke: "", auto: false, steps: 0, lamps: {}, specks: [], trail: [], marks: [], moved: {}, things: {}, feels: [0, 0, 9.80665], want: { x: 0, y: 0, z: 0, r: 0, extra: {} }, at: [0, 0, 0], turn: flat, yaw: 0, roll: 0, pitch: 0, place: { name: "", spots: {}, things: [] }, link: (n: string) => max(0, b.m.links.findIndex((l) => l.name === n)), motor: (n: string) => max(0, b.m.drives.findIndex((d) => d.name === n)), drive: () => {}, joint: () => ({ q: 0, v: 0, f: 0 }), w: new Proxy({ t: 1, place: spot, turn: () => flat } as Record<PropertyKey, unknown>, { get: (o, k) => o[k] ?? NOTHING }) }; out = b.m.play.brain(sim as unknown as Sim).paint ?? {}; } catch { /* Its screens stay blank, as they always were. */ }
+  resting.set(b, out); return out;
+}
+/** Every screen painted, by name, for a picture made without a browser. One that can't be painted is left out. */
+export function painted(b: Built, how: Paints = atRest(b)): Record<string, Picture> {
+  return Object.fromEntries(b.m.screens.flatMap((s): [string, Picture][] => { const f = how[s.name]; if (!f) return []; const h = Math.round((s.px * s.h) / s.w), { c, pic } = slate(s.px, h); try { c.fillStyle = s.bg; c.fillRect(0, 0, s.px, h); f(c, s.px, h); return [[s.name, pic]]; } catch { return []; } }));
+}

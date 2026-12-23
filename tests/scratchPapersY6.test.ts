@@ -1,0 +1,21 @@
+import { writeFileSync } from "node:fs";
+import { it } from "vitest";
+import { add } from "../src/bench/sim/engine";
+import { settle } from "../src/bench/machine/family";
+import { FAMILIES } from "../src/bench/machine";
+import { assemble, type Built } from "../src/bench/machine/model";
+import { compose, construct } from "../src/bench/machine/blocks/compose";
+import { SORTS } from "../src/bench/machine/blocks/interview";
+import { explode } from "../src/bench/machine/papers/explode";
+import { ISO, project, sceneOf } from "../src/bench/machine/papers/scene";
+import { tidied } from "../src/bench/machine/papers/tidy";
+import { THINGS } from "../src/bench/things";
+import { make, tools } from "./machineKit";
+it("counts", async () => {
+  const { k, e } = await tools(), log: string[] = [], one = (name: string, make: () => Built) => { try { const b = tidied(make()); if (b.m.only) return; const s = sceneOf(k, b), mine = s.bodies.filter((x) => !b.m.items[x.id].own), away = explode(s)(1), size = (share: number) => { let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity; for (const x of mine) { const at = add(x.at, away[x.id].map((v) => v * share) as [number, number, number]), p = x.s.positions, { R } = x; for (let i = 0; i < p.length; i += 9) { const q = project(ISO, add(at, [R[0] * p[i] + R[1] * p[i + 1] + R[2] * p[i + 2], R[3] * p[i] + R[4] * p[i + 1] + R[5] * p[i + 2], R[6] * p[i] + R[7] * p[i + 1] + R[8] * p[i + 2]])); x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); } } return Math.max(x1 - x0, y1 - y0); };
+      const by = new Map<string, number[]>(); b.m.items.forEach((x, i) => { if (x.own) return; const had = by.get(x.type) ?? [0, 0]; had[0]++; had[1] += s.bodies[i].s.triangles.length / 3; by.set(x.type, had); }); log.push(`${(size(1) / size(0)).toFixed(2)} ${name} ${mine.length} items; ${[...by].filter(([, v]) => v[1] > 30000).map(([t, v]) => `${t} ×${v[0]} ${v[1]}`).join(", ")}`); } catch (x) { log.push(`!! ${name}: ${(x as Error).message}`); } };
+  for (const t of THINGS) t.ready.forEach((r, n) => one(`${t.id}-${n + 1}`, () => { const m = t.build(settle(t, r.set as never), r.look, e); m.name = r.name; return assemble(k, e, m); }));
+  const lk = { color: "#ece5cf", accent: "#ff501d", label: "TEST" }; for (const [n, f] of Object.entries(FAMILIES as Record<string, unknown>)) one(n, () => make(f as never) as Built);
+  for (const [sort, x] of Object.entries(SORTS as unknown as Record<string, { ways: Record<string, unknown>; extras: string[] }>).filter(([q]) => !/^(thing|aircraft)$/.test(q))) for (const way of Object.keys(x.ways)) one(`${sort}-${way.replace(/ /g, "-")}`, () => construct(k, e, compose({ look: lk, name: way, ask: `a ${way}`, sort, way, extras: x.extras } as never)) as Built);
+  writeFileSync("/private/tmp/claude-501/s/599461065596/scratchpad/papers/w/spread.txt", log.sort((a, b) => parseFloat(b) - parseFloat(a)).join("\n") + "\n");
+}, 900000);

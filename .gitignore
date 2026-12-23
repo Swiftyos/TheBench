@@ -1,0 +1,21 @@
+node_modules/
+dist/
+.DS_Store
+__pycache__/
+workbench/build/
+dist-mcp/
+dist-desktop/
+target/
+*.pyc
+*.tsbuildinfo
+.vite/
+coverage/
+
+# Secrets and local settings
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+
+# Logs
+*.log

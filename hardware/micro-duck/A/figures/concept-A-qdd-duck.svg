@@ -1,0 +1,226 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 860" width="1200" height="860">
+  <style>
+    text { font-family: Helvetica, Arial, sans-serif; fill: #1c1c1c; }
+    .t { font-size: 24px; font-weight: 700; }
+    .st { font-size: 13px; fill: #555; }
+    .pt { font-size: 15px; font-weight: 700; }
+    .lg { font-size: 11.5px; }
+    .sm { font-size: 10.5px; }
+    .bd { font-size: 12px; font-weight: 700; fill: #ffffff; }
+    .mono { font-family: Menlo, Consolas, monospace; font-size: 11.5px; }
+    .its { font-style: italic; }
+  </style>
+  <rect x="0" y="0" width="1200" height="860" fill="#faf8f4"/>
+  <text class="t" x="30" y="36">Option A — Custom 14-powered-DOF QDD stair-walking duck with emotion layer (proposed baseline)</text>
+  <text class="st" x="30" y="60">Functional concept sketch — not to fabrication scale; dimensions in mm. Appearance target: refs/morning.webp, refs/playroom.webp. Rev A issue 2 (character layer), 2026-12-20. See figures/character-emotion-sheet.svg.</text>
+
+  <defs>
+    <marker id="arrE" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#2f6f9f"/></marker>
+    <marker id="arrS" markerWidth="8" markerHeight="8" refX="1" refY="4" orient="auto"><path d="M8,0 L0,4 L8,8 z" fill="#2f6f9f"/></marker>
+    <marker id="arrK" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#222222"/></marker>
+    <marker id="arrKS" markerWidth="8" markerHeight="8" refX="1" refY="4" orient="auto"><path d="M8,0 L0,4 L8,8 z" fill="#222222"/></marker>
+    <marker id="arrR" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#c0392b"/></marker>
+  </defs>
+
+  <!-- Panel 1: front view + legend -->
+  <rect x="20" y="78" width="560" height="762" rx="14" fill="#ffffff" stroke="#d8d2c6" stroke-width="1.5"/>
+  <text class="pt" x="40" y="104">Front view — family-duck appearance and major subsystems</text>
+
+  <line x1="300" y1="141" x2="300" y2="664" stroke="#2f6f9f" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <line x1="292" y1="141" x2="308" y2="141" stroke="#2f6f9f" stroke-width="1.5"/>
+  <line x1="292" y1="664" x2="308" y2="664" stroke="#2f6f9f" stroke-width="1.5"/>
+
+  <path d="M 160 152 Q 140 128 130 108" fill="none" stroke="#222222" stroke-width="2.5" stroke-linecap="round"/><circle cx="130" cy="107" r="3.5" fill="#f28c28"/><path d="M 222 152 Q 242 130 252 112" fill="none" stroke="#222222" stroke-width="2.5" stroke-linecap="round"/><circle cx="252" cy="111" r="3.5" fill="#f28c28"/><rect x="146" y="156" width="88" height="10" rx="5" fill="#1e1e1e"/><line x1="152" y1="174" x2="176" y2="169" stroke="#222222" stroke-width="3" stroke-linecap="round"/><line x1="228" y1="174" x2="204" y2="169" stroke="#222222" stroke-width="3" stroke-linecap="round"/><circle cx="190" cy="225" r="84" fill="#ffffff" stroke="#222222" stroke-width="3"/>
+  <circle cx="190" cy="222" r="38" fill="none" stroke="#f28c28" stroke-width="6" stroke-dasharray="7 2"/>
+  <circle cx="190" cy="222" r="30" fill="#161616"/>
+  <circle cx="190" cy="222" r="22" fill="none" stroke="#ffb04d" stroke-width="2" stroke-dasharray="1.5 4.5" stroke-linecap="round"/>
+  <circle cx="190" cy="222" r="12" fill="#000000" stroke="#555555" stroke-width="1.5"/>
+  <circle cx="185" cy="217" r="4" fill="#ffffff"/>
+  <ellipse cx="190" cy="282" rx="26" ry="9" fill="#f28c28" stroke="#222222" stroke-width="2"/>
+  <circle cx="136" cy="262" r="5" fill="#333333"/>
+  <circle cx="244" cy="262" r="5" fill="#333333"/>
+  <circle cx="150" cy="252" r="2.2" fill="#555555"/><circle cx="158" cy="252" r="2.2" fill="#555555"/><circle cx="166" cy="252" r="2.2" fill="#555555"/>
+  <circle cx="150" cy="262" r="2.2" fill="#555555"/><circle cx="158" cy="262" r="2.2" fill="#555555"/><circle cx="166" cy="262" r="2.2" fill="#555555"/>
+
+  <rect x="176" y="297" width="28" height="20" rx="4" fill="#1e1e1e"/>
+  <rect x="130" y="317" width="120" height="116" rx="26" fill="#ffffff" stroke="#222222" stroke-width="3"/>
+  <line x1="140" y1="414" x2="240" y2="414" stroke="#f28c28" stroke-width="6" stroke-linecap="round"/>
+  <rect x="118" y="336" width="16" height="44" rx="4" fill="#1e1e1e"/>
+  <rect x="246" y="336" width="16" height="44" rx="4" fill="#1e1e1e"/>
+  <rect x="143" y="433" width="28" height="28" rx="5" fill="#1e1e1e"/>
+  <rect x="209" y="433" width="28" height="28" rx="5" fill="#1e1e1e"/>
+  <rect x="140" y="461" width="34" height="64" rx="12" fill="#ffffff" stroke="#222222" stroke-width="2.5"/>
+  <rect x="206" y="461" width="34" height="64" rx="12" fill="#ffffff" stroke="#222222" stroke-width="2.5"/>
+  <circle cx="157" cy="537" r="15" fill="#1e1e1e"/>
+  <circle cx="223" cy="537" r="15" fill="#1e1e1e"/>
+  <rect x="145" y="552" width="24" height="58" rx="6" fill="#3a3a3a"/>
+  <rect x="211" y="552" width="24" height="58" rx="6" fill="#3a3a3a"/>
+  <circle cx="157" cy="614" r="13" fill="#1e1e1e"/>
+  <circle cx="223" cy="614" r="13" fill="#1e1e1e"/>
+  <path d="M 246 404 Q 276 396 288 376 Q 296 398 274 416 L 250 422 Z" fill="#ffffff" stroke="#222222" stroke-width="2"/><path d="M 272 404 Q 284 390 289 378 Q 290 392 276 412 Z" fill="#f28c28" stroke="#222222" stroke-width="1"/><ellipse cx="126" cy="342" rx="11" ry="20" fill="#e8e5df" stroke="#222222" stroke-width="1.5" stroke-dasharray="4 2"/><rect x="92" y="622" width="88" height="38" rx="19" fill="#f28c28" stroke="#222222" stroke-width="2.5"/>
+  <rect x="200" y="622" width="88" height="38" rx="19" fill="#f28c28" stroke="#222222" stroke-width="2.5"/>
+  <rect x="96" y="650" width="80" height="12" rx="6" fill="#f2c230" stroke="#222222" stroke-width="1.5"/>
+  <rect x="204" y="650" width="80" height="12" rx="6" fill="#f2c230" stroke="#222222" stroke-width="1.5"/>
+  <line x1="60" y1="664" x2="274" y2="664" stroke="#999999" stroke-width="2"/>
+
+  <circle cx="300" cy="470" r="11" fill="#1a1a1a"/><text class="bd" x="300" y="474" text-anchor="middle">1</text>
+  <circle cx="270" cy="160" r="11" fill="#1a1a1a"/><text class="bd" x="270" y="164" text-anchor="middle">2</text>
+  <circle cx="226" cy="307" r="11" fill="#1a1a1a"/><text class="bd" x="226" y="311" text-anchor="middle">3</text>
+  <circle cx="190" cy="352" r="11" fill="#1a1a1a"/><text class="bd" x="190" y="356" text-anchor="middle">4</text>
+  <circle cx="190" cy="392" r="11" fill="#1a1a1a"/><text class="bd" x="190" y="396" text-anchor="middle">5</text>
+  <circle cx="258" cy="447" r="11" fill="#1a1a1a"/><text class="bd" x="258" y="451" text-anchor="middle">6</text>
+  <circle cx="190" cy="492" r="11" fill="#1a1a1a"/><text class="bd" x="190" y="496" text-anchor="middle">7</text>
+  <circle cx="250" cy="537" r="11" fill="#1a1a1a"/><text class="bd" x="250" y="541" text-anchor="middle">8</text>
+  <circle cx="240" cy="582" r="11" fill="#1a1a1a"/><text class="bd" x="240" y="586" text-anchor="middle">9</text>
+  <circle cx="244" cy="620" r="11" fill="#1a1a1a"/><text class="bd" x="244" y="624" text-anchor="middle">10</text>
+  <circle cx="270" cy="642" r="11" fill="#1a1a1a"/><text class="bd" x="270" y="646" text-anchor="middle">11</text>
+  <circle cx="112" cy="350" r="11" fill="#1a1a1a"/><text class="bd" x="112" y="354" text-anchor="middle">12</text>
+
+  <g class="lg">
+    <circle cx="336" cy="140" r="10" fill="#1a1a1a"/><text class="bd" x="336" y="144" text-anchor="middle">1</text>
+    <text x="352" y="138">Overall height: target 400–500 mm;</text><text x="352" y="151">refined design 450–470 mm.</text>
+
+    <circle cx="336" cy="190" r="10" fill="#1a1a1a"/><text class="bd" x="336" y="194" text-anchor="middle">2</text>
+    <text x="352" y="186">Large rounded white head; camera,</text><text x="352" y="199">orange-ringed single eye, orange</text><text x="352" y="212">chin; mic array; speaker.</text>
+
+    <circle cx="336" cy="252" r="10" fill="#1a1a1a"/><text class="bd" x="336" y="256" text-anchor="middle">3</text>
+    <text x="352" y="248">Neck: 3 powered DOF (pan, tilt, roll)</text><text x="352" y="261">in U-yoke for Pixar tilt and droop.</text>
+
+    <circle cx="336" cy="302" r="10" fill="#1a1a1a"/><text class="bd" x="336" y="306" text-anchor="middle">4</text>
+    <text x="352" y="298">Brain: NVIDIA Jetson Orin Nano</text><text x="352" y="311">Super, 8 GB, 7–25 W module;</text><text x="352" y="324">local-first perception, stair planner.</text>
+
+    <circle cx="336" cy="364" r="10" fill="#1a1a1a"/><text class="bd" x="336" y="368" text-anchor="middle">5</text>
+    <text x="352" y="360">Battery: 6S Li-ion 90–100 Wh,</text><text x="352" y="373">≈0.8 kg; BMS; supervised charging.</text>
+
+    <circle cx="336" cy="414" r="10" fill="#1a1a1a"/><text class="bd" x="336" y="418" text-anchor="middle">6</text>
+    <text x="352" y="410">Hips: 3 powered DOF per side</text><text x="352" y="423">(yaw, roll, pitch); exposed black</text><text x="352" y="436">QDD modules and brackets.</text>
+
+    <circle cx="336" cy="474" r="10" fill="#1a1a1a"/><text class="bd" x="336" y="478" text-anchor="middle">7</text>
+    <text x="352" y="470">White thigh covers over 140 mm</text><text x="352" y="483">thighs (appearance cue from refs).</text>
+
+    <circle cx="336" cy="522" r="10" fill="#1a1a1a"/><text class="bd" x="336" y="526" text-anchor="middle">8</text>
+    <text x="352" y="518">Knee pitch QDD 15–20 Nm peak,</text><text x="352" y="531">4–6 Nm continuous; 140° flexion</text><text x="352" y="544">(145° hard stop).</text>
+
+    <circle cx="336" cy="580" r="10" fill="#1a1a1a"/><text class="bd" x="336" y="584" text-anchor="middle">9</text>
+    <text x="352" y="576">Shank 140 mm; ankle pitch</text><text x="352" y="589">6–10 Nm + passive ankle roll.</text>
+
+    <circle cx="336" cy="628" r="10" fill="#1a1a1a"/><text class="bd" x="336" y="632" text-anchor="middle">10</text>
+    <text x="352" y="624">Ankle: powered pitch, passive</text><text x="352" y="637">roll; axis 40 mm above sole.</text>
+
+    <circle cx="336" cy="676" r="10" fill="#1a1a1a"/><text class="bd" x="336" y="680" text-anchor="middle">11</text>
+    <text x="352" y="672">Feet: rounded orange 120 × 80 mm,</text><text x="352" y="685">yellow soles; mass 6.5 kg work.</text>
+
+    <circle cx="336" cy="724" r="10" fill="#1a1a1a"/><text class="bd" x="336" y="728" text-anchor="middle">12</text>
+    <text x="352" y="720">Exposed black brackets: style cue;</text><text x="352" y="733">finger-safe covers still required.</text>
+
+    <text class="its" x="336" y="764">10 leg + 3 neck + 1 tail = 14 powered DOF;</text>
+    <text class="its" x="336" y="778">tail ±30° spring-damped + passive wing caps.</text>
+    <text x="336" y="798" font-weight="700">Hard screens: PASS (first-order);</text><text x="336" y="812" font-weight="700">EXP-01 and EXP-05 NOT RUN.</text>
+  </g>
+
+  <!-- Panel 2: stair geometry -->
+  <rect x="596" y="78" width="584" height="424" rx="14" fill="#ffffff" stroke="#d8d2c6" stroke-width="1.5"/>
+  <text class="pt" x="616" y="104">Side check on 180 × 280 mm stairs (figures/stair-geometry-check.svg)</text>
+
+  <rect x="948" y="156" width="96" height="248" fill="#efe8da" stroke="#b9ae98" stroke-width="1.5"/>
+  <rect x="836" y="228" width="112" height="176" fill="#e6ddcb" stroke="#b9ae98" stroke-width="1.5"/>
+  <rect x="724" y="300" width="112" height="104" fill="#efe8da" stroke="#b9ae98" stroke-width="1.5"/>
+  <rect x="596" y="372" width="128" height="32" fill="#e6ddcb" stroke="#b9ae98" stroke-width="1.5"/>
+  <text class="sm" x="762" y="396" fill="#6b5e45">step 1</text>
+  <text class="sm" x="874" y="396" fill="#6b5e45">step 2</text>
+  <text class="sm" x="982" y="396" fill="#6b5e45">step 3</text>
+
+  <line x1="836" y1="140" x2="948" y2="140" stroke="#2f6f9f" stroke-width="1.5" marker-start="url(#arrS)" marker-end="url(#arrE)"/>
+  <text class="sm" x="892" y="134" text-anchor="middle" fill="#2f6f9f">280 mm going</text>
+  <text class="sm" x="1164" y="134" text-anchor="end" fill="#2f6f9f">≥3 consecutive steps</text>
+  <line x1="1056" y1="156" x2="1056" y2="228" stroke="#2f6f9f" stroke-width="1.5" marker-start="url(#arrS)" marker-end="url(#arrE)"/>
+  <text class="sm" x="1064" y="196" fill="#2f6f9f">180 mm rise</text>
+
+  <ellipse cx="724" cy="230" rx="24" ry="16" fill="#ffffff" stroke="#222222" stroke-width="2"/>
+  <text class="sm" x="724" y="234" text-anchor="middle">6.5 kg</text>
+
+  <line x1="724" y1="252" x2="716" y2="307.4" stroke="#222222" stroke-width="6" stroke-linecap="round"/>
+  <line x1="716" y1="307.4" x2="688" y2="356" stroke="#444444" stroke-width="5" stroke-linecap="round"/>
+  <rect x="672" y="352" width="48" height="20" rx="8" fill="#f28c28" stroke="#222222" stroke-width="1.5"/>
+  <rect x="674" y="366" width="44" height="5" rx="2.5" fill="#f2c230"/>
+
+  <line x1="724" y1="252" x2="778.8" y2="240" stroke="#222222" stroke-width="6" stroke-linecap="round"/>
+  <line x1="778.8" y1="240" x2="744" y2="284" stroke="#444444" stroke-width="5" stroke-linecap="round"/>
+  <rect x="728" y="280" width="48" height="20" rx="8" fill="#f28c28" stroke="#222222" stroke-width="1.5"/>
+  <rect x="730" y="294" width="44" height="5" rx="2.5" fill="#f2c230"/>
+
+  <circle cx="724" cy="252" r="6" fill="#1a1a1a" stroke="#ffffff" stroke-width="1.5"/>
+  <circle cx="716" cy="307.4" r="5.5" fill="#f28c28" stroke="#222222" stroke-width="1.5"/>
+  <circle cx="778.8" cy="240" r="5.5" fill="#f28c28" stroke="#222222" stroke-width="1.5"/>
+  <circle cx="688" cy="356" r="4.5" fill="#1a1a1a"/>
+  <circle cx="744" cy="284" r="4.5" fill="#1a1a1a"/>
+
+  <text class="sm" x="604" y="286">stance leg 275 mm</text>
+  <text class="sm" x="604" y="300">(knee ≈ 21°)</text>
+  <text class="sm" x="604" y="338">stance foot on</text>
+  <text class="sm" x="604" y="352">lower floor</text>
+  <text class="sm" x="752" y="222">hip H = 300 mm</text>
+  <text class="sm" x="788" y="238">knee ≈140°</text>
+  <text class="sm" x="734" y="326">swing foot flat on tread 1</text>
+  <text class="sm" x="734" y="340">d = 94 mm; knee ≈140°</text>
+  <text class="sm" x="858" y="252">step 2</text>
+  <text class="sm" x="858" y="266">280 mm tread</text>
+
+  <text class="mono" x="612" y="428">d = 2L·cos(φ/2); L = 140 mm, φ = 140° → d = 95.8 mm.</text>
+  <text class="mono" x="612" y="442">Required hip H = 180 + 40 + 95.8 = 315.8 mm ≤ 320 mm straight stance.</text>
+  <text class="mono" x="612" y="456">Tiptoe 10°: +80·sin 10° = +13.9 mm → margin ≈18 mm. Scale 1 px = 2.5 mm.</text>
+  <text class="mono" x="612" y="470" fill="#c0392b">Draft: L = 130 mm, φ = 135°, hip 245 mm → max sole 105.5 mm under 180: FAILS.</text>
+  <text class="mono" x="612" y="484">Quasi-static 2–4 s/step; 3 steps 6–12 s; 15.3 J/step; stair mode locks head roll 0° and tail.</text>
+
+  <!-- Panel 3: block diagram -->
+  <rect x="596" y="518" width="584" height="322" rx="14" fill="#ffffff" stroke="#d8d2c6" stroke-width="1.5"/>
+  <text class="pt" x="616" y="544">Functional block diagram — energy and information flow</text>
+
+  <rect x="612" y="560" width="134" height="56" rx="8" fill="#fff7e8" stroke="#f28c28" stroke-width="1.8"/>
+  <text class="sm" x="620" y="576" font-weight="700">6S Li-ion pack</text><text class="sm" x="620" y="589">90–100 Wh, 22.2 V nom.</text><text class="sm" x="620" y="602">BMS + temperature sense</text>
+  <line x1="746" y1="588" x2="768" y2="588" stroke="#2f6f9f" stroke-width="2" marker-end="url(#arrE)"/>
+
+  <rect x="770" y="560" width="128" height="56" rx="8" fill="#ffffff" stroke="#2f6f9f" stroke-width="1.8"/>
+  <text class="sm" x="778" y="576" font-weight="700">Power distribution</text><text class="sm" x="778" y="589">actuator enable relay,</text><text class="sm" x="778" y="602">fuses, current sense</text>
+  <line x1="898" y1="588" x2="920" y2="588" stroke="#2f6f9f" stroke-width="2" marker-end="url(#arrE)"/>
+
+  <rect x="922" y="560" width="116" height="56" rx="8" fill="#ffffff" stroke="#2f6f9f" stroke-width="1.8"/>
+  <text class="sm" x="930" y="576" font-weight="700">Leg drivers ×10</text><text class="sm" x="930" y="589">field-oriented, current</text><text class="sm" x="930" y="602">and temperature limits</text>
+  <line x1="1038" y1="588" x2="1060" y2="588" stroke="#2f6f9f" stroke-width="2" marker-end="url(#arrE)"/>
+
+  <rect x="1062" y="560" width="104" height="56" rx="8" fill="#f2f2f2" stroke="#222222" stroke-width="1.8"/>
+  <text class="sm" x="1070" y="576" font-weight="700">Actuators</text><text class="sm" x="1070" y="589">10 leg QDD + 3 neck</text><text class="sm" x="1070" y="602">+ 1 tail smart servo</text>
+
+  <rect x="612" y="646" width="150" height="60" rx="8" fill="#fdecea" stroke="#c0392b" stroke-width="1.8"/>
+  <text class="sm" x="620" y="662" font-weight="700">Safety MCU (independent)</text><text class="sm" x="620" y="676">watchdog, tilt, stall and</text><text class="sm" x="620" y="690">over-current limits, stop</text>
+
+  <rect x="800" y="646" width="170" height="60" rx="8" fill="#eaf3fb" stroke="#2f6f9f" stroke-width="1.8"/>
+  <text class="sm" x="808" y="662" font-weight="700">Jetson Orin Nano Super 8 GB</text><text class="sm" x="808" y="676">7–25 W module; onboard perception,</text><text class="sm" x="808" y="690">stair planner, interaction; local.</text>
+
+  <rect x="1006" y="646" width="162" height="60" rx="8" fill="#ffffff" stroke="#2f6f9f" stroke-width="1.8"/>
+  <text class="sm" x="1014" y="662" font-weight="700">Sensors and voice I/O</text><text class="sm" x="1014" y="676">camera, mic array, IMU,</text><text class="sm" x="1014" y="690">speaker, LED ring, iris display</text>
+
+  <rect x="800" y="742" width="170" height="56" rx="8" fill="#f3f0fa" stroke="#6a4fa3" stroke-width="1.8"/>
+  <text class="sm" x="808" y="758" font-weight="700">Wi-Fi / BT module</text><text class="sm" x="808" y="772">signed OTA, local-only default,</text><text class="sm" x="808" y="785">privacy mute switch</text>
+
+  <rect x="612" y="742" width="150" height="56" rx="8" fill="#fff7e8" stroke="#f28c28" stroke-width="1.8"/>
+  <text class="sm" x="620" y="758" font-weight="700">USB-C charge port</text><text class="sm" x="620" y="772">external 24 V charger,</text><text class="sm" x="620" y="785">supervised by an adult only</text>
+
+  <line x1="687" y1="742" x2="687" y2="618" stroke="#2f6f9f" stroke-width="2" marker-end="url(#arrE)"/>
+  <text class="sm" x="694" y="732" fill="#2f6f9f">charge path (supervised)</text>
+
+  <polyline points="762,672 776,672 776,632 960,632 960,616" fill="none" stroke="#c0392b" stroke-width="2" marker-end="url(#arrR)"/>
+  <line x1="834" y1="632" x2="834" y2="616" stroke="#c0392b" stroke-width="2" marker-end="url(#arrR)"/>
+  <text class="sm" x="796" y="644" fill="#c0392b">enable / limit</text>
+
+  <line x1="800" y1="676" x2="766" y2="676" stroke="#222222" stroke-width="2" marker-end="url(#arrK)" marker-start="url(#arrKS)"/>
+  <text class="sm" x="778" y="714" text-anchor="middle">cmd + heartbeat</text>
+
+  <line x1="970" y1="676" x2="1004" y2="676" stroke="#222222" stroke-width="2" marker-end="url(#arrK)" marker-start="url(#arrKS)"/>
+  <text class="sm" x="990" y="714" text-anchor="middle">CSI / I²S / USB</text>
+
+  <line x1="885" y1="706" x2="885" y2="738" stroke="#222222" stroke-width="2" marker-end="url(#arrK)" marker-start="url(#arrKS)"/>
+  <text class="sm" x="894" y="728">encrypted link / OTA</text>
+
+  <text class="sm" x="612" y="824" font-style="italic">Safety MCU can remove actuator enable, override the eye ring to amber/red and command a fold to rest; expression layer yields.</text>
+</svg>
