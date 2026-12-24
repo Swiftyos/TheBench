@@ -77,4 +77,4 @@ See [docs/mcp.md](docs/mcp.md).
 
 ## Other people's work
 
-This keeps its own licence. `public/runtime/` has ONNX Runtime, Transformers.js and the licence for Liquid AI's models, and `public/assets/` has the fonts. Their licences are beside them. The lettering on drawings is [osifont](https://github.com/hikikomori82/osifont) (LGPL 3 with the font exception), and the 3D lettering is made from Barlow (Open Font Licence).
+This keeps its own licence. `public/runtime/` has ONNX Runtime, Transformers.js and the licence for Liquid AI's models, and `public/assets/` has the fonts. Their licences are beside them. The lettering on drawings is [osifont](https://github.com/hikikomori82/osifont) (LGPL 3 with the font exception, [licence](src/bench/isofont.LICENSE.txt)), and the 3D lettering is made from Barlow (Open Font Licence).
