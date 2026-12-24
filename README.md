@@ -16,9 +16,9 @@ Three things make that work:
 
 - **Simulation.** A design is tested before you're told it works: motion, strength, vibration, air, heat, fields, radio and circuits. The heavy sums are in a physics engine written in Rust.
 - **Computational design and optimisation.** The Bench works a shape out from the job it has to do and the loads on it. It tries many versions, and takes out material that isn't earning its place.
-- **Design for manufacture, with your equipment.** Tick the tools you have. A part worked out from its job is then made a way you can really make it, such as bought, cut from a sheet or 3D printed. You get a guide, a shopping list, drawings, files to print and cut, wiring and code.
+- **Design for manufacture, with your equipment.** You get a guide, a shopping list, drawings, files to print and cut, wiring and code. The aim is that every part is made a way your own tools can manage. You can already tick the tools you have, but the designer that works each part out to suit them is still being built and is switched off for now.
 
-The goal is anything. Today it has a go at drones, planes, robots, arms, furniture, gadgets, computer chips, antennas, radio transmitters and everyday things such as a bag or a bottle. Some are far better than others. Not every kind of design takes your tools into account yet.
+The goal is anything. Today it has a go at drones, planes, robots, arms, furniture, gadgets, computer chips, antennas, radio transmitters and everyday things such as a bag or a bottle. Some are far better than others.
 
 You can also change, test and make designs with no model at all.
 
