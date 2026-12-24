@@ -9,16 +9,28 @@ import { ELECTRIC } from "../things/recipes/electric";
 import type { Recipe } from "../things/thing";
 import { saidChip } from "./chips";
 import { saidRadio } from "../radio/words";
+import { babyIn, babyOn, between, CHANCE, circuitIn, noBaby, noCircuit, saidCircuit, type Circuit, type Settled } from "./notyet";
+import type { Odds } from "./odds";
 
-export type Route = { to: "no"; says: string } | { to: "chip" } | { to: "radio" } | { to: "studio"; /** What the model said it is, so the studio needn't ask again. */ what?: Record<string, unknown> } | { to: "box"; spec: Spec };
-type Asks = { ask(q: Question, signal?: AbortSignal): Promise<Record<string, unknown>>; /** Designs a box of modules: `design` in `design.ts`. */ box(words: string, signal?: AbortSignal): Promise<Draft>; signal?: AbortSignal };
-/** What their own words settle, with no model to ask. `alone` goes on without one. */
-export const plainly = (words: string, alone = false): Route | null => { const no = danger(words); return no ? { to: "no", says: no } : saidRadio(words) ? { to: "radio" } : saidChip(words) ? { to: "chip" } : said(words).sort || alone ? { to: "studio" } : null; };
+export type Route = { to: "no"; says: string; /** They may have meant something else: what the button says, and what pressing it settles. */ or?: { says: string; sure: Settled } } | { to: "chip" } | { to: "radio" } | { to: "studio"; /** What the model said it is, so the studio needn't ask again. */ what?: Record<string, unknown> } | { to: "box"; spec: Spec };
+type Asks = { ask(q: Question, signal?: AbortSignal): Promise<Record<string, unknown>>; /** Designs a box of modules: `design` in `design.ts`. */ box(words: string, signal?: AbortSignal): Promise<Draft>; /** How likely the model is to give each of a few answers. Without it, only names settle what's a circuit. */ odds?: Odds; signal?: AbortSignal; /** What they've said already, by pressing the button on a note. */ sure?: Settled[] };
+const notCircuit = (is: Circuit): Route => ({ to: "no", says: noCircuit(is), or: { says: "I meant a finished thing", sure: "thing" } }), notBaby = (words: string, sure: boolean, thing?: string): Route => ({ to: "no", says: noBaby(words, thing), ...(sure ? {} : { or: { says: "It isn't for a small child", sure: "grown" as const } }) });
+/** What their own words settle, with no model to ask. `alone` goes on without one. `sure` is what they've settled already, by pressing the button on a note. */
+export const plainly = (words: string, alone = false, sure: Settled[] = []): Route | null => {
+  const no = danger(words); if (no) return { to: "no", says: no }; /* With a model to ask, the names are only half of it: see `route`. */ const baby = !alone || sure.includes("grown") ? null : babyIn(words); if (baby) return notBaby(words, baby === "sure"); const open = !sure.includes("thing"), named = alone && open ? saidCircuit(words) : null; if (named) return notCircuit(named);
+  /* The names of gadgets and radios are the names of circuits too: an amplifier is a box with a loudspeaker, or the board inside it. So those have to be asked about. */ if (saidRadio(words) && !between(words)) return { to: "radio" }; if (saidChip(words)) return { to: "chip" }; const sort = said(words).sort; return alone || (sort && !(open && sort === "device")) ? { to: "studio" } : null;
+};
+/** The sorts of thing that somebody sits, sleeps or gets carried in, or that shut or keep warm. Nobody is asked about a drone. */
+const HOLDS: SortId[] = ["furniture", "ride", "fitting", "worn", "device"];
 /** Most things have no circuit in them, so what it is gets settled first. A box that senses and does things is the simplest answer, but only for electronics that no recipe clearly matches, and only when it covers the whole of what was asked. */
-export async function route(words: string, { ask, box, signal }: Asks): Promise<Route> {
-  const plain = plainly(words); if (plain) return plain; const a = await ask(askWhat(words), signal).catch(() => null), w = a && readWhat(a), studio: Route = { to: "studio", ...(w ? { what: a! } : {}) };
-  /* Watering plants takes a pump and a damp sensor, which the small box has, whatever the model calls it. */ const small = w && (w.how === "gadget" || (w.how === "machine" && /\bwater(?:s|er|ing)?\b|irrigat|\bpumps?\b/i.test(words) && PART.soil.words.test(words)));
-  if (signal?.aborted || (w && (!small || likely(words, w).some((x) => x.t.how.includes("gadget") && x.score > 5)))) return studio;
+export async function route(words: string, { ask, box, odds, signal, sure = [] }: Asks): Promise<Route> {
+  const plain = plainly(words, false, sure), sort = said(words).sort; if (plain && plain.to !== "studio") return plain; const circuit = async (how?: string): Promise<Circuit | null> => { if (sure.includes("thing")) return null; try { return odds ? await circuitIn({ odds, signal }, words, how) : saidCircuit(words); } catch { return signal?.aborted ? null : saidCircuit(words); } };
+  /** The names it goes by, and what the small model makes of it. Either is enough to ask, and only both together leave nothing to ask: felt whales over the baby's cot aren't a cot. */ const small = async (w?: What | null): Promise<Route | null> => { if (sure.includes("grown")) return null; const named = babyIn(words, w?.thing), p = odds && (named || !sort || HOLDS.includes(sort)) ? await babyOn({ odds, signal }, words, w?.how).catch(() => undefined) : undefined; return named || (p ?? 0) >= CHANCE ? notBaby(words, named === "sure" && (p ?? 1) >= 0.5, w?.thing) : null; };
+  /* What sort of thing it is has been said. Somebody small could still be in it. */ if (plain) return (await small()) ?? plain;
+  if (sort) { const [baby, is] = await Promise.all([small(), circuit()]); return baby ?? (is ? notCircuit(is) : { to: "studio" }); }
+  const a = await ask(askWhat(words), signal).catch(() => null), w = a && readWhat(a), studio: Route = { to: "studio", ...(w ? { what: a! } : {}) }, [baby, is] = await Promise.all([small(w), circuit(w?.how)]); if (baby) return baby; if (is) return notCircuit(is);
+  /* Watering plants takes a pump and a damp sensor, which the small box has, whatever the model calls it. */ const boxed = w && (w.how === "gadget" || (w.how === "machine" && /\bwater(?:s|er|ing)?\b|irrigat|\bpumps?\b/i.test(words) && PART.soil.words.test(words)));
+  if (signal?.aborted || (w && (!boxed || likely(words, w).some((x) => x.t.how.includes("gadget") && x.score > 5)))) return studio;
   const d = await box(words, signal); return d.reach === "no" && d.by === "rules" ? { to: "no", says: d.note ?? "The Bench won't make that." } : d.spec && d.reach === "whole" ? { to: "box", spec: d.spec } : studio;
 }
 
@@ -59,6 +71,10 @@ const FLOOR = 12, PLAIN = 28, STURDY = 20, HEAVY = 30;
 const CIRCUIT = /\b(?:arduino|raspberry pi|esp32|micro ?:?bit|microcontrollers?|leds?|circuits?|solder\w*|transistors?|555 timer)\b/;
 /** It has lights in it, even if it's sewn. "A light jacket" hasn't. */
 const GLOW = /\bleds?\b|\blight(?:s|ed)?[- ]up\b|\bglow|\bel[- ]wire\b|\bfairy lights?\b|\bneopixels?\b|\billuminat|\bflashing\b/;
+/** Made to hold something, or to cover it. */
+const HOLDER = /\b(?:cases?|box(?:es)?|enclosures?|housings?|stands?|holders?|mounts?|brackets?|covers?|sleeves?|racks?|shel(?:f|ves)|trays?|panels?|plates?|jigs?|clips?|docks?|cradles?|cadd(?:y|ies)|organi[sz]ers?|bags?|pouch(?:es)?|skins?|shells?|frames?|hooks?|straps?|adapters?|feet|legs|knobs?|keycaps?|chassis)$/, POWERED = /\b(?:electr(?:ic|ical|onic|onics|ically)|motori[sz]ed|motors?|servos?|batter(?:y|ies)|solar|bluetooth|wi-?fi|remote[- ]control\w*|sensors?|digital|smart|beeps?|buzzes|plays (?:music|sounds?))\b/, DOES = /\b(?:glows?|lights? up|lit|blinks?|flash(?:es)?|beeps?|buzzes|plays?|speaks?|senses?|detects?|measures?|counts?|sends?|warns?|alerts?|tells? you|motori[sz]ed|by itself|automatic\w*|sensors?|leds?|microcontroller|arduino (?:reads|runs|controls|drives)|charges)\b/;
+/** Is there a circuit in it? A drawing has none, so a thing that needs one isn't finished when it's drawn. What only holds or covers somebody's electronics needs none of its own. */
+export const needsCircuit = (ask: string, w: { thing: string; works: string; how?: string }): boolean => { const name = bareName(w.thing), does = `${lead(ask)}. ${w.thing}. ${w.works}`.toLowerCase(); return HOLDER.test(name) ? DOES.test(`${bareName(lead(ask))}. ${w.thing}. ${w.works}`.toLowerCase()) : w.how === "gadget" || ((!w.how || w.how === "machine") && [POWERED, CIRCUIT, GLOW].some((re) => re.test(does))); };
 /** Rare words count for more, and words get rarer as recipes are added. This keeps a score worth the same however long the list gets. */
 const level = () => Math.log(31) / Math.log(1 + THINGS.length);
 /** Anything called a robot is one, whatever else it's like. A robot keyring isn't called one: it's called a keyring. Only the start counts: later sentences wander, and cables for a robot aren't one. */

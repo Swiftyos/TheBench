@@ -7,7 +7,8 @@ import type { Solid } from "../machine/solid";
 import { PRINTED, STUFF, type Mat } from "../machine/stuff";
 import { add, euler, flip, mul, sub, times, turned, type Engine, type Grip, type Mat as Turn, type Vec } from "../sim/engine";
 import { finding } from "../lab/finding";
-import { bondOf, cubed, laid, madeOf, okFor, pressed, SPOT, type Loads } from "../lab/pressed";
+import { bondOf, cubed, laid, madeOf, okFor, pressed, type Loads } from "../lab/pressed";
+import { spotOf } from "../lab/spot";
 import { firmly, mpa, sideBySide, tested, upOf, type Way } from "../lab/strength";
 import { madeWith, pairOf } from "../machine/inside";
 import type { Check } from "./checks";
@@ -118,7 +119,7 @@ const PROP = 0.15;
 /** In the words the print sheets go by. */
 const LAY = ["the right way up", "upside down", "on its side", "on its side", "on its front", "on its back"];
 /** The hardest-worked spot under each load, for layers lying across x, y and z, and how far it bends. */
-export const hardest = (e: Engine, s: Shape, mat: Mat, ways: Loads[], most?: number) => pressed(e, cubed(e, s, null, most), mat, ways, (p, wrong) => { if (wrong) return { pa: [1e12, 1e12, 1e12], mm: 1e6 }; const q = p.hurt(bondOf(mat), SPOT); return { pa: q.worst as number[], mm: q.far * 1000 }; });
+export const hardest = (e: Engine, s: Shape, mat: Mat, ways: Loads[], most?: number) => pressed(e, cubed(e, s, null, most), mat, ways, (p, wrong) => { if (wrong) return { pa: [1e12, 1e12, 1e12], mm: 1e6 }; const q = p.hurt(bondOf(mat), spotOf(mat)); return { pa: q.worst as number[], mm: q.far * 1000 }; });
 function joined(kernel: Kernel, l: Shape[]): Shape {
   if (l.length < 2) return l[0]; const { Manifold, Mesh } = kernel.m as any, bin: { delete(): void }[] = [], keep = <T extends { delete(): void }>(x: T): T => { bin.push(x); return x; };
   try { const all = keep(Manifold.union(l.map((s) => keep(new Manifold(new Mesh({ numProp: 3, vertProperties: Float32Array.from(s.positions), triVerts: Uint32Array.from(s.triangles) })))))) as any, g = all.getMesh(); return { positions: new Float32Array(g.vertProperties), triangles: new Uint32Array(g.triVerts) }; } finally { for (const x of bin) x.delete(); }
@@ -192,7 +193,7 @@ export const loadStudies = (b: Made, plain: Made): Careful[] => { const seen = n
 /** Puts every load on a part as it stands in `b`, shaped or not, and colours the worst of them. */
 export function loadStudy(e: Engine, b: Made, plain: Made, id: string): Result {
   const g = growable(plain).find((x) => `load-${alike(x.kind)}` === id); if (!g) return { findings: [] }; const l = loadOf(plain, g.i)!, x = b.m.items[g.i], s = b.shapes[g.i][0], mat = x.mat!, stuff = STUFF[mat], inside = madeOf(x), bond = bondOf(mat), up = upOf(e, x, s), ways = [...l.cases, ...l.back].filter((_, k) => !l.told || k < l.told), c = cubed(e, s, inside);
-  const all = pressed(e, c, mat, ways, (p, wrong, k) => (wrong ? null : { ...p.across(bond, SPOT, up), paint: p.paint(bond, up), ok: okFor(mat, ways[k].rare) })).filter((q) => q !== null); if (!all.length) return { findings: [] };
+  const all = pressed(e, c, mat, ways, (p, wrong, k) => (wrong ? null : { ...p.across(bond, spotOf(mat), up), paint: p.paint(bond, up), ok: okFor(mat, ways[k].rare) })).filter((q) => q !== null); if (!all.length) return { findings: [] };
   const top = all.reduce((a, q) => (q.worst / q.ok > a.worst / a.ok ? q : a)), pa = top.worst, { ok } = top, once = ok > stuff.ok ? " for something that hardly ever happens" : "", bends = Math.max(...all.map((q) => q.far)) * 1000;
   const strong = ok / Math.max(1, pa), [is, may] = sideBySide(pa, ok), kin = strong < 1 && inside ? tested(e, b).find((q) => q.kind === pairOf(x.type)) : undefined, fixes = strong < 1 && inside ? firmly(e, x, s, kin ? [...ways, ...kin.ways] : ways, Math.min(kin?.margin ?? strong, strong)) : undefined;
   return { block: { cubes: c.r, stress: top.paint, item: g.i }, findings: [finding({ id, name: g.name, value: pa / 1e6, limit: ok / 1e6, unit: "MPa", better: "less", says: `The ${g.name.split(",")[0].toLowerCase()} works at ${is} MPa at its hardest${top.layers ? ", from the pull between its layers" : ""}, and ${stuff.name} may have ${may}${once}. It bends ${say(Math.round(bends * 10) / 10, "mm")}.`, how: `Held by its screws on one side and pushed through what's fixed to the other. ${looked(l)}`, sums: [["Material", stuff.name], ["Printed", `${inside ? madeWith(inside) : "solid"}, ${laid(up)}`], ["Cubes", `${c.count.toLocaleString("en-GB")} of ${c.r.h.toFixed(1)} mm`]], ...(fixes ? { fixes } : {}), limits: "It says nothing about being dropped." })] };

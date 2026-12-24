@@ -11,7 +11,8 @@ export MACOSX_DEPLOYMENT_TARGET=14.0 CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$PWD/
 
 # The version is the page's own, from src/bench/version.ts. How many there have been is the build number.
 export BENCH_VERSION="$(sed -n 's/^ *{ v: "\([0-9.]*\)".*/\1/p' src/bench/version.ts | head -1)"; count="$(grep -c '^ *{ v: "' src/bench/version.ts)"; [ -n "$BENCH_VERSION" ] || { echo "src/bench/version.ts has no version in it."; exit 1; }
-cargo build --quiet --release --manifest-path desktop/Cargo.toml ${PROBE:+--features probe}
+# The app is handed out, and Rust writes the folders it was built in into its error texts. This leaves out whose Mac it was.
+RUSTFLAGS="${RUSTFLAGS:+$RUSTFLAGS }--remap-path-prefix=$HOME=~" cargo build --quiet --release --manifest-path desktop/Cargo.toml ${PROBE:+--features probe}
 if [ -z "$KEEP_WEB" ]; then rm -rf "$web"; for part in page door hands; do OUT="$web" PART="$part" pnpm exec vite build --config desktop/vite.config.ts; done; node desktop/icon.mjs "$web"; iconutil -c icns -o "$web/Bench.icns" "$web/Bench.iconset"; fi
 
 rm -rf "$app"; mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources/page/assets"; here="$app/Contents/Resources"

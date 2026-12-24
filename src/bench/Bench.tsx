@@ -29,7 +29,8 @@ import { isRadio, type RadioPlan } from "./radio/plan";
 import { saidRadio } from "./radio/words";
 import { known as heardOf, type Plan } from "./studio/plan";
 import { oddsFrom, oddsOf, type Odds } from "./studio/odds";
-import { plainly, route } from "./studio/route";
+import type { Settled } from "./studio/notyet";
+import { plainly, route, type Route } from "./studio/route";
 import { callIt } from "./studio/drawers";
 import type { Mind, Offer } from "./studio/studio";
 import { hasCore, needCore, type Kept } from "./core/kept";
@@ -144,16 +145,18 @@ export function Bench() {
 
   // ---- something new ----
   /** Something it won't make, or can't yet. That's an answer and not a fault, so the words go back in the box, and if there's something near enough it's one press away. */
-  const declined = (says: string, words: string, offer?: Offer) => { const near = /nearest it can make is (.+?)\.(?: |$)/.exec(says)?.[1]; setWords(words); setNote({ says: `${says.replace(/ Ask for that if it would do\.$/, "")}${offer ? ` ${offer.says}` : ""}`, fine: true, act: offer ? [`Load ${callIt(offer.model)}`, () => void louder(offer, words)] : near ? [`Make ${near}`, () => void make(near)] : undefined }); };
+  const declined = (says: string, words: string, offer?: Offer, or?: [string, () => void]) => { const near = /nearest it can make is (.+?)\.(?: |$)/.exec(says)?.[1]; setWords(words); setNote({ says: `${says.replace(/ Ask for that if it would do\.$/, "")}${offer ? ` ${offer.says}` : ""}`, fine: true, act: offer ? [`Load ${callIt(offer.model)}`, () => void louder(offer, words)] : or ?? (near ? [`Make ${near}`, () => void make(near)] : undefined) }); };
+  /** What they've said about these words by pressing the button on a note: it isn't for a small child, or it's a finished thing they're after. */
+  const cleared = useRef<{ ask: string; of: Settled[] }>({ ask: "", of: [] });
   /** Loads the bigger model, and then makes what they asked for. */
   const louder = async (o: Offer, words: string) => { const stop = new AbortController(), back = () => { setReading(null); setWords(words); }; setWords(""); setNote(null); setReading({ says: `Loading ${callIt(o.model)}`, words, stop: () => { stop.abort(); back(); } }); try { await bigger(o, stop.signal); } catch (x) { if (stop.signal.aborted) return; back(); return setNote({ says: `${callIt(o.model)} couldn't be loaded. ${x instanceof Error ? x.message : ""}` }); } setReading(null); void make(words); };
   /** `alone` goes on without a model, when the words themselves say what it is. */
   const make = useCallback(async (words: string, alone = false) => {
-    const sure = plainly(words, alone); if (sure?.to === "no") return declined(sure.says, words); const stop = new AbortController(), over = () => setReading(null), wait = (says: string) => setReading({ says, words, stop: () => { stop.abort(); over(); setWords(words); } }); setWords("");
+    const had = cleared.current.ask === words ? cleared.current.of : [], no = ({ says, or }: Extract<Route, { to: "no" }>) => declined(says, words, undefined, or && [or.says, () => { cleared.current = { ask: words, of: [...had, or.sure] }; void make(words, alone); }]), sure = plainly(words, alone, had); if (sure?.to === "no") return no(sure); const stop = new AbortController(), over = () => setReading(null), wait = (says: string) => setReading({ says, words, stop: () => { stop.abort(); over(); setWords(words); } }); setWords("");
     if (!client.ready && !alone && seeking.current) { wait("Looking for a model"); await seeking.current; over(); if (stop.signal.aborted) return; }
     if (!client.ready && !alone) { later.current = words; return ask(); }
     setNote(null); studio.warm(); if (sure) return go({ id: null, ask: words, ...(sure.to === "chip" ? { chip: true } : sure.to === "radio" ? { radio: true } : {}) });
-    wait(`Reading "${words}"`); try { const r = await route(words, { ask: put1, box: (w, signal) => design(client, w, signal), signal: stop.signal }); if (stop.signal.aborted) return; if (r.to === "no") return declined(r.says, words); if (r.to === "box") return add(r.spec); if (r.to === "studio" && r.what) known.current = { ask: words, a: r.what }; go({ id: null, ask: words, ...(r.to === "chip" ? { chip: true } : r.to === "radio" ? { radio: true } : {}) }); }
+    wait(`Reading "${words}"`); try { const r = await route(words, { ask: put1, odds, box: (w, signal) => design(client, w, signal), signal: stop.signal, sure: had }); if (stop.signal.aborted) return; if (r.to === "no") return no(r); if (r.to === "box") return add(r.spec); if (r.to === "studio" && r.what) known.current = { ask: words, a: r.what }; go({ id: null, ask: words, ...(r.to === "chip" ? { chip: true } : r.to === "radio" ? { radio: true } : {}) }); }
     catch (x) { if (stop.signal.aborted) return; setWords(words); setNote({ says: GONE.test(String(x)) ? "The model stopped answering." : `That didn't work. ${x instanceof Error ? x.message : ""}`, act: ["Try again", () => void make(words)] }); if (GONE.test(String(x)) && !(await findLocalModels()).length) model.cancel(); } finally { over(); }
   }, [ask, go, studio, model.cancel]); // eslint-disable-line
   useEffect(() => { if (ready && later.current) { const w = later.current; later.current = ""; setup.current?.close(); void make(w); } }, [ready]); // eslint-disable-line

@@ -4,7 +4,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { circuit } from "../src/bench/circuit";
 import { PARTS } from "../src/bench/catalogue";
 import { STARTERS } from "../src/bench/design";
-import { boardOf, checkBoard, CIRCUIT_METHODS, ledResistor, mend, nextUp, ohmsIn, packIn, type Comp, type Options } from "../src/bench/lab/board";
+import { boardOf, checkBoard, CIRCUIT_METHODS, ledResistor, mend, nextUp, ohmsIn, packIn, STRANGERS, strangers, type Comp, type Options } from "../src/bench/lab/board";
 import * as S from "../src/bench/lab/spice";
 const { resistor: R, capacitor: C, inductor: L, volts: V, diode: D, steady, run, respond } = S;
 const HAND = "by hand", BOOK = "Sedra and Smith, Microelectronic Circuits, example ", NG = "ngspice 45.2, same circuit";
@@ -168,6 +168,20 @@ describe("boards wired wrong", () => {
     const mp3 = (net: string) => c("A1", "module", "DFPlayer Mini sound board", { VCC: "5V", GND: "GND", RX: net, TX: "SAYS" }), uno = c("U1", "MCU", "Arduino Uno", { "5V": "5V", GND: "GND", D11: "TELL", D10: "SAYS" }); expect(bad([five, uno, mp3("TELL_1K"), c("R1", "R", "1 kΩ", { 1: "TELL", 2: "TELL_1K" })])).toEqual([]); expect(bad([five, s3({ GPIO17: "TELL", GPIO16: "SAYS" }), mp3("TELL")])).toEqual([]);
     // Its USB socket takes 5 V. Its battery socket doesn't.
     expect(boardOf([five, bit({ USB: "5V" })]).known.map((x) => x.as)).toContain("BBC micro:bit V2"); expect(bad([five, bit({ USB: "5V" })])).toEqual([]); expect(bad([cells, bit({ BAT: "VBAT" })])).toEqual([]); expect(bad([bit({ P0: "" })])).toEqual([]); expect(bad([five, bit({ BAT: "5V" })])[0]).toMatch(/fed 5 V.*3\.6 V at most.*burns out/);
+  });
+  it("names the parts it has no figures for, whatever else is fine", () => {
+    const feed = c("X1", "X", "5 V 3 A supply", { "+": "5V", "-": "GND" }),
+      board = c("U2", "MCU", "ESP32-S3", { "5V": "5V", GND: "GND", "3V3": "3V3", GPIO5: "S", GPIO6: "K" }),
+      /* 5 V into a pin that stands 3.6 V. Nobody notices, because nobody knows what Q is. */ gate = c("A1", "module", "XYZ-900 laser gate, 5 V", { VCC: "5V", GND: "GND", Q: "S" }),
+      keys = c("S2", "module", "12-key membrane keypad", { R1: "K", C1: "K2" });
+    expect(strangers([feed, board])).toBeNull();
+    expect(checkBoard([feed, board, gate]).filter((f) => !f.ok)).toEqual([]);
+    expect(strangers([feed, board, gate])).toBe("The Bench has no figures for the XYZ-900 laser gate, so the check took it as a small board that draws 50 mA at most. Look up the volts and amps it takes before you connect it.");
+    expect(strangers([feed, board, gate, keys])).toBe(
+      "The Bench has no figures for the 12-key membrane keypad, so the wiring check left it out. It has none for the XYZ-900 laser gate either, so the check took it as a small board that draws 50 mA at most. Look up the volts and amps each one takes before you connect them.",
+    );
+    expect(strangers([feed, board, ...[1, 2, 3, 4, 5, 6].map((n) => ({ ...gate, ref: `A${n}`, value: `XYZ-${n} gate` }))])).toMatch(/for the XYZ-1 gate, the XYZ-2 gate, the XYZ-3 gate, the XYZ-4 gate and 2 more, so the check took each as/);
+    expect(STRANGERS).toMatch(/no figures/);
   });
   it("knows every part the gadgets use, and copes with all of them", () => {
     for (const comps of [...STARTERS.map((s) => circuit(s.spec)), circuit({ ...STARTERS[0].spec, power: "battery", parts: PARTS.map((p) => p.id) } as (typeof STARTERS)[number]["spec"])] as Comp[][]) { const b = boardOf(comps), at = performance.now(), f = checkBoard(comps); table.push({ source: "gadget", check: `${comps.length} parts`, got: f.filter((x) => !x.ok).length, ms: Number((performance.now() - at).toFixed(0)) }); expect(b.unknown).toEqual([]); for (const x of f) { expect(x.id).not.toMatch(/:failed$/); expect(Number.isFinite(x.value) && Number.isFinite(x.limit), x.id).toBe(true); expect(x.says).not.toMatch(/NaN|undefined|Infinity|!/); } }

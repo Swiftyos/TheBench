@@ -38,7 +38,7 @@ export type Holds = { name: string; size: Vec; kg: number; n: number; round?: bo
 export type Idea = {
   name: string; ask: string; thing: string; works: string; /** What it's in the shape of, or has a picture of: a snowflake, a claw. */ shows?: string; way: WayId; of: Of; W: Vec; where: Where; parts: Named[]; holds?: Holds; /** Who or what weighs on it. */ bears?: { kg: number; says: string; /** Never comes off. */ always?: boolean; /** Nobody has said, so it's the usual. */ guess?: boolean };
   /** It was drawn: the drawing says what it's made of and where everything goes, and `parts` stays empty. */ draw?: Drawing;
-  /** The hottest thing in it or on it, °C. */ hot?: number; /** Stays out in the rain. */ out?: boolean; /** Holds water, or stands in it. */ wet?: boolean; /** Food or drink touches it. */ food?: boolean; /** For small children. */ child?: boolean; /** The next number nobody has had yet. */ next?: number; /** What it notices, and what it does about it. */ rules?: Rule[];
+  /** The hottest thing in it or on it, °C. */ hot?: number; /** Stays out in the rain. */ out?: boolean; /** Holds water, or stands in it. */ wet?: boolean; /** Food or drink touches it. */ food?: boolean; /** For small children. */ child?: boolean; /** It needs a circuit to do its job. */ electric?: boolean; /** The next number nobody has had yet. */ next?: number; /** What it notices, and what it does about it. */ rules?: Rule[];
 };
 /** One job in a way of putting things together. `says` finishes "Is the stitch band …?" for parts whose name nobody knows. */
 export type Role = { id: string; says: string; words: RegExp; /** These have it wrong. */ not?: RegExp };

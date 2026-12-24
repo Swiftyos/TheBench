@@ -7,6 +7,7 @@ import type { Value } from "../machine/family";
 import type { Job, Play, Task } from "../machine/play";
 import type { Place } from "../machine/place";
 import { mustSays, wishes } from "./brief";
+import { judged } from "./leftout";
 import { isWorked } from "../core/kept";
 import { quick, strong } from "./checks";
 import { nudges, type Fix } from "./fixes";
@@ -91,6 +92,7 @@ export async function* change(b: Bench, was: Plan, words: string, /** The number
   }
   if (!heard) { yield { kind: "refused", says: "I couldn't tell which part of it that's about. Try naming a part, a size, a number or a colour." }; return null; }
   made = build(b.kernel, b.e, plan); if (plan.sort === "aircraft" && plan.way === "drone") { const kind = (p: Plan, kg: number) => kindOf(Object.fromEntries(knobs(p).map((k) => [k.key, k.now])), new Set(Object.keys(p.tune)), kg), now = kind(plan, made.kg); if (now && now.pick !== kind(was, made.kg)?.pick) yield put("bench", "Kind of drone", now.pick, now.why); }
+  /* Another kind, or other parts: whether it does what they first asked for is an open question again. */ if (plan.way !== was.way || [...plan.extras].sort().join() !== [...was.extras].sort().join()) plan = await judged(b, plan);
   return yield* settleDown({ ...b, improve: false }, plan, made);
 }
 /** Plain words to jobs the machine can do, for the simulator. Code reads what's plainly said, and the model is only asked about the rest, one short question at a time. */

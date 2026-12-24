@@ -7,7 +7,7 @@ import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { strToU8, unzipSync, zipSync } from "fflate";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { WAYS } from "../src/bench/core/ways";
+import { OPEN } from "../src/bench/core/ways";
 import { bundle, clients, offers, unsettled } from "../src/bench/desk/clients";
 import { desk, fresh, inside, read as opened, saveKit, showKit, type Desk, type Filed } from "../src/bench/desk/desk";
 import { forApp } from "../src/bench/desk/send";
@@ -195,7 +195,7 @@ describe.skipIf(!there)("the app itself", () => {
   }, 60000);
   it("designs for the tools that are ticked on the page", async () => {
     const at = join(w.bench, "workshop.json"); expect(existsSync(at)).toBe(false); await js(`localStorage.setItem('${SHED}', '["rule","tape","scissors"]')`); await until(() => existsSync(at)); expect(shed(w.bench)).toEqual(["rule", "tape", "scissors"]); expect(await js(`return localStorage.getItem('${SHED}')`)).toBe('["rule","tape","scissors"]');
-    /* A rule and scissors can't make a trebuchet, and it says so instead of going by what most people have. Nothing is worked out for anybody's tools until there's a way of making parts. */ if (WAYS.length) { const c = client(w.env); await c.hello(); const r = await c.use("start_design", { words: "a trebuchet that throws 5 m" }); await c.leave(); expect(r.content[0].text).toContain("nothing you've ticked can do that"); }
+    /* A rule and scissors can't make a trebuchet, and it says so instead of going by what most people have. Nothing is worked out for anybody's tools until there's a way of making parts. */ if (OPEN.length) { const c = client(w.env); await c.hello(); const r = await c.use("start_design", { words: "a trebuchet that throws 5 m" }); await c.leave(); expect(r.content[0].text).toContain("nothing you've ticked can do that"); }
     /* Nor can anything but a list of names get in there. */ expect(await js("const r = await fetch('/~/tools/put', { method: 'POST', headers: { Bench: '1' }, body: '{\"a\":\"<b>\"}' }); return r.status")).toBe(400); expect(shed(w.bench)).toHaveLength(3);
   }, 30000);
   it("never interrupts a design that's being made", async () => {

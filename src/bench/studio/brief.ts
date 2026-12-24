@@ -85,12 +85,16 @@ export const mustSays = (m: Must) => `${m.label.toLowerCase()} ${m.op === ">=" ?
 
 // ---- asked for, and this way of building it can't ----
 /** Things people ask for in words, with no number to measure, that one way of building it rules out. Each says what they get instead. */
-const CANT: { of: string; asks: RegExp; what: string; why: string }[] = [
+const CANT: { of: string; asks: RegExp; what: string; why: string; /** Words that would claim it all the same, in the line under its name. */ claims?: RegExp }[] = [
+  { of: "thing/trestle", asks: /\bbunks?\b/, what: "sleep two", why: "There's one bed here, up high. Put a mattress on the floor under it for the second, or ask for a low bed as well.", claims: /\b(?:two|2|both|double|twin|bunks?|stacked|each)\b/i },
   { of: "aircraft/rocket", asks: /\bland(?:s|ed|ing)?\b[^.;]{0,40}\b(?:vertical(?:ly)?|upright|standing(?: up)?|tail[- ]first|on (?:its|the|a) (?:tail|legs?|feet|fins|engines?|motors?|thrusters?)|under (?:its own )?power|itself|like (?:a |the )?(?:falcon|spacex|starship))\b|\b(?:vertical|powered|propulsive|upright|rocket[- ]powered) (?:landing|touch ?down)s?\b|\bhover ?slam\b/, what: "land upright on its motor", why: "The motors here burn once, flat out, and can't be steered, throttled or lit again, so it comes down on a parachute." },
   { of: "aircraft/rocket", asks: /\bland(?:s|ed|ing)?\b[^.;]{0,30}\b(?:on|at|in|near|within|back (?:on|at|to))\b[^.;]{0,20}\b(?:specific|exact|precise|marked|chosen|certain|given|particular|same|set|target|launch ?pad|pad|spot|point)\b|\b(?:precision|precise|accurate|pinpoint|targeted) landing/, what: "land on a chosen spot", why: "Nothing steers it on the way down, so it drifts with the wind on its parachute." },
 ];
 /** What they asked it to do that this one can't, so it's said out loud and never dropped. */
 export const cannot = (p: Pick<Plan, "ask" | "sort" | "way">): { what: string; why: string }[] => { const t = p.ask.toLowerCase(); return CANT.filter((c) => c.of === `${p.sort}/${p.way}` && c.asks.test(t) && !/(?:\bnot?|n't|\bnever|\bwithout)\b[^.;,]{0,20}\bland/.test(t)).map(({ what, why }) => ({ what, why })); };
+
+/** Does the line under its name claim something that this one was just said not to do? */
+export const denied = (p: Pick<Plan, "ask" | "sort" | "way" | "blurb">): boolean => CANT.some((c) => c.claims?.test(p.blurb) && c.of === `${p.sort}/${p.way}` && c.asks.test(p.ask.toLowerCase()));
 
 // ---- what matters most ----
 const WISH: [RegExp, string[], "less" | "more"][] = [

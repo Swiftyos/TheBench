@@ -42,6 +42,47 @@ describe("starting", () => {
   }, SLOW);
   it("keeps what a small model has to read before each call short", () => { const two = one.filter((t) => ["start_design", "change_design"].includes(t.name)), size = JSON.stringify(two.map(({ name, description, input }) => ({ name, description, input }))).length; expect(two).toHaveLength(2); expect(size).toBeLessThan(6200); });
   it("won't start on what could kill somebody, and asks when it can't tell what the thing is", async () => { expect((await call("start_design", { words: "a microwave oven from an old transformer" })).failed).toBe(true); const r = await call("start_design", { words: "something for my nan" }); expect(r.failed).toBe(true); expect(r.say).toContain('as "kind"'); });
+  describe("what it can't design yet", () => {
+    it("is said once for a circuit, and the same words go on when they want a finished thing", async () => {
+      const it_ = { words: "a dual-band GNSS LNA", thing: "GNSS amplifier", works: "It makes weak signals stronger." },
+        no = await call("start_design", it_);
+      expect(no.failed).toBe(true);
+      expect(no.say).toContain("the Bench can't design one yet");
+      expect(no.say).toContain("call start_design again with the same words");
+      const on = await call("start_design", it_);
+      expect(on.say).not.toContain("on a board of its own");
+    }, SLOW);
+    it("is the connected model's to hear when no name gives it away", async () => {
+      const words = "something to lift what my aerial hears before it goes down 20 metres of cable";
+      for (const how of ["circuit", "the circuit board", "electronics module"]) {
+        const no = await call("start_design", { words, thing: "signal booster", how });
+        expect(no.failed, how).toBe(true);
+        expect(no.say, how).toContain("That's a radio circuit on a board of its own");
+      }
+    });
+    it("is for the person to settle when it may be for a baby", async () => {
+      const it_ = { words: "a cot", thing: "cot" },
+        no = await call("start_design", it_);
+      expect(no.failed).toBe(true);
+      expect(no.say).toContain("Ask the person who it's for, and how old they are");
+      expect((await call("start_design", { ...it_, who: "our baby" })).say).toContain("nothing more to call");
+      expect((await call("start_design", { ...it_, who: "my sister's doll" })).say).not.toContain("baby");
+    }, SLOW);
+    it("is settled when the connected model says a small child will be in it, whatever it's called", async () => {
+      const it_ = { words: "a warm box for the ones who came too early, with a window to look in", thing: "warm box", works: "Hot water bottles keep it warm." };
+      for (const tool of ["start_design", "draw_design"]) {
+        const no = await call(tool, { ...it_, for_baby: true });
+        expect(no.failed, tool).toBe(true);
+        expect(no.say, tool).toContain("to hold a baby or a small child");
+        expect(no.say, tool).toContain("nothing more to call");
+      }
+    });
+    it("is said before anything gets drawn", async () => {
+      const no = await call("draw_design", { words: "a PCB for a temperature sensor", thing: "sensor board", works: "It holds the chip." });
+      expect(no.failed).toBe(true);
+      expect(no.say).toContain("call draw_design again");
+    });
+  });
   it.each([["a water bottle", "bottle"], ["a cushion for a garden chair", "cushion"], ["a birthday cake shaped like a digger", "cake"], ["a robot dog", "four legs"], ["a wine rack", "rack"]])("takes %s first time, with no kind", async (words, kind) => { const r = await call("start_design", { words }); expect(r.failed, r.say.slice(0, 300)).toBeFalsy(); expect(r.data.kind).toBe(kind); }, SLOW);
   it("offers a short list when the words leave it open", async () => { const r = await call("start_design", { words: "something that tells me when my plant is dry" }); expect(r.failed).toBe(true); expect(r.say.match(/^- /gm)!.length).toBeLessThanOrEqual(6); expect(r.say).toContain("desk box"); expect(r.say).toContain("catalogue"); });
   it("uses a recipe's own words, the longest phrase first", async () => { const r = await call("start_design", { words: "a garden bench with a back", kind: "gardenseat" }); expect(r.failed, r.say.slice(0, 300)).toBeFalsy(); const d = await call("read_design", { id: r.data.id }); expect(d.data.settings.find((x: { key: string }) => x.key === "kind").now).toBe("backed"); }, SLOW);
@@ -90,6 +131,10 @@ describe("checking", () => {
     const fix = c.data.fixes[0]; expect(fix.cures).toBe(true); const r = await call("change_design", { ...fix.change, words: "ok" }); expect(r.data.finished).toBe(true); expect(r.say).toContain("That's met"); expect(r.say).toContain("Doing its job in the simulator"); expect(r.say).toContain("In plain words, for the person: "); expect((await call("check_design", { id: "bug" })).data.finished).toBe(true);
   }, SLOW);
   it("tries anything on legs from several starts, because one lucky run proves nothing", async () => { await call("start_design", { words: "a robot dog", name: "Rex" }); expect((await call("check_design", { id: "rex" })).say).toMatch(/from different starts/); }, SLOW);
+  it("names every word a sum takes, wherever its own text doesn't", async () => {
+    const say = (await call("work_out", { sum: "bolt" })).say;
+    expect(say).toMatch(/grade.*One of: .*8\.8/);
+  });
   it("does the sums itself", async () => { const r = await call("work_out", { sum: "beam", inputs: { mat: "al", shape: "bar", wide: 20, tall: 10, how: "arm", length: 200, load: 50 } }); expect(r.say).toMatch(/Most bending: 10(\.\d)? N·m/); expect(r.say).toMatch(/30(\.\d)? MPa/); });
   it("says plainly when there's no such design", async () => { const r = await call("read_design", { id: "nope" }); expect(r.failed).toBe(true); expect(r.say).toContain('no design called "nope"'); expect((await call("read_design", { id: "nope" }, toolbox(async () => ({ ...(await kit()), store: memory(), site: "" })))).say).toContain("start_design first"); });
 });

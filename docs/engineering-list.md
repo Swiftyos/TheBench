@@ -40,7 +40,7 @@ The tables come from `src/bench/lab/book/covers.ts`. After a change there, run `
 | Reading what a thing has to do, in numbers | Tested | `src/bench/studio/brief.ts`, `src/bench/studio/checks.ts` | Requests read by hand: 10 km up has to become at least 10,000 m. In `benchIdeas.words` and `benchChecks` | Yes. Each number is then checked on the design. It says which ones it can't check. |
 | Writing down what it has to do, and how to check each point | Words only | `src/bench/machine/papers/brief.ts` | Nothing published | Yes. It's in every design's folder, in `docs/requirements.csv` and `docs/tests.csv`. Food only gets its recipe. |
 | Choosing between whole ideas | One design only | `src/bench/air/concept.ts` | What 24 real aircraft weigh. In `airSizing` | No. Aircraft get it by themselves: each layout is sized for the job, and the best one wins. Anything else gets one idea. |
-| What could hurt somebody | Tested | `src/bench/lab/risk/hazards.ts`, `src/bench/lab/any/safe.ts` | The risk table in MIL-STD-882E, and a wall next to a hot flue that somebody measured. In `benchRisk` and `benchSafe` | Yes. It only knows the dangers on its own list. Ask for a baby's high chair, and you get a grown-up's chair with no word about falling out of it. |
+| What could hurt somebody | Tested | `src/bench/lab/risk/hazards.ts`, `src/bench/lab/any/safe.ts` | The risk table in MIL-STD-882E, and a wall next to a hot flue that somebody measured. In `benchRisk` and `benchSafe` | Yes. It only knows the dangers on its own list. It can't check whether a baby could fall out or get stuck, so cots, high chairs and stair gates get a plain no. |
 
 ## Sizes and fits
 
@@ -237,12 +237,12 @@ These gaps matter more than most of those:
 
 - **Designs don't ask for the sums.** The Bench can balance a wheel, size a weld or say how fast steel rusts. A design with a fast wheel, a weld or bare steel in it still doesn't get those answers until somebody asks.
 - **Some finished work isn't used.** Shaking at any speed, pipes that branch, letter fits and the signs for welds are tested, and nothing calls for them.
-- **The sums know 57 of the library's 175 materials.** They turn away titanium, bronze, ABS and many more.
+- **The sums know 136 of the library's 175 materials.** The other 39 are mostly cloth and cord. Nobody prints one of the figures they need, and the answer says which one.
 - **`glue` isn't held to any published answer.** Neither is which drive to use.
 
 ## Answers to watch
 
 These came out wrong on 24 December 2026, through the tools that AI apps use. Take a line away once it's fixed.
 
-- **"A baby cot"** is drawn 580 mm long, less than half its proper size. "A cot" comes out right, at 1,289 mm.
-- **"A baby high chair"** comes out as an ordinary chair, and the Bench calls it finished. "A bunk bed for two children" comes out as a small play table.
+- **"An RC plane"** fails the Bench's own check. Its elevator is drawn in two pieces, so it can't be made as one part.
+- **"A stand for a 400 mm globe"** comes out as a stand 150 mm long. It does say that it couldn't tell what the 400 mm was about, but it calls the stand finished.

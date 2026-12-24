@@ -6,7 +6,8 @@ import { printed } from "../machine/papers/bed";
 import { STUFF } from "../machine/stuff";
 import type { Engine, Room, Vec } from "../sim/engine";
 import { finding, type Finding } from "./finding";
-import { bondOf, cubed, laid, madeOf, okFor, pressed, SPOT, type Cubed, type Loads } from "./pressed";
+import { bondOf, cubed, laid, madeOf, okFor, pressed, type Cubed, type Loads } from "./pressed";
+import { spotOf } from "./spot";
 
 export type Block = { /** The cubes it was cut into, in the part's own frame, mm. */ cubes: Room; /** Pa at every corner of them, x first, one more each way than there are cubes. Nothing where there's no part. A print's layers are counted in. */ stress: Float32Array; item: number };
 export const mpa = (pa: number) => (pa / 1e6 >= 10 ? String(Math.round(pa / 1e6)) : (pa / 1e6).toFixed(1));
@@ -38,7 +39,7 @@ const spareOf = (ok: number, r: { worst: number; far: number }, sag?: number) =>
 /** The lightest way to print a part so it carries all its loads with a bit over, or the best there is if that only just does. Nothing if plastic alone won't do it. `now` is how many times stronger than it has to be it is already, from a careful look. */
 export function sturdier(e: Engine, x: Item, s: Shape, ways: Way[], now: number, over = 1.15): { walls: number; fill: number; margin: number; /** More plastic in each one. */ grams: number } | null {
   const had = madeOf(x); if (!had || !x.mat || had.fill >= 0.995 || !ways.length) return null; const mat = x.mat, { rho } = STUFF[mat], bond = bondOf(mat), up = upOf(e, x, s), { volume, area } = e.bulk(s);
-  const left = (y: Inside) => Math.min(...pressed(e, cubes(e, s, y, QUICK), mat, ways, (p, wrong, k) => (wrong ? 0 : spareOf(okFor(mat, ways[k].rare), p.across(bond, SPOT, up), ways[k].sag)))), base = left(had); if (!base) return null; let best: ReturnType<typeof sturdier> = null;
+  const left = (y: Inside) => Math.min(...pressed(e, cubes(e, s, y, QUICK), mat, ways, (p, wrong, k) => (wrong ? 0 : spareOf(okFor(mat, ways[k].rare), p.across(bond, spotOf(mat), up), ways[k].sag)))), base = left(had); if (!base) return null; let best: ReturnType<typeof sturdier> = null;
   for (const [walls, fill] of STRONGER) { const y = { walls, skin: walls * LINE, fill }; if (y.skin < had.skin - 0.01 || fill < had.fill - 0.01 || (y.skin < had.skin + 0.01 && fill < had.fill + 0.01)) continue; const m = (now * left(y)) / base; if (m < 1.02 || m <= (best?.margin ?? 0)) continue; best = { walls, fill, margin: m, grams: Math.max(1, Math.round((plasticIn(y, volume, area) - plasticIn(had, volume, area)) * rho * 1e-6)) }; if (m >= over) break; }
   return best;
 }
@@ -57,7 +58,7 @@ export const sideBySide = (a: number, b: number): [string, string] => (mpa(a) ==
 export function part(e: Engine, b: Built, t: Test & { kind: "block" }, quick = false): Finding & { block?: Block; pa?: number; layers?: boolean } {
   const i = b.m.items.findIndex((x) => x.key === t.item), item = b.m.items[i], base = { id: `strength-${t.id}`, name: t.name, better: "less" as const, ...(item?.piece ? { piece: item.piece } : {}) }; if (!item?.mat) return finding({ ...base, value: 1, limit: 0, unit: "", says: "There is no such part to test.", how: t.says });
   const s = b.shapes[i][0], mat = item.mat, stuff = STUFF[mat], ok = okFor(mat, t.rare), once = t.rare ? " for something that hardly ever happens" : "", inside = madeOf(item), bond = inside ? bondOf(mat) : 1, up = upOf(e, item, s), job: Loads = { held: t.held, push: t.push };
-  const { volume, area } = e.bulk(s), want = Math.min((2 * volume) / area / 5, t.h / 2), look = (most: number, draw = false) => { const c = cubes(e, s, inside, most, want), [r] = pressed(e, c, mat, [job], (p, wrong) => { if (wrong) throw new Error(wrong); return { ...p.across(bond, SPOT, up), paint: draw ? p.paint(bond, up) : undefined }; }, quick ? 1e-4 : 1e-5, 400); return { ...r, c }; };
+  const { volume, area } = e.bulk(s), want = Math.min((2 * volume) / area / 5, t.h / 2), look = (most: number, draw = false) => { const c = cubes(e, s, inside, most, want), [r] = pressed(e, c, mat, [job], (p, wrong) => { if (wrong) throw new Error(wrong); return { ...p.across(bond, spotOf(mat), up), paint: draw ? p.paint(bond, up) : undefined }; }, quick ? 1e-4 : 1e-5, 400); return { ...r, c }; };
   const left = (r: { worst: number; far: number }) => spareOf(ok, r, t.sag); let r = look(quick ? QUICK : FULL, !quick); if (quick && left(r) > 0.75 && left(r) < 1.35) r = look(FULL);
   const pa = r.worst, bend = r.far * 1000, strong = ok / Math.max(1, pa), weak = strong <= (t.sag ? t.sag / Math.max(1e-6, bend) : 1e9), made = inside && madeWith(inside), as = made ? ` ${made === "solid" ? "printed solid" : `printed with ${made}`}` : "", [is, may] = sideBySide(pa, ok);
   // Too weak as it's printed: more walls and more filling cost a few grams and change nothing about how it looks. It has to do for every other load on the same kind of part too.

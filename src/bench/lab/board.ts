@@ -4,5 +4,5 @@
 export { voltsIn, ampsIn, ampHours, type Comp, type Options, type Brain, type Board, type Change, type Check } from "./board/common";
 export { ohmsIn, faradsIn, nextUp, showOhm, BRAINS, MODULES, DRIVERS, packIn } from "./board/parts";
 export { boardOf, transistorIn, mend } from "./board/circuit";
-export { CHECKS, checkBoard } from "./board/checks";
+export { CHECKS, checkBoard, STRANGERS, strangers } from "./board/checks";
 export { ledResistor, CIRCUIT_METHODS, type Method } from "./board/methods";

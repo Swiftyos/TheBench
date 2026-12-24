@@ -1,7 +1,7 @@
 // The studies a design can be put through: one list, whatever the machine. Each says in plain words what it tells you.
 import { safe, scratch, stand } from "../lab/any";
 import { boxed, type Sheet } from "../lab/heat";
-import { checkBoard } from "../lab/board";
+import { checkBoard, STRANGERS, strangers } from "../lab/board";
 import { jointsOf, loopsOf } from "../lab/control";
 import { frame as frameTest, part, type Block } from "../lab/strength";
 import { bondOf } from "../lab/pressed";
@@ -46,7 +46,7 @@ export function studies(b: Built): Study[] {
 export function study(e: Engine, b: Built, id: string, tell: Tell = () => {}, kernel?: Kernel): Result {
   if (id === "own") return { findings: b.m.finds?.(b, e) ?? [] }; if (id.startsWith("flow-")) return seen(e, b, id.slice(5), tell);
   if (id === "making") return { findings: printing(e, b, tell, kernel) }; if (id === "wear") return { findings: wear(e, b, tell) };
-  if (id === "wiring") return { findings: checkBoard(b.m.comps as never, { awg: b.m.wiring?.awg }) }; if (id === "steady") return { findings: loopsOf(b) };
+  if (id === "wiring") { const o = { awg: b.m.wiring?.awg }, odd = strangers(b.m.comps as never, o); return { findings: [...checkBoard(b.m.comps as never, o), ...(odd ? [finding({ id: "strangers", name: STRANGERS, value: 1, limit: 0, unit: "", better: "less", advice: true, says: odd, how: "Every part looked up by its name, then by its pins." })] : [])] }; } if (id === "steady") return { findings: loopsOf(b) };
   if (id === "fit") { tell(0.1, "Looking for parts in the same place, loose bits and parts held by nothing"); const w = whole(b, kernel); tell(0.6, "Trying every joint"); return { findings: [...w.filter((f) => !f.ok), ...gathered(fits(b), "Everything else goes together", (n) => `${n === 1 ? "The one kind of joint in it goes" : `All ${n} kinds of joint in it go`} together`), ...w.filter((f) => f.ok)] }; } if (id === "room") { if (!kernel) return { findings: [] }; tell(0.1, "Doing its job, with every part followed"); const poses = recorded(e, b); tell(0.6, "Swinging every joint"); return { findings: clashes(kernel, b, poses) }; }
   if (id === "safe") return { findings: safe(b) }; if (id === "stand") return { findings: stand(b) };
   if (id === "wrong") return { findings: gathered(fmea(b), "The rest could wait", () => "Nothing in it is likely to let you down badly without you noticing") }; if (id === "harm") return { findings: gathered(hazards(b), "The rest is as safe as it needs to be", () => "Nothing in it is likely to hurt anybody") }; if (id === "lasts") return { findings: [outing(b), ...trees(b).map((t) => faultTree(t.tree, t))] };

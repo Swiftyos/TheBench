@@ -218,7 +218,6 @@ export class MachineView {
   }
   private drop() { for (const [mesh, l] of this.lines) { mesh.remove(l); l.geometry.dispose(); } this.lines.clear(); }
   // ---- where it's looked at from ----
-  private still_() { return !!this.o.still || matchMedia("(prefers-reduced-motion: reduce)").matches; }
   /** Looks at the whole of it from one side. */
   turnTo(from: Vec) { if (!this.built || this.sim) return; /* Hands stop at the floor, but the cube may go under it. */ this.controls.maxPolarAngle = from[2] < 0 || this.camera.position.z < this.controls.target.z ? Math.PI : Math.PI / 2 - 0.02; const d = new THREE.Vector3(...from).normalize(), { c, far } = this.fill(d); this.near = false; this.own = true; this.fly(new THREE.Vector3(...this.eye).add(c), d, far); }
   /** From its usual side again. */
@@ -226,7 +225,13 @@ export class MachineView {
   /** All of it in the window, from the side it's being looked at. */
   fit() { const d = this.camera.position.clone().sub(this.controls.target).normalize(); this.turnTo([d.x, d.y, d.z]); }
   seat(): Seat { const e = new THREE.Vector3(...this.eye), a = this.camera.position.clone().sub(e), b = this.controls.target.clone().sub(e); return { eye: [a.x, a.y, a.z], at: [b.x, b.y, b.z] }; }
-  sit(s: Seat) { if (!this.built || this.sim) return; const e = new THREE.Vector3(...this.eye), at = e.clone().add(new THREE.Vector3(...s.at)), d = e.add(new THREE.Vector3(...s.eye)).sub(at), far = d.length(); this.near = true; this.own = true; this.fly(at, d.normalize(), far); }
+  sit(s: Seat) { if (!this.built || this.sim) return; const e = new THREE.Vector3(...this.eye), at = e.clone().add(new THREE.Vector3(...s.at)), d = e.add(new THREE.Vector3(...s.eye)).sub(at), far = d.length(); /* As for the cube: one saved from underneath has to be let down there. */ this.controls.maxPolarAngle = d.z < 0 || this.camera.position.z < this.controls.target.z ? Math.PI : Math.PI / 2 - 0.02; this.near = true; this.own = true; this.fly(at, d.normalize(), far); }
+  /** A small picture of it as it's seen just now, cut close round it. */
+  thumb(w = 144, h = 108): string | undefined {
+    if (!this.built || this.sim) return; const from = this.renderer.domElement, k = document.createElement("canvas"), g = k.getContext("2d"); if (!g) return;
+    const seen = this.corners(null).map((p) => p.clone().project(this.camera)), xs = seen.map((p) => (p.x + 1) / 2 * from.width), ys = seen.map((p) => (1 - p.y) / 2 * from.height), l = Math.min(...xs), r = Math.max(...xs), t = Math.min(...ys), b = Math.max(...ys), wide = Math.max(r - l, (b - t) * w / h) * 1.08 || from.width, high = wide * h / w;
+    k.width = w; k.height = h; g.drawImage(from, (l + r - wide) / 2, (t + b - high) / 2, wide, high, 0, 0, w, h); return k.toDataURL("image/webp", 0.85);
+  }
   /** Fades everything but some pieces for as long as it's asked to, so it's plain which ones are meant. They go by the names their colours are saved under. */
   hint(keys: string[] | null) { if (!this.built || this.sim) return; this.pointed = !!keys; if (keys) { this.meant = new Set(keys); this.under_ = keysOf(this.built.m.items); } this.wake(800); }
   private pointed = false; private meant?: Set<string>; private under_: (string | null)[][] = []; private faint = 0;
