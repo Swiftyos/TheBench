@@ -4,7 +4,8 @@ import type { Kernel, Shape } from "../geometry";
 import { Field, Press, TUNNELS, type Engine, type Grip, type Room, type Tris, type Vec, type Weave } from "../sim/engine";
 import { box, cut, disc, join, plate, put, shapeOf, type Solid } from "./solid";
 import { PRINTED, STUFF, type Mat } from "./stuff";
-import { bondOf, SPOT, type Loads } from "../lab/pressed";
+import { bondOf, type Loads } from "../lab/pressed";
+import { spotOf } from "../lab/spot";
 
 export type Grown = { how: "lighten" | "lattice" | "shell"; /** Lighten: share of the part to keep. */ keep?: number; /** Lattice: width of a cell, mm. */ cell?: number; /** Thinnest wall or strut, mm. It gets thicker where the load asks for it. */ wall?: number; kind?: "gyroid" | "honeycomb" | "struts"; /** Lattice: solid skin outside, mm. 0 leaves it open. */ skin?: number; /** How hard walls are worked when they are sized, as a share of what the material may take. */ hard?: number };
 export type { Loads };
@@ -57,7 +58,7 @@ function bench(e: Engine, kernel: Kernel, part: Solid, mat: Mat, loads: Loads, o
   const step = (want: number, most: number) => slim / Math.max(1, Math.round(slim / Math.max(want, Math.cbrt(box3 / most)))), room = (h: number, even = false): Room => { const n = size.map((s) => Math.max(1, Math.ceil(s / h - 1e-6))) as Vec; return { n, h, lo: even ? (lo.map((v, k) => v - (n[k] * h - size[k]) / 2) as Vec) : lo }; }; // `even` leaves the same over at both ends, so an even part grows evenly
   const press = (r: Room, fill: Float32Array) => { const p = new Press(e, { n: r.n, h: r.h / 1000, lo: O }, stuff, fill), M = (g: Grip) => ({ ...g, lo: g.lo.map((v, k) => (v - r.lo[k]) / 1000) as Vec, hi: g.hi.map((v, k) => (v - r.lo[k]) / 1000) as Vec }); const lost = loads.held.some((g) => !p.hold(M(g))); p.loose(); if (lost || loads.push.some((g) => !p.push(M(g), g.force))) { p.free(); return; } return p; };
   // Cubes with next to nothing in them are left out: a lump hanging on by one is as good as loose, and takes the solver an age to place.
-  const bend = (s: Tris, h: number, most = 400) => { const r = room(h), p = press(r, e.share(s, r).map((v) => (v < 0.04 ? 0 : v))); if (!p) return; try { const { left } = p.solve(1e-5, most), hurt = p.hurt(bond, SPOT), slack = left > 1e-3; return { ...hurt, slack, bow: slack || Math.min(...hurt.worst) > stuff.ok ? 0 : 1 / p.bow(STEADY).times }; } finally { p.free(); } };
+  const bend = (s: Tris, h: number, most = 400) => { const r = room(h), p = press(r, e.share(s, r).map((v) => (v < 0.04 ? 0 : v))); if (!p) return; try { const { left } = p.solve(1e-5, most), hurt = p.hurt(bond, spotOf(mat)), slack = left > 1e-3; return { ...hurt, slack, bow: slack || Math.min(...hurt.worst) > stuff.ok ? 0 : 1 / p.bow(STEADY).times }; } finally { p.free(); } };
   const h = o.h ?? step(Math.cbrt(volume / 90000), 1.2e6), plain = bend(whole, h); if (!plain) throw new Error("Nothing solid joins where the part is held to where it is pushed."); if (plain.slack) throw new Error("Some of the part hangs by next to nothing. Check that its pieces really touch."); tell("bend the plain part");
   // Layers go whichever way strains them least. Where that hardly matters, whichever way prints easiest.
   const least = Math.min(...plain.worst), ways = (s: Tris) => e.ways(s, clamp(slim / 8, 0.8, 3)), w = ways(whole), side = (a: number) => (w[4 - a * 2].cost <= w[5 - a * 2].cost ? 4 - a * 2 : 5 - a * 2), up = ([2, 1, 0] as const).filter((a) => plain.worst[a] <= least * 1.15).reduce((a, b) => (w[side(b)].cost < w[side(a)].cost - 1e-9 ? b : a)); tell("pick the way up");

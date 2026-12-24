@@ -6,8 +6,6 @@ import { STUFF, type Mat, type Stuff } from "../machine/stuff";
 import { Field, Press, type Engine, type Grip, type Room, type Vec } from "../sim/engine";
 
 const O: Vec = [0, 0, 0], clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
-/** Sharp corners read higher the finer you look, for ever, so a spot has to be this wide to count, metres. Printed PLA shrugs off anything sharper: its critical distance is 0.9 to 4.6 mm. */
-export const SPOT = 0.002;
 /** How well a print's layers hold on to each other, next to the plastic itself: 0.26 to 0.82 across the studies in Fayazbakhsh, Movahedi and Kalman 2019, and each plastic's own number here. 1 for anything that has no layers. */
 export const bondOf = (mat: Mat) => (STUFF[mat] as Stuff).across ?? 1;
 /** Where it's held and pushed, in the part's own millimetres. Newtons. */
