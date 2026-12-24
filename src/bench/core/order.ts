@@ -88,5 +88,19 @@ export function inOrder(g: Gear, d: Draft, l: Stood[], parts: readonly Part[], t
     }
     return out;
   };
-  return among(here, settle([...here], [...moves], l.filter((x) => x.member === d.members[0]?.id && x.piece.how !== "buy" && here.has(x.name)).map((x) => x.name)));
+  return wired(g, d, l, parts, firm, among(here, settle([...here], [...moves], l.filter((x) => x.member === d.members[0]?.id && x.piece.how !== "buy" && here.has(x.name)).map((x) => x.name))));
+}
+/** A lead goes on once whatever it's plugged into is screwed down, and what joins two leads goes on after both of them. So, backwards: the join first, then the leads, and only then their things. One that can't be lifted straight out that early stays where it was. */
+function wired(g: Gear, d: Draft, l: Stood[], parts: readonly Part[], ties: readonly Tie[], moves: Move[]): Move[] {
+  const out = [...moves], all = (t: Tie) => [...t.holds, ...t.fixings], soft = new Set(parts.filter((p) => p.soft).map((p) => p.id)), tie = new Map(ties.map((t) => [t.id, t])), leads = d.things.flatMap(({ thing: t }) => (t.pieces.length === 1 && t.ports.every((p) => p.kind === "plug") ? l.filter((x) => x.thing === t.id && soft.has(x.name)).map((x) => x.name) : [])), own = new Map(leads.map((id) => [id, ties.filter((t) => t.undo !== "never" && all(t).includes(id))])), on = (id: string, bends: boolean) => new Set(own.get(id)!.flatMap(all).filter((p) => p !== id && soft.has(p) === bends));
+  const early = (id: string, before: (m: Move) => boolean) => {
+    const from = out.findIndex((m) => m.parts.includes(id)), to = out.findIndex(before); if (to < 0 || from <= to || out[from].parts.length > 1) return;
+    const gone = new Set(out.slice(0, to).flatMap((m) => m.parts)), here = parts.flatMap((p) => (gone.has(p.id) ? [] : [p.id])), by = ways(g, parts.map((p) => (p.id === id ? { ...p, soft: false } : p))); if (!MAIN.some((w) => by.past([id], here, w))) return;
+    out.splice(to, 0, ...out.splice(from, 1));
+    // Whatever's undone for it is undone when the first of the two goes.
+    for (const t of own.get(id)!) { const had = out.findIndex((m) => m.undo.some((u) => u.tie === t.id)), first = out.findIndex((m) => m.parts.some((p) => all(t).includes(p))); if (had < 0 || first < 0 || had === first) continue; const u = out[had].undo.find((q) => q.tie === t.id)!; out[had] = { ...out[had], undo: out[had].undo.filter((q) => q !== u) }; out[first] = { ...out[first], undo: [...out[first].undo, u] }; }
+  };
+  for (const id of leads) { const its = on(id, false); if (its.size) early(id, (m) => m.parts.some((p) => its.has(p)) || m.undo.some((u) => { const t = tie.get(u.tie); return !!t && all(t).some((p) => its.has(p)) && !all(t).some((p) => soft.has(p)); })); }
+  for (const id of leads) { const its = on(id, true); if (its.size && !on(id, false).size) early(id, (m) => m.parts.some((p) => its.has(p))); }
+  return out;
 }

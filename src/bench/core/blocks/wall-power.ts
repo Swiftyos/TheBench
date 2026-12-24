@@ -11,7 +11,7 @@ import type { Lead } from "./motor-board";
 /** What a supply hands back: what it gives right now. */
 export type Supply = Handle & { volts(): number; amps(): number };
 /** 12 mm wide and 2 m long, $4.27 for a well-known make, seen in a search summary. */ const FOAM = { name: "Double-sided foam tape, 12 mm wide, 2 m", price: 4.27, why: "It holds the power supply down. Leave it out if you have some." };
-/** Room on each side of what it feeds, for the plug and for fingers, mm. */ const ROUND = 40;
+/** Room on each side of what it feeds, for the plug and for fingers, and what the supply itself takes up in the same row, mm. */ export const ROUND = 40, WIDE = 120, DEEP = 55;
 const BRICK = "supply-12v5a", SOCKET = "dc-pigtail", of = (id: string, k: string) => about(id).numbers[k].v, isPlug = (p: Port): p is Port<"plug"> => p.kind === "plug";
 
 export const wallPower: Block = {
@@ -21,7 +21,7 @@ export const wallPower: Block = {
     const free = so.things.flatMap(({ thing: t }) => t.ports.filter(isPlug).filter((p) => p.is.pins.length === 2 && p.is.pins.some((q) => q.net === "ground") && p.is.pins.some((q) => q.net === `${of(BRICK, "volts")} V`) && !so.mates.some((m) => [m.a, m.b].some((r) => r[0] === t.id && r[1] === p.id))).map((p) => ({ t, p }))); if (!free.length) return { no: `Nothing here takes ${of(BRICK, "volts")} V from a wall supply.` }; if (free.length > 1) return { no: `This supply feeds one thing, and ${free.length} want feeding.` };
     const [{ t, p }] = free, amps = Math.max(...p.is.pins.map((q) => q.amps ?? 0)), gives = of(BRICK, "milliamps") / 1000; if (amps > gives) return { no: `It has to give ${amps} A, and the supply I know gives ${gives} A.` };
     // Beside what it feeds, in the same row, on whichever side is free. Its plug looks that way.
-    const wide = 120, deep = 55, box = (l: typeof so.things) => boxOf(g.k, l.flatMap((x) => hardOf(x.thing, x.pose))), near = so.things.find((x) => x.thing === t)!, it = box([near]), rest = so.things.filter((x) => x !== near && x.thing.pieces.some((q) => !q.soft)).map((x) => box([x])), y = it.lo[1], left = it.lo[0] - ROUND - wide, right = it.hi[0] + ROUND, x = [left, right].find((v) => rest.every((b) => b.hi[0] < v - 5 || b.lo[0] > v + wide + 5 || b.hi[1] < y - 5 || b.lo[1] > y + deep + 5)); if (x === undefined) return { no: `There's no room beside the ${t.name.toLowerCase()} for a supply of ${wide} × ${deep} mm.` };
+    const wide = WIDE, deep = DEEP, box = (l: typeof so.things) => boxOf(g.k, l.flatMap((x) => hardOf(x.thing, x.pose))), near = so.things.find((x) => x.thing === t)!, it = box([near]), rest = so.things.filter((x) => x !== near && x.thing.pieces.some((q) => !q.soft)).map((x) => box([x])), y = it.lo[1], left = it.lo[0] - ROUND - wide, right = it.hi[0] + ROUND, x = [left, right].find((v) => rest.every((b) => b.hi[0] < v - 5 || b.lo[0] > v + wide + 5 || b.hi[1] < y - 5 || b.lo[1] > y + deep + 5)); if (x === undefined) return { no: `There's no room beside the ${t.name.toLowerCase()} for a supply of ${wide} × ${deep} mm.` };
     const back = x === right, c = unturned(on.fixed.at.turn, sub([x + (back ? wide : 0), y + (back ? deep : 0), on.fixed.at.at[2]], on.fixed.at.at)), far = len(sub([back ? x : x + wide, y + deep / 2, on.fixed.at.at[2]], add(near.pose.at, turned(near.pose.turn, p.at)))) * 1.2;
     return { to: t.id, port: p.id, needs: amps, volts: of(BRICK, "volts"), amps: gives, wide, deep, x: Math.round(c[0]), y: Math.round(c[1]), turned: back ? 180 : 0, far: Math.round(far), by: t.name.charAt(0).toLowerCase() + t.name.slice(1) };
   },

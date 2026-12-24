@@ -28,7 +28,7 @@ export function runner(limits: [Limits, Limits, Limits], start: P3, zero: P3 = [
     if (last && last.wait === undefined) { const cos = -(last.unit[0] * unit[0] + last.unit[1] * unit[1] + last.unit[2] * unit[2]); if (cos < -0.999999) enter = Infinity; else if (cos < 0.999999) { const turn = unit.map((x, a) => x - last.unit[a]) as P3, l = len(turn), half = Math.sqrt(0.5 * (1 - cos)); enter = (share(turn.map((x) => x / l) as P3, "quick") * CORNER * half) / (1 - half); } enter = Math.min(enter, last.most ** 2, most ** 2); }
     moves.push({ to: aim, unit, long, most, quick, enter, line }); end = aim;
   };
-  const read = (raw: string, line: number): string | void => {
+  const read = (raw: string, line: number): string | undefined => {
     const s = raw.replace(/\([^)]*\)/g, "").replace(/;.*/, "").replace(/\s+/g, "").toUpperCase(); if (!s || s === "%") return; const words = [...s.matchAll(/([A-Z])([-+]?(?:\d+\.?\d*|\.\d+))/g)]; if (words.map((w) => w[0]).join("") !== s) return `I can't read "${raw.trim()}".`;
     const w = new Map<string, number>(), g: number[] = [], m: number[] = []; for (const [, k, n] of words) if (k === "G") g.push(Number(n)); else if (k === "M") m.push(Number(n)); else w.set(k, Number(n)); if (w.has("F")) feed = w.get("F")! / 60;
     for (const n of m) if (![0, 2, 5, 30].includes(n)) return `It doesn't know M${n}.`; let how: number | undefined; for (const n of g) { if ([0, 1, 2, 3, 4, 10].includes(n)) how = n; else if (n === 90) rel = false; else if (n === 91) rel = true; else if (![17, 21, 54, 94].includes(n)) return `It doesn't know G${n}.`; } if (how !== undefined && how < 4) mode = how;
@@ -47,7 +47,7 @@ export function runner(limits: [Limits, Limits, Limits], start: P3, zero: P3 = [
     let t = SLICE, far = 0; for (let k = 0; k < 8 && t > 1e-9; k++) {
       const left = m.long - done - far; if (left < 1e-9) break; const stop = (v * v - out * out) / (2 * m.quick);
       if (left <= stop + 1e-9) { const dt = Math.min(t, v + out > 1e-6 ? (2 * left) / (v + out) : t), slow = (v - out) / ((2 * left) / Math.max(1e-9, v + out)); far += v * dt - (slow * dt * dt) / 2; v = Math.max(out, v - slow * dt); t -= dt; }
-      else if (v < m.most - 1e-9) { const x = (out * out - v * v + 2 * m.quick * left) / (4 * m.quick), peak = Math.sqrt(v * v + 2 * m.quick * Math.max(0, x)), dt = Math.min(t, (Math.min(m.most, peak) - v) / m.quick); if (dt < 1e-9) { far += v * Math.min(t, 1e-6); t -= 1e-6; continue; } far += v * dt + (m.quick * dt * dt) / 2; v += m.quick * dt; t -= dt; }
+      else if (v < m.most - 1e-9) { /* It speeds up until it has to slow down again, or right to the end. */ const x = Math.min(left, (out * out - v * v + 2 * m.quick * left) / (4 * m.quick)), peak = Math.sqrt(v * v + 2 * m.quick * Math.max(0, x)), dt = Math.min(t, (Math.min(m.most, peak) - v) / m.quick); if (dt < 1e-9) { far += v * Math.min(t, 1e-6); t -= 1e-6; continue; } far += v * dt + (m.quick * dt * dt) / 2; v += m.quick * dt; t -= dt; }
       else { const dt = Math.min(t, (left - stop) / v); far += v * dt; t -= dt; }
     } return { far: Math.min(far, m.long - done), t: SLICE - t };
   };

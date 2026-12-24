@@ -2,9 +2,10 @@
 import type { V2 } from "../../machine/solid";
 import { add, cross, mul, sub, unturned, type Vec } from "../../sim/engine";
 import { meetings, memberNode, spotOf, type Draft } from "../rig";
+import { about, thing } from "../shelf";
 import { METRIC, type Size } from "../shop/fixings";
 import type { ToolId } from "../../materials/tools";
-import type { Answer, Member, Port, Stand } from "../types";
+import type { Answer, Member, Piece, Port, Stand, Thing } from "../types";
 import type { Box } from "./boxes";
 
 /** Where the screws, bolts and pins go through a member already, seen from a place on it. For whoever has to find room beside them. */
@@ -21,5 +22,9 @@ export function willBe(so: Pick<Answer, "things" | "members">, m: Member): Box |
 /** What turns a nut that's this wide across its flats, mm. The usual set of spanners begins at 8, so anything smaller takes pliers: shop/facts.ts. */ export const turnsNut = (flats: number): ToolId => (flats < 8 ? "pliers" : "spanners");
 /** What drills a hole wider or finds the second one, with the thing that's screwed on lying there. A drill on a stand doesn't reach over a big plate. And what cuts a plug off a thin lead and bares its wires. */
 export const REAMS: ToolId[] = ["drill", "rotarytool"], BARES: ToolId[] = ["pliers", "craftknife", "scissors"];
+/** For the very beginning. Pressed steel isn't made alike everywhere, and the shelf's places for a wide brace's holes are scaled off its maker's drawing by eye, good to 2 mm. An M4 bolt through its 5 mm hole and a drilled one of 4.5 mm forgives only 0.7. */
+export const BRACES: NonNullable<Thing["says"]>[number] = ((l) => ({ title: "Check the corner braces", first: "measure" as const, text: `In the drawing, a brace's foot has two holes ${2 * Math.abs(l[0][1])} mm apart, and a third one between them, ${Math.abs(l[0][0]) - Math.abs(l[2][0])} mm nearer to the corner. Braces aren't made alike everywhere, and that may be up to 2 mm out. So before you drill for a brace, mark its three holes from the drawing and lay it on the marks. If its own holes are somewhere else, line it up as well as it goes, keep it straight, and mark through its holes instead. If that part is printed, drill it again through the brace.` }))((thing("wide-brace-40").ports.find((p) => p.id === "foot") as Port<"holes">).is.spots);
+/** What somebody buys, asked for by its maker's own number as well: the holes in other makers' are somewhere else. */
+export const byMaker = (l: Piece[], id: string): Piece[] => l.map((p, i) => (i || !p.search ? p : { ...p, search: `${p.search}, ${about(id).maker}` }));
 /** How far a bolt through something this thick, and through a flat piece behind it, sticks out at the back, mm: the washer, the lock nut and the end of the bolt, going by the lengths that shops sell. The makers pick the bolt by the same rule, in pads.ts. */
 export function tail(size: Size, thick: number, plate: number): number { const m = METRIC[size], front = thick + m.washer[2] + plate; return (m.long.find((l) => l >= front + m.wide[2] + m.lock[1] + 1.5 * m.pitch) ?? m.long.at(-1)!) - front; }

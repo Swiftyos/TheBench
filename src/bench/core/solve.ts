@@ -1,10 +1,10 @@
 // Works a design out. The jobs are run with stick figures first, to see what pushes on what. Then every way of making each part that the tools allow bids for it, the best one goes in with its real weight and thickness, and the jobs are run again. It goes round until every part holds what the last runs showed, and nothing changes any more.
 // Numbers somebody may turn, a stack of plates or a hook's bend, are set so that the job still gets done with the worst of everything that can come out a bit wrong.
 import { assemble } from "../machine/model";
-import { join, solidOf } from "../machine/solid";
+import { join, shapeOf, solidOf } from "../machine/solid";
 import { toolPrice, type ToolId } from "../materials/tools";
 import { WORTH } from "../materials/workshop";
-import { add, cross, dot, len, mul, sub, type Vec } from "../sim/engine";
+import { add, cross, dot, len, mul, sub, turned, type Vec } from "../sim/engine";
 import { askFor, type Heard } from "./asks";
 import { BLOCKS } from "./blocks";
 import { listen, type Ear } from "./cases";
@@ -41,6 +41,12 @@ export const price = (d: Draft): number => d.things.reduce((a, t) => a + (t.thin
 export function thickAt(g: Gear, d: Draft, member: string, ref: [string, string]): number | undefined {
   const made = d.made[member], s = spotOf(d, ref), is = s.port.is as { d?: number; long?: number; most?: number }; if (!made || !is.d || !is.long) return undefined; const long = is.most ?? is.long, { CrossSection, Manifold } = g.k.m, r = is.d / 2 + 0.6, side = cross(s.up, s.out), t = [side[0], side[1], side[2], 0, s.up[0], s.up[1], s.up[2], 0, s.out[0], s.out[1], s.out[2], 0, ...add(s.at, mul(s.out, -long / 2 - 0.5)), 1] as Parameters<InstanceType<typeof Manifold>["transform"]>[0];
   const ring = CrossSection.circle(r + 1, 32).subtract(CrossSection.circle(r, 32)), area = ring.area(), tube = Manifold.extrude(ring, long + 1).transform(t); let got = 0; for (const p of made.pieces) { if (p.how === "buy") continue; const whole = solidOf(g.k, join(...p.bits.map((b) => b.s))), q = p.pose, m = whole.transform([q.turn[0], q.turn[3], q.turn[6], 0, q.turn[1], q.turn[4], q.turn[7], 0, q.turn[2], q.turn[5], q.turn[8], 0, ...q.at, 1]), x = tube.intersect(m); got += x.volume(); x.delete(); m.delete(); whole.delete(); } tube.delete(); return got / area;
+}
+/** How hard a finished part pulls round a port by its own weight, as it's drawn, N·m, whichever way. */
+export function fallsAt(g: Gear, d: Draft, member: string, ref: [string, string]): number | undefined {
+  const made = d.made[member], s = spotOf(d, ref); if (!made) return undefined;
+  const pull = made.pieces.reduce<Vec>((a, p) => { const l = p.bits.map((b) => g.e.bulk(shapeOf(g.k, b.s))), v = l.reduce((q, b) => q + b.volume, 0), mid = mul(l.reduce<Vec>((q, b) => add(q, mul(b.middle, b.volume)), [0, 0, 0]), 1 / v); return add(a, cross(sub(add(p.pose.at, turned(p.pose.turn, mid)), s.at), [0, 0, -0.00981 * p.kg * (p.count ?? 1)])); }, [0, 0, 0]);
+  return Math.abs(dot(pull, s.out));
 }
 
 export type Tell = (says: string, round: number) => void;
@@ -149,7 +155,10 @@ export function* solving(wish: string, jobs: Job[], shop: Workshop, g: Gear, o: 
         const bid = yield* best(a, had), other = yield* offers(id, m.name, bid.nos, again, bid.top); if (other) { now = other.n; asks[id] = a = other.a; moved = true; if (must[id]) must[id] = a.cases; } const got = other?.top ?? bid.top; if (!got) return yield* refuse(a, bid.nos); if (!had || Math.abs(got.cost.kg / had.cost.kg - 1) > 0.02 || got.way !== had.way || got.pieces.length !== had.pieces.length) moved = true; now = { ...now, made: { ...now.made, [id]: got } }; yield { says: `${m.name}: ${got.says}`, round: turn, now };
       }
       // Real thicknesses go back into the blocks, so that nuts sit against wood.
-      const d = draft(now); for (const u of now.uses) for (const [key, ref] of Object.entries(BLOCKS[u.block].thick ?? {})) { const [t, p] = [`${u.as}.${ref.split(".")[0]}`, ref.split(".")[1]] as [string, string], m = d.members.find((x) => x.holds.some((q) => q.port[0] === t && q.port[1] === p)), real = m && thickAt(g, d, m.id, [t, p]); if (real && Math.abs(real - Number(u.sizes[key])) > 0.15) { now = set(now, u.as, key, Math.round(real * 10) / 10); moved = true; } }
+      const d = draft(now), at = (u: Use, ref: string): { port: [string, string]; m?: Member } => { const [t, p] = ref.split("."), port: [string, string] = [`${u.as}.${t}`, p]; return { port, m: d.members.find((x) => x.holds.some((q) => q.port[0] === port[0] && q.port[1] === p)) }; };
+      for (const u of now.uses) for (const [key, ref] of Object.entries(BLOCKS[u.block].thick ?? {})) { const { port, m } = at(u, ref), real = m && thickAt(g, d, m.id, port); if (real && Math.abs(real - Number(u.sizes[key])) > 0.15) { now = set(now, u.as, key, Math.round(real * 10) / 10); moved = true; } }
+      // So does how hard a part really hangs on a port, once that's more than a fiftieth out.
+      for (const u of now.uses) for (const [key, ref] of Object.entries(BLOCKS[u.block].falls ?? {})) { const { port, m } = at(u, ref), real = m && fallsAt(g, d, m.id, port); if (real !== undefined && Math.abs(real - Number(u.sizes[key])) > 0.02 * Number(u.sizes[key])) { now = set(now, u.as, key, Number(real.toPrecision(4))); moved = true; } }
       const w = rig(draft(now)); if (isNo(w)) return w; rounds.push({ kg: assemble(g.k, g.e, w.m, { rough: true }).kg, worst: least(seen), says: names.map((id) => `${asks[id].name}: ${now.made[id]!.says}`).join(" ") }); if (moved) continue;
       // The last word is for every job with every single thing a bit out, and for every part against everything the finished design does to it. Whatever fails goes round once more.
       yield { says: "Doing it all again, with everything a bit wrong", round: turn, now }; seen = everything(now, true); learn(seen); if (least(seen) < 0) continue;

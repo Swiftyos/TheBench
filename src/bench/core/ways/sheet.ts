@@ -5,7 +5,7 @@ import { len, unit } from "../../sim/engine";
 import { cost, cuts, stock } from "../shop";
 import { isNo, type Ask, type Gear, type Made, type No, type Way, type Workshop } from "../types";
 import { again } from "./again";
-import { bare, boxOf, fitting, flat, got, into, minutesOf, named, near, nearer, no, on2, oneSlab, onPaper, picks, planeOf, sheetsFor, SPIN, stuffOf, sum, WORK, type Pick, type Spend } from "./flat";
+import { bare, boxOf, fitting, flat, got, into, minutesOf, named, near, nearer, nearest, no, on2, oneSlab, onPaper, picks, planeOf, sheetsFor, SPIN, stuffOf, sum, WORK, type Pick, type Spend } from "./flat";
 import { hopeless, planned, roughly, type Planned } from "./panels";
 
 /** What no sheet does, whatever it holds. */
@@ -35,7 +35,7 @@ function could(a: Ask, shop: Workshop): Rough[] | No {
 /** How many sheets get worked out as one panel, at most, and how many with several panels get planned once there's a price to beat, and drawn once one holds. */ const TRIES = 12, DRAWN = 3;
 /** Once something holds, another plan only gets drawn if it would save this much of the price. */ const SAVES = 0.03; /** How much dearer than the cheapest plan in hand another one may be. */ const SPARE = 1.2;
 
-/** Rectangles take far less working out than what goes round curves. So until something holds, this much of the time is kept for sheets that only get sawn: having a laser as well mustn't mean that there's nothing at all. */ const SAWN = 0.4;
+/** Whoever has a laser has a saw as well, and rectangles take far less working out than what goes round curves. So until something holds, sheets that only get sawn go first, for up to this much of the time. The other way round, thin sheets that never held used all of it up, and a stand came out a third dearer for having a laser. */ const SAWN = 0.6;
 
 /** The cheapest part in several panels. Whichever sheet looks cheapest on paper gets planned next, until the cheapest plan there is beats what's left on paper. That one gets drawn. If it doesn't come through with everything drawn, the sheets it had pushed out get their go after all. */
 function cheapest(a: Ask, shop: Workshop, g: Gear, l: readonly Rough[], spend: Spend, best: Made | null, why: No | null): Made | No {
@@ -44,12 +44,12 @@ function cheapest(a: Ask, shop: Workshop, g: Gear, l: readonly Rough[], spend: S
     for (;;) {
       // Once one of them has been looked at, what its joints pass on says more about the others than the first guess did.
       if (spend.asks !== told || spend.bends !== bent) { told = spend.asks; bent = spend.bends; rest = rest.map((x) => { const r = roughly(a, shop, x.p, spend); return isNo(r) ? x : { ...x, kg: r.kg, hard: r.hard, total: r.total + fitting(a, shop, x.p, true), low: r.low + fitting(a, shop, x.p, true) }; }).sort((p, q) => p.total - q.total || p.kg - q.kg); }
-      const kept = !best && rest.some((x) => !x.p.any) ? SAWN * WORK : 0, due = spend.work <= kept, now = best?.cost.total ?? Infinity, worth = now * (1 - SAVES), top = first(plans.filter((p) => !p.stale)), late = first(plans.filter((p) => p.stale)), under = Math.min(worth, top?.total ?? Infinity);
+      const kept = (1 - SAWN) * WORK, due = !best && spend.work > kept && rest.some((x) => x.p.any) && rest.some((x) => !x.p.any && x.had < 0), now = best?.cost.total ?? Infinity, worth = now * (1 - SAVES), top = first(plans.filter((p) => !p.stale)), late = first(plans.filter((p) => p.stale)), under = Math.min(worth, top?.total ?? Infinity);
       // A plan with nothing but rectangles gets drawn as soon as it's the cheapest: that's quick, and it shows what the others have to bear.
       const more = top?.plain && top.total < worth ? false : under < Infinity ? after < TRIES && spend.work > 0.3 * WORK : spend.work > 0;
       // A sheet that was turned down when it had something cheaper to beat gets another go only when it may cost a good deal more, and after those nobody has looked at. And once two have been turned down and nothing holds yet, one with plenty to spare goes first.
       const open = more ? rest.filter((x) => (x.low ?? x.total * 0.8) < under && x.had < 0.85 * under && !(due && x.p.any)) : [], fresh = open.filter((q) => q.had < 0), x = (under === Infinity && misses > 1 ? fresh.find((q) => (q.hard ?? 1) < 0.5) : undefined) ?? fresh[0], y = open.find((q) => q.had >= 0), next = x && y ? (y.total * 1.5 < x.total ? y : x) : (x ?? y);
-      if (next) { /* A plan that isn't drawn yet may still be turned down, so one that costs a little more is worth having in hand. */ const cap = Math.min(worth, (top?.total ?? Infinity) * SPARE), p = planned(a, shop, g, next.p, Object.assign(spend, { keep: next.p.any ? kept : 0 }), cap); if (under < Infinity) after++; if (!isNo(p)) plans.push(p); else { why = nearer(why, p); misses++; } if (!isNo(p) || cap === Infinity || hopeless.has(p)) rest.splice(rest.indexOf(next), 1); else next.had = cap; continue; }
+      if (next) { /* A plan that isn't drawn yet may still be turned down, so one that costs a little more is worth having in hand. */ const cap = Math.min(worth, (top?.total ?? Infinity) * SPARE), p = planned(a, shop, g, next.p, Object.assign(spend, { keep: due ? kept : 0 }), cap); if (under < Infinity) after++; if (!isNo(p)) plans.push(p); else { why = nearer(why, p); misses++; } if (!isNo(p) || cap === Infinity || hopeless.has(p)) rest.splice(rest.indexOf(next), 1); else next.had = cap; continue; }
       /** Whether there's time for one that comes to this. The more it saves, the longer it may take. */ const time = (total: number) => total < worth && spend.work > (best ? total / now - 0.8 : drawn ? -0.25 : -1) * WORK;
       // One whose drawing was turned down gets its second look when nothing in hand is cheaper, or there's plenty of time.
       if (late && late.total < under && time(late.total) && (!top || spend.work > 0.4 * WORK)) { if (!late.look(under)) drop(late); continue; }
@@ -72,7 +72,7 @@ export const sheet: Way = {
   bid(a, shop, g) {
     const c = this.can(shop); if (isNo(c)) return c; const l = could(a, shop); if (isNo(l)) return l; const spend: Spend = { work: WORK }; let best: Made | null = null, why: No | null = null, tries = 0;
     for (const x of l) { if (x.many) continue; if ((best && x.total * 0.8 >= best.cost.total) || tries++ >= TRIES || spend.work <= 0) break; const m = flat(a, shop, g, x.p, spend, best?.cost.total ?? Infinity); if (isNo(m)) why = nearer(why, m); else if (!best || m.cost.total < best.cost.total) best = m; }
-    const m = cheapest(a, shop, g, l.filter((x) => x.many), spend, best, why); return isNo(m) ? m : [m];
+    const m = cheapest(a, shop, g, l.filter((x) => x.many), spend, best, why), q = isNo(m) ? nearest(a, shop, g, spend) : null; return q ? [q] : isNo(m) ? m : [m];
   },
   prove(m, a, shop, g) { const n = never(a); return n ? [finding({ id: `${a.id}-strength`, name: `${a.name}, strength`, value: 1, limit: 0, unit: "times what it may", better: "less", says: n.no, how: "The finished part, with the new pushes on it." })] : again(m, a, shop, g); },
 };
