@@ -7,6 +7,9 @@ import { assemble, Maker, type Built } from "../src/bench/machine/model";
 import { ball, box, rod, type Solid } from "../src/bench/machine/solid";
 import { STUFF, type Mat } from "../src/bench/machine/stuff";
 import type { Engine, Vec } from "../src/bench/sim/engine";
+import { exactly } from "../src/bench/draw/build";
+import { drawnOf, ideaFrom } from "../src/bench/draw/idea";
+import { design } from "../src/bench/things/free";
 import { leans, rest } from "../src/bench/things/rest";
 import { play, tools } from "./machineKit";
 
@@ -45,6 +48,11 @@ describe("what it says to do works", () => {
   const post = (foot: [number, number], extra: Bit[] = []) => thing("post", [["post", block(foot[0], foot[1], 500), "pine"], ...extra]);
   it("a foot", () => {
     const f = row(post([50, 50]), "tilt")!; expect(f.ok).toBe(false); expect(f.piece).toBe("p0"); const fix = f.fixes![0], w = Number(fix.change.wide ?? fix.change.deep); expect(w).toBeGreaterThan(50); const after = row(fix.change.add === "foot" ? thing("post", [["post", block(50, 50, 500, [0, 0, 12]), "pine"], ["foot", block(w, w, 12), "pine"]]) : post([w, w]), "tilt")!; expect(after.ok).toBe(true); expect(after.value).toBeLessThan(16);
+  });
+  it("a foot under what sticks out", () => {
+    // A case that leans back on a strip under its back edge, 8 mm off the floor in front.
+    const box_ = (more: Bit[] = []) => thing("room sensor", [["strip", block(10, 90, 8, [-12, 0, 0]), "rubber"], ["case", block(34, 90, 60, [0, 0, 8]), "pla"], ...more]), f = row(box_(), "tilt")!; expect(f.ok).toBe(false); expect(f.says).toMatch(/^It can't stand: .* Put a foot under its front\. The case is 8 mm off the floor there\.$/); const { x, y, tall, to } = f.fixes![0].change as Record<string, number | string>; expect(to).toBe("p1"); expect(tall).toBe(8);
+    const foot: Bit = ["foot", block(8, 90, Number(tall), [Number(x) - 4, 0, 0]), "rubber"]; void y; expect(row(box_([foot]), "tilt")!.ok).toBe(true);
   });
   it("a weight", () => {
     const f = row(post([70, 70]), "tilt")!; expect(f.ok).toBe(false); const fix = f.fixes!.find((x) => x.change.add === "weight")!; expect(fix).toBeTruthy(); const m = Number(fix.change.kg), t = m / 7850 / (0.056 * 0.0875) * 1000; void t; const thick = (m / 7850 / (0.07 * 0.07)) * 1000, b = thing("post", [["weight", block(70, 70, thick), "steel"], ["post", block(70, 70, 500 - thick, [0, 0, thick]), "pine"]]); expect(row(b, "tilt")!.ok).toBe(true);
@@ -85,6 +93,11 @@ describe("with everything open", () => {
 });
 
 describe("when it isn't there to stand", () => {
+  it("goes by where a drawing says it goes", () => {
+    // A shelf 200 deep on a thin back board: it would fall over at once on a floor, and never on a wall.
+    const at = (where: string) => { const i = ideaFrom(`// Shelf\nplace("${where}");\npiece("back board", "wood") translate([0, 9, 100]) cube([400, 18, 200], center = true);\npiece("shelf board", "wood") translate([0, -100, 209]) cube([400, 200, 18], center = true);`, { thing: "shelf" }), { m } = design(exactly(k, drawnOf(i)), { color: "#fff", accent: "#000", label: "" }, { name: "shelf", kernel: k, known: { ask: i.ask, works: i.works, where: i.where } }); return stand(assemble(k, e, m)); };
+    expect(at("floor").find((f) => f.id === "stand-tilt")!.ok).toBe(false); for (const where of ["wall", "ceiling", "hand", "worn", "ground"]) expect(at(where), where).toEqual([]);
+  });
   it("says nothing about what's hung, held or balanced, and little about what rolls", () => {
     const post: Bit[] = [["post", block(20, 20, 500), "pine"]]; expect(stand(thing("hook", post, { hung: true }))).toEqual([]); for (const where of ["wall", "hand", "body", "water", "hung"] as const) expect(stand(thing("handle", post, { use: { where } as never }))).toEqual([]);
     const marble = stand(thing("marble", [["marble", ball(20, [0, 0, 20]), "glass"]])); expect(marble.map((f) => [f.id, f.advice])).toEqual([["stand-rolls", true]]); const roller = stand(thing("roller", [["roller", rod(20, 300, "x", [0, 0, 20]), "steel"]])); expect(roller.map((f) => [f.id, f.ok || !!f.advice])).toEqual([["stand-rolls", true], ["stand-tilt", true]]);

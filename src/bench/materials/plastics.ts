@@ -301,6 +301,8 @@ export const PLASTICS: Record<string, More> = {
     sizes: [
       { form: "solvent-weld waste pipe, white", size: "50 mm outside, 3 m long", price: 14.94, cur: "GBP", buys: "one 3 m length of 50 mm pipe", shop: "Toolstation", from: "toolstation3", month: "2026-12", mm: [3000, 50, 50] },
       { form: "solvent-weld waste pipe, white, grey or black", size: "32 and 40 mm outside, 3 m long", price: 6.76, cur: "GBP", buys: "one 3 m length of 40 mm white pipe", shop: "Toolstation", from: "toolstation3", month: "2026-12", mm: [3000, 40, 40] },
+      { form: "round electrical conduit, white", size: "20 mm outside, 3 m long, 1.8 mm wall", price: 2, cur: "GBP", buys: "one 3 m length of 20 mm conduit", shop: "Toolstation", from: "toolstation4", month: "2026-12", mm: [3000, 20, 20, 1.8] },
+      { form: "round electrical conduit, white", size: "25 mm outside, 3 m long, 1.8 mm wall", price: 3, cur: "GBP", buys: "one 3 m length of 25 mm conduit. On offer at £1.20 that month", shop: "ITS", from: "its", month: "2026-12", mm: [3000, 25, 25, 1.8] },
     ],
     ways: [
       { way: "glue", with: "PVC solvent cement and cleaning fluid", need: [], set: { time: "leave each joint still for 30 minutes at least" }, exact: "cut square, take the burr off, clean, brush cement on both parts, push together, wipe off the extra", wrong: "Twisting it while it sets, or stirring the cement", from: "munanoor" },

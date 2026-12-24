@@ -10,6 +10,9 @@ import { grownIn, shelf } from "./grown";
 import { sameBuild } from "./keep";
 import { oddsOf } from "./odds";
 import type { Plan } from "./plan";
+import type { Provider } from "../../lib/openAICompatible";
+import { drawsFor, type Draws } from "./drawers";
+import { needMix } from "../things/any/mix-idea";
 import type { Answer, Bare, ChipWork, Early, Paper, PaperWork, RadioWork, Tried, Work } from "./work";
 
 type Job = { id: number; ok: (a: Answer) => void; no: (x: Error) => void; on?: (e: any) => void; tell?: (share: number, says: string) => void; mind?: Mind; signal?: AbortSignal };
@@ -21,19 +24,25 @@ class Hand { private w = new Worker(new URL("./worker.ts", import.meta.url), { t
   /** `lost` is for one that broke down or never came up, so nothing more is given to it. */
   constructor(private free: () => void, lost: (h: Hand) => void) { this.w.onmessage = (m: MessageEvent<FromWorker>) => this.hear(m.data); this.w.onerror = (x) => { lost(this); this.quit(); /* Without a word it's the file that's missing, which is what happens to a page that's older than its server. */ if (!x.message) void renew(); this.end(gone(x.message || "The background worker couldn't load.")); }; }
   private async hear(d: FromWorker) {
+    /* A mixture can't be shown without what it's worked out from, so that comes first. */ const p = "event" in d ? (d.event as { plan?: Plan }).plan : "done" in d ? (d.done as { plan?: Plan | null }).plan : null; if (p?.mix) try { await needMix(); } catch { return this.end(gone("What mixtures are worked out from couldn't load.")); }
     if (d.cut) { learn(d.cut); for (const [k] of d.cut) this.has.add(k); }
     const j = this.job; if (!j || d.id !== j.id) return; if ("done" in d) { this.job = null; j.ok(d.done); this.free(); } else if ("failed" in d) this.end(new Error(d.failed)); else if (j.signal?.aborted && !("n" in d)) return; else if ("event" in d) j.on?.(d.event); else if ("tell" in d) j.tell?.(...d.tell);
     else { const say = (x: Partial<{ answer: Record<string, unknown>; error: string }>) => this.w.postMessage({ id: d.id, n: d.n, ...x } as ToWorker); try { if (!j.mind) throw new Error("No model is connected."); say({ answer: "odds" in d ? await oddsOf(j.mind)(d.odds, j.signal) : await j.mind.ask(d.question, j.signal) }); } catch (x) { say({ error: x instanceof Error ? x.message : String(x) }); } }
   }
   /** Shapes that have been cut and parts that have been shaped to their loads go along with the job, so no worker has to do that again. */
-  start(j: Job, work: Work, known: Cut = []) { this.job = j; const cut = /chip|radio/.test(work.do) ? [] : known.filter(([k]) => !this.has.has(k) && !!this.has.add(k)), kinds = "plan" in work && !/chip|radio/.test(work.do) ? Object.keys(grownIn(work.plan as Plan)) : [], grown = kinds.length ? [...shelf.values()].filter((g) => kinds.includes(g.kind) && !this.has.has(g.key)) : []; for (const g of grown) this.has.add(g.key); this.w.postMessage({ id: j.id, work, by: j.mind?.name ?? "", ...(grown.length ? { grown } : {}), ...(cut.length ? { cut } : {}) } as ToWorker); }
+  start(j: Job, work: Work, known: Cut = [], /** Who could draw it. */ draws?: Draws) { this.job = j; const cut = /chip|radio/.test(work.do) ? [] : known.filter(([k]) => !this.has.has(k) && !!this.has.add(k)), kinds = "plan" in work && !/chip|radio/.test(work.do) ? Object.keys(grownIn(work.plan as Plan)) : [], grown = kinds.length ? [...shelf.values()].filter((g) => kinds.includes(g.kind) && !this.has.has(g.key)) : []; for (const g of grown) this.has.add(g.key); this.w.postMessage({ id: j.id, work, by: j.mind?.name ?? "", ...(draws ? { draws } : {}), ...(grown.length ? { grown } : {}), ...(cut.length ? { cut } : {}) } as ToWorker); }
   say(word: string) { if (this.job) this.w.postMessage({ id: this.job.id, word } as ToWorker); }
   end(x: Error) { const j = this.job; this.job = null; j?.no(x); this.free(); }
   quit() { this.w.terminate(); }
 }
 /** Work that's soon over, so nobody has to throw a worker away to be rid of it. */
-const SHORT = new Set<Work["do"]>(["check", "fixes", "cure", "checkchip", "papers", "picture"]);
+const SHORT = new Set<Work["do"]>(["check", "fixes", "cure", "checkchip", "papers", "picture", "reins", "tried", "hear", "things", "thing"]);
 export class Studio {
+  /** Who's connected. A bigger model on the same server may be able to draw, so the server is asked which it has. Nothing gets loaded by asking. */
+  who: () => Provider | null = () => null; private asked: { p: Provider; at: number; d: Promise<Draws | undefined> } | null = null;
+  draws(): Promise<Draws | undefined> | undefined { const p = this.who(), now = performance.now(); if (!p) return undefined; if (this.asked?.p !== p || now - this.asked.at > 30000) this.asked = { p, at: now, d: drawsFor(p).catch(() => undefined) }; return this.asked.d; }
+  /** Its server has just been told to load another one, so what it said before no longer holds. */
+  forget() { this.asked = null; }
   private hands: Hand[] = []; private n = 0; private queue: (() => void)[] = [];
   constructor(private most = Math.min(4, Math.max(2, Math.floor((navigator.hardwareConcurrency || 4) / 2) - 1))) {}
   private hire() { const h = new Hand(() => this.queue.shift()?.(), (h) => { this.hands = this.hands.filter((x) => x !== h); }); this.hands.push(h); return h; }
@@ -52,12 +61,14 @@ export class Studio {
   warm() { if (!this.hands.length) this.hire(); }
   /** `line`, if given, gets a way to say things to the job while it's going. */
   async run<T extends Answer, W extends Work = Work>(work: W, o: { on?: (e: On<W>) => void; tell?: (share: number, says: string) => void; mind?: Mind; signal?: AbortSignal; line?: { say?: (word: string) => void } } = {}): Promise<T> {
+    /* Asked before anybody's taken on, so no worker is held up by it. */ const draws = work.do === "design" || work.do === "change" ? await this.draws() : undefined;
     // Whoever built this machine last still has it, which saves a second or two.
     const about = "plan" in work ? JSON.stringify(work.plan) : "", take = () => { const l = this.hands.filter((x) => !x.job); return l.find((x) => x.about === about) ?? l[0] ?? (this.hands.length < this.most ? this.hire() : undefined); }; let h: Hand | undefined;
     for (;;) { if (o.signal?.aborted) { this.queue.shift()?.(); throw stopped(); } if ((h = take())) break; await new Promise<void>((go) => { const gone = () => { this.queue = this.queue.filter((x) => x !== woken); go(); }, woken = () => { o.signal?.removeEventListener("abort", gone); go(); }; this.queue.push(woken); o.signal?.addEventListener("abort", gone, { once: true }); }); }
     const hand = h; hand.about = about; let stop = () => {}; if (o.line) o.line.say = (word) => hand.say(word);
     // Work in a worker can't be interrupted, so stopping something long throws that worker away, and the next one takes a moment to start.
-    try { return await new Promise<Answer>((ok, no) => { stop = () => { if (SHORT.has(work.do)) hand.say("stop"); else { hand.quit(); this.hands = this.hands.filter((x) => x !== hand); hand.end(stopped()); } no(stopped()); }; o.signal?.addEventListener("abort", stop); hand.start({ id: ++this.n, ok, no, ...o }, work, this.used.flatMap((u) => u.cut)); }) as T; } finally { o.signal?.removeEventListener("abort", stop); if (o.line) o.line.say = undefined; }
+    try { return await new Promise<Answer>((ok, no) => { stop = () => { if (SHORT.has(work.do)) hand.say("stop"); else { hand.quit(); this.hands = this.hands.filter((x) => x !== hand); hand.end(stopped()); } no(stopped()); }; o.signal?.addEventListener("abort", stop); hand.start({ id: ++this.n, ok, no, ...o }, work, this.used.flatMap((u) => u.cut), draws); }) as T; } finally { o.signal?.removeEventListener("abort", stop); if (o.line) o.line.say = undefined; }
   }
-  quit() { for (const h of this.hands) h.quit(); this.hands = []; this.cutter?.quit(); this.cutter = null; }
+  /** Sends them all home, and tells whoever was waiting for one. */
+  quit() { const l = [...this.hands, ...(this.cutter ? [this.cutter] : [])]; this.hands = []; this.cutter = null; for (const h of l) { h.quit(); h.end(stopped()); } }
 }

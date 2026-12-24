@@ -1,6 +1,7 @@
 // Reads a part's shape the way a maker does: this is a 5 mm hole, that is a slot, those four corners have the same radius. Sizes come from the description of the shape. The finished surface is only asked what's really there, since a cutter can miss, stop short or meet another.
 import type { Shape } from "../../geometry";
 import { add, euler, EYE, times, turned, type Mat, type Vec } from "../../sim/engine";
+import type { Which } from "../edges";
 import type { Solid, V2 } from "../solid";
 import { boundsOf, clean, holds, inset, named, trace } from "./outline";
 import { mm } from "./page";
@@ -8,13 +9,28 @@ import { mm } from "./page";
 /** A plain piece of a shape, where it ended up, and whether it adds or takes away. */
 export type Leaf = { s: Solid; R: Mat; at: Vec; sign: 1 | -1; /** Part of a hull or an overlap, so its own edges may not show. */ inside?: "hull" | "both"; /** What is cut from this piece, each cutter whole. A cutter elsewhere in the part leaves it alone. */ by?: Leaf[]; /** It belongs to a cutter, so if it adds anything that's only what the cutter spares. */ spared?: boolean };
 export function leaves(s: Solid, R: Mat = EYE, at: Vec = [0, 0, 0], sign: 1 | -1 = 1, inside?: Leaf["inside"], by?: Leaf[], spared?: boolean): Leaf[] {
-  const p = s.at ? add(at, turned(R, s.at)) : at, q = s.turn?.some((x) => x) ? times(R, euler(s.turn)) : R; if (!("of" in s) || s.k === "hull") return [{ s, R: q, at: p, sign, inside, by, spared }];
+  const p = s.at ? add(at, turned(R, s.at)) : at, q = s.turn?.some((x) => x) ? times(R, euler(s.turn)) : R; /* Something stretched after it was turned has no plain sizes any more. */ if (!("of" in s) || s.k === "hull" || ("by" in s && s.by)) return [{ s, R: q, at: p, sign, inside, by, spared }];
+  /* Trimming its edges leaves a part's own sizes as they were. What's drawn on a face is only in its place once that's been `settled`. */ if (s.k === "edge" || s.k === "face") return leaves(s.of[0], q, p, sign, inside, by, spared); if (s.k === "shell") { const h = scooped(s), away = -sign as 1 | -1; return [...leaves(s.of[0], q, p, sign, inside, by, spared), ...(h.k === "shell" ? [{ s: h, R: q, at: p, sign: away, inside, spared: true }] : leaves(h, q, p, away, inside, undefined, true))]; }
   const more = s.k === "cut" ? [...(by ?? []), ...s.of.slice(1).flatMap((x) => whole(x, q, p))] : by; return s.of.flatMap((x, i) => (s.k === "cut" && i ? leaves(x, q, p, -sign as 1 | -1, inside, undefined, true) : leaves(x, q, p, sign, s.k === "both" ? "both" : inside, more, spared)));
 }
 /** A cutter in as few pieces as it comes in without changing it. */
-function whole(s: Solid, R: Mat, at: Vec): Leaf[] { const p = s.at ? add(at, turned(R, s.at)) : at, q = s.turn?.some((x) => x) ? times(R, euler(s.turn)) : R; return s.k === "join" ? s.of.flatMap((x) => whole(x, q, p)) : [{ s, R: q, at: p, sign: -1 }]; }
+function whole(s: Solid, R: Mat, at: Vec): Leaf[] { const p = s.at ? add(at, turned(R, s.at)) : at, q = s.turn?.some((x) => x) ? times(R, euler(s.turn)) : R; return s.k === "join" && !s.by ? s.of.flatMap((x) => whole(x, q, p)) : [{ s, R: q, at: p, sign: -1 }]; }
+/** What a hollow takes out: a smaller box or rod, if that's what it was hollowed out of. Otherwise the hollow itself, which only stands for one. */
+function scooped(s: Solid & { k: "shell" }): Solid {
+  let c = s.of[0], r = 0; for (;;) { const bare = !c.at?.some(Boolean) && !c.turn?.some(Boolean); if (c.k === "edge" && bare) { if (c.how === "round" && c.pick.every((w) => w.along && Math.abs(w.along[2]) > 0.999)) r = c.r; c = c.of[0]; } else if (c.k === "join" && c.of.length === 1 && bare && !c.by) c = c.of[0]; else break; }
+  const own: Solid = { ...s, at: undefined, turn: undefined }; if ((c.k !== "box" && c.k !== "rod") || c.turn?.some(Boolean)) return own; const half: Vec = c.k === "box" ? [c.size[0] / 2, c.size[1] / 2, c.size[2] / 2] : [c.r, c.r, c.len / 2], at = c.at ?? [0, 0, 0], open = (k: number, w: number) => s.open.some((d) => d[k] * w > 0.9), lo = half.map((v, k) => (open(k, -1) ? -v - 1 : s.t - v)), hi = half.map((v, k) => (open(k, 1) ? v + 1 : v - s.t)), size = hi.map((v, k) => v - lo[k]) as Vec, mid = hi.map((v, k) => (v + lo[k]) / 2 + at[k]) as Vec; if (size.some((v) => v < 0.05)) return own;
+  if (c.k === "box") return { k: "box", size, at: mid, ...(Math.max(r, c.r ?? 0) > s.t ? { r: Math.max(r, c.r ?? 0) - s.t } : {}) }; return (c.r2 !== undefined && c.r2 !== c.r) || [0, 1].some((k) => open(k, 1) || open(k, -1)) ? own : { k: "rod", r: c.r - s.t, len: size[2], at: mid, ...(c.n ? { n: c.n } : {}) };
+}
+/** What's done to a part once it has its shape: edges rounded or bevelled, and the inside hollowed out. `side` names a direction the way the sheet has it, such as "top". */
+export function trims(s: Solid, side: (d: Vec) => string, R: Mat = EYE, cutter = false): string[] {
+  if (!("of" in s) || s.k === "hull") return []; const q0 = s.turn?.some((x) => x) ? times(R, euler(s.turn)) : R, by = "by" in s ? s.by : undefined, q = by ? times(q0, [Math.sign(by[0]), 0, 0, 0, Math.sign(by[1]), 0, 0, 0, Math.sign(by[2])]) : q0, to = (d: Vec) => side(turned(q, d)), of = s.of.flatMap((x, i) => trims(x, side, q, cutter !== (s.k === "cut" && i > 0)));
+  if (s.k === "shell") return [...of, `${cutter ? "What's cut out is a skin" : "Hollow it out, with walls"} ${mm(s.t)} thick${s.open.length ? `, open at the ${[...new Set(s.open.map(to))].join(" and the ")}` : ""}.`]; if (s.k !== "edge") return of;
+  const runs = (d: Vec) => ({ top: "upright", bottom: "upright", front: "front-to-back", back: "front-to-back" })[to(d)] ?? (/side/.test(to(d)) && !/slop/.test(to(d)) ? "side-to-side" : "sloping");
+  const spot = (w: Which) => { const on = (w.on ?? []).map(to), at = on.length > 1 ? ` where the ${on[0]} meets the ${on[1]}` : ""; if (w.near) return "one edge"; if (w.rim === "holes") return `the rims of the holes${on.length ? ` in the ${on[0]}` : ""}`; if (w.rim === "outline") return `the outer edge${on.length ? ` of the ${on[0]}` : ""}`; const what = w.bend === "inside" ? `the inside corners${w.along ? ` that run ${runs(w.along)}` : ""}` : w.along ? `the ${runs(w.along)} edges` : w.across ? (runs(w.across) === "upright" ? "the level edges" : `the edges across the ${runs(w.across)} ones`) : on.length === 1 ? "the edges" : on.length ? "the edge" : "every edge"; return `${what}${at || (on.length ? `${w.along || w.bend ? " at" : " round"} the ${on[0]}` : "")}`; };
+  return [...of, `${s.how === "round" ? "Round off" : "Bevel"} ${[...new Set((s.pick.length ? s.pick : [{}]).map(spot))].join(" and ")}${cutter ? " of what's cut out" : ""}, ${s.how === "round" ? `R${mm(s.r)}` : s.b === undefined || Math.abs(s.b - s.r) < 0.01 ? `${mm(s.r)} × 45°` : `${mm(s.r)} in from the edge and ${mm(s.b)} down`}.`];
+}
 /** The leaves inside a hull. */
-export const within = (l: Leaf): Leaf[] => (l.s.k === "hull" ? l.s.of.flatMap((x) => leaves(x, l.R, l.at, l.sign, "hull")) : [l]);
+export const within = (l: Leaf): Leaf[] => (l.s.k === "hull" && !l.s.by ? l.s.of.flatMap((x) => leaves(x, l.R, l.at, l.sign, "hull")) : [l]);
 
 /** The middle line of a round stick, if that's what this is: a rod, or two balls of one size with a skin round them. */
 export function stickOf(l: Leaf): { r: number; way: Vec; capped: boolean } | null {
@@ -142,7 +158,7 @@ export function read(solid: Solid, shape: Shape): Reading {
       for (const k of within(l)) corners(k);
       if (s.k === "spin" && !l.inside) for (const [r, a, b] of bores(s.line)) { const k: Leaf = { ...l, at: world(l, [0, 0, (a + b) / 2]) }; hole(k, new Skin(shape, l.R, k.at), r, r, (b - a) / 2, s.n ?? segs(Math.max(...s.line.map((p) => p[0])))); }
       if (s.k === "rod" && all.length > 1 && !l.inside && axisOf(dir(l, 2)) >= 0) { const w = wallOf(new Skin(shape, l.R, l.at), s.r, s.r2 ?? s.r, s.len / 2, s.n ?? segs(Math.max(s.r, s.r2 ?? 0)), 1); if (w.round > 0.04 && w.round <= 0.9 && w.parts.length && s.r2 === undefined) partly(l, new Skin(shape, l.R, l.at), s.r, 1, w.parts.at(-1)!.b); else if (w.round > 0.9 && w.parts.length) { const a = w.parts[0].a, b = w.parts.at(-1)!.b; put({ what: "Round boss", size: `⌀${mm(s.r * 2)}`, at: world(l, [0, 0, b]), axis: dir(l, 2), from: a - b, to: 0, through: false, depth: b - a, r: s.r, round: true, note: `${mm(b - a)} long`, planes: [] }); } }
-      if (s.k === "hull" || s.k === "ball" || s.k === "loft" || s.k === "mesh" || s.k === "spin" || (s.k !== "plate" && !square(l))) plain = false;
+      if ("of" in s || s.k === "ball" || s.k === "loft" || s.k === "mesh" || s.k === "spin" || (s.k !== "plate" && !square(l))) plain = false;
     }
   }
   /** Radii on a box's upright edges, and round ends inside a hull. */

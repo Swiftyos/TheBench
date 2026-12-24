@@ -316,6 +316,10 @@ export const METALS: Record<string, More> = {
     outdoors: ["yes", "Lasts outside in town and country. By the sea, and round pools, salt pits it: use 316 there"], food: ["yes", "The usual metal for kitchens and food. Clean off the coloured heat marks after welding"], conducts: true, facts: ["thyssenkruppSchulte"],
     sizes: [
       { form: "flat bar", size: "20, 25, 30, 40, 50, 60, 75, 100 mm wide × 1 m", t: [5], price: 12, cur: "GBP", buys: "one bar 25 × 5 mm, 1 m long", shop: "The Metal Store", from: "themetalstore10", month: "2026-12", mm: [1000, 25, 5] },
+      { form: "round tube, 304, satin polished", size: "19, 25.4, 38 or 51 mm across × 3 m, 1.5 mm wall", price: 36, cur: "GBP", buys: "one tube 19 × 19 × 1.5 mm, 3 m long", shop: "The Metal Store", from: "themetalstore11", month: "2026-12", mm: [3000, 19, 19, 1.5] },
+      { form: "round tube, 304, satin polished", size: "19, 25.4, 38 or 51 mm across × 3 m, 1.5 mm wall", price: 54, cur: "GBP", buys: "one tube 25.4 × 25.4 × 1.5 mm, 3 m long", shop: "The Metal Store", from: "themetalstore11", month: "2026-12", mm: [3000, 25.4, 25.4, 1.5] },
+      { form: "round tube, 304, satin polished", size: "19, 25.4, 38 or 51 mm across × 3 m, 1.5 mm wall", price: 72, cur: "GBP", buys: "one tube 38.1 × 38.1 × 1.5 mm, 3 m long", shop: "The Metal Store", from: "themetalstore11", month: "2026-12", mm: [3000, 38.1, 38.1, 1.5] },
+      { form: "round tube, 304, satin polished", size: "19, 25.4, 38 or 51 mm across × 3 m, 1.5 mm wall", price: 75.6, cur: "GBP", buys: "one tube 50.8 × 50.8 × 1.5 mm, 3 m long", shop: "The Metal Store", from: "themetalstore11", month: "2026-12", mm: [3000, 50.8, 50.8, 1.5] },
     ],
     ways: [
       { way: "drill", with: "HSS or cobalt twist drill, slow, steady push, cutting oil", need: [["drill", "drillpress"]], set: { speed: "about 635 rpm for 6 mm, 380 rpm for 10 mm (8 to 15 m a minute)", feed: "0.04 to 0.08 mm a turn for 3 to 6 mm drills" }, wrong: "If the drill rubs, the metal goes hard and the drill burns out", from: "aimsindustrial" },
@@ -353,7 +357,7 @@ export const METALS: Record<string, More> = {
     },
     outdoors: ["yes", "The one for the seaside and boats. Rinse the salt off: under dirt and in tight gaps it still pits"], food: ["yes", "Used for food, wine and medicine. Clean off the coloured heat marks after welding"], conducts: true, facts: ["thyssenkrupp11", "aalco"],
     sizes: [
-      { form: "round bar", size: "3, 4, 5, 6, 8, 10, 12, 16, 25, 30, 40, 50 mm × 1 m", t: [3, 4, 5, 6, 8, 10, 12, 16, 25, 30, 40, 50], price: 13.2, cur: "GBP", buys: "one bar 10 mm across, 1 m long", shop: "The Metal Store", from: "themetalstore11", month: "2026-12", mm: [1000, 10, 10] },
+      { form: "round bar", size: "3, 4, 5, 6, 8, 10, 12, 16, 25, 30, 40, 50 mm × 1 m", t: [3, 4, 5, 6, 8, 10, 12, 16, 25, 30, 40, 50], price: 13.2, cur: "GBP", buys: "one bar 10 mm across, 1 m long", shop: "The Metal Store", from: "themetalstore12", month: "2026-12", mm: [1000, 10, 10] },
     ],
     ways: [
       { way: "drill", with: "HSS or cobalt twist drill, slow, steady push, cutting oil", need: [["drill", "drillpress"]], set: { speed: "about 635 rpm for 6 mm, 380 rpm for 10 mm (8 to 15 m a minute)", feed: "0.04 to 0.08 mm a turn for 3 to 6 mm drills" }, wrong: "If the drill rubs, the metal goes hard and the drill burns out", from: "aimsindustrial" },

@@ -1,9 +1,9 @@
 // Two things in one place: parts drawn into each other, parts in loose pieces, and parts that meet as they move. All on small machines with answers worked out by hand. benchClashSlow.test.ts holds the sweep against a slower one on real machines.
 import { beforeAll, describe, expect, it } from "vitest";
 import type { Kernel } from "../src/bench/geometry";
-import { bumps, clashes, crowded, dangling, shattered, travels, used, type Pose } from "../src/bench/lab/clash";
+import { bumps, clashes, crowded, dangling, film, shattered, travels, used, type Pose } from "../src/bench/lab/clash";
 import { assemble, type Bit, type Built, Maker, restOf } from "../src/bench/machine/model";
-import { box, cut, join, rod, type Solid } from "../src/bench/machine/solid";
+import { ball, box, cut, join, rod, type Solid } from "../src/bench/machine/solid";
 import { mul, type Engine, type Vec } from "../src/bench/sim/engine";
 import { tools } from "./machineKit";
 
@@ -76,6 +76,12 @@ describe("one joint at a time", () => {
     expect(j.set).toEqual([-TURN, TURN]); expect(j.free[1] * DEG).toBeGreaterThan(60 - wide - 0.05); expect(j.free[1] * DEG).toBeLessThan(60 - wide + 1.6); expect(j.free[0] * DEG).toBeLessThan(-(300 - wide) + 0.05); expect(j.free[0] * DEG).toBeGreaterThan(-(300 - wide) - 1.6);
     const [out] = travels(k, far(80)).joints; expect(out.hits).toEqual([]); expect(out.free).toEqual([-TURN, TURN]);
   });
+  it("swings a wheel with no stops round once, and is quick about it", () => {
+    // A joint that's given no limits has a thousand million either way. Swept from end to end that would never finish.
+    const spin = (post: number) => small((m, on) => { const w = m.link("wheel", { on, joint: "hinge", axis: [0, 0, 1], at: [0, 0, 0] }); m.made(w, "spoke", "Spoke", box(60, 4, 6, [30, 0, 0]), "petg"); m.made(on, "post", "Post", rod(2, 20, "z", [post * Math.cos(100 / DEG), post * Math.sin(100 / DEG), 0]), "petg"); }), clear = spin(80), l = clear.m.links[1]; expect([l.lo, l.hi]).toEqual([-1e9, 1e9]);
+    const t0 = performance.now(), [free] = travels(k, clear).joints, [stopped] = travels(k, spin(40)).joints; expect(performance.now() - t0, "ms for two wheels").toBeLessThan(3000);
+    expect(free.hits).toEqual([]); expect(free.free).toEqual(free.set); expect(free.set.map((x) => x * DEG)).toEqual([expect.closeTo(-180, 6), expect.closeTo(180, 6)]); expect(stopped.hits.length).toBeGreaterThan(0); expect(stopped.free[1] * DEG).toBeCloseTo(100 - Math.asin(4 / 40) * DEG, -0.5);
+  }, 10000);
   it("never steps over something thin", () => {
     // Two sheets only share anything for as far as they're thick together, which for 1 mm sheets used to be exactly one step.
     for (const [a1, c1] of [[1, 1], [0.6, 0.6], [0.4, 1.5], [2, 0.5], [3, 3]]) for (const far of [200, 200.37, 201.1, 77.7]) { const b = small((m, on) => { const a = arm(m, on, { slide: true, lo: 0, hi: 0.3 }); m.made(a, "blade", "Blade", box(a1, 20, 20), "petg"); m.made(on, "fin", "Fin", box(c1, 20, 20, [far, 0, 0]), "petg"); }), [j] = travels(k, b).joints, meet = far - (a1 + c1) / 2; expect.soft(j.free[1] * 1000, `${a1} and ${c1} mm, ${meet.toFixed(2)} mm apart`).toBeGreaterThan(meet - 0.01); expect.soft(j.free[1] * 1000, `${a1} and ${c1} mm, ${meet.toFixed(2)} mm apart`).toBeLessThan(meet + 0.4); }
@@ -107,6 +113,40 @@ describe("the real run", () => {
   });
   it("leaves out what was touching before it moved", () => {
     const b = flap(box(10, 10, 20, [30, 0, 0])), { still } = travels(k, b, { rest: true }); expect(pairs(b, still)).toEqual(["lever × post"]); expect(bumps(k, b, [at(b, 0), at(b, 0.05)], still)).toEqual([]);
+  });
+  it("looks less and less often at parts that stay jammed together, and still finds how deep", () => {
+    // A ball comes in from outside and wanders about in a block for 100 seconds, nearly five metres and never the same way twice. A look at every millimetre would be thousands of them, and a robot that has fallen in a heap has a hundred such pairs.
+    const b = small((m, on) => { m.made(on, "block", "Block", box(90, 90, 90), "petg"); m.made(arm(m, on, { lo: -1, hi: 1, slide: true }), "ball", "Ball", ball(8), "petg"); }), I = [1, 0, 0, 0, 1, 0, 0, 0, 1] as Pose[number]["turn"];
+    const way = Array.from({ length: 2000 }, (_, n): Pose => { const t = n * 0.05, out = Math.max(0, 0.06 - n * 0.001); return [{ at: [0, 0, 0], turn: I }, { at: [out + 0.03 * Math.sin(t * 1.31), 0.03 * Math.sin(t * 1.73 + 1), 0.03 * Math.sin(t * 0.97 + 2)], turn: I }]; });
+    const long = way.reduce((s, p, n) => (n ? s + 1000 * Math.hypot(...p[1].at.map((v, i) => v - way[n - 1][1].at[i])) : 0), 0), [h, ...more] = bumps(k, b, way); expect(long).toBeGreaterThan(4800); expect(more).toEqual([]);
+    expect(h.deep).toBeGreaterThan(5.1); expect(h.deep).toBeLessThan(5.34); /* twice its volume over its skin: two thirds of 8 */ expect(h.first).toBeLessThan(60); expect(h.n).toBeGreaterThan(20); expect(h.n).toBeLessThan(300);
+  });
+  it("doesn't guess where a crank and its rod were between two looks far apart", () => {
+    // A crank of 15 mm, a rod of 45 on its pin, and a fork on a slide with 1 mm to spare each side of the rod's end. The rod's end never leaves the slide's line.
+    const R = 15, L = 45, rig = (gap: number) => small((m, on) => { const c = arm(m, on, { lo: 0, hi: 0, name: "crank" }), r = arm(m, c, { lo: 0, hi: 0, at: [R, 0, 5], name: "rod" }), p = arm(m, on, { lo: -0.1, hi: 0.1, slide: true, at: [0, 0, 5], name: "fork" }); m.made(c, "crank", "Crank", box(R + 8, 6, 4, [R / 2, 0, 0]), "petg"); m.made(r, "rod", "Rod", join(box(L, 4, 4, [L / 2, 0, 0]), rod(3, 4, "z", [L, 0, 0])), "petg"); m.made(p, "fork", "Fork", join(box(10, 4, 4, [0, 3 + gap + 2, 0]), box(10, 4, 4, [0, -3 - gap - 2, 0])), "petg"); });
+    /** Where it really is with the crank at `t`, or with the rod turned back by `f` instead. */ const pose = (t: number, f = Math.asin((R * Math.sin(t)) / L)): Pose => { const z = (a: number): Pose[number]["turn"] => [Math.cos(a), -Math.sin(a), 0, Math.sin(a), Math.cos(a), 0, 0, 0, 1], pin: Vec = [R * Math.cos(t), R * Math.sin(t), 5], x = R * Math.cos(t) + Math.sqrt(L * L - (R * Math.sin(t)) ** 2); return [{ at: [0, 0, 0], turn: z(0) }, { at: [0, 0, 0], turn: z(t) }, { at: mul(pin, 1e-3), turn: z(-f) }, { at: mul([x, 0, 5], 1e-3), turn: z(0) }]; };
+    const b = rig(1), far = (2.13 * 180) / Math.PI, coarse = Array.from({ length: 12 }, (_, n) => pose(n * 2.13)), even = Array.from({ length: 41 }, (_, n) => pose((n / 40) * 2.13, (n / 40) * Math.asin((R * Math.sin(2.13)) / L))), fine = Array.from({ length: 73 }, (_, n) => pose((n * Math.PI) / 36));
+    expect(far).toBeGreaterThan(120); expect(pairs(b, bumps(k, b, even)), "moved evenly it would").toEqual(["fork × rod"]); expect(bumps(k, b, coarse)).toEqual([]); expect(bumps(k, b, fine)).toEqual([]);
+    const tight = rig(-0.3); expect(pairs(tight, bumps(k, tight, fine)), "0.3 mm too narrow").toEqual(["fork × rod"]);
+  });
+  it("moves a crank with everything it takes along, once round, and finds the one place a rod would hit", () => {
+    // The same crank, with the rod and the fork led by it from a table every 3°, as the general designer hands them over.
+    const R = 15, L = 45, table = (f: (t: number) => number) => Array.from({ length: 121 }, (_, i): [number, number] => [i * 3, f((i * Math.PI) / 60)]), rig = (post?: Vec) => small((m, on) => { const c = arm(m, on, { lo: -5e-5, hi: 5e-5, name: "crank" }), r = arm(m, c, { lo: -5e-5, hi: 5e-5, at: [R, 0, 5], name: "rod" }), p = arm(m, on, { lo: -5e-5, hi: 5e-5, slide: true, at: [R + L, 0, 5], name: "fork" }); m.made(c, "crank", "Crank", box(R + 8, 6, 4, [R / 2, 0, 0]), "petg"); m.made(r, "rod", "Rod", join(box(L, 4, 4, [L / 2, 0, 0]), rod(3, 4, "z", [L, 0, 0])), "petg"); m.made(p, "fork", "Fork", join(box(10, 4, 4, [0, 6, 0]), box(10, 4, 4, [0, -6, 0])), "petg"); if (post) m.made(on, "post", "Post", rod(1, 6, "z", post), "petg");
+      m.m.leads = [{ link: p, by: c, table: table((t) => R * Math.cos(t) + Math.sqrt(L * L - (R * Math.sin(t)) ** 2) - R - L) }, { link: r, by: c, table: table((t) => (-(t + Math.asin((R * Math.sin(t)) / L)) * 180) / Math.PI) }]; });
+    const { still, joints } = travels(k, rig()); expect(still).toEqual([]); expect(joints).toHaveLength(1); expect(joints[0]).toMatchObject({ name: "crank", hits: [], led: true }); expect((joints[0].set[1] - joints[0].set[0]) * DEG).toBeCloseTo(360, 6); expect(clashes(k, rig()).map((f) => [f.id, f.ok])).toEqual([["clash", true]]);
+    // A post of 1 mm beside the rod's middle, 9.5 mm off the line. By hand: half of it, the 6 mm³ that count, is inside the rod with the crank at 41.75°. A pair is looked at again once it has moved 1 mm, at most 3.8° of this crank, and the crank goes 2° at a time, so it may be found that much late and never early.
+    const b = rig([22.5, 9.5, 5]), [t] = travels(k, b).joints; expect(pairs(b, t.hits)).toEqual(["post × rod"]); const at = t.hits[0].q * DEG; expect(at).toBeGreaterThan(41.75); expect(at).toBeLessThan(41.75 + 3.8 + 2); expect(clashes(k, b).filter((f) => !f.ok).map((f) => f.id)).toEqual(["clash-crank"]);
+  });
+  it("looks again whenever a joint has turned 10°, until it has been round three times", () => {
+    // A wheel at 8 radians a second, looked at every 5 ms: 2.3° at a time. A look every twentieth of a second alone would be 22.9° apart.
+    const b = small((m, on) => { m.made(arm(m, on, { lo: -1e9, hi: 1e9, name: "wheel" }), "wheel", "Wheel", rod(20, 5), "petg"); }), f = film(b), a = (t: number) => 8 * t; let t = 0; const w = { get t() { return t; }, place: () => [0, 0, 0], turn: (i: number) => (i ? [Math.cos(a(t)), -Math.sin(a(t)), 0, Math.sin(a(t)), Math.cos(a(t)), 0, 0, 0, 1] : [1, 0, 0, 0, 1, 0, 0, 0, 1]) };
+    expect(f.step).toBeCloseTo(0.005, 9); for (let n = 1; n <= 800; n++) { t = n * f.step; f.look({ w } as never); } const gap = f.when.slice(1).map((x, n) => [x, a(x - f.when[n]) * DEG]), three = (6 * Math.PI) / 8, early = gap.filter(([x]) => x < three), /* its rounds are counted from the first look, at 0.05 s */ late = gap.filter(([x]) => x > three + 0.05 + 0.06);
+    expect(Math.max(...early.map(([, d]) => d))).toBeLessThan(10 + 2.3); expect(early.length).toBeGreaterThan(85); expect(Math.min(...late.map(([, d]) => d))).toBeCloseTo(22.92, 1); expect(late.length).toBeLessThan(35); expect(f.poses).toHaveLength(f.when.length);
+  });
+  it("counts a left and a right one as the same fault", () => {
+    // Two flaps, each with a post in its way.
+    const b = small((m, on) => { for (const [s, n, side] of [[1, "l", "left"], [-1, "r", "right"]] as const) { m.made(arm(m, on, { lo: -2, hi: 2, at: [0, s * 100, 0], name: `flap-${n}` }), `flap-${n}`, `Flap, ${side}`, box(60, 4, 6, [30, 0, 0]), "petg"); m.made(on, `post-${n}`, `Post, ${side}`, rod(5, 20, "z", [0, s * 100 + 40, 0]), "petg"); } }), at2 = (q: number): Pose => { const was = b.m.links.map((l) => l.q); b.m.links.forEach((l) => { if (l.parent >= 0) l.q = q; }); try { return restOf(b.m.links).map((l) => ({ at: mul(l.at, 1e-3), turn: l.turn })); } finally { b.m.links.forEach((l, i) => (l.q = was[i])); } };
+    const bad = clashes(k, b, [at2(0), at2(1), at2(1.5)]).filter((f) => !f.ok); expect(bad.map((f) => f.name).sort()).toEqual(["Parts hit each other", "Room for the flap joints to move"]); expect(bad.find((f) => f.id === "clash-run")).toMatchObject({ value: 1 });
   });
   it("says it in words a person can act on", () => {
     const b = flap(rod(5, 20, "z", [0, 40, 0])), bad = clashes(k, b, [at(b, 0), at(b, 1), at(b, 1.5)]).filter((f) => !f.ok); expect(bad.length).toBeGreaterThan(0); expect(bad.map((f) => `${f.name} ${f.says}`).join(" ")).toMatch(/lever/i); expect(bad.map((f) => f.says).join(" ")).toMatch(/post/); expect(JSON.stringify(bad)).not.toMatch(/NaN|undefined/);

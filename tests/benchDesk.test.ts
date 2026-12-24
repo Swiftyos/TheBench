@@ -88,7 +88,7 @@ describe("a finished kit", () => {
   it("goes nowhere if they'd rather not, or if this is only a browser", async () => { expect(await inApp("", async () => { expect(await saveKit("My duck", { "a.txt": "a" })).toBeNull(); })).toEqual([["choose", ""]]); expect(await saveKit("My duck", { "a.txt": "a" })).toBeNull(); await showKit("/etc"); });
 });
 
-const HELP = "-m,    --model FNAME\n--host HOST\n--port PORT\n--jinja, --no-jinja\n--offline   Offline mode\n--ui,  --webui, --no-ui, --no-webui\n--slots, --no-slots\n--cors-origins ORIGINS\n--sleep-idle-seconds SECONDS\n";
+const HELP = "-m,    --model FNAME\n--host HOST\n--port PORT\n--jinja, --no-jinja\n--offline   Offline mode\n--ui,  --webui, --no-ui, --no-webui\n--slots, --no-slots\n--cors-origins ORIGINS\n--sleep-idle-seconds SECONDS\n-cms,  --checkpoint-min-step N\n";
 describe("a small model on this Mac", () => {
   const GB = 1e9, one = (what: string, ...rest: (string | number)[]) => [what, ...rest].join("\x1f"), file = (name: string, gb: number, kind = "llama", dir = "/m/") => one("file", name.slice(0, 12), dir + name, name, gb * GB, kind);
   const HAS = [one("memory", 32 * GB), one("program", "/opt/homebrew/bin/llama-server"), one("app", "Homebrew"), file("LFM3-1.7B-Q4_K_M.gguf", 1.1), file("Nanbeige4.3-3B-Q4_K_M.gguf", 2.79)];
@@ -102,8 +102,8 @@ describe("a small model on this Mac", () => {
     for (const [a, b] of [["Nanbeige4.3-3B-Q4_K_M.gguf", "Nanbeige4.3 3B"], ["Qwen3.6-35B-A3B-UD-Q5_K_M.gguf", "Qwen3.6 35B A3B"], ["Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf", "Qwen4 35B A3B"], ["nanbeige/nanbeige4.3-3b", "nanbeige4.3 3b"], ["qwen3:4b", "qwen3:4b"]]) expect(pretty(a)).toBe(b);
   });
   it("starts it for this Mac and these pages only, and leaves out what an older one doesn't know", () => {
-    const f = sort(HAS.join("\n")).files[0], a = options(HELP, f, 8080, ["app://localhost", "https://bench.example"]); for (const [k, v] of [["-m", f.path], ["--host", "127.0.0.1"], ["--port", "8080"], ["-a", "Nanbeige4.3-3B-Q4_K_M"], ["--cors-origins", "app://localhost,https://bench.example"]]) expect(a[a.indexOf(k) + 1]).toBe(v); for (const k of ["--offline", "--no-ui", "--no-slots", "--jinja", "--sleep-idle-seconds"]) expect(a).toContain(k);
-    const old = options("--host HOST\n--port PORT\n--no-webui   no page\n--slots-more X", f, 9931, ["app://localhost"]); expect(old).toContain("--no-webui"); for (const k of ["--offline", "--no-ui", "--no-slots", "--cors-origins", "--slots"]) expect(old).not.toContain(k);
+    const f = sort(HAS.join("\n")).files[0], a = options(HELP, f, 8080, ["app://localhost", "https://bench.example"]); for (const [k, v] of [["-m", f.path], ["--host", "127.0.0.1"], ["--port", "8080"], ["-a", "Nanbeige4.3-3B-Q4_K_M"], ["--cors-origins", "app://localhost,https://bench.example"], ["-cms", "0"]]) expect(a[a.indexOf(k) + 1]).toBe(v); for (const k of ["--offline", "--no-ui", "--no-slots", "--jinja", "--sleep-idle-seconds"]) expect(a).toContain(k);
+    const old = options("--host HOST\n--port PORT\n--no-webui   no page\n--slots-more X", f, 9931, ["app://localhost"]); expect(old).toContain("--no-webui"); for (const k of ["--offline", "--no-ui", "--no-slots", "--cors-origins", "--slots", "-cms"]) expect(old).not.toContain(k);
   });
   it("starts one, says how it's going, and stops only that", async () => {
     const { m, did, ports } = pretend(HAS); expect(await m.look()).toMatchObject({ state: "able", name: "Nanbeige4.3 3B", brew: true, says: "It's on this Mac already, 2.8 GB. It stops when you quit the Bench.", files: [{ name: "Nanbeige4.3 3B", says: "2.8 GB, Q4_K_M" }, { name: "LFM3 1.7B" }] });

@@ -106,12 +106,12 @@ export function proud(b: Mesh, at: Spot, r: number, tall: number): { far: number
   return bad > all * 0.05 ? { far, share: bad / all, way } : undefined;
 }
 /** The round bar or tube a part is drawn as, however many wrappers it's in, and where its middle and axis are. */
-export const barOf = (s: Solid, up: Spot): { r: number; len: number; spot: Spot } | undefined => { const spot = { R: s.turn ? times(up.R, euler(s.turn)) : up.R, t: s.at ? add(up.t, turned(up.R, s.at)) : up.t }; return s.k === "rod" ? { r: s.r, len: s.len, spot } : (s.k === "join" || s.k === "cut") && s.of[0] ? barOf(s.of[0], spot) : undefined; };
+export const barOf = (s: Solid, up: Spot): { r: number; len: number; spot: Spot } | undefined => { const spot = { R: s.turn ? times(up.R, euler(s.turn)) : up.R, t: s.at ? add(up.t, turned(up.R, s.at)) : up.t }; return s.k === "rod" ? { r: s.r, len: s.len, spot } : (s.k === "join" || s.k === "cut" || s.k === "edge") && s.of[0] ? barOf(s.of[0], spot) : undefined; };
 /** Every rod in a part, such as the heads and threads of a set of screws. */
-export const rodsOf = (s: Solid, up: Spot): { r: number; len: number; spot: Spot }[] => { const spot = { R: s.turn ? times(up.R, euler(s.turn)) : up.R, t: s.at ? add(up.t, turned(up.R, s.at)) : up.t }; return s.k === "rod" ? [{ r: s.r, len: s.len, spot }] : s.k === "join" ? s.of.flatMap((x) => rodsOf(x, spot)) : s.k === "cut" && s.of[0] ? rodsOf(s.of[0], spot) : []; };
+export const rodsOf = (s: Solid, up: Spot): { r: number; len: number; spot: Spot }[] => { const spot = { R: s.turn ? times(up.R, euler(s.turn)) : up.R, t: s.at ? add(up.t, turned(up.R, s.at)) : up.t }; return s.k === "rod" ? [{ r: s.r, len: s.len, spot }] : s.k === "join" ? s.of.flatMap((x) => rodsOf(x, spot)) : (s.k === "cut" || s.k === "edge") && s.of[0] ? rodsOf(s.of[0], spot) : []; };
 /** Panel parts have a rim that stops them falling through. The box round the piece that does go through, in the part's own frame, or nothing if there's no rim. */
 export function neck(s: Solid): Neck | undefined {
-  const pieces = (s: Solid, up: Spot): { lo: Vec; hi: Vec; w: Vec }[] => { const R = s.turn ? times(up.R, euler(s.turn)) : up.R, t = s.at ? add(up.t, turned(up.R, s.at)) : up.t; if (s.k === "join") return s.of.flatMap((x) => pieces(x, { R, t })); if (s.k === "cut") return pieces(s.of[0], { R, t }); if (s.k !== "box" && s.k !== "rod") return []; const h: Vec = s.k === "box" ? mul(s.size, 0.5) : [s.r, s.r, s.len / 2], w = [0, 1, 2].map((k) => Math.abs(R[k * 3]) * h[0] + Math.abs(R[k * 3 + 1]) * h[1] + Math.abs(R[k * 3 + 2]) * h[2]) as Vec; return [{ lo: sub(t, w), hi: add(t, w), w }]; };
+  const pieces = (s: Solid, up: Spot): { lo: Vec; hi: Vec; w: Vec }[] => { const R = s.turn ? times(up.R, euler(s.turn)) : up.R, t = s.at ? add(up.t, turned(up.R, s.at)) : up.t; if (s.k === "join") return s.of.flatMap((x) => pieces(x, { R, t })); if (s.k === "cut" || s.k === "edge") return pieces(s.of[0], { R, t }); if (s.k !== "box" && s.k !== "rod") return []; const h: Vec = s.k === "box" ? mul(s.size, 0.5) : [s.r, s.r, s.len / 2], w = [0, 1, 2].map((k) => Math.abs(R[k * 3]) * h[0] + Math.abs(R[k * 3 + 1]) * h[1] + Math.abs(R[k * 3 + 2]) * h[2]) as Vec; return [{ lo: sub(t, w), hi: add(t, w), w }]; };
   const all = pieces(s, { R: euler([0, 0, 0]), t: [0, 0, 0] }), found = all.flatMap((p) => { const k = [0, 1, 2].find((k) => all.some((q) => q !== p && q.w[k] < 1.6 && p.w[k] > q.w[k] * 2 && [0, 1, 2].every((j) => j === k || q.w[j] > p.w[j] - 0.01))); return k === undefined ? [] : [{ ...p, k, big: p.w[0] * p.w[1] * p.w[2] }]; }); return found.sort((p, q) => q.big - p.big)[0];
 }
 export const an = (n: number) => (/^(8|11|18)(\D|$)/.test(String(n)) ? "an" : "a");
@@ -123,7 +123,7 @@ export function holesIn(b: Built, item: number, mesh: Mesh): Hole[] {
   const out: Hole[] = [], base = spotOf(b, b.m.items[item]);
   const go = (s: Solid, up: Spot, cutting: boolean) => {
     const R = s.turn ? times(up.R, euler(s.turn)) : up.R, t = s.at ? add(up.t, turned(up.R, s.at)) : up.t, here = { R, t };
-    if (s.k === "cut") s.of.forEach((x, i) => go(x, here, i ? !cutting : cutting)); else if (s.k === "join") s.of.forEach((x) => go(x, here, cutting)); else if (s.k === "both") go(s.of[0], here, cutting);
+    if (s.k === "cut") s.of.forEach((x, i) => go(x, here, i ? !cutting : cutting)); else if (s.k === "join") s.of.forEach((x) => go(x, here, cutting)); else if (s.k === "both" || s.k === "edge" || s.k === "shell") go(s.of[0], here, cutting);
     else if (s.k === "plate" && !cutting) for (const h of s.holes ?? []) { const c = ringOf(h); if (c) out.push({ item, at: add(t, turned(R, [c.x, c.y, s.t / 2])), axis: col(R, 2), r: c.r, wide: 2 * c.r * Math.cos(Math.PI / c.n), from: -s.t / 2, to: s.t / 2 }); }
     else if (s.k === "rod" && cutting && s.r2 === undefined && s.r <= 16) {
       // Cutters run on past the material, so feel for the wall along the way.

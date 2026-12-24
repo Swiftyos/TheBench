@@ -7,10 +7,10 @@ export const LEATHERS: Record<string, More> = {
     num: {
       rho: [[1050, "b", "unido", "apparent density (with its air), vegetable-tanned insole leather. The table doesn't say if it's a least or a most", "far"], [860, "b", "engineeringtoolbox5", "dry leather, kind not given"], [710, "p", "mdpi16", "top of 510 to 710: vegetable-tanned cow and zebu leather 1.6 to 1.9 mm, undyed, so airier than shoulder for belts", "far"]],
       e: [[0.053, "p", "mdpi16", "vegetable-tanned cow, from the back, 1.6 mm: slope of the straight part of the curve"], [0.0241, "p", "mdpi16", "vegetable-tanned cow, from the flank, 1.56 mm: half as stiff as the back of the same hide"]],
-      pulled: [[16.58, "p", "ebi3", "bag leather from cow hide, 2.0 to 2.4 mm, ISO 3376. The weakest of ten vegetable tannages (30% mimosa, 10% quebracho); the strongest was 24.96", "far"], [10.46, "p", "dergipark", "thinner shoe-upper leather from cow sides, ISO 3376, ordinary method", "far"], [10.8, "p", "mdpi16", "vegetable-tanned cow, from the back, 1.6 mm"], [25, "l", "unido", "what UNIDO's guideline asks of vegetable-tanned belt leather, and of upholstery leather over 2 mm. It asks only 10 of upholstery leather under 2 mm"], [22.7, "p", "uoradea", "calf leather sold for leathercraft, 1.9 mm, ISO 3376. The paper doesn't say how it was tanned"]],
-      stretch: [[32.54, "p", "ebi3", "bag leather 2.0 to 2.4 mm, same tannage as the first strength. The ten ran from 24 to 34%"], [42.19, "p", "dergipark", "shoe-upper leather, ordinary method"]],
-      hot: [[77.93, "p", "dergipark", "wet: shrinking temperature measured on cow sides, ordinary method"], [100, "m", "universalgaskets", "dry: top of the supplier's range for its vegetable-tanned and chrome-tanned grades; 120 °C dry for a short time"]],
-      carries: [[0.14, "b", "engineeringtoolbox3", "dry leather, kind not given"], [0.0506, "p", "dergipark2", "vegetable-tanned sheepskin, 1.37 mm, so softer and airier than cow shoulder"]],
+      pulled: [[16.58, "p", "ebi3", "bag leather from cow hide, 2.0 to 2.4 mm, ISO 3376. The weakest of ten vegetable tannages (30% mimosa, 10% quebracho); the strongest was 24.96", "far"], [10.46, "p", "dergipark2", "thinner shoe-upper leather from cow sides, ISO 3376, ordinary method", "far"], [10.8, "p", "mdpi16", "vegetable-tanned cow, from the back, 1.6 mm"], [25, "l", "unido", "what UNIDO's guideline asks of vegetable-tanned belt leather, and of upholstery leather over 2 mm. It asks only 10 of upholstery leather under 2 mm"], [22.7, "p", "uoradea", "calf leather sold for leathercraft, 1.9 mm, ISO 3376. The paper doesn't say how it was tanned"]],
+      stretch: [[32.54, "p", "ebi3", "bag leather 2.0 to 2.4 mm, same tannage as the first strength. The ten ran from 24 to 34%"], [42.19, "p", "dergipark2", "shoe-upper leather, ordinary method"]],
+      hot: [[77.93, "p", "dergipark2", "wet: shrinking temperature measured on cow sides, ordinary method"], [100, "m", "universalgaskets", "dry: top of the supplier's range for its vegetable-tanned and chrome-tanned grades; 120 °C dry for a short time"]],
+      carries: [[0.14, "b", "engineeringtoolbox3", "dry leather, kind not given"], [0.0506, "p", "dergipark3", "vegetable-tanned sheepskin, 1.37 mm, so softer and airier than cow shoulder"]],
       holds: [[1608, "p", "nist6", "vegetable-tanned, 9.3% moisture, 25 °C. Bone dry it's 0.3334 cal/g (1395)"]],
       drinks: [[45, "b", "unido", "after 24 hours in water: the most UNIDO's guideline allows vegetable-tanned upper leather (35% after 2 hours)"]],
       thick: [[2, "s", "buyleatheronline", "split to order, give or take 0.2 mm; thinner from the same skin down to 0.7"]],
@@ -18,6 +18,7 @@ export const LEATHERS: Record<string, More> = {
     outdoors: ["treated", "Rain stains it, stiffens it and can shrink it, and mould grows above 65% humidity {canada}. Wax it, and dry it slowly away from heat"], food: ["no", "Not for food: it soaks up liquid and can't be scrubbed. US inspectors stopped a distillery that aged a drink on tanned leather"], frays: ["no", "It has no threads to come out. Rub the edge smooth, or leave it", ""], facts: ["canada", "cocktailsafe"],
     sizes: [
       { form: "half shoulder", size: "about 0.75 m²", t: [2], price: 75.63, cur: "EUR", buys: "one half shoulder, 0.75 m², 2 mm, natural, first grade", shop: "BuyLeatherOnline, Tuscany", from: "buyleatheronline", month: "2026-12", m2: 0.75 },
+      { form: "whole shoulder, for tooling and belts", size: "10 to 14 square feet, sold whole", t: [3, 3.5], price: 115.49, cur: "GBP", buys: "one shoulder, 1.1 m² more or less, 3 to 3.5 mm, undyed. That's 12 square feet, at £8.02 each before tax", shop: "Abbey England", from: "abbeyengland", month: "2026-12", m2: 1.1 },
     ],
     ways: [
       { way: "stitch", with: "Pricking iron or stitching chisel, diamond awl, two blunt harness needles, waxed thread", need: [["leatherkit"]], set: { thread: "leather thickness divided by 7, for 2.5 to 6 mm in all: 0.4 to 0.45 mm thread for 3 mm, 0.7 mm for 5 mm", needles: "John James size 004 (0.86 mm) with 0.6 mm thread, size 002 (1 mm) with 0.8 to 1 mm thread", spacing: "2.7 to 3 mm for wallets, 3.38 to 3.85 mm for bags and belts" }, wrong: "Pulling thick thread through thin leather puckers and cuts it", from: "leathercraftmasterclass" },
@@ -41,11 +42,11 @@ export const LEATHERS: Record<string, More> = {
     num: {
       rho: [[800, "b", "leatherpanel", "apparent density (with its air), chrome-tanned shoe upper 1.8 mm and split 1.2 mm"]],
       e: [[0.0256, "p", "uc", "goat skin again, the stiffest group of four; the others were 6.9, 9.5 and 19.4 MPa"]],
-      pulled: [[13.4, "p", "mdpi17", "full-grain calf, chrome-tanned, 1.38 mm, untreated, ISO 3376"], [15.9, "p", "dergipark", "shoe-upper leather from cow sides, ordinary method, ISO 3376"], [12, "l", "edtanner", "upholstery leather 1.0 mm, what the maker promises, ISO 3376"], [10, "l", "crestleather", "pigmented upholstery leather 0.9 to 1.1 mm, what the maker promises, ISO 3376"], [15, "l", "unido", "what UNIDO's guideline asks of chrome-tanned upholstery leather under 2 mm. It asks 10 of garment leather"], [14.8, "p", "uc2", "cowhide for shoe uppers, 1.66 mm, cut along the backbone, ISO 3376"]],
+      pulled: [[13.4, "p", "mdpi17", "full-grain calf, chrome-tanned, 1.38 mm, untreated, ISO 3376"], [15.9, "p", "dergipark2", "shoe-upper leather from cow sides, ordinary method, ISO 3376"], [12, "l", "edtanner", "upholstery leather 1.0 mm, what the maker promises, ISO 3376"], [10, "l", "crestleather", "pigmented upholstery leather 0.9 to 1.1 mm, what the maker promises, ISO 3376"], [15, "l", "unido", "what UNIDO's guideline asks of chrome-tanned upholstery leather under 2 mm. It asks 10 of garment leather"], [14.8, "p", "uc2", "cowhide for shoe uppers, 1.66 mm, cut along the backbone, ISO 3376"]],
       pulledAcross: [[7.8, "p", "uc2", "the same 1.66 mm cowhide, cut across the backbone: half as strong. The weakest of three strips broke at 7.3"]],
-      stretch: [[47.4, "p", "mdpi17", "full-grain calf, 1.38 mm"], [57.41, "p", "dergipark", "shoe-upper leather from cow sides, ordinary method"]],
-      hot: [[100, "m", "universalgaskets", "dry: top of the supplier's range for its vegetable-tanned and chrome-tanned grades; 120 °C dry for a short time"], [124.22, "p", "dergipark", "wet: where the leather itself shrinks, cow sides. The colour and finish go long before"]],
-      carries: [[0.14, "b", "engineeringtoolbox3", "dry leather, kind not given"], [0.0544, "p", "dergipark2", "chrome-tanned sheepskin, 1.39 mm, so softer and airier than cow"]],
+      stretch: [[47.4, "p", "mdpi17", "full-grain calf, 1.38 mm"], [57.41, "p", "dergipark2", "shoe-upper leather from cow sides, ordinary method"]],
+      hot: [[100, "m", "universalgaskets", "dry: top of the supplier's range for its vegetable-tanned and chrome-tanned grades; 120 °C dry for a short time"], [124.22, "p", "dergipark2", "wet: where the leather itself shrinks, cow sides. The colour and finish go long before"]],
+      carries: [[0.14, "b", "engineeringtoolbox3", "dry leather, kind not given"], [0.0544, "p", "dergipark3", "chrome-tanned sheepskin, 1.39 mm, so softer and airier than cow"]],
       holds: [[1564, "p", "nist6", "chrome-tanned, 9.4% moisture, 25 °C. Bone dry it's 0.3045 cal/g (1274)"]],
       drinks: [[85, "b", "unido", "after 24 hours in water: the most UNIDO's guideline allows chrome-tanned shoe leather (60% after 2 hours)"]],
       thick: [[1, "m", "edtanner", "give or take 0.1 mm"], [1.2, "s", "buyleatheronline2", "from a hide 1 to 2 mm thick; split thinner to order, give or take 0.2"]],
@@ -68,7 +69,7 @@ export const LEATHERS: Record<string, More> = {
     danger: ["A strap cut across the hide holds about half as much as one cut along the backbone, and stretches nearly twice as far", "Chromium VI: heat, strong light, dry air or alkali can make it in chrome-tanned leather. It irritates skin. EU law allows under 3 mg/kg where leather touches skin (REACH Annex XVII, entry 47) {satra}. Ask the seller for the test", "Contact cement gives off fumes that burn: open a window, no flames"],
     never: ["Never laser-cut it or burn the scraps: university workshops allow only vegetable-tanned leather because of the chromium", "Never use a heat gun or a hot iron on it: 60 °C is the maker's limit {crestleather}"],
     hazards: ["chromeleather"], gaps: ["eAcross", "nu", "squeezed", "bent", "gives", "tires", "tough", "hard", "grows"],
-    small: "A bought piece doesn't tell you which way it was cut: one 1.66 mm cowhide held 14.8 MPa along the backbone and only 7.8 across it. Ordinary pieces measured 13 to 16 {mdpi17} {dergipark}, and makers promise only 10 to 12 {crestleather} {edtanner}. Only goat skin has a stiffness, anything from 5.9 to 25.6 MPa {uc}, so it's a rough guide. For toys ask for proof that it's under the chromium VI limit {satra}. The edges won't burnish, so paint them {stitchmath2}.",
+    small: "A bought piece doesn't tell you which way it was cut: one 1.66 mm cowhide held 14.8 MPa along the backbone and only 7.8 across it. Ordinary pieces measured 13 to 16 {mdpi17} {dergipark2}, and makers promise only 10 to 12 {crestleather} {edtanner}. Only goat skin has a stiffness, anything from 5.9 to 25.6 MPa {uc}, so it's a rough guide. For toys ask for proof that it's under the chromium VI limit {satra}. The edges won't burnish, so paint them {stitchmath2}.",
   },
   felt: {
     what: "Pressed wool that cuts clean and never frays. For pads, seals, hats and quiet feet.", grade: "Pressed wool felt, about 3 mm: medium hardness M5 (0.28 g/cm³) for craft and furniture; SAE F-10 (0.18 g/cm³) is softer; firm F2 (0.36 g/cm³) is stronger", standard: "DIN 61200 for hardness by density (W soft, M medium, F firm, H hard), DIN 61206 for thickness limits, both withdrawn but still quoted; BS 4060:2006 in the UK; SAE J314 in the US", uk: "pressed wool felt, BS 4060 A75/5 or A97/4", eu: "Wollfilz, Walkfilz, DIN 61200 M5 or F2", us: "SAE F-10, F-11, F-13 (commercial 9R1, 9R2, 9R4)", words: "wool felt, pressed felt, industrial felt, thick felt, design felt, 3 mm felt",
@@ -120,7 +121,7 @@ export const LEATHERS: Record<string, More> = {
     outdoors: ["no", "The maker of the wool mix says dry-clean only, and never wash it, so rain spoils it"], food: ["no", "It soaks things up and can't be washed properly"], frays: ["no", "It has no threads to come out, so the edge can stay raw", "britishfelt3"], facts: ["britishfelt4", "poundfabrics"],
     sizes: [
       { form: "roll, cut by the metre", size: "0.9 m or 1.8 m wide", t: [1], price: 46.2, cur: "GBP", buys: "5 metres off the roll, 0.9 m wide, 1 mm, wool and viscose: the least they sell. From 20 metres it's about half the price", noTax: true, shop: "British Felt", from: "britishfelt5", month: "2026-12", mm: [5000, 900, 1] },
-      { form: "acrylic, cut by the metre", size: "1.5 m wide", price: 6.2, cur: "GBP", buys: "one metre off the roll, 1.5 m wide, 100% acrylic (the page doesn't give the thickness)", shop: "Empress Mills", from: "empressmills5", month: "2026-12", mm: [1000, 1500, 0] },
+      { form: "acrylic, cut by the metre", size: "1.5 m wide", price: 6.2, cur: "GBP", buys: "one metre off the roll, 1.5 m wide, 100% acrylic (the page doesn't give the thickness)", shop: "Empress Mills", from: "empressmills7", month: "2026-12", mm: [1000, 1500, 0] },
       { form: "sheet", size: "20 × 30 cm", t: [1], shop: "The Wool Felt Company", from: "woolfeltcompany2" },
     ],
     ways: [
@@ -149,15 +150,15 @@ export const LEATHERS: Record<string, More> = {
       weight: [[70, "s", "martinsupholstery", "2 oz"], [135, "s", "martinsupholstery", "4 oz"]],
       thick: [[5, "s", "marentcrafts", "2 oz, low end of 5 to 6 mm, uncrushed"], [11, "s", "marentcrafts", "4 oz, low end of 11 to 12 mm, uncrushed"]],
     },
-    outdoors: ["short", "The fibre takes up almost no water and doesn't rot, but the gaps fill like a sponge. Put it inside a cover that sheds rain, and dry it out"], food: ["no", "Loose fibres come off it, and flame-proofed wadding has chemicals on it"], facts: ["jcjoel", "textileschool2", "empressmills6"],
+    outdoors: ["short", "The fibre takes up almost no water and doesn't rot, but the gaps fill like a sponge. Put it inside a cover that sheds rain, and dry it out"], food: ["no", "Loose fibres come off it, and flame-proofed wadding has chemicals on it"], facts: ["jcjoel", "textileschool2", "empressmills8"],
     sizes: [
-      { form: "by the metre", size: "1.35 m wide, 2 oz, 4 oz or 6 oz", price: 3.2, cur: "GBP", buys: "one metre of 2 oz, 1.35 m wide", shop: "Empress Mills", from: "empressmills6", month: "2026-12", mm: [1000, 1350, 0] },
+      { form: "by the metre", size: "1.35 m wide, 2 oz, 4 oz or 6 oz", price: 3.2, cur: "GBP", buys: "one metre of 2 oz, 1.35 m wide", shop: "Empress Mills", from: "empressmills8", month: "2026-12", mm: [1000, 1350, 0] },
       { form: "quilt pack", size: "228 × 274 cm (queen)", t: [6], price: 26.99, cur: "GBP", buys: "one Hobbs Poly-Down piece, 228 × 274 cm", shop: "Wool Warehouse", from: "woolwarehouse2", month: "2026-12", mm: [2740, 2280, 0] },
       { form: "roll", size: "1.55 m wide, 1 oz to 7 oz", t: [3, 5, 8, 11, 14, 21, 24], shop: "Marent Crafts", from: "marentcrafts" },
     ],
     ways: [
       { way: "sew", name: "Quilt by machine", with: "Sewing machine with a quilting needle, wadding between two cloths", need: [["sewingmachine", "heavysewing"]], set: { needle: "quilting needle, size 75 or 90", lines: "no more than 10 cm apart, or it shifts (Hobbs, for its bonded wadding)" }, wrong: "Dark cloth shows white fibres at the needle holes: try a scrap first", from: "schmetz", also: ["hobbsbatting"] },
-      { way: "wash", with: "Washing machine, once it's sewn in", need: [], set: { wash: "30 °C, no bleach", dry: "warm tumble", iron: "setting 1, 100 °C at most, never touching the wadding" }, wrong: "A hard spin thins it out. Don't wash it before it's sewn in", from: "empressmills6" },
+      { way: "wash", with: "Washing machine, once it's sewn in", need: [], set: { wash: "30 °C, no bleach", dry: "warm tumble", iron: "setting 1, 100 °C at most, never touching the wadding" }, wrong: "A hard spin thins it out. Don't wash it before it's sewn in", from: "empressmills8" },
       { way: "knife", with: "Long scissors", need: [["scissors", "rotarycutter"]], from: "" },
       { way: "stitch", with: "A long needle and a few loose stitches right through", need: [["sewingkit"]], wrong: "Pull them tight and it goes flat", from: "" },
     ],
@@ -216,7 +217,7 @@ export const LEATHERS: Record<string, More> = {
     outdoors: ["short", "Water runs off the face, but sun and heat drive the softener out of PVC until it cracks, and damp breaks PU down. Buy marine vinyl for outdoors"], food: ["no", "Not made for food. Wipe spills off a seat, but don't wrap food in it"], facts: ["topsunsiliconeleather2", "topsunsiliconeleather", "caiwingleather"],
     sizes: [
       { form: "PVC on polyester, by the metre", size: "1.37 m wide", t: [1], price: 9.99, cur: "GBP", buys: "one metre off the roll, 1.37 m wide, 1 mm (on offer; £19.99 before)", shop: "I Want Fabric", from: "iwantfabric", month: "2026-12", mm: [1370, 1000, 1] },
-      { form: "PVC on a woven polyester back, by the metre", size: "1.37 m wide, 700 g/m²", price: 14.8, cur: "GBP", buys: "one metre off the roll, 1.37 m wide", shop: "Empress Mills", from: "empressmills7", month: "2026-12", mm: [1000, 1370, 0] },
+      { form: "PVC on a woven polyester back, by the metre", size: "1.37 m wide, 700 g/m²", price: 14.8, cur: "GBP", buys: "one metre off the roll, 1.37 m wide", shop: "Empress Mills", from: "empressmills9", month: "2026-12", mm: [1000, 1370, 0] },
       { form: "skai, by the metre", size: "1.4 m wide", price: 29.95, cur: "EUR", buys: "one metre off the roll, 1.4 m wide, skai Toronto EN", shop: "Polstereibedarf", from: "polstereibedarfOnline", month: "2026-12", mm: [1000, 1400, 0] },
     ],
     ways: [
@@ -272,7 +273,7 @@ export const LEATHERS: Record<string, More> = {
       drinks: [[12, "b", "textileschool2", "linen: damp the fibre takes from the air"], [0.8, "b", "textileschool2", "polyester: damp the fibre takes from the air, at most"]],
       breaks: [[94, "s", "sajou", "glazed cabled linen, No. 332", 0.77], [94.1, "s", "cuirschadefaux", "glazed cabled linen, No. 332. Same maker as the row above", 0.77], [255, "l", "jsrz", "waxed polyester, 250D/16. The maker says at least 26 kg", 0.8], [70.8, "s", "cuirschadefaux", "glazed cabled linen, No. 432, for finer work", 0.63]],
     },
-    outdoors: ["yes", "Linen swells and gets 10 to 15% stronger when it's wet {abbeyengland}, and a saddlery supplier recommends it for outdoors. The wax on braided polyester keeps water off"], food: ["no", "Wax and dye come off it"], facts: ["abbeyengland", "juliuskoch"],
+    outdoors: ["yes", "Linen swells and gets 10 to 15% stronger when it's wet {abbeyengland2}, and a saddlery supplier recommends it for outdoors. The wax on braided polyester keeps water off"], food: ["no", "Wax and dye come off it"], facts: ["abbeyengland2", "juliuskoch"],
     sizes: [
       { form: "spool, linen", size: "50 g, about 150 m", t: [0.43, 0.51, 0.57, 0.63, 0.77], price: 18, cur: "EUR", buys: "one 50 g spool, No. 332, 0.77 mm", noTax: true, shop: "Cuirs Chadefaux", from: "cuirschadefaux", month: "2026-12", kg: 0.05 },
       { form: "spool, linen", size: "50 g, about 133 m", t: [0.77], price: 35.4, cur: "EUR", buys: "one 50 g spool, No. 332, 0.77 mm", shop: "Maison Sajou", from: "sajou", month: "2026-12", kg: 0.05 },

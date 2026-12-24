@@ -32,7 +32,7 @@ function rings(s: Solid, solid: (p: Vec) => boolean, away = false, to = (p: Vec)
   else if (s.k === "hull" && away && s.of.every((x) => x.k === "rod" && x.r <= 6)) out.push({ k: "hull", of: s.of.map((x) => (x.k === "rod" ? { ...x, r: wide(x.r), ...(x.r2 ? { r2: wide(x.r2) } : {}) } : x)) });
   else if (s.k === "plate" && !away) for (const h of s.holes ?? []) { const x = h.reduce((a, p) => a + p[0], 0) / h.length, y = h.reduce((a, p) => a + p[1], 0) / h.length, d = h.map((p) => Math.hypot(p[0] - x, p[1] - y)), r = Math.max(...d); if (r <= 12 && r < 2 * Math.min(...d)) out.push(plate(disc(wide(r), 24, x, y), s.t)); }
   else if (s.k === "cut") out.push(...rings(s.of[0], solid, away, here), ...s.of.slice(1).flatMap((x) => rings(x, solid, !away, here)));
-  else if (s.k === "join" || s.k === "both") out.push(...s.of.flatMap((x) => rings(x, solid, away, here)));
+  else if (s.k === "join" || s.k === "both") out.push(...s.of.flatMap((x) => rings(x, solid, away, here))); else if (s.k === "edge" || s.k === "shell") out.push(...rings(s.of[0], solid, away, here));
   return s.at || s.turn ? out.map((x) => put(x, s.at ?? O, s.turn)) : out;
 }
 /** How wide the flat face each triangle belongs to is, mm: the biggest circle that fits, near enough. A round face counts as narrow strips, since a curved wall is far slower to buckle. */

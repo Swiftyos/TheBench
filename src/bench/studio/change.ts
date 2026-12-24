@@ -36,13 +36,14 @@ const stuck = (p: Plan, k: Knob): string => {
 };
 const askPart = (p: Plan, open: Extra[], words: string): Question => ({ id: "part", messages: [{ role: "user", content: `${p.name}: ${p.works || p.blurb}\nThe person says: "${words}"\n\nWhich part is that?\n${open.map((x) => `- ${x}: ${EXTRAS[x]}`).join("\n")}\n- none: it isn't here\n\nReply with JSON: {"because": "a few words", "pick": "one of the names above"}` }], schema: { type: "object", additionalProperties: false, required: ["because", "pick"], properties: { because: { type: "string", maxLength: 90 }, pick: { type: "string", enum: [...open, "none"] } } } });
 
-export async function* change(b: Bench, was: Plan, words: string): AsyncGenerator<Event, Plan | null> {
+export async function* change(b: Bench, was: Plan, words: string, /** The number of the piece they're pointing at. */ piece?: string): AsyncGenerator<Event, Plan | null> {
   const no = danger(words); if (no) { yield { kind: "refused", says: no }; return null; }
   const t = words.toLowerCase(), S = SORTS[was.sort] as Sort, other = INSTEAD.test(t) ? words.replace(/^.*?\b(into|make (it|this)|to) /i, "").replace(/\binstead\b/i, "").trim() : "", told = said(other); if (told.sort && told.sort !== was.sort && told.way) return yield* design(b, other);
   let plan: Plan = { ...was, log: [...was.log] }, heard = 0; const put = (who: Entry["who"], what: string, pick: string, because = `You said "${words.length > 60 ? words.slice(0, 57) + "…" : words}"`): Event => { const entry = { who, what, pick, because }; plan = { ...plan, log: [...plan.log, entry] }; heard++; return { kind: "settled", entry }; };
   // ---- name and colours ----
   const name = words.match(/\b(?:call|name|rename) (?:it|this)(?: to)? ["“']?([^"”'.,]{2,24})/i)?.[1]?.trim(); if (name) { plan = { ...plan, name: name.charAt(0).toUpperCase() + name.slice(1), look: { ...plan.look, label: name.toUpperCase().slice(0, 14) } }; yield put("you", "Name", plan.name); }
   const tint = tinted(t) ? dyes(build(b.kernel, b.e, was, { kg: 0, price: 0 }), plan, words) : null; if (tint) { plan = { ...plan, look: tint.look }; yield put("you", "Colours", tint.pick); }
+  if (was.made) { /* Made from scratch, so it's the pieces that change and not settings. */ const { remake } = await import("./remake"), left = tint?.only ? "" : (name ? words.replace(/\b(?:call|name|rename) (?:it|this)(?: to)? ["“']?[^"”'.,]{2,24}["”']?/i, "") : words).split(tint ? /\s*(?:[,;]|\.(?=\s|$)|\band\b)\s*/ : /$^/).filter((c) => !tint || !tinted(c)).join(" and ").replace(/^[\s,.;]*(?:and\b)?[\s,.;]*/i, ""); return yield* remake(b, plan, left, { ...(piece ? { about: piece } : {}), heard: heard > 0 }); }
   // ---- parts on and off, and another way of doing it ----
   const way = NO.test(t) ? undefined : wayIn(t, was.sort); if (way && way !== was.way && !(was.way === "work arm" && way === "jointed arm" && !/hobby|servos/.test(t)) /* a full-size one is a robot arm too */) { plan = { ...plan, way, tune: {}, locked: [], prints: undefined }; yield put("you", S.ask.replace(/\?$/, ""), wayWords(plan)); }
   const can = partsFor(plan), cant: Extra[] = [], barred: { name: string; why: string }[] = [];

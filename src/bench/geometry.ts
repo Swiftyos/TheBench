@@ -103,12 +103,12 @@ export function layout(spec: Spec): Layout {
 export type Shape = { positions: Float32Array; normals?: undefined; triangles: Uint32Array };
 export type Piece = { name: PieceName; shape: Shape; volume: number; watertight: boolean; tree: Tree };
 export type Build = { layout: Layout; pieces: Piece[]; grams: number; watertight: boolean };
-export type Kernel = { m: ManifoldToplevel };
+export type Kernel = { m: ManifoldToplevel; /** Picks a real material for every piece of a design: see materials/real.ts. */ reals?: typeof import("./materials/real").reals };
 
 export async function loadKernel(wasmUrl?: string): Promise<Kernel> {
-  const m = await Module(wasmUrl ? { locateFile: () => wasmUrl } : undefined);
+  const [m, { reals }] = await Promise.all([Module(wasmUrl ? { locateFile: () => wasmUrl } : undefined), import("./materials/real")]);
   m.setup();
-  return { m };
+  return { m, reals };
 }
 
 /** Every printed piece as shape operations. Tagged ones become rows in the drawings' feature tables. */

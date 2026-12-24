@@ -7,22 +7,24 @@ import { BOARDS, fitted, sawn, type Blank } from "./nest";
 import { areaOf, boundsOf, clean, holds, named } from "./outline";
 import { clip, grown, HIDDEN, mm, open, Page, SCALES, SPACE, THIN, wide, WIDE, type Box2, type Drawing, type Head, type Map2, type Point, type Setup } from "./page";
 import { cornersOf, drawTable, leaning, letter, roomFor, sizeOf, there, type Table } from "./part";
-import { ISO, lower, tallOf, wideOf, type Part, type Scene } from "./scene";
+import { ISO, lower, pickedFor, tallOf, wideOf, type Part, type Scene } from "./scene";
 import { see, type Picture } from "./see";
+import type { Real } from "./shop";
 
 type Bare = Omit<Head, "id" | "title" | "type" | "about">;
 /** A piece as it lies on the table, its lower left corner at 0, 0. */
-export type Pose = { line: V2[]; seam?: V2[]; holes: V2[][]; folds: NonNullable<Flat["folds"]>; bevels: NonNullable<Flat["bevels"]>; /** How thick the board is, if anybody has said. */ t?: number; marks: NonNullable<Flat["marks"]>; w: number; h: number; /** Degrees from along x, or null where it makes no odds. */ grain: number | null };
+export type Pose = { line: V2[]; seam?: V2[]; holes: V2[][]; folds: NonNullable<Flat["folds"]>; bevels: NonNullable<Flat["bevels"]>; /** How thick the board is, if anybody has said. */ t?: number; marks: NonNullable<Flat["marks"]>; /** Pockets cut part of the way in, on a template for wood or metal. */ dips?: Dip[]; w: number; h: number; /** Degrees from along x, or null where it makes no odds. */ grain: number | null };
+export type Dip = { loop: V2[]; says: string };
 /** A piece to cut out, with the number it goes by on every paper. */
-export type Panel = { no: number; f: Flat; /** The part it ends up in. */ part?: Part; file: string; pose: Pose };
+export type Panel = { no: number; f: Flat; /** The part it ends up in. */ part?: Part; /** What it's really cut from, if the design has picked that. */ real?: Real; file: string; pose: Pose };
 export type Put = { q: Panel; pose: Pose; x: number; y: number; flip: boolean };
 /** How the pieces of one material lie: along a roll, or on as many sheets as it takes. Lengths along x, the roll's width up y. */
-export type Lay = { mat: Mat; /** How thick, for board that comes in several. */ t?: number; name: string; roll: boolean; L: number; W: number; sheets: Put[][]; /** Length of roll the layout takes, and what the design buys. */ need: number; buy?: number; /** When the pieces name more than one cloth, what each takes by itself. Pieces that don't say come under no name. */ cloths?: { name: string; need: number }[]; /** The design said how wide the roll is. */ told: boolean; /** Too wide for it, and laid across it so they fit. */ big: Panel[]; across: Panel[]; /** Other cloth of the same kind that these pieces can't be told apart from. */ also: string[] };
+export type Lay = { mat: Mat; real?: Real; /** How thick, for board that comes in several. */ t?: number; name: string; roll: boolean; L: number; W: number; sheets: Put[][]; /** Length of roll the layout takes, and what the design buys. */ need: number; buy?: number; /** When the pieces name more than one cloth, what each takes by itself. Pieces that don't say come under no name. */ cloths?: { name: string; need: number }[]; /** The design said how wide the roll is. */ told: boolean; /** Too wide for it, and laid across it so they fit. */ big: Panel[]; across: Panel[]; /** Other cloth of the same kind that these pieces can't be told apart from. */ also: string[] };
 export type Pattern = { list: Panel[]; lays: Lay[] };
 /** How thick a board a piece is cut from. Cloth and hides aren't told apart by it. */
 const thick = (f: Flat) => (isRoll(f.mat) ? undefined : f.t);
 /** What a piece is cut from. */
-export const layOf = (p: Pattern, q: Panel) => p.lays.find((l) => l.mat === q.f.mat && l.t === thick(q.f))!;
+export const layOf = (p: Pattern, q: Panel) => p.lays.find((l) => l.mat === q.f.mat && l.t === thick(q.f) && l.real?.id === q.real?.id)!;
 
 /** Felt and leather have no weave to follow. */
 const FREE = /felt|leather/, PAPERS: [string, number, number][] = [["A4", 297, 210], ["A3", 420, 297], ["A2", 594, 420], ["A1", 841, 594]], /** Only when the design asks for them by name. */ SMALL: typeof PAPERS = [["A6", 148, 105], ["A5", 210, 148]];
@@ -32,7 +34,7 @@ export const metres = (v: number) => `${Math.round(v / 10) / 100} m`, times = (q
 /** Turned anticlockwise by some degrees, after being turned over if it has to be. */
 export function posed(f: Flat, deg = 0, flip = false): Pose {
   const a = (deg * Math.PI) / 180, k = Math.round(deg / 90), [c, s] = Math.abs(deg - k * 90) < 1e-9 ? [[1, 0], [0, 1], [-1, 0], [0, -1]][((k % 4) + 4) % 4] : [Math.cos(a), Math.sin(a)], spin = ([x, y]: V2): V2 => { const u = flip ? -x : x; return [c * u - s * y, s * u + c * y]; }, b = boundsOf(f.line.map(spin)), put = (p: V2): V2 => { const q = spin(p); return [q[0] - b.x0, q[1] - b.y0]; }, way = (l: V2[], up: boolean) => { const q = clean(l.map(put)); return areaOf(q) > 0 === up ? q : q.reverse(); };
-  return { line: way(f.line, true), /* A seam that lies on the cut line is a piece that's used as it is, like an old necktie. */ seam: f.seam?.some((p, i, l) => { const q = l[(i + 1) % l.length]; return nearest(f.line, p).d > 0.4 || nearest(f.line, [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]).d > 0.4; }) ? way(f.seam, true) : undefined, holes: (f.holes ?? []).map((l) => way(l, false)), folds: (f.folds ?? []).map((q) => ({ ...q, a: put(q.a), b: put(q.b) })), bevels: (f.bevels ?? []).filter((q) => Math.abs(q.deg) > 0.25).map((q) => ({ ...q, a: put(q.a), b: put(q.b) })), t: f.t, marks: (f.marks ?? []).map((q) => ({ ...q, at: put(q.at) })), w: b.x1 - b.x0, h: b.y1 - b.y0, grain: f.grain === undefined || FREE.test(f.mat) ? null : ((((flip ? 180 - f.grain : f.grain) + deg) % 180) + 180) % 180 };
+  return { line: way(f.line, true), /* A seam that lies on the cut line is a piece that's used as it is, like an old necktie. */ seam: f.seam?.some((p, i, l) => { const q = l[(i + 1) % l.length]; return nearest(f.line, p).d > 0.4 || nearest(f.line, [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]).d > 0.4; }) ? way(f.seam, true) : undefined, holes: (f.holes ?? []).map((l) => way(l, false)), folds: (f.folds ?? []).map((q) => ({ ...q, a: put(q.a), b: put(q.b) })), bevels: (f.bevels ?? []).filter((q) => Math.abs(q.deg) > 0.25).map((q) => ({ ...q, a: put(q.a), b: put(q.b) })), t: f.t, marks: (f.marks ?? []).map((q) => ({ ...q, at: put(q.at) })), ...("dips" in f ? { dips: (f as Flat & { dips: Dip[] }).dips.map((q) => ({ ...q, loop: way(q.loop, true) })) } : {}), w: b.x1 - b.x0, h: b.y1 - b.y0, grain: f.grain === undefined || FREE.test(f.mat) ? null : ((((flip ? 180 - f.grain : f.grain) + deg) % 180) + 180) % 180 };
 }
 /** An outline, anticlockwise, with each of its sides moved out by its own amount, or in for less than nothing. */
 function moved(line: V2[], out: number[]): V2[] { const N = line.length, n = line.map((a, i): V2 => { const b = line[(i + 1) % N], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[1] - a[1]) / l, (a[0] - b[0]) / l]; }); return line.map((p, i): V2 => { const j = (i + N - 1) % N, [u, v, a, b] = [n[j], n[i], out[j], out[i]], det = u[0] * v[1] - u[1] * v[0]; return Math.abs(det) < 1e-3 ? [p[0] + v[0] * b, p[1] + v[1] * b] : [p[0] + (a * v[1] - b * u[1]) / det, p[1] + (b * u[0] - a * v[0]) / det]; }); }
@@ -66,8 +68,8 @@ function sheetOf(b: Built, mat: Mat, l: Panel[], t?: number): { L: number; W: nu
 /** Room between pieces, and what's lost at the edges: selvedges on cloth, the belly on a hide. A piece may be `LAP` bigger than the sheet it's really the whole of. */
 const LAP = 0.5, ROOM = (mat: Mat) => (mat === "leather" ? { gap: 4, edge: 12 } : isRoll(mat) ? { gap: 4, edge: 12 } : { gap: 4, edge: 6 });
 export function patternOf(b: Built, parts: Part[]): Pattern {
-  const flats = b.m.flats ?? [], list = flats.map((f, i): Panel => ({ no: i + 1, f, part: parts.find((q) => q.type === f.type), file: `piece-${i + 1}-${f.id.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`, pose: posed(f) })), mats = [...new Set(flats.map((f) => f.mat))], rolls = mats.filter((m) => offRoll(b, m)), shop = sold(b, rolls);
-  return { list, lays: mats.flatMap((mat) => [...new Set(flats.filter((f) => f.mat === mat).map(thick))].map((t) => { const l = list.filter((q) => q.f.mat === mat && thick(q.f) === t); return laid(mat, l, shop.get(mat) ?? [], b, /* Felt often comes in A3 squares. */ rolls.includes(mat) && (shop.has(mat) || !sheetOf(b, mat, l)), t); })) };
+  const flats = b.m.flats ?? [], realOf = (q?: Part): { real?: Real } => { const it = q && b.m.items[q.items[0]], g = it && pickedFor(b.m, it); return g ? { real: { id: g.id, name: g.name } } : {}; }, list = flats.map((f, i): Panel => ({ no: i + 1, f, part: parts.find((q) => q.type === f.type), ...realOf(parts.find((q) => q.type === f.type)), file: `piece-${i + 1}-${f.id.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`, pose: posed(f) })), mats = [...new Set(flats.map((f) => f.mat))], rolls = mats.filter((m) => offRoll(b, m)), shop = sold(b, rolls);
+  return { list, lays: mats.flatMap((mat) => [...new Map(list.filter((q) => q.f.mat === mat).map((q) => [`${thick(q.f)}|${q.real?.id}`, q])).values()].map((one) => { const t = thick(one.f), l = list.filter((q) => q.f.mat === mat && thick(q.f) === t && q.real?.id === one.real?.id); return laid(mat, l, shop.get(mat) ?? [], b, /* Felt often comes in A3 squares. */ rolls.includes(mat) && (shop.has(mat) || !sheetOf(b, mat, l)), t); })) };
 }
 type Bit = { q: Panel; flip: boolean; deg: number; blank: Blank };
 /** Every copy of every piece, ready to nest. `grain` says which way its weave has to end up. */
@@ -83,7 +85,7 @@ function boxed(bits: Bit[], room: number, gap: number): Spot[] {
     if (long < least) { least = long; best = put; } } return best;
 }
 function laid(mat: Mat, l: Panel[], shop: { name: string; long: number; wide: number }[], b: Built, roll: boolean, t?: number): Lay {
-  const out = Math.max(0, ...l.flatMap(({ pose: o }) => o.bevels.map((q) => reach(o.t ?? 0, -q.deg)))), gap = ROOM(mat).gap + out * 2, edge = ROOM(mat).edge + out, base = { mat, ...(t ? { t } : {}), name: `${shop[0]?.name ?? STUFF[mat].name}${t ? `, ${mm(t)} mm` : ""}`, big: [] as Panel[], across: [] as Panel[], also: shop.slice(1).map((q) => q.name) };
+  const out = Math.max(0, ...l.flatMap(({ pose: o }) => o.bevels.map((q) => reach(o.t ?? 0, -q.deg)))), gap = ROOM(mat).gap + out * 2, edge = ROOM(mat).edge + out, base = { mat, ...(l[0].real ? { real: l[0].real } : {}), ...(t ? { t } : {}), name: `${shop[0]?.name ?? l[0].real?.name ?? STUFF[mat].name}${t ? `, ${mm(t)} mm` : ""}`, big: [] as Panel[], across: [] as Panel[], also: shop.slice(1).map((q) => q.name) };
   if (roll) {
     const W = shop[0]?.wide ?? (mat === "leather" ? 700 : 1400), room = W - edge * 2, bits = bitsOf(l, 90).flatMap((x): Bit[] => { if (x.blank.w <= room) return [x]; const pose = posed(x.q.f, x.deg + 90, x.flip); if ((pose.w > room || x.blank.grain) && !base[pose.w <= room ? "across" : "big"].includes(x.q)) base[pose.w <= room ? "across" : "big"].push(x.q); return pose.w <= room ? [{ ...x, deg: x.deg + 90, blank: { ...x.blank, loops: [pose.line], w: pose.w, h: pose.h } }] : []; }), by = new Map(bits.map((x) => [x.blank, x]));
     // Nested with the roll standing up, as short as it goes, or packed as boxes if that's shorter. Then it's laid on its side.

@@ -193,6 +193,11 @@ function curved(j: Job): More | null {
 export const inTwo = (j: Job) => { const t = j.item.how === "weld" ? paths(j.solid) : null; return !!t && t.list.length + t.rest.length > 26; };
 /** One sheet for a part, whatever it's made of and however. `list` is the number of the sheet its pieces are on, if that's another one. */
 export function sheetFor(j: Job, set: Setup, h: Omit<Head, "id" | "title" | "type" | "about">, list?: string): Drawing {
+  // On a crowded sheet the drawing matters more than why it's made of what it's made of. After that goes the cut through it, and last of all its sizes: a sheet that says where to find them is better than none.
+  const less = { ...j, got: undefined }, ways = [() => drawnUp(j, set, h, list), ...(j.got ? [() => drawnUp(less, set, h, list)] : []), () => solidSheet(less, set, h, { section: false }), () => solidSheet(less, set, h, { section: false, levels: false, list: [], rounds: [], notes: ["This part has more sizes than one sheet can hold. Take what isn't here from the 3D model."] })];
+  for (const [i, draw] of ways.entries()) try { return draw(); } catch (x) { if (i === ways.length - 1 || !/^No room/.test(x instanceof Error ? x.message : "")) throw x; } throw new Error("No sheet.");
+}
+function drawnUp(j: Job, set: Setup, h: Omit<Head, "id" | "title" | "type" | "about">, list?: string): Drawing {
   const { how, mat } = j.item; if (printable(j) || flatCloth(j)) return partSheet(j, set, h);
   const more = how === "sew" ? sewn(j) : how === "weld" || mat === "stainless" || loose(j) ? joined(j) ?? curved(j) : curved(j) ?? (inSlices(j) ? shaped(j) : null); return more ? solidSheet(j, set, h, list ? { ...more, tables: [], notes: [`${list} lists the pieces by the numbers used here.`, ...(more.notes ?? []).filter((n) => !more.listed?.includes(n))] } : more) : partSheet(j, set, h);
 }

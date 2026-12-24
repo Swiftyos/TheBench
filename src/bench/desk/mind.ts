@@ -31,7 +31,7 @@ const called = (f: File) => bare(f.name).replace(/,/g, " ");
 /** How to start it: for this Mac only, for the pages that may use it only, and with nothing of what people type on show. Options the program doesn't know are left out. */
 export function options(help: string, f: File, port: number, pages: string[]): string[] {
   const has = (o: string) => new RegExp(`(^|[\\s,])${o}(?=[\\s,]|$)`, "m").test(help), if_ = (o: string, ...v: string[]) => (has(o) ? [o, ...v] : []);
-  return ["-m", f.path, "--host", "127.0.0.1", "--port", String(port), "-c", "8192", "-np", "1", "-ngl", "99", "-a", called(f), ...if_("--jinja"), ...if_("--offline"), ...(has("--no-ui") ? ["--no-ui"] : if_("--no-webui")), ...if_("--no-slots"), ...if_("--cors-origins", pages.join(",")), ...if_("--sleep-idle-seconds", "1200")];
+  return ["-m", f.path, "--host", "127.0.0.1", "--port", String(port), "-c", "8192", "-np", "1", "-ngl", "99", "-a", called(f), ...if_("--jinja"), ...if_("--offline"), ...(has("--no-ui") ? ["--no-ui"] : if_("--no-webui")), ...if_("--no-slots"), ...if_("--cors-origins", pages.join(",")), ...if_("--sleep-idle-seconds", "1200"), /* Some kinds of model can only go back to where a checkpoint was made. With none in the way, the 3,500 tokens of drawing instructions are read once and not every time: 0.2 s and not 7.4 s. */ ...if_("-cms", "0")];
 }
 /** Why it ended, from the last things it said. */
 export function why(last: string, port: number): string {

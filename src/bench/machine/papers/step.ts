@@ -2,16 +2,19 @@
 // arcs and smooth curves, not triangles. FreeCAD is free and the script needs nothing else.
 import type { Kernel, Shape } from "../../geometry";
 import type { Vec } from "../../sim/engine";
-import { shapeOf, type Solid, type V2 } from "../solid";
+import { saidOf, settled, shapeOf, type Solid, type V2 } from "../solid";
+import type { Which } from "../edges";
 import { named, shadow, trace } from "./outline";
 import { angles } from "./made";
-import { fileOf, prism } from "./part";
+import { fileOf, prism, volumeOf } from "./part";
 import { boxOf, corners, leaves, paths, type Leaf } from "./read";
 import { shaped, solidOf, type Scene } from "./scene";
 
 /** A piece of outline: straight, an arc through three points, a whole circle, or a smooth curve through many, open or closed. */
 type Edge = ["line" | "arc" | "curve" | "loop", number[][]] | ["circle", number[][], number];
-type Node = { at?: Vec; turn?: Vec } & ({ k: "slab"; from: number; t: number; rings: Edge[][] } | { k: "rod"; r: number; r2: number; len: number } | { k: "ball"; r: number; squash?: Vec } | { k: "spin"; ring: Edge[] } | { k: "loft"; rings: (Edge[] | number[])[] } | { k: "pill"; a: Vec; b: Vec; ra: number; rb: number } | { k: "faces"; p: number[][]; f: number[][] } | { k: "tube"; pts: Vec[]; /** Radius of the bend at each corner, 0 for a mitre. */ bends: number[]; r: number; wall: number } | { k: "join" | "cut" | "both" | "bodies"; of: Node[] });
+/** A round, a bevel or a hollow is made by FreeCAD's own tools, so it can still be changed there. `share` is how much of the solid our own modeller says it takes off or fills in, and `plain` is what that came to, in flat faces, for when FreeCAD can't do it. */
+type Worked = { of: [Node]; share: number; plain?: Node; /** The most our own modeller could fit, if that was less than asked. */ fits?: number };
+type Node = { at?: Vec; turn?: Vec; /** Stretched by this much along x, y and z before it's turned. Less than nought mirrors it. */ by?: Vec } & (({ k: "edge"; how: "round" | "bevel"; r: number; b: number; pick: Which[]; up: Vec } & Worked) | ({ k: "shell"; t: number; open: Vec[] } & Worked) | { k: "slab"; from: number; t: number; rings: Edge[][] } | { k: "rod"; r: number; r2: number; len: number } | { k: "ball"; r: number; squash?: Vec } | { k: "spin"; ring: Edge[] } | { k: "loft"; rings: (Edge[] | number[])[] } | { k: "pill"; a: Vec; b: Vec; ra: number; rb: number } | { k: "faces"; p: number[][]; f: number[][] } | { k: "tube"; pts: Vec[]; /** Radius of the bend at each corner, 0 for a mitre. */ bends: number[]; r: number; wall: number } | { k: "join" | "cut" | "both" | "bodies"; of: Node[]; main?: true });
 const HEAD = `# Makes STEP files of every part made for this machine, and one of the whole machine. Made with Protoran Bench.
 #
 # 1. Install FreeCAD (free, freecad.org).
@@ -25,6 +28,7 @@ import Part
 
 V = App.Vector
 SMOOTH = True
+NOTES = []
 
 
 def wire(ring, put, up):
@@ -98,6 +102,130 @@ def flat(p):
         return [Part.Face(Part.makePolygon([p[0], p[i], p[i + 1], p[0]])) for i in range(1, len(p) - 1)]
 
 
+def clean(s):
+    """One solid without the lines left over from joining it up."""
+    t = s.removeSplitter()
+    s = t if t.isValid() and abs(t.Volume - s.Volume) < 1e-3 * abs(s.Volume) + 0.01 else s
+    return s.Solids[0] if s.ShapeType != "Solid" and len(s.Solids) == 1 else s
+
+
+def ridges(body):
+    """Every sharp edge of a solid: points along it, which way it runs there, its two faces and which way those look, and whether it sticks out."""
+    out, inner = [], {e.hashCode() for f in body.Faces for w in f.Wires if not w.isSame(f.OuterWire) for e in w.Edges}
+    for e in body.Edges:
+        faces = body.ancestorsOfType(e, Part.Face)
+        if len(faces) != 2 or e.Length < 1e-6:
+            continue
+        n = 5 if isinstance(e.Curve, Part.Line) else 49
+        at = [e.FirstParameter + (e.LastParameter - e.FirstParameter) * i / (n - 1) for i in range(n)]
+        p, way = [e.valueAt(t) for t in at], [e.tangentAt(t) for t in at]
+        look = [[f.normalAt(*f.Surface.parameter(q)) for q in p] for f in faces]
+        m = sorted(range(n), key=lambda i: look[0][i].dot(look[1][i]))[n // 2]
+        # Under 35.5 degrees it's part of a smooth face.
+        if look[0][m].dot(look[1][m]) < 0.814:
+            over = p[m] + (look[0][m] - look[1][m]) * 0.01
+            out.append({"e": e, "p": p, "way": way, "look": look, "f": [f.hashCode() for f in faces], "m": m, "out": not any(s.isInside(over, 1e-7, False) for s in body.Solids), "rim": e.hashCode() in inner})
+    return out
+
+
+def outermost(faces, d, size):
+    """The faces that look this way and stand out furthest. Each comes as its name and pairs of a point and which way it looks there."""
+    for least in (0.9, 0.6):
+        far = {}
+        for f, spots in faces:
+            for p, n in spots:
+                if n.dot(d) > least:
+                    far[f] = max(far.get(f, -1e99), p.dot(d))
+        if far:
+            top = max(far.values()) - 0.02 - 2e-4 * size
+            return least, top, {f for f, v in far.items() if v > top}
+    return 2, 1e99, set()
+
+
+def pick(body, rules):
+    """The edges that answer to any of the rules, with whatever carries on smoothly from them."""
+    b, out = ridges(body), []
+    size = max(body.BoundBox.XLength, body.BoundBox.YLength, body.BoundBox.ZLength)
+    faces = [(r["f"][k], list(zip(r["p"], r["look"][k]))) for r in b for k in (0, 1)]
+    for w in rules:
+        l = [r for r in b if "bend" not in w or r["out"] == (w["bend"] == "outside")]
+        l = [r for r in l if "rim" not in w or (r["rim"] and r["out"]) == (w["rim"] == "holes")]
+        l = [r for r in l if "along" not in w or any(abs(t.dot(V(*w["along"]))) > 0.985 for t in r["way"])]
+        l = [r for r in l if "across" not in w or any(abs(t.dot(V(*w["across"]))) < 0.17 for t in r["way"])]
+        if w.get("on"):
+            top = [(V(*d), outermost(faces, V(*d), size)) for d in w["on"]]
+            fits = lambda r, k, t: r["f"][k] in t[1][2] and any(n.dot(t[0]) > t[1][0] and p.dot(t[0]) > t[1][1] - 0.02 * size for p, n in zip(r["p"], r["look"][k]))
+            had = l
+            l = [r for r in had if all(fits(r, 0, t) or fits(r, 1, t) for t in top) and (len(top) < 2 or (fits(r, 0, top[0]) and fits(r, 1, top[1])) or (fits(r, 1, top[0]) and fits(r, 0, top[1])))]
+            # Nothing flat looks that way: then it's the ridge itself.
+            if not l and not any(t[1][2] for t in top):
+                l = [r for r in had if all(min(p.dot(d) for p in r["p"]) > max(p.dot(d) for q in b for p in q["p"]) - 0.02 - 2e-4 * size for d, _ in top)]
+        if "near" in w and l:
+            spot = Part.Vertex(V(*w["near"]))
+            l = [min(l, key=lambda r: r["e"].distToShape(spot)[0])]
+        out += [r for r in l if r not in out]
+    ends = lambda r: [] if (r["p"][0] - r["p"][-1]).Length < 1e-6 else [(r["p"][0], r["way"][0] * -1), (r["p"][-1], r["way"][-1])]
+    for r in out:  # grows as it goes
+        for at, on in ends(r):
+            go = [q for q in b if q is not r and q["out"] == r["out"] and any((v - at).Length < 1e-5 and t.dot(on) < -0.814 for v, t in ends(q))]
+            if len(go) == 1 and go[0] not in out:
+                out.append(go[0])
+    return out
+
+
+def trimmed(body, o):
+    """Rounds or bevels some of the edges of a solid."""
+    body = clean(body)
+    up = V(*o["up"])
+    for k in [o.get("fits", o["r"]) / o["r"], 1, 0.97, 0.9, 0.8, 0.65, 0.5, 0.35]:  # as big as asked, or as big as fits
+        try:
+            l, s = pick(body, o["pick"]), body
+            if o["how"] == "round":
+                s = body.makeFillet(o["r"] * k, [r["e"] for r in l])
+            elif o["r"] == o["b"]:
+                s = body.makeChamfer(o["r"] * k, [r["e"] for r in l])
+            else:
+                # The first length goes on the face that looks most the way that was asked for.
+                for flip in (False, True):
+                    mids = [r["p"][r["m"]] for r in l if (r["look"][0][r["m"]].dot(up) < r["look"][1][r["m"]].dot(up)) == flip]
+                    if mids:
+                        s = s.makeChamfer(*[o[q] * k for q in ("br" if flip else "rb")], [min(s.Edges, key=lambda e: e.distToShape(Part.Vertex(p))[0]) for p in mids])
+            if s.isValid() and s.Solids and 0.8 < (s.Volume / body.Volume - 1) / o["share"] < 1.2:
+                return s
+        except Exception:
+            pass
+    return None
+
+
+def hollowed(body, o):
+    """Hollows a solid out, open on some sides."""
+    body = clean(body)
+    try:
+        faces = [(i, [(v.Point, f.normalAt(*f.Surface.parameter(v.Point))) for v in f.Vertexes]) for i, f in enumerate(body.Faces)]
+        size = max(body.BoundBox.XLength, body.BoundBox.YLength, body.BoundBox.ZLength)
+        open = {i for d in o["open"] for i in outermost(faces, V(*d), size)[2]}
+        s = body.makeThickness([body.Faces[i] for i in sorted(open)], -o["t"], 1e-3) if open else body.cut(body.makeOffsetShape(-o["t"], 1e-3))
+        if s.Volume < 0:
+            s.reverse()
+        if s.isValid() and s.Solids and abs((s.Volume / body.Volume - 1) / o["share"] - 1) < 0.06:
+            return s
+    except Exception:
+        pass
+    return None
+
+
+def stretched(s, by):
+    """Stretched along x, y and z, and mirrored where that's less than nought. True curves stay true unless it's more one way than another."""
+    for v, way in zip(by, (V(1, 0, 0), V(0, 1, 0), V(0, 0, 1))):
+        s = s.mirror(V(0, 0, 0), way) if v < 0 else s
+    by = [abs(v) for v in by]
+    if max(by) - min(by) < 1e-6 * max(by):
+        return s if abs(by[0] - 1) < 1e-9 else s.scaled(by[0])
+    m = App.Matrix()
+    m.scale(V(*by))
+    return s.transformGeometry(m)
+
+
 def make(o):
     k = o["k"]
     if k == "slab":
@@ -129,14 +257,28 @@ def make(o):
             out = out.cut(pipe(p, o["bends"], o["r"] - o["wall"]))
     elif k == "bodies":
         out = Part.Compound([make(q) for q in o["of"]])
+    elif k in ("edge", "shell"):
+        body = make(o["of"][0])
+        out = (trimmed if k == "edge" else hollowed)(body, o)
+        if out is None:
+            NOTES.append(("rounds" if o.get("how") == "round" else "bevels" if k == "edge" else "hollow inside") + (" made of flat faces" if o.get("plain") else " LEFT OUT"))
+            out = make(o["plain"]) if o.get("plain") else body
     else:
         l = [make(q) for q in o["of"]]
         out = l[0]
         # One at a time. All at once is quicker, and now and then wrong.
         for q in l[1:]:
             out = out.fuse(q) if k == "join" else out.cut(q) if k == "cut" else out.common(q)
+        if o.get("main") and len(out.Solids) > 1:
+            # Crumbs the cutting leaves beside the main lump are swept up.
+            l = [q for q in out.Solids if q.Volume > 0.12 * max(r.Volume for r in out.Solids)]
+            out = l[0] if len(l) == 1 else Part.Compound(l)
     if out.ShapeType != "Compound" and out.Volume < 0:
         out.reverse()
+    if "by" in o:
+        out = stretched(out, o["by"])
+        if out.ShapeType != "Compound" and out.Volume < 0:
+            out.reverse()
     if "at" in o or "turn" in o:
         x, y, z = o.get("turn", (0, 0, 0))
         out.Placement = App.Placement(V(*o.get("at", (0, 0, 0))), App.Rotation(z, y, x)).multiply(out.Placement)
@@ -150,6 +292,7 @@ for p in PARTS:
     # Smooth curves first. If FreeCAD makes a mess of them, straight-sided slices instead.
     for SMOOTH in (True, False):
         good, off, s, why = False, 0, None, ""
+        NOTES.clear()
         try:
             s = make(p["shape"])
             t = s.removeSplitter()
@@ -167,7 +310,7 @@ for p in PARTS:
     shapes[p["name"]] = s
     if p["made"]:
         s.exportStep(os.path.join(here, p["name"] + ".step"))
-        print("%s: %s, %.1f mm3%s, %d %s" % (p["name"], "ok" if good else "BROKEN", s.Volume, ", %+.1f%% from the model's triangles" % off if p["volume"] else "", len(s.Solids), ("solid" if len(s.Solids) == 1 else "solids") + ("" if SMOOTH else ", straight-sided")))
+        print("%s: %s, %.1f mm3%s, %d %s" % (p["name"], "ok" if good else "BROKEN", s.Volume, ", %+.1f%% from the model's triangles" % off if p["volume"] else "", len(s.Solids), ("solid" if len(s.Solids) == 1 else "solids") + ("" if SMOOTH else ", straight-sided") + "".join(", " + n for n in dict.fromkeys(NOTES))))
 
 doc = App.newDocument("machine")
 for name, which, m in PLACED:
@@ -229,6 +372,7 @@ function welded(kernel: Kernel, solid: Solid): Node | null {
 const LAID: (Vec | undefined)[] = [[90, 0, 90], [-90, -90, 0], undefined];
 /** One of our shapes in the words the script understands. */
 export function toStep(kernel: Kernel, s: Solid): Node {
+  if (s.k === "face") return toStep(kernel, settled(kernel, s)); if ("by" in s && s.by) { const { by, at, turn, ...q } = s as Solid & { by: Vec }; return { k: "join", of: [toStep(kernel, q as Solid)], by, ...(at ? { at } : {}), ...(turn ? { turn } : {}) }; }
   const place = { ...(s.at?.some((v) => v) ? { at: s.at } : {}), ...(s.turn?.some((v) => v) ? { turn: s.turn } : {}) }, bare = () => shapeOf(kernel, { ...s, at: O, turn: O } as Solid), many = (n: number, r: number): V2[] => Array.from({ length: n }, (_, i): V2 => [r * Math.cos((i * 2 * Math.PI) / n), r * Math.sin((i * 2 * Math.PI) / n)]);
   if (s.k === "box") { const [w, d, h] = s.size, r = Math.min(s.r ?? 0, w / 2, d / 2), k = r * (1 - Math.SQRT1_2), a = w / 2, b = d / 2, c: [V2, V2, V2][] = [[[a - r, -b], [a - k, -b + k], [a, -b + r]], [[a, b - r], [a - k, b - k], [a - r, b]], [[-a + r, b], [-a + k, b - k], [-a, b - r]], [[-a, -b + r], [-a + k, -b + k], [-a + r, -b]]]; return { k: "slab", from: -h / 2, t: h, rings: [r > 0 ? c.flatMap((q, i): Edge[] => { const p = c[(i + 3) % 4][2]; return [...(same(p, q[0]) ? [] : [["line", [p, q[0]]] as Edge]), ["arc", q]]; }) : edges([[-a, -b], [a, -b], [a, b], [-a, b]])], ...place }; }
   if (s.k === "rod") { if ((s.n ?? 24) >= 12) return { k: "rod", r: s.r, r2: s.r2 ?? s.r, len: s.len, ...place }; if ((s.r2 ?? s.r) === s.r) { const l = many(s.n!, s.r); return { k: "slab", from: -s.len / 2, t: s.len, rings: [l.map((p, i): Edge => ["line", [p, l[(i + 1) % l.length]]])], ...place }; } return { ...faces(bare(), true), ...place }; }
@@ -241,8 +385,15 @@ export function toStep(kernel: Kernel, s: Solid): Node {
     const l = leaves({ k: "join", of: s.of }), told = turnedOn(l) ?? stacked(l); if (told) return Object.keys(place).length ? { k: "join", of: [told], ...place } : told; if (l.length === 2 && l.every((q) => q.s.k === "ball" && !q.s.squash)) return { k: "pill", a: l[0].at, b: l[1].at, ra: (l[0].s as { r: number }).r, rb: (l[1].s as { r: number }).r, ...place };
     const m = bare(), axis = prism(m); if (axis >= 0) { const { lo, hi } = boxOf(m), u = (axis + 1) % 3, v = (axis + 2) % 3, line = shadow(kernel, m, (p) => (axis === 2 ? p : [p[u], p[v], p[axis]]))[0], slab: Node = { k: "slab", from: lo[axis], t: hi[axis] - lo[axis], rings: [edges(line)], ...(LAID[axis] ? { turn: LAID[axis] } : {}) }; return Object.keys(place).length ? { k: "join", of: [slab], ...place } : slab; } return { ...faces(m, true), ...place };
   }
-  return { k: s.k, of: s.of.map((q) => toStep(kernel, q)), ...place };
+  if (s.k === "edge" || s.k === "shell") {
+    // Flat faces are the way out when FreeCAD can't do it. A skin of very many of them would only choke it.
+    const own = { ...s, at: O, turn: O } as Solid, m = shapeOf(kernel, own), less = /^Only ([\d.]+) mm fits/.exec(saidOf(own).at(-1) ?? "")?.[1], was = volumeOf(shapeOf(kernel, s.of[0])), share = volumeOf(m) / was - 1, of: [Node] = [toStep(kernel, s.of[0])]; if (Math.abs(share) < 1e-7) return { k: "join", of, ...place };
+    const worked = { of, share, ...(m.triangles.length < 9000 * 3 ? { plain: coarse(faces(m, false)) } : {}) }; return s.k === "shell" ? { k: "shell", t: s.t, open: s.open, ...worked, ...place } : { k: "edge", ...(less ? { fits: +less } : {}), how: s.how, r: s.r, b: s.how === "bevel" ? (s.b ?? s.r) : s.r, pick: s.pick, up: s.pick[0]?.on?.[0] ?? s.up ?? [0, 0, 1], ...worked, ...place };
+  }
+  return { k: s.k, of: s.of.map((q) => toStep(kernel, q)), ...(s.main ? { main: true } : {}), ...place };
 }
+/** Triangles are flat wherever their corners are, so a tenth of a micron does for those. */
+const coarse = (n: Node): Node => (n.k === "faces" ? { ...n, p: n.p.map((q) => q.map((v) => Math.round(v * 1e4) / 1e4)) } : n);
 /** The script for one machine. `volume` tells it how much there is of a shape, so it can check itself. */
 export function stepScript(s: Scene, volume: (shape: Shape) => number): string {
   // Eight places, because FreeCAD only takes points for flat if they are flat to a ten-millionth.

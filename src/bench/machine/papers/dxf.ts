@@ -4,8 +4,8 @@ import { members, templates } from "./made";
 import { lying, used, type Board } from "./nest";
 import { boundsOf, fair, type Run } from "./outline";
 import { esc } from "../../sheet";
-import { blankOf, flatOf, layerOf, madeFrom, masonry, stencilOf, type Job, type Pocket } from "./part";
-import { STUFF } from "../stuff";
+import { blankOf, byOutline, flatOf, layerOf, stencilOf, type Job, type Pocket } from "./part";
+import { shopName } from "./shop";
 
 export type Ink = { /** Outline first, then its holes. */ loops: V2[][]; at?: V2; /** Cut part way through, each on a layer named for its depth. */ pockets?: Pocket[]; /** Lines that aren't cut: stitching, folds and marks, each on a layer of its own. */ lines?: { layer: string; pts: V2[]; shut?: boolean }[] };
 /** Colours for those layers, in a DXF and in an SVG. Sloping edges have a layer for each angle, all of one colour. */
@@ -39,13 +39,13 @@ function flowed(list: { name: string; loops: V2[][]; w: number; h: number }[]): 
 const atZero = (loops: V2[][]) => { const b = boundsOf(loops[0]); return { loops: loops.map((l) => l.map(([x, y]): V2 => [x - b.x0, y - b.y0])), w: b.x1 - b.x0, h: b.y1 - b.y0 }; };
 /** The cutting file each part's sheet promises, by the same name. */
 export function partCuts(j: Job, file: string): Record<string, string> {
-  const { how } = j.item, f = how === "cut" && !masonry(j.item) && !madeFrom(j.item) ? flatOf(j) ?? blankOf(j) : null; if (f) return { [`cut/${file}.dxf`]: dxf([{ loops: f.loops, pockets: "pockets" in f ? (f.pockets as Pocket[]) : [] }]) };
+  const { how } = j.item, f = byOutline(j.item) ? flatOf(j) ?? blankOf(j) : null; if (f && !("strips" in f && f.strips)) { const ink: Ink[] = [{ loops: f.loops, pockets: "pockets" in f ? (f.pockets as Pocket[]) : [] }]; return { [`cut/${file}.dxf`]: dxf(ink), [`cut/${file}.svg`]: svg(ink, [], f.w, f.h) }; }
   const s = stencilOf(j); if (s) return { [`cut/${file}-template.svg`]: svg([{ loops: s.loops }], [], s.w, s.h), [`cut/${file}-template.dxf`]: dxf([{ loops: s.loops }]) };
   const t = templates(j); if (t.length) { const l = flowed(t.map((q) => ({ name: `${q.name} at ${Math.round(q.at * 10) / 10}`, loops: [q.line], w: q.w, h: q.h }))); return { [`cut/${file}-templates.dxf`]: dxf(l.ink, l.words) }; }
   if (how === "weld" || j.item.mat === "stainless") { const p = members(j).flatMap((m, i) => (m.flat ? [{ name: `${j.q.no}.${i + 1}, ${Math.round(m.flat.t * 10) / 10} mm thick`, ...atZero(m.flat.loops) }] : [])); if (p.length) { const l = flowed(p); return { [`cut/${file}-plates.dxf`]: dxf(l.ink, l.words) }; } }
   return {};
 }
-export const boardFile = (b: Board, i: number) => `cut/${STUFF[b.mat].name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${String(b.t).replace(".", "p")}mm-board-${i}`;
+export const boardFile = (b: Board, i: number) => `cut/${shopName(b, true).toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${String(b.t).replace(".", "p")}mm-board-${i}`;
 /** One board with everything on it. */
 export function boardCuts(b: Board, i: number): Record<string, string> {
   const all = lying(b), ink = all.map(({ loops, pockets }): Ink => ({ loops, pockets })), words = all.map(({ q }): Words => { const w = q.turn % 2 ? q.b.h : q.b.w, h = q.turn % 2 ? q.b.w : q.b.h, s = q.b.no, tall = Math.max(2, Math.min(20, w / (s.length + 2), h / 2)); return { at: [q.x + w / 2 - s.length * tall * 0.4, q.y + h / 2 - tall / 2], h: tall, s }; }), name = boardFile(b, i); return { [`${name}.dxf`]: dxf(ink, words, [b.L, b.W]), [`${name}.svg`]: svg(ink, words, b.L, b.W, true) };

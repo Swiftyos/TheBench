@@ -6,7 +6,7 @@ import { said } from "../src/bench/machine/blocks/interview";
 import { setPins } from "../src/bench/machine/blocks/kit";
 import { SCREWS } from "../src/bench/machine/fasten";
 import { assemble, type Bit, type Built, cost, Maker, restOf, rows } from "../src/bench/machine/model";
-import { slotted } from "../src/bench/machine/shelf";
+import { servo, SERVOS, slotted } from "../src/bench/machine/shelf";
 import { box, cut, join, rod, type Solid } from "../src/bench/machine/solid";
 import { add, type Engine, euler, times, turned, type Vec } from "../src/bench/sim/engine";
 import { build, measures, type Plan, trimOf } from "../src/bench/studio/plan";
@@ -64,7 +64,7 @@ describe("a part's own holes", () => {
     const b = pin((m, on) => { block(m, on); m.buy(on, sensor({ flat: true }), [0, 0, 22]); }); expect(fix(b, "sensor")).toBe("two M3 × 12 mm countersunk screws into inserts in the deck"); for (const s of spots(b, "bolt-m3x12-flat")) expect(s.hi).toBeLessThan(24.01);
   });
   it("say why when there's nothing behind them", () => {
-    const b = pin((m, on) => { block(m, on, 40, "petg", 40, 40); m.buy(on, shop("nema99", box(90, 20, 4), { name: "Motor", kg: 0.3, mounts: [{ m: 3, flange: 4, holes: [40, -40].map((x) => ({ at: [x, 0, -2], into: [0, 0, -1] })) }] }), [0, 0, 22]); }); expect(slack(b)).toEqual(["nema99: none of its two screw holes have anything to screw into: nothing behind it"]);
+    const b = pin((m, on) => { block(m, on, 40, "petg", 40, 40); m.buy(on, shop("nema99", box(90, 20, 4), { name: "Motor", kg: 0.3, mounts: [{ m: 3, flange: 4, holes: [40, -40].map((x) => ({ at: [x, 0, -2], into: [0, 0, -1] })) }] }), [0, 0, 22]); }); expect(slack(b)).toEqual(["nema99: neither of its two screw holes has anything to screw into: nothing behind it"]);
   });
   it("take a screw from the far side when the threads are in the part", () => {
     const b = pin((m, on) => { block(m, on, 4); m.buy(on, shop("motor", box(40, 20, 30), { name: "Motor", mounts: [{ m: 3, deep: 8, holes: [12, -12].map((x) => ({ at: [x, 0, -15], into: [0, 0, -1] })) }] }), [0, 0, 17]); }); expect(fix(b, "motor")).toBe("two M3 × 10 mm screws through the deck"); const [s] = spots(b, "screw-m3x10"); expect(s.lo, "the heads are let in, as it stands on the deck").toBeGreaterThan(-2); expect(s.hi, "no deeper than its 8 mm of thread").toBeLessThan(10.01);
@@ -74,6 +74,26 @@ describe("a part's own holes", () => {
     const with_ = (r: number, more: object, z = 9.5) => pin((m, on) => { m.made(on, "wall", "Wall", box(90, 90, 5), "petg"); m.made(on, "leg", "Leg", box(10, 90, 60, [0, 0, -30]), "petg", { at: [40, 0, -2.5] }); const d = m.link("drum", { on, joint: "hinge", axis: [0, 0, 1], lo: -1e9, hi: 1e9 }); m.made(d, "drum", "Drum", box(r * 1.84, r * 0.6, 12, [0, 0, z + 0.5]), "petg"); const nuts = "flange" in more; m.buy(on, shop(nuts ? "nema99" : "gm-99", nuts ? box(56, 56, 5, [0, 0, -2.5]) : box(56, 56, 30, [0, 0, -15]), { name: "Motor", kg: 0.3, mounts: [{ ...more, holes: [1, -1].flatMap((x) => [1, -1].map((y) => ({ at: [x * 15, y * 15, 0], into: [0, 0, 1] }))) }] }), [0, 0, -2.5]); }), nuts = { m: 4, flange: 5 }, threads = { m: 3, deep: 6 };
     expect(fix(with_(12, nuts), "nema99")).toBe("four M4 × 16 mm screws with nuts behind the wall"); expect(fix(with_(24, nuts), "nema99")).toBe("four M4 × 16 mm countersunk screws from the far side of the wall, with nuts on the motor"); expect(fix(with_(24, nuts, 15), "nema99"), "it clears them there").toBe("four M4 × 16 mm screws with nuts behind the wall");
     expect(fix(with_(12, threads), "gm-99")).toBe("four M3 × 10 mm screws through the wall"); const near = with_(24, threads); expect(fix(near, "gm-99")).toBe("four M3 × 10 mm countersunk screws through the wall"); for (const s of spots(near, "bolt-m3x10-flat")) expect(s.hi).toBeLessThan(2.51);
+  });
+  it("go into a horn that turns all the way round with a gear, and stay clear of the case behind it", () => {
+    const geared = (more: object = {}, /** A spacer on the horn, mm thick, with the holes measured from its face. */ up = 0) => pin((m, on) => {
+      m.made(on, "deck", "Deck", cut(box(110, 70, 4, [-10, 0, -19.5]), rod(10.5, 90)), "petg"); m.made(on, "leg", "Leg", box(8, 70, 40, [40, 0, -41.5]), "petg"); const s = servo(SERVOS.sts3215); m.buy(on, { ...s, mounts: s.mounts!.map((x) => (x.next ? { ...x, ...more, ...(up && x.holes[0].into[2] > 0 ? { spin: undefined, deep: x.deep! + up, holes: x.holes.map((h) => ({ ...h, at: [h.at[0], h.at[1], h.at[2] + up] as Vec })) } : {}) } : x)) }, [0, 0, 0]);
+      const g = m.link("gear", { on, joint: "hinge", axis: [0, 0, 1] }); m.made(g, "gear", "Gear", cut(rod(20, 6, "z", [0, 0, 22.4 + up]), rod(3, 90)), "petg"); if (up) m.made(g, "spacer", "Spacer", cut(rod(9.8, up, "z", [0, 0, 19.4 + up / 2]), rod(3, 90), ...s.mounts!.find((x) => x.next && x.holes[0].into[2] > 0)!.holes.map((h) => rod(1.7, 90, "z", [h.at[0], h.at[1], 0]))), "petg", { fix: "clamped between the horn and the gear" });
+    }), good = geared(); expect(slack(good)).toEqual([]); expect(fix(good, "gear")).toMatch(/screws/); expect(crowded(k, good)).toEqual([]);
+    expect(slack(geared({ deep: 9 })).join(), "9 mm would reach the case").toMatch(/^servo-sts3215: nothing is screwed to its horn: .*comes round through there/);
+    // Through a spacer the thread starts 4 mm further down. It's still the horn that turns with the screws, not the case.
+    const lifted = geared({}, 4); expect(slack(lifted)).toEqual([]); expect(fix(lifted, "gear")).toMatch(/screws/); expect(crowded(k, lifted)).toEqual([]);
+  });
+  it("know which half of a turntable's bearing turns", () => {
+    // One bought part, two rings: the lower is screwed down from inside, the upper turns with the plate on it. A wheel lies flat on the upper ring, with its own screws set in level right over it.
+    const ring = (z0: number, z1: number) => cut(rod(60, z1 - z0, "z", [0, 0, (z0 + z1) / 2]), rod(35, 40), ...[45, 135, 225, 315].map((a) => rod(2, 40, "z", [47.5 * Math.cos((a * Math.PI) / 180), 47.5 * Math.sin((a * Math.PI) / 180), 0]))), four = (first: number, z: number, up: number) => [0, 90, 180, 270].map((a) => ({ at: [47.5 * Math.cos(((a + first) * Math.PI) / 180), 47.5 * Math.sin(((a + first) * Math.PI) / 180), z], into: [0, 0, up] }));
+    const table = (/** Thread in the upper ring, mm. */ deep: number) => pin((m, on) => {
+      m.made(on, "deck", "Deck", box(160, 160, 5, [0, 0, -2.5]), "petg"); m.made(on, "leg", "Leg", box(10, 160, 60, [0, 0, -35]), "petg", { at: [75, 0, 0] }); m.buy(on, shop("ring-120", ring(0, 3.8), { name: "Turntable bearing", kg: 0.12, bits: [{ s: ring(0, 3.8), c: "#cccccc" }, { s: ring(4, 8.4), c: "#dddddd" }], mounts: [{ m: 4, deep: 3.6, holes: four(45, 0, -1) }, { m: 4, deep, next: true, holes: four(45, 8.4, 1) }] }), [0, 0, 0]);
+      const p = m.link("platter", { on, joint: "hinge", axis: [0, 0, 1] }); m.made(p, "drive-wheel", "Belt wheel", cut(rod(63, 4.2, "z", [0, 0, 10.5]), rod(30, 60)), "petg").mounts = [{ m: 3, flange: 4.2, flat: true, holes: four(0, 12.6, 1) as never }]; m.made(p, "platter", "Plate", rod(125, 8, "z", [0, 0, 16.6]), "petg");
+    }), good = table(4.2), long = table(8);
+    expect(slack(good)).toEqual([]); expect(fix(good, "drive-wheel")).toMatch(/^four M3 × \d+ mm countersunk screws into inserts in the plate/); expect(fix(good, "ring-120")).toMatch(/screws/); expect(crowded(k, good)).toEqual([]);
+    // With threads said to be deeper than the ring is thick, the screws would come out below it, where the other ring stands still.
+    expect(slack(long).join()).toMatch(/^ring-120: nothing is screwed to its horn: none of its four screw holes have anything to screw into: the turntable bearing comes round through there/);
   });
 });
 

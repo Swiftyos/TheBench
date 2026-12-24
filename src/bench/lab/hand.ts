@@ -296,8 +296,8 @@ const matOf = (v: unknown): Mat => { const s = String(v).toLowerCase().trim().re
 /** Sums about things that bend, squeeze or turn, which cloth and rope can't do. */
 const STIFF = new Set(["beam", "shaft", "gear", "column", "snapfit", "pressfit", "key", "thread", "vessel", "drop"]);
 /** Runs one by its name. Tidies what a small model tends to send ("M6", "5", "PLA", "false", null), and says plainly what's missing or can't be. */
-export function work(id: string, given: Record<string, unknown>): Answer {
-  const m = METHODS.find((x) => x.id === id); if (!m) throw new Error(`there's no sum called ${id}. There is ${METHODS.map((x) => x.id).join(", ")}`); const wound = id === "spring" || id === "twistspring", what = m.name.toLowerCase(), i: Record<string, unknown> = {};
+export function work(id: string, given: Record<string, unknown>, all = METHODS): Answer {
+  const m = all.find((x) => x.id === id); if (!m) throw new Error(`there's no sum called ${id}. There is ${all.map((x) => x.id).join(", ")}`); const wound = id === "spring" || id === "twistspring", what = m.name.toLowerCase(), i: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(given)) { const s = typeof v === "string" ? v.trim() : v; if (s === null || s === undefined || s === "" || (typeof s === "string" && /^(false|no|none)$/i.test(s))) continue; i[k] = !wound && /^(mat2?|mateMat|hub|shaft)$/.test(k) ? matOf(s) : typeof s !== "string" || /^(code|grade|name)$/.test(k) ? s : k === "size" && /^m[\d.]+$/i.test(s) ? Number(s.slice(1)) : Number.isFinite(Number(s)) ? Number(s) : s; }
   const gone = Object.entries(m.needs).filter(([k]) => i[k] === undefined && !(k === "torque" && i.watts !== undefined) && !(k === "code" && i.c !== undefined) && !(k === "load" && i.press !== undefined)); if (gone.length) throw new Error(`${what} also needs ${gone.map(([k, v]) => `${k} (${v})`).join(", ")}`);
   for (const [k, v] of Object.entries(m.usual)) if (typeof v === "number" && i[k] !== undefined && (typeof i[k] !== "number" || (k in m.needs && /^mm/.test(m.needs[k]) && !(i[k] > 0)))) throw new Error(`${what}: ${k} can't be ${String(i[k])}. It's ${{ ...m.may, ...m.needs }[k]}`);

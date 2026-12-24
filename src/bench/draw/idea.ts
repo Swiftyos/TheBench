@@ -39,18 +39,25 @@ const COUNT = /\bhow many\b|\bnumber of\b/i, ANGLE = /\bdegrees?\b|\bangle\b/i, 
 const LONG: Record<string, string> = { h: "height", w: "width", l: "length", t: "thickness", len: "length", ht: "height", thk: "thickness", dia: "diameter", diam: "diameter", rad: "radius", deg: "angle", num: "number", qty: "number", ang: "angle", pos: "position", th: "thickness", hgt: "height", wid: "width", cnt: "number" }, round_ = (says: string) => /\bdiameter|\bacross|\bround|\bthick|\bhow (?:big|wide)\b/i.test(says);
 /** `seat_h` is the seat height, and `wheel_d` how far a wheel is across, or how deep something is. */
 function titled(name: string, says: string): string { const w = name.replace(/_+/g, " ").replace(/([a-z])([A-Z0-9])/g, "$1 $2").toLowerCase().trim().split(/\s+/), end = w.at(-1)!, to = end === "d" ? (/\bdeep|\bdepth/i.test(says) || !round_(says) ? "depth" : "diameter") : end === "r" ? "radius" : end === "z" ? "height" : end === "x" || end === "y" ? "position" : LONG[end]; if (to && (w.length > 1 || end.length > 1)) w[w.length - 1] = to; else if (to && w.length === 1) return Up(to); return Up(w.join(" ")); }
+const HOW: Record<string, string> = { wide: "width", long: "length", high: "height", tall: "height", deep: "depth", thick: "thickness", big: "size", large: "size" }, one = (w: string) => w.replace(/ves$/, "f").replace(/ies$/, "y").replace(/([^s])s$/, "$1");
+/** "How wide the base is" makes "Base width", "how many shelves there are" makes "Shelves", and "how high it is" is the height. Nothing when it's said some other way. */
+function spoken(says: string, v: number): string | null {
+  const m = says.match(/^how (wide|long|high|tall|deep|thick|big|large|many) (?:(?:the|each|every|one|a|an) )?(.+?) (?:is|are|there (?:is|are)|it has|has|have)\b/i); if (!m) return null; const how = m[1].toLowerCase(), what = m[2].toLowerCase().split(/ (?:of|in|on|at|for|between|under|round) /)[0].trim(); if (what.split(" ").length > 3) return null;
+  if (how === "many") return Up(what); if (v < 3 && how !== "thick") return null; return Up(what === "it" ? HOW[how] : `${what.split(" ").map((w, i, l) => (i === l.length - 1 ? one(w) : w)).join(" ")} ${HOW[how]}`);
+}
 /** The setting's own name, so it never gets mixed up with the ones every design has. */
 export const slotId = (k: string) => `s-${k}`;
 /** The numbers worth changing: the ones with a word of explanation, in the order they were written. */
 export const sizesOf = (d: Drawn): Knob[] => d.knobs.filter((k) => k.says && k.value > 0);
 /** One setting for each number in it. */
 export function slotsOf(prog: string): Slot[] {
+  const used = new Set<string>();
   return sizesOf(draw(prog)).slice(0, 14).map((k): Slot => {
-    const id = slotId(k.name), name = titled(k.name, k.says), says = k.says.replace(/\s*\(?\b(in )?(mm|millimet(re|er)s)\)?\s*$/i, ""), v = k.value;
+    const id = slotId(k.name), say = spoken(k.says, k.value), name = say && !used.has(say) ? say : titled(k.name, k.says), says = k.says.replace(/\s*\(?\b(in )?(mm|millimet(re|er)s)\)?\s*$/i, ""), v = k.value; used.add(name);
     if (COUNT.test(k.says) || (Number.isInteger(v) && v < 13 && /\bcount|\bnum|\bn_|s$/.test(k.name) && !/wall|thick|gap/.test(k.name))) return { id, name, says, min: 1, max: Math.max(8, Math.round(v * 2)), step: 1, usual: Math.round(v) };
     if (ANGLE.test(k.says)) return { id, name, says, unit: "°", min: 0, max: Math.min(180, Math.max(45, near(v * 2, 5))), step: 1, usual: v };
     if (v < 1) return { id, name, says, min: near(v * 0.4, 0.01), max: Math.min(3, near(v * 2.5, 0.01)), step: 0.01, usual: v };
-    const s = nice(v), usual = near(v, s); return { id, name, says, unit: "mm", min: Math.max(s, near(usual * 0.3, s)), max: near(usual * 3, s), step: s, usual };
+    /* The steps are counted from what was drawn, so a board of 163 stays 163. */ const s = nice(v), from = Math.round((v - Math.floor((v * 0.7) / s) * s) * 1000) / 1000; return { id, name, says, unit: "mm", min: from, max: Math.round((from + Math.round((v * 3 - from) / s) * s) * 1000) / 1000, step: s, usual: v };
   });
 }
 /** The drawing with a set of choices filled in. Only what's different from the drawing is kept. */

@@ -4,9 +4,10 @@ import type { Box2, View } from "../../lines";
 import { project, view } from "../../lines";
 import { add, euler, times, turned, type Mat, type Vec } from "../../sim/engine";
 import { SCREWS } from "../fasten";
-import { restPoint, rows, type Built, type Item, type Row } from "../model";
+import { restPoint, rows, type Built, type Item, type Machine, type Row, type Stock } from "../model";
 import { join, shapeOf, type Solid } from "../solid";
 import { crossings, type Body, type Crossing } from "./see";
+import type { Glue } from "./shop";
 import { heap } from "./touch";
 
 /** A line of the parts list. The number is the same on every sheet, balloon and table. */
@@ -16,7 +17,9 @@ export const sum = (x: Built["m"]["extras"][number]) => (x.price < x.qty * 0.019
 /** What everything bought and made comes to, nominal. */
 export const total = (b: Built) => rows(b).reduce((a, r) => a + r.price, 0) + b.m.extras.reduce((a, x) => a + sum(x), 0);
 export type Placed = { R: Mat; at: Vec };
-export type Scene = { kernel: Kernel; b: Built; parts: Part[]; /** Part of each item, or nothing for things they already have. */ of: (Part | undefined)[]; bodies: Body[]; place: Placed[]; /** Lines where parts run into each other. Worked out the first time they're wanted. */ cross(): Crossing[] };
+export type Scene = { kernel: Kernel; b: Built; parts: Part[]; /** Which parts come off planks, glued up or not, by how the wood is bought. It's null while that's being worked out. */ glued?: () => Map<string, Glue> | undefined | null; /** Part of each item, or nothing for things they already have. */ of: (Part | undefined)[]; bodies: Body[]; place: Placed[]; /** Lines where parts run into each other. Worked out the first time they're wanted. */ cross(): Crossing[] };
+/** What the material library picked for a piece of a design: the real thing to buy, how thick, and why. */
+export const pickedFor = (m: Machine, i: Item): Stock | undefined => (i.own || i.how === "buy" || !i.piece ? undefined : m.stock?.[i.piece]);
 /** Third angle: each view is what you see from that side, drawn on that side. x is forward, y left, z up. */
 export const FRONT = view([1, 0, 0], [0, 0, 1]), SIDE = view([0, 1, 0], [0, 0, 1]), TOP = view([0, 0, 1], [-1, 0, 0]), ISO = view([1, -1, 0.8165], [0, 0, 1]);
 /** Shaped to its loads, so its surface is all there is: the solid it was drawn from is what it looked like before. */
@@ -55,7 +58,7 @@ function plain(kernel: Kernel, of: Shape[]): Shape {
 export const doesOf = (s: Scene, q: Part): string => { const i = s.b.m.items[q.items[0]] as Item | undefined, d = s.b.m.use?.does; return i && d ? (d[i.piece ?? ""] ?? d[i.key] ?? "") : ""; };
 export function sceneOf(kernel: Kernel, b: Built): Scene {
   const said = new Map<string, string[]>(); for (const i of b.m.items) if (!i.own) said.set(i.type, [...(said.get(i.type) ?? []), i.name]);
-  const parts: Part[] = rows(b).map((row, i) => ({ no: i + 1, type: row.type, name: jointly(said.get(row.type) ?? [row.name]), qty: row.qty, items: [], row })), by = new Map(parts.map((p) => [p.type, p])), of = b.m.items.map((i) => (i.own ? undefined : by.get(i.type)));
+  const parts: Part[] = rows(b).map((row, i) => { /* Under the name it has in the shop, if the design has picked one. */ const it = b.m.items.find((q) => q.type === row.type && !q.own), got = it && pickedFor(b.m, it); return { no: i + 1, type: row.type, name: jointly(said.get(row.type) ?? [row.name]), qty: row.qty, items: [], row: got ? { ...row, mat: got.name } : row }; }), by = new Map(parts.map((p) => [p.type, p])), of = b.m.items.map((i) => (i.own ? undefined : by.get(i.type)));
   // Two parts with one name can't be told apart on a bench, so each also says the size that differs, or which side it's for.
   const same = new Map<string, Part[]>(); for (const p of parts) same.set(p.name, [...(same.get(p.name) ?? []), p]);
   for (const l of same.values()) if (l.length > 1) { const sizes = l.map((p) => p.row!.size?.match(/[\d.]+/g) ?? []), k = [0, 1, 2].find((q) => sizes.every((n) => n[q] !== undefined) && new Set(sizes.map((n) => n[q])).size === l.length), hand: Record<string, string> = { l: "left", r: "right" }, side = l.map((p) => { const w = /-(left|right|l|r|front|back|rear|top|bottom|upper|lower|inner|outer)$/.exec(p.type)?.[1]; return w && (hand[w] ?? w); }), said = side.map((w, i) => w ?? (l.length === 2 && side[1 - i] === "right" ? "left" : undefined)), told = said.every((w) => w) && new Set(said).size === l.length; l.forEach((p, i) => { p.name = `${p.name}, ${told && k === undefined ? said[i] : k === undefined ? String.fromCharCode(65 + i) : `${sizes[i][k]} mm`}`; }); }

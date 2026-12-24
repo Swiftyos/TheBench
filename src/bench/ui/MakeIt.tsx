@@ -9,7 +9,7 @@ import { Fold, Pages, type Page } from "../rooms";
 import { FONT_CSS, standalone } from "../sheet";
 import { slug } from "../spec";
 import type { Studio } from "../studio/client";
-import { say, type Made, type Measure, type Plan } from "../studio/plan";
+import { isMixed, say, type Made, type Measure, type Plan } from "../studio/plan";
 import type { Paper, PaperInfo, PaperWork, Part, SheetOf } from "../studio/work";
 import { inShort } from "./Analyse";
 import { cap, headline, low, Numbers } from "./bits";
@@ -57,6 +57,7 @@ export function MakeIt({ plan, b, ms, s, studio, go, snag, bad, todo, due, show,
   // Whatever is on screen is drawn next.
   const sheets = room === "draw" ? draw : room === "circuit" ? circuit : room === "cut" ? cut : [], now = sheets[Math.min(n, sheets.length - 1)]; useEffect(() => { const w = room === "build" || room === "cut" ? "guide" : now && !got.sheets[now.number] ? now.number : ""; if (w && !(w === "guide" && got.guide)) s.want(w); }, [room, now?.number, !!got.list]); // eslint-disable-line
   const kit = async () => { const c = new AbortController(); packing.current = c; setSaid(null); setPack({ what: "Finishing the drawings" }); try { await s.end(); if (c.signal.aborted) return; const { zip } = await studio.run<{ zip: Uint8Array }>({ do: "kit", plan, info: s.info() }, { signal: c.signal, tell: (share, what) => setPack({ share, what }) }); setSaid(await handOver(plan.name, zip, "START-HERE.html")); } catch (x) { if (!c.signal.aborted) setSaid(unpacked(x)); } finally { setPack(null); packing.current = null; } };
+  if (!mix && isMixed(plan)) return <div className="u-make u-none"><section className="u-paper"><Head title="Not one to make" line={snag ?? "What's in it doesn't belong together."} /><button className="b-go" onClick={() => go("design")}>Change what's in it</button></section></div>;
   if (got.list?.only ?? b.m.only) return <div className="u-make u-none"><section className="u-paper"><Head title="Not one to build" line={got.list?.only ?? b.m.only} /><button className="b-go" onClick={() => go("test")}>Fly it in the simulator</button></section></div>;
 
   const only = (...how: string[]) => made.every((r) => how.includes(r.how)), list: [string, string, string][] = [], room1 = (id: string, name: string, says: string, on = true) => { if (on) list.push([id, name, says]); };

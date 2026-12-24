@@ -4,7 +4,7 @@ import type { Kernel } from "../src/bench/geometry";
 import { glueFor, hold, slack, webOf } from "../src/bench/lab/any/hold";
 import { firm, read } from "../src/bench/lab/any/words";
 import { assemble, Maker, type Built } from "../src/bench/machine/model";
-import { ball, box, cut, rod, type Solid } from "../src/bench/machine/solid";
+import { ball, box, cut, join, rod, type Solid } from "../src/bench/machine/solid";
 import type { Mat } from "../src/bench/machine/stuff";
 import type { Engine, Vec } from "../src/bench/sim/engine";
 import { tools } from "./machineKit";
@@ -22,6 +22,9 @@ describe("reading what's said to hold a piece", () => {
     for (const t of ["wood glue, and two 4.5 × 60 mm screws", "epoxy, in a hole", "contact adhesive and pins", "foam tape", "sewn", "rivets", "its own sticky back", "hooked at both ends", "its neck is stretched over the nozzle", "glued into a slot in the base", "screws into its holder", "scored and slipped", "clear silicone", "runs in a 3.6 mm hole"]) expect(firm(read(t)!), t).toBe(true);
     for (const t of ["sits in place", "stands loose", "sits inside", "lifts off", "lies loose on top"]) expect(firm(read(t)!), t).toBe(false); expect(read("")).toBeNull(); expect(read(undefined)).toBeNull();
     const two = read("wood glue, and two 4.5 × 60 mm screws")!; expect(two.stuck).toBe("pva"); expect(two.pins).toMatchObject({ n: 2, d: 4.5, long: 60, kind: "screw" });
+    // Held in a clamp while it dries: that leaves nothing behind.
+    const dry = read("wood glue, clamped")!; expect(dry.stuck).toBe("pva"); expect(dry.pins).toBeUndefined(); expect(dry.press).toBeFalsy(); expect(read("clamped to the table")!.press).toBe(true); expect(read("screws into its holder")!.pins).toBeUndefined();
+    for (const t of ["linked on", "hangs from the hook by its top ring", "strung on the cord", "woven in and out", "carabiners at both ends", "through the earlobe", "bent over at both ends", "hook and loop tape"]) expect(firm(read(t)!), t).toBe(true);
   });
 });
 
@@ -57,6 +60,20 @@ describe("what isn't held", () => {
   });
   it("doesn't mind what a hung thing hangs from, or a cloth that drapes", () => {
     expect(why(thing([["ring", block(60, 60, 10, [0, 0, 500]), "pine"], ["cord", rod(1, 200, "z", [0, 0, 400]), "rope", "tied at both ends"], ["star", block(80, 80, 6, [0, 0, 294]), "pine", "glued on"]], { hung: true }))).toEqual([]); expect(why(thing([base, ["cloth", block(300, 60, 1, [0, 0, 18]), "canvas", "sits in place"]]))).toEqual([]);
+  });
+  it("follows chains up to the hooks in the ceiling", () => {
+    // A seat on two chains, linked on to an eye below and a hook in the ceiling above. Nothing here is glued to anything.
+    const chain = (y: number): Solid => join(...Array.from({ length: 16 }, (_, i): Solid => cut(box(i % 2 ? 22 : 6, i % 2 ? 6 : 22, 60, [0, y, 75 + i * 50]), box(i % 2 ? 14 : 8, i % 2 ? 8 : 14, 52, [0, y, 75 + i * 50])))), /* A finger through the top link, and a stem up to the ceiling. */ hook = (y: number): Solid => join(box(6, 36, 6, [0, y, 848]), box(6, 6, 60, [0, y + 15, 878])), swing = (fix: string | undefined, hooks = "a hook in the ceiling") => thing([["seat", block(200, 500, 25, [0, 0, 20]), "pine"], ["left chain", chain(230), "steel", fix], ["right chain", chain(-230), "steel", fix], ["left hook", hook(230), "steel", hooks], ["right hook", hook(-230), "steel", hooks]], { hung: true });
+    expect(why(swing("linked on"))).toEqual([]); expect(hold(swing("linked on"))[0].ok).toBe(true); const bad = swing("sits in place"); expect(why(bad).length).toBeGreaterThan(0);
+    // A link hangs a little clear of what it's linked to, and there's always some play. Half a centimetre isn't play any more.
+    const low = (gap: number) => { const b = thing([["seat", block(200, 500, 25, [0, 0, 20 - gap]), "pine"], ["left chain", chain(230), "steel", "linked on"], ["right chain", chain(-230), "steel", "linked on"], ["left hook", hook(230), "steel"], ["right hook", hook(-230), "steel"]], { hung: true }); return why(b); }; expect(low(1.5)).toEqual([]); expect(low(3)).toEqual([]); expect(low(6)).toEqual(["seat floats"]);
+  });
+  it("holds up whatever is set in the ground, and nothing else", () => {
+    const fence = (long: number) => { const b = thing([["left post", block(60, 60, long, [0, 500, long === 900 ? 0 : 600]), "pine"], ["middle post", block(60, 60, 900, [0, 0, 0]), "pine"], ["right post", block(60, 60, 920, [0, -500, -20]), "pine"]], { hung: true }); b.m.use = { where: "outside" }; return why(b); }; expect(fence(900)).toEqual([]); expect(fence(300)).toEqual(["left post floats"]);
+  });
+  it("says it once for pieces of one kind", () => {
+    // Three pegs that each go by a number of their own, and a left and a right rail.
+    const l = says(thing([base, ["peg 1", block(20, 20, 60, [-60, 0, 40]), "oak", "wood glue"], ["peg 2", block(20, 20, 60, [0, 0, 40]), "oak", "wood glue"], ["peg 3", block(20, 20, 60, [60, 0, 40]), "oak", "wood glue"], ["left rail", block(150, 20, 20, [0, 90, 30]), "oak", "wood glue"], ["right rail", block(150, 20, 20, [0, -90, 30]), "oak", "wood glue"]])); expect(l).toHaveLength(2); expect(l.some((t) => /^3 of the pegs touch nothing\. The nearest piece is the base, 22 mm away\. Move them/.test(t)), l.join("\n")).toBe(true); expect(l.some((t) => /^The left rail and (the )?right rail touch nothing\./.test(t)), l.join("\n")).toBe(true);
   });
   it("picks a glue that suits both", () => { expect(glueFor("pine", "oak")).toBe("wood glue"); expect(glueFor("glass", "pine")).toBe("a line of clear silicone"); expect(glueFor("canvas", "cotton")).toBe("sew it on"); expect(glueFor("canvas", "pine")).toBe("contact adhesive"); expect(glueFor("steel", "pla")).toBe("epoxy"); });
 });

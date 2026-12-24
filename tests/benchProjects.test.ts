@@ -4,12 +4,13 @@ import { ago, chip, copy, isReady, load, machine, nameOf, project, READY, rechip
 import { sanitize } from "../src/bench/spec";
 import { READY as MADE } from "../src/bench/ready";
 import { isChip } from "../src/bench/studio/chips";
-import { decodeChip, decodePlan, encodeChip, encodePlan, sameChip, samePlan, sanitizeChip, sanitizePlan } from "../src/bench/studio/keep";
+import { decodeChip, decodePlan, encodeChip, encodePlan, sameBuild, sameChip, samePlan, sanitizeChip, sanitizePlan } from "../src/bench/studio/keep";
 import { SORTS } from "../src/bench/machine/blocks/interview";
-import { build, knobs, turn, type Plan } from "../src/bench/studio/plan";
+import { build, knobs, known, turn, type Plan } from "../src/bench/studio/plan";
 import { studies, study } from "../src/bench/studio/study";
 import { mend } from "../src/bench/studio/work";
-import { hintOf } from "../src/bench/ui/hint";
+import { cleanMix, mixPlan, needMix } from "../src/bench/things/any/mix-idea";
+import { hintOf, mixHint } from "../src/bench/ui/hint";
 import { tools } from "./machineKit";
 
 const shelf = (init: Record<string, string> = {}, full = Infinity) => { const m = new Map(Object.entries(init)); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { if (v.length > full) throw new Error("full"); m.set(k, v); }, m }; };
@@ -88,6 +89,21 @@ describe("designs from a newer Bench", () => {
     const raw = { ...planOf({ sort: "robot", way: "two wheels" }), way: "hoverboard", tune: { "anti.gravity": 3, lift: "field", quiet: true, bad: { a: 1 }, __proto__: 1 }, locked: ["lift", "nowhere"] }, p = sanitizePlan(raw)!; expect([p.way, p.tune, p.locked]).toEqual(["hoverboard", { "anti.gravity": 3, lift: "field", quiet: true }, ["lift"]]);
     const s = shelf(); store([machine(p, 1)], s); expect(load(s)[0].plan).toEqual(p); expect(knobs(p)).toEqual([]); expect(() => build(null as never, null as never, p)).toThrow(/doesn't know how to build "hoverboard"/);
   });
+});
+
+describe("a mixture", () => {
+  const dough = (water = 325): Plan => mixPlan("bread dough for one loaf", cleanMix({ name: "Bread dough", ask: "bread dough for one loaf", thing: "bread dough", use: "eat", much: { n: 1 }, parts: [{ name: "dough", by: ["kneaded", "risen", "baked"], form: "loaf", in: [{ id: "i1", what: "bread flour", g: 500 }, { id: "i2", what: "water", g: water }, { id: "i3", what: "salt", g: 10 }, { id: "i4", what: "yeast", g: 7 }] }] })!);
+  // This one has to come first: once the tables are here, they're here.
+  it("keeps its settings when it's opened before what it's worked out from has loaded", async () => {
+    const p: Plan = { ...dough(), tune: { n: 3 }, locked: ["n"] }, back = decodePlan(encodePlan(p))!; expect(knobs(back)).toEqual([]); expect(back.tune).toEqual({ n: 3 }); expect(back.locked).toEqual(["n"]); expect(samePlan(back, p)).toBe(true);
+    await needMix(); expect(knobs(back).find((k) => k.key === "n")).toMatchObject({ now: 3, locked: true }); expect(decodePlan(encodePlan({ ...p, tune: { n: 3, nonsense: 4 } }))!.tune).toEqual({ n: 3 });
+  });
+  it("comes back from the list, a file and a link with everything that goes in it", () => {
+    const p = dough(), s = shelf(); expect(known(p)).toBe(true); expect(store([{ ...machine(p), id: "m1" }], s)).toBe(true); expect(load(s)[0].plan!.mix).toEqual(p.mix); const back = decodePlan(encodePlan(p))!; expect(back.mix).toEqual(p.mix); expect(samePlan(p, back)).toBe(true);
+  });
+  it("is another one as soon as what goes in it changes", () => { expect(samePlan(dough(), dough(350))).toBe(false); expect(sameBuild(dough(), dough(350))).toBe(false); expect(sameBuild(dough(), dough())).toBe(true); });
+  it("suggests something that can be said to it, or what to leave out of one that mustn't be made", () => { expect(mixHint(knobs(dough()))).toBe("Make 2, or use less yeast"); expect(mixHint([], "Bleach with vinegar gives off a gas that burns lungs.", ["bleach", "vinegar", "water"])).toBe("Leave out the vinegar"); });
+  it("isn't opened with nothing in it, and brings in nothing that doesn't belong", () => { expect(known(sanitizePlan({ ...dough(), mix: { parts: [] } })!)).toBe(false); const odd = sanitizePlan({ ...dough(), mix: { ...dough().mix, evil: "<script>", parts: [{ name: "dough", evil: 1, in: [{ what: "flour", g: -5, evil: 2 }] }] } })!; expect(JSON.stringify(odd.mix)).not.toMatch(/evil|-5/); });
 });
 
 describe("what the box suggests", () => {

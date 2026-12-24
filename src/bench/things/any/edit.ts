@@ -47,7 +47,7 @@ const told = (shape: Shape, s: Vec): [string, string][] => { const l = dims(shap
 /** "300 × 180 mm, 18 mm thick". "25 mm thick, 980 mm long". */
 export const sizeSays = (shape: Shape, s: Vec) => told(shape, s).map((x) => x.join(" ")).join(", ");
 /** Only what's different: "29 mm thick and 1,130 mm long now, up from 25 and 980". Nothing when it's the same size as before. */
-function change(shape: Shape, was: Vec, now: Vec): string | undefined {
+export function change(shape: Shape, was: Vec, now: Vec): string | undefined {
   const a = told(shape, was), b = told(shape, now), alike = a.length === b.length && b.every((x, i) => x[1] === a[i][1]), k = b.map((_, i) => i).filter((i) => !alike || a[i][0] !== b[i][0]); if (!k.length) return; if (!alike) return `${b.map((x) => x.join(" ")).join(", ")} now, instead of ${a.map((x) => x.join(" ")).join(", ")}`;
   return `${and(k.map((i) => b[i].join(" ")))} now, ${now.every((v, i) => v > was[i] - 0.06) ? "up from" : now.every((v, i) => v < was[i] + 0.06) ? "down from" : "instead of"} ${and(k.map((i) => a[i][0]))}`;
 }
@@ -77,7 +77,7 @@ function done(from: Idea, next: Idea, says: (now: Map<string, Seen>) => string |
 /** One the bench put in by itself only changes if it sees what's been said as the same piece. If not, it puts in another one. */
 const again = (p: Seen, was: Map<string, Seen>, now: Map<string, Seen>) => !!p.added && [...now.values()].some((q) => !was.has(q.id) && q.added === p.added);
 /** What else changed because of it. */
-function knock(was: Map<string, Seen>, now: Map<string, Seen>, skip: Set<string>): string[] {
+export function knock(was: Map<string, Seen>, now: Map<string, Seen>, skip: Set<string>): string[] {
   const vol = (p: Seen) => p.size[0] * p.size[1] * p.size[2], both = [...now.values()].flatMap((q) => { const p = was.get(q.id); return p && !skip.has(q.id) && p.size.some((v, a) => Math.abs(q.size[a] - v) > Math.max(1, 0.05 * v)) ? [{ p, q }] : []; }), grew = both.filter(({ p, q }) => vol(q) >= vol(p)), shrank = both.filter((x) => !grew.includes(x));
   const list = (l: typeof both, how: string) => (!l.length ? [] : [`${l.length > 3 ? `${l.length} other pieces` : up(and(l.map((x) => named(x.q))))} got ${how} to suit.`]), fresh = [...now.values()].filter((q) => !was.has(q.id) && !skip.has(q.id) && !(q.circuit && AWAY.has(q.shape))); return [...list(grew, "bigger"), ...list(shrank, "smaller"), ...fresh.map((q) => `${up(q.n > 1 ? `${q.n} ${more(call(q))}` : many(q) ? call(q) : an(call(q)))} went in${q.added ? because(q.added) : ""}.`)];
 }

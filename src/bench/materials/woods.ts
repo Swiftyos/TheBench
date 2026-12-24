@@ -290,7 +290,11 @@ export const WOODS: Record<string, More> = {
       { form: "planed board (PAR)", size: "22 × 95 mm, lengths 2.0 to 2.9 m", t: [22], price: 20.66, cur: "GBP", buys: "one board 22 × 95 mm × 2.4 m, kiln dried, A grade. The page says oak, not where from", shop: "Timber U Love", from: "timberulove3", month: "2026-12", mm: [2400, 95, 22] },
       { form: "square-edged board, French oak", size: "44 × 430 mm × 2.45 m", t: [44], price: 310.8, cur: "GBP", buys: "one board 44 × 430 mm × 2.45 m", shop: "J Gard & Sons", from: "gards3", month: "2026-12", mm: [2450, 430, 44] },
       { form: "thin planed strip", size: "36 mm wide × 0.9 or 2.4 m", t: [10.5, 15], price: 14.97, cur: "GBP", buys: "one strip 36 × 15 mm, 0.9 m long", shop: "B&Q (Cheshire Mouldings)", from: "diy6", month: "2026-12", mm: [900, 36, 15] },
-      { form: "dowel", size: "18 mm across, 2.4 m long", t: [18], price: 19.18, cur: "GBP", buys: "one dowel 18 mm across, 2.4 m long", shop: "J Gard & Sons", from: "gards4", month: "2026-12", mm: [2400, 18, 18] },
+      { form: "planed square post, European oak, machined to size", size: "70 × 70, 70 × 95, 70 × 145 or 95 × 95 mm × 1.2 to 3.6 m", t: [70, 95], price: 91.38, cur: "GBP", buys: "one piece 70 × 70 mm × 1.2 m", shop: "J Gard & Sons", from: "gards4", month: "2026-12", mm: [1200, 70, 70] },
+      { form: "thin planed board, American red oak", size: "3.2 mm thick, 38, 76 or 127 mm wide, 0.61 or 1.22 m long", t: [3.2], price: 9.99, cur: "USD", buys: "one board 610 × 76 × 3.2 mm", shop: "Rockler", from: "rockler", month: "2026-12", mm: [610, 76, 3.2] },
+      { form: "thin planed board, American red oak", size: "3.2 mm thick, 38, 76 or 127 mm wide, 0.61 or 1.22 m long", t: [3.2], price: 14.99, cur: "USD", buys: "one board 1219 × 76 × 3.2 mm", shop: "Rockler", from: "rockler", month: "2026-12", mm: [1219, 76, 3.2] },
+      { form: "thin planed board, American red oak", size: "3.2 mm thick, 38, 76 or 127 mm wide, 0.61 or 1.22 m long", t: [3.2], price: 24.99, cur: "USD", buys: "one board 1219 × 127 × 3.2 mm", shop: "Rockler", from: "rockler", month: "2026-12", mm: [1219, 127, 3.2] },
+      { form: "dowel", size: "18 mm across, 2.4 m long", t: [18], price: 19.18, cur: "GBP", buys: "one dowel 18 mm across, 2.4 m long", shop: "J Gard & Sons", from: "gards5", month: "2026-12", mm: [2400, 18, 18] },
     ],
     ways: [
       { way: "curve", with: "Bandsaw with a hook-tooth blade", need: [["bandsaw", "jigsaw", "copingsaw"]], set: { teeth: "6 to 8 an inch for most jobs, 2 to 3 for thick wood. Keep at least 3 teeth in the wood" }, small: "curves of 16 mm radius with a 6 mm blade, 64 mm with a 13 mm blade, 178 mm with a 25 mm blade", from: "kmstools" },
@@ -330,13 +334,15 @@ export const WOODS: Record<string, More> = {
     },
     outdoors: ["short", "The Wood Database says the heartwood resists rot very well but insects eat it. It's sold for indoor work, so treat outdoor use as a gamble"], food: ["care", "French rules allow walnut for solid food only"], facts: ["woodDatabase7", "fnbois", "hse"],
     sizes: [
-      { form: "planed strip or board", size: "20 mm thick, 20 to 195 mm wide, 1.2 to 3.0 m long", t: [20], price: 22.61, cur: "GBP", buys: "one metre of 20 × 95 mm, machined to size", noTax: true, shop: "J Gard & Sons", from: "gards5", month: "2026-12", mm: [1000, 95, 20] },
+      { form: "planed strip or board", size: "20 mm thick, 20 to 195 mm wide, 1.2 to 3.0 m long", t: [20], price: 22.61, cur: "GBP", buys: "one metre of 20 × 95 mm, machined to size", noTax: true, shop: "J Gard & Sons", from: "gards6", month: "2026-12", mm: [1000, 95, 20] },
+      { form: "veneer, European walnut, untreated", size: "0.6 mm thick, 300 mm long, 150 to 210 mm wide", t: [0.6], price: 3.65, cur: "EUR", buys: "one leaf 300 × 150 × 0.6 mm or a little wider", shop: "Top Wood", from: "topWood", month: "2026-12", mm: [300, 150, 0.6] },
     ],
     ways: [
       { way: "curve", with: "Bandsaw with a hook-tooth blade", need: [["bandsaw", "jigsaw", "copingsaw"]], set: { teeth: "6 to 8 an inch for most jobs, 2 to 3 for thick wood. Keep at least 3 teeth in the wood" }, small: "curves of 16 mm radius with a 6 mm blade, 64 mm with a 13 mm blade, 178 mm with a 25 mm blade", from: "kmstools" },
       { way: "route", with: "CNC router, 6 mm cutter", need: [["cncrouter", "router"]], set: { speed: "16,000 to 22,000 rpm", feed: "0.08 mm a tooth (0.04 with a 3 mm cutter, 0.10 with 8 mm)", depth: "3 mm a pass to begin with: half the cutter's width" }, small: "a slot as wide as the cutter. 2 mm is the smallest cutter given", from: "mekanika" },
       { way: "steam", with: "Steam box at about 100 °C, a former, and a steel strap round the outside of the bend", need: [["clamps"]], set: { time: "1 hour for each 25 mm of thickness if the wood's dry, half an hour if it's green" }, bend: "inside radius about 3 × thickness with a steel strap, 13 × without one, 30 × cold and dry. Black walnut came seventh of 25 woods in US tests", wrong: "Too tight, and it buckles inside or breaks outside", from: "ncsu" },
       { way: "saw", with: "A panel saw, on the waste side of a knifed line, then a plane or sanding block", need: [["handsaw"]], wrong: "It breaks out on the far side: hold the offcut up as you finish", from: "" },
+      { way: "knife", with: "A sharp craft knife along a steel rule, for veneer: several light strokes", need: [["craftknife"], ["rule"]], wrong: "It splits along the grain. Put tape where the cut goes, and cut across the grain first", from: "" },
     ],
     joins: ["Wood screws, pilot hole about 90% of the thread's root diameter {cedengineering4}, with soap or wax on the thread", "Wood glue", "Dowels, biscuits and dovetails"],
     wont: [],
@@ -370,7 +376,7 @@ export const WOODS: Record<string, More> = {
     },
     outdoors: ["no", "Rots quickly in the wet (class 5, the lowest) {cirad8}, so keep it indoors"], food: ["yes", "French rules accept beech for food"], facts: ["cirad8", "bayern5", "fnbois", "hse"],
     sizes: [
-      { form: "planed board, European beech", size: "45 mm thick, 45 to 195 mm wide, 1.2 to 3.0 m long", t: [45], price: 13.65, cur: "GBP", buys: "one metre of 45 × 95 mm", noTax: true, shop: "J Gard & Sons", from: "gards6", month: "2026-12", mm: [1000, 95, 45] },
+      { form: "planed board, European beech", size: "45 mm thick, 45 to 195 mm wide, 1.2 to 3.0 m long", t: [45], price: 13.65, cur: "GBP", buys: "one metre of 45 × 95 mm", noTax: true, shop: "J Gard & Sons", from: "gards7", month: "2026-12", mm: [1000, 95, 45] },
     ],
     ways: [
       { way: "steam", with: "Steam box at about 100 °C, a former, and a steel strap round the outside of the bend", need: [["clamps"]], set: { time: "1 hour for each 25 mm of thickness if the wood's dry, half an hour if it's green" }, bend: "inside radius about 3 × thickness with a steel strap, 13 × without one, 30 × cold and dry. One of the best European woods for it. American beech came ninth of 25 in US tests", wrong: "Too tight, and it buckles inside or breaks outside", from: "ncsu" },
@@ -411,7 +417,7 @@ export const WOODS: Record<string, More> = {
     },
     outdoors: ["no", "Rots quickly in the wet (class 5, the lowest) {cirad9}, so keep it indoors"], food: ["yes", "French rules allow ash for every kind of food"], facts: ["cirad9", "fnbois", "houthandelonline", "hse"],
     sizes: [
-      { form: "planed strip or board, American white ash", size: "20 mm thick, 20 to 195 mm wide, 1.2 to 3.0 m long", t: [20], price: 9.49, cur: "GBP", buys: "one metre of 20 × 95 mm", noTax: true, shop: "J Gard & Sons", from: "gards7", month: "2026-12", mm: [1000, 95, 20] },
+      { form: "planed strip or board, American white ash", size: "20 mm thick, 20 to 195 mm wide, 1.2 to 3.0 m long", t: [20], price: 9.49, cur: "GBP", buys: "one metre of 20 × 95 mm", noTax: true, shop: "J Gard & Sons", from: "gards8", month: "2026-12", mm: [1000, 95, 20] },
     ],
     ways: [
       { way: "steam", with: "Steam box at about 100 °C, a former, and a steel strap round the outside of the bend", need: [["clamps"]], set: { time: "1 hour for each 25 mm of thickness if the wood's dry, half an hour if it's green" }, bend: "inside radius about 3 × thickness with a steel strap, 13 × without one, 30 × cold and dry. Ash takes a bend well. White ash came 13th of 25 woods in US tests", wrong: "Too tight, and it buckles inside or breaks outside", from: "ncsu" },

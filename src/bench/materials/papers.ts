@@ -21,6 +21,7 @@ export const PAPERS: Record<string, More> = {
     sizes: [
       { form: "sheet, single wall", size: "1100 × 1000 mm", price: 25.8, cur: "GBP", buys: "pack of 20 sheets, 1100 × 1000 mm", shop: "Macfarlane Packaging", from: "macfarlanepackaging", month: "2026-12", mm: [1100, 1000, 0], n: 20 },
       { form: "sheet, single wall", size: "600 × 450 mm", price: 7.09, cur: "GBP", buys: "pack of 20 sheets, 600 × 450 mm", shop: "Macfarlane Packaging", from: "macfarlanepackaging", month: "2026-12", mm: [600, 450, 0], n: 20 },
+      { form: "what the mills make, one wall", size: "1.5 mm (flute E), 3 mm (flute B) or 4 mm (flute C)", t: [1.5, 3, 4], shop: "Key Production", from: "keyproduction" },
     ],
     ways: [
       { way: "knife", with: "Utility knife with a fresh blade, steel rule and cutting mat. Bone folder for creases", need: [["craftknife"], ["rule"]], bend: "Folds cleanly along the flutes after a crease. Across them, score or crease it firmly first and fold into the cut", wrong: "A blunt blade tears the flutes, and an unscored fold across them breaks where it likes", from: "makezine" },
@@ -53,6 +54,7 @@ export const PAPERS: Record<string, More> = {
     outdoors: ["no", "Damp air alone takes about half its edge strength, and rain turns it to pulp"], food: ["care", "Fine for wrapped food. Recycled board can pass ink oils into dry food, so put a liner between"], facts: ["poznan", "bund2"],
     sizes: [
       { form: "sheet, double wall", size: "850 × 1000 mm", price: 67.76, cur: "GBP", buys: "pack of 20 sheets, 850 × 1000 mm", shop: "Macfarlane Packaging", from: "macfarlanepackaging2", month: "2026-12", mm: [1000, 850, 0], n: 20 },
+      { form: "what the mills make, two walls", size: "4.5 mm (flutes E and B) or 7 mm (flutes B and C)", t: [4.5, 7], shop: "Key Production", from: "keyproduction" },
     ],
     ways: [
       { way: "knife", with: "Utility knife with a fresh blade, steel rule and cutting mat", need: [["craftknife"], ["rule"]], bend: "Score or crease it firmly before any fold across the flutes", wrong: "A blunt blade tears the flutes, and an unscored fold across them breaks where it likes", from: "makezine" },
@@ -86,7 +88,7 @@ export const PAPERS: Record<string, More> = {
     },
     outdoors: ["no", "Curls and softens in damp air, and rain ruins it"], food: ["care", "Card made for food from fresh fibre is fine. Recycled card can pass ink oils into dry food, so line it"], facts: ["bund2", "nist7"],
     sizes: [
-      { form: "sheet", size: "A4 (210 × 297 mm)", price: 13, cur: "GBP", buys: "pack of 100 sheets, A4, 300 g/m²", shop: "Hobbycraft", from: "hobbycraft4", month: "2026-12", mm: [297, 210, 0], n: 100 },
+      { form: "sheet", size: "A4 (210 × 297 mm)", price: 13, cur: "GBP", buys: "pack of 100 sheets, A4, 300 g/m²", shop: "Hobbycraft", from: "hobbycraft9", month: "2026-12", mm: [297, 210, 0], n: 100 },
       { form: "sheet", size: "A3, A2 and A1", t: [0.375], shop: "Artway", from: "artway" },
     ],
     ways: [

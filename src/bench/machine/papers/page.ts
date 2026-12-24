@@ -6,6 +6,8 @@ import { fair } from "./outline";
 import { strokes, tidy, type Picture, type Piece } from "./see";
 
 /** ISO 5455, biggest first. */
+/** What one A4 page of a big full-size pattern covers, and how many pages that comes to at the most. */
+export const TILE = { w: 180, h: 255 }, tilesOf = (w: number, h: number) => { const n = (a: number, b: number) => Math.ceil(a / TILE.w - 1e-6) * Math.ceil(b / TILE.h - 1e-6); return Math.min(n(w, h), n(h, w)); }, /** More pages than this and a straight-sided piece is quicker to draw from its sizes, and more than that is no use to anybody. */ LONG = 8, MOST = 40;
 export const SCALES = [10, 5, 2, 1, 1 / 2, 1 / 5, 1 / 10, 1 / 20, 1 / 50, 1 / 100] as const;
 export const scaleName = (s: number) => (s >= 1 ? `${Math.round(s)}:1` : `1:${Math.round(1 / s)}`);
 /** Outlines of things that aren't part of the machine: long dash, two dots. ISO 128-2 type 05. */

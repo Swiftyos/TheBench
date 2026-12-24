@@ -11,6 +11,8 @@ import { repaint } from "../machine/paint";
 import type { Engine } from "../sim/engine";
 import { thingOf } from "../things";
 import { SCRATCH, scratch } from "../things/any/family";
+import type { MixIdea } from "../things/any/mix-idea";
+import { MIXTURE, mixture } from "../things/any/mix-idea";
 import type { Idea } from "../things/any/way";
 
 /** Something the person's own words ask for, as a number the bench can check. */
@@ -20,7 +22,7 @@ export type Entry = Decision & { who: "you" | "model" | "bench" };
 export type Brief = { musts: Must[]; goals: Goal[]; /** Numbers or wishes the bench can't measure. Said out loud, never dropped. */ loose: string[] };
 export type Plan = {
   v: 1; ask: string; name: string; blurb: string; sort: SortId; way: string; extras: Extra[]; like?: string; /** How the real thing does its job, in the model's words. */ works: string;
-  tune: Record<string, Value>; /** Knobs the person set or named. Nothing may change these but the person. */ locked: string[]; look: Answers["look"]; /** Printed parts made stronger than they were drawn, by the kind of part: walls, and how full. */ prints?: Prints; /** What's been said about a design that isn't one of the ready-made kinds. The way is `SCRATCH` then, and everything else follows from this. */ made?: Idea; brief: Brief; log: Entry[]; /** Which model made the choices. */ by?: string;
+  tune: Record<string, Value>; /** Knobs the person set or named. Nothing may change these but the person. */ locked: string[]; look: Answers["look"]; /** Printed parts made stronger than they were drawn, by the kind of part: walls, and how full. */ prints?: Prints; /** What's been said about a design that isn't one of the ready-made kinds. The way is `SCRATCH` then, and everything else follows from this. */ made?: Idea; /** What goes in, for something made by mixing. The way is `MIXTURE` then. */ mix?: MixIdea; brief: Brief; log: Entry[]; /** Which model made the choices. */ by?: string;
 };
 export type Knob = Slot & { key: string; of: string; now: Value; locked: boolean; /** The kind of block it belongs to, or the family. */ kind?: string };
 /** Aircraft have their own rules; everything else is put together from blocks. */
@@ -28,12 +30,14 @@ export const FLIES: Record<string, string> = { drone: "drone", plane: "plane", j
 /** So does the full-size arm. The small one is put together from blocks. */
 export const LIFTS: Record<string, string> = { "work arm": "cobot" };
 /** Enough of a plan to say what kind of thing it is. */
-type Which = Pick<Plan, "sort" | "way" | "made">;
+type Which = Pick<Plan, "sort" | "way" | "made" | "mix">;
 /** A design of its own, not one of the ready-made kinds. */
 export const fromScratch = (p: Which): boolean => p.sort === "thing" && p.way === SCRATCH && !!p.made;
+/** Made by mixing: food, soap, a potting mix. */
+export const isMixed = (p: Which): boolean => p.sort === "thing" && p.way === MIXTURE && !!p.mix;
 /** Whether this Bench has ever heard of that way of building it. */
-export const known = (p: Which) => Object.hasOwn((SORTS[p.sort] as Sort | undefined)?.ways ?? {}, p.way) || fromScratch(p);
-export const familyOf = (p: Which) => (p.sort === "aircraft" ? FAMILIES[FLIES[p.way] ?? "drone"] : fromScratch(p) ? scratch(p.made!) : p.sort === "thing" ? thingOf(p.way) : p.sort === "arm" && Object.hasOwn(LIFTS, p.way) ? FAMILIES[LIFTS[p.way]] : undefined);
+export const known = (p: Which) => Object.hasOwn((SORTS[p.sort] as Sort | undefined)?.ways ?? {}, p.way) || fromScratch(p) || isMixed(p);
+export const familyOf = (p: Which) => (p.sort === "aircraft" ? FAMILIES[FLIES[p.way] ?? "drone"] : fromScratch(p) ? scratch(p.made!) : isMixed(p) ? mixture(p.mix!) : p.sort === "thing" ? thingOf(p.way) : p.sort === "arm" && Object.hasOwn(LIFTS, p.way) ? FAMILIES[LIFTS[p.way]] : undefined);
 /** The family of a machine whose parts are settings too. An everyday thing has no parts to fit. */
 const fitted = (p: Pick<Plan, "sort" | "way">) => (p.sort === "thing" ? undefined : familyOf(p));
 export const answersOf = (p: Plan): Answers => { const { minutes, load, ...tune } = p.tune; return { ask: p.ask, name: p.name, sort: p.sort, way: p.way, extras: p.extras, look: p.look, like: p.like, tune, ...(typeof minutes === "number" ? { minutes } : {}), ...(typeof load === "number" ? { load } : {}) }; };
@@ -113,5 +117,5 @@ export function wish(m: { id: string; label: string; better?: "less" | "more" })
   const known = WISHES[m.id]; if (known) return known; const t = m.label.charAt(0).toLowerCase() + m.label.slice(1), more = (m.better ?? "more") === "more", does = DOING.exec(t)?.[0]; if (!does) return / (?:works|runs|sits|gets|bends|is) at$/.test(t) ? `${t.replace(/ at$/, "")} as ${more ? "much" : "little"} as it can` : `${more ? "more" : "less"} ${t}`;
   if (/ for$/.test(t)) return `${t} as ${more ? "long" : "short a time"} as it can`; if (/ at$/.test(t)) return `${t.slice(0, -3)} as ${more ? "fast" : "slowly"} as it can`; const rest = t.slice(does.length); return `${does} as ${more ? (/^(?:leans|reaches|goes|flies|glides|sees)$/.test(does) ? "far" : "much") : "little"} as it can${rest}`;
 }
-export const wayWords = (p: Which) => (fromScratch(p) ? p.made!.thing : (SORTS[p.sort].ways as Record<string, string>)[p.way] ?? p.way);
+export const wayWords = (p: Which) => (fromScratch(p) ? p.made!.thing : isMixed(p) ? p.mix!.thing : (SORTS[p.sort].ways as Record<string, string>)[p.way] ?? p.way);
 export const say = (v: number, unit: string): string => { if (unit === "g" && Math.abs(v) >= 2000) return say(v / 1000, "kg"); const a = Math.abs(v), n = a >= 100 ? Math.round(v).toLocaleString("en-GB") : a >= 10 ? String(Math.round(v * 10) / 10) : String(Math.round(v * 100) / 100); return unit === "$" ? `$${n}` : unit === "%" || unit === "°" || unit === "×" ? n + unit : unit ? `${n} ${unit}` : n; };

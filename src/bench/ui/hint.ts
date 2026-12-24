@@ -29,6 +29,8 @@ export function hintOf(ks: Knob[], thing: boolean): string {
   const n = ks.find((k) => "max" in k && typeof k.now === "number" && sayable(k)), p = thing ? ks.find((k) => "pick" in k && Object.keys(k.pick).length > 1) : undefined, out = [n && bigger(n), p && other(p)].filter((x): x is string => !!x);
   if (out.length < 2) out.push(out.length ? "make it blue" : "make it bigger, or make it blue"); const all = out.join(", or "); return all.charAt(0).toUpperCase() + all.slice(1);
 }
+/** For something that's mixed: "Make 12, or use less yeast". What goes in last is what people change first. */
+export function mixHint(ks: Knob[], /** Why it mustn't be made, if it mustn't, and what's in it. */ no?: string, has: string[] = []): string { const out = no && has.filter((x) => no.toLowerCase().includes(x.toLowerCase())).at(-1); if (out) return `Leave out the ${low(out)}`; const n = ks.find((k) => k.key === "n" && "max" in k), last = ks.filter((k) => k.key.startsWith("g-")).at(-1), many = n && next(n); return `Make ${many && many > Number(n.now) ? many : "twice as much"}${last ? `, or use less ${low(last.name)}` : ""}`; }
 /** The same for one piece of it: "Make it 27 mm thick, or make it out of oak". */
 export function pieceHint(p: Plan, s: Seen): string {
   const it = s.n > 1 ? "them" : "it"; if (s.own || s.shape === "bought") return `Take ${it} out, or add another one`; const t = soldBy(s) ? nextSold(s.of, Math.min(...s.size), true) : undefined, of = othersFor(p, s.id)[0]; return `Make ${it} ${t ? `${t} mm thick` : "thicker"}${of ? `, or make ${it} out of ${of}` : ""}`;
