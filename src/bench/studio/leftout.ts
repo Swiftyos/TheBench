@@ -1,5 +1,6 @@
 // Does the machine do what they asked for? A design can hold together, pass every check and still be the wrong thing: a robot that waters plants is nothing without its pump, and a machine that throws tennis balls doesn't pick them up.
 // Which parts a kind has no place for is a matter of looking them up. Whether it does the job all the same is a matter of reading the wish, so the small model says that.
+import { droneGoal } from "../machine/families/goal";
 import { called, flown, heard, said, SORTS, type Extra, type Sort, type SortId } from "../machine/blocks/interview";
 import { partsOf } from "../machine/families/cobot-goal";
 import { leftOver } from "../machine/families/goal";
@@ -52,6 +53,7 @@ export async function judged<P extends Pick<Plan, "ask" | "sort" | "way" | "extr
   const { undone: _was, ...brief } = p.brief,
     { odds } = b.mind;
   /* A connected model picks the kind itself, hears what was left off, and is told to pass that on. */ if (p.sort === "thing" || !odds) return p;
+  /* Their own words said what the drone carries, and it was built round that. */ if (p.sort === "aircraft" && p.way === "drone" && droneGoal(p.ask).kit) return { ...p, brief };
   const sure = await doesIt({ odds, signal: b.signal }, p.ask, p).catch((x) => {
     if (b.signal?.aborted) throw x;
     return 1;

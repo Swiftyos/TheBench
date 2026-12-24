@@ -23,6 +23,7 @@ import { dyes, tinted } from "./dye";
 import { fixes, unfinished, watch, type Fix } from "./fixes";
 import { firmed } from "./prints";
 import { improving, type Better } from "./improve";
+import { jobFor, jobSays } from "./droneJob";
 import type { Odds } from "./odds";
 import { judged, leftOut, undone } from "./leftout";
 import { askShop, boxy, isBot, lacks, needsCircuit, OTHER, stills, weigh } from "./route";
@@ -167,7 +168,8 @@ async function* finish(b: Bench, ask: string, is: Pick<Plan, "sort" | "way" | "e
   const { sort, way, extras, works } = is, can = partsFor(is), okay = (y: Extra) => can.includes(y);
   // ---- a first version, to have something to measure ----
   let plan: Plan = { v: 1, ask, name: "New project", blurb: "", sort, way, extras, like: likeOf(ask), works, tune: {}, locked: [], look: { ...BARE, label: "" }, brief: { musts: [], goals: [], loose: [] }, log, by: b.mind.name };
-  const own = named(ask, knobs(plan)), { told, jobs, rest, musts } = hears(plan, ask); for (const [id, h] of Object.entries(told)) { own[id] = h.v; const y = knobs(turn(plan, own)).find((x) => x.key === id); if (y && !(sort === "aircraft" && ["camera", "minutes"].includes(id)) /* said further down */) yield put("you", y.name, "pick" in y ? y.pick[String(h.v)] ?? String(h.v) : "yes" in y ? (h.v ? "yes" : "no") : say(Number(h.v), "unit" in y ? (y.unit ?? "") : ""), `You said "${h.said}"`); }
+  const own = named(ask, knobs(plan)), { told, jobs: named_, rest, musts } = hears(plan, ask), /* What the drone is for, where the words leave it open. */ use = sort === "aircraft" && way === "drone" ? await jobFor({ odds: b.mind.odds, signal: b.signal }, ask, told) : null, jobs = named_ || !!use; for (const [id, h] of Object.entries(told)) { if (use && use.told[id]?.v !== h.v) continue; own[id] = h.v; const y = knobs(turn(plan, own)).find((x) => x.key === id); if (y && !(sort === "aircraft" && ["camera", "minutes"].includes(id)) /* said further down */) yield put("you", y.name, "pick" in y ? y.pick[String(h.v)] ?? String(h.v) : "yes" in y ? (h.v ? "yes" : "no") : say(Number(h.v), "unit" in y ? (y.unit ?? "") : ""), `You said "${h.said}"`); }
+  if (use) { for (const [id, h] of Object.entries(use.told)) if (id in told || !(id in own)) own[id] = h.v; yield put(use.by, "What it's for", ...jobSays(use)); }
   if (okay("gps") && ruledOut(ask).includes("gps")) { own.gps = false; yield put("you", "GPS", "left out", "You said you don't want it. It can't hold still in the wind or find its way home without it"); }
   if (way === "jetpack") { const worn = wearable(ask); if (worn) own.who = "person"; yield put(worn ? "you" : "bench", "Who flies it", worn ? "a person, in the simulator only" : "an action figure", worn ? "A real home-built one kills people, so the Bench never makes one you could build" : "You can build this one. Ask for one you can wear to fly it yourself, in the simulator only"); }
   if (Object.keys(own).length) plan = { ...turn(plan, own), locked: Object.keys(own) };
@@ -189,7 +191,7 @@ async function* finish(b: Bench, ask: string, is: Pick<Plan, "sort" | "way" | "e
   made = build(b.kernel, b.e, plan); ms = measures(made); if (sort === "aircraft" && way === "drone") { const kind = kindOf(Object.fromEntries(knobs(plan).map((k) => [k.key, k.now])), new Set(Object.keys(plan.tune)), made.kg); if (kind) yield put("bench", "Kind of drone", kind.pick, kind.why); } let goals = wishes(ask, ms).filter((g) => !(word || plan.like === "sprout") || !/tiny|small|compact|pocket|mini|little/.test(g.because ?? "")); if (!goals.length) { const g = askGoal(ask, works, ms), r = g ? await answer(b, g, (a) => ms.find((m) => m.id === a.pick)) : { v: null, because: "" }; if (r.v) goals = [{ id: r.v.id, label: r.v.label, better: r.v.better!, because: r.because }]; }
   if (goals.length) { plan = { ...plan, brief: { ...plan.brief, goals } }; yield put(/^You said/.test(goals[0].because ?? "") ? "you" : "model", "What matters most", list(goals.map(wish)), goals[0].because ?? ""); }
   for (const y of made.kit?.why ?? []) log.push({ who: "bench", ...y });
-  const not = (await does).brief.undone; if (not) { plan = { ...plan, brief: { ...plan.brief, undone: not } }; yield put("model", "The main job", "it can't do that yet", "Nothing on it does what you asked for"); }
+  const not = use?.job === "other" ? { way, extras: plan.extras } : use?.by === "model" || use?.like ? undefined : (await does).brief.undone; if (not) { plan = { ...plan, brief: { ...plan.brief, undone: not } }; yield put("model", "The main job", "it can't do that yet", "Nothing on it does what you asked for"); }
   const out = yield* settleDown(b, { ...plan, log }, made, { fresh: true });
   // Its other ideas are offered, not added. The person taps the ones they like.
   const never = ruledOut(ask), spare = heard(works).filter((y) => okay(y) && !out.extras.includes(y) && !never.includes(y)), q = askExtras(ask, works, sort, way, out.extras), i = q ? await answer(b, q, (a) => (Array.isArray(a.pick) ? [...new Set(a.pick as Extra[])].filter(okay) : null)) : null; const ideas: Extra[] = []; for (const y of new Set([...spare, ...(i?.v ?? [])])) if (ideas.length < 4 && !never.includes(y) && !hasPart(out, y) && !whyNot(b.e, out, y)) ideas.push(y); if (ideas.length) yield { kind: "ideas", list: ideas.map((id) => ({ id, says: partName(is, id) })) };

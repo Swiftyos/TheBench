@@ -15,8 +15,8 @@ const EYE: [RegExp, string][] = [
   [/\b(360(?:[ -]?(?:degrees?|video|camera|°))?|spherical|all[ -]round (?:video|camera|footage|view)|in every direction|reframe)\b/, "cam-round"],
   [/\b(goggles|immersive|first[ -]person)\b/, "cam-wide"],
   [/\b(selfies?|vlog\w*|palm[ -]?(?:sized|launch\w*)?|(?:films?|follows?|tracks?) me\b|(?:tiny|smallest|little) (?:flying )?camera|flying camera that (?:films|follows))/, "cam-half"],
-  [/\b(flagship|100 ?mp|4\/3|four thirds|hasselblad|168 ?mm|professional (?:photo\w*|video\w*|aerial)|best (?:folding )?camera|three cameras)\b/, "cam-trio"],
-  [/\b(all[ -]?rounder|twin cameras?|dual cameras?|two cameras|70 ?mm|medium[ -]tele\w*|telephoto|zoom lens)\b/, "cam-twin"],
+  [/\b(flagship|100 ?mp|4\/3|four thirds|hasselblad|168 ?mm|professional (?:photo\w*|video\w*|aerial|camera)|best (?:folding )?camera|three cameras)\b/, "cam-trio"],
+  [/\b(all[ -]?rounder|twin cameras?|dual cameras?|two cameras|70 ?mm|medium[ -]tele\w*|telephoto|zoom(?: (?:lens|camera))?)\b/, "cam-twin"],
   [/\b(1[ -]inch (?:sensor|camera|cmos)|one[ -]inch (?:sensor|camera)|50 ?mp|most camera)\b/, "cam-inch"],
   [/\b(first (?:camera )?drone|beginners?'?s?|easy to fly|aerial photo\w*|landscape photo\w*|holiday (?:photos?|videos?)|travel(?:l?ing)?|48 ?mp|1\/1\.3|photograph(?:y|s|er)?|low[ -]cost camera)\b/, "cam-three"],
 ];
@@ -32,7 +32,7 @@ const SPEED = "(knots?|kts?|kn|mph|miles (?:an|per) hour|km ?\\/ ?h|kph|kmh|kilo
 export function windOf(t: string): { v: number; said: string } | undefined {
   const a = t.match(new RegExp(`\\b${NUM}[ -]?${SPEED}[ -]?(?:[a-z]+ )?${AIR_}\\b`)) ?? t.match(new RegExp(`\\b${AIR_}\\b[^.\\d]{0,24}?${NUM}[ -]?${SPEED}\\b`)); if (a) return { v: n(a[1]) * MPS.find(([re]) => re.test(a[2]))![1], said: a[0] };
   const f = t.match(/\b(?:beaufort|force) (\d{1,2})\b/); if (f && BEAUFORT[Number(f[1])] !== undefined) return { v: BEAUFORT[Number(f[1])], said: f[0] };
-  for (const [re, v] of [[/\b(?:hurricanes?)\b/, 32.7], [/\bstorm(?:s|y)?(?: winds?| weather)?\b/, 24.5], [/\bgales?\b/, 17.2], [/\b(?:(?:very |really )?(?:strong|high|heavy|severe|fierce) (?:winds?|gusts?)|very windy|windproof|wind[- ]resistant)\b/, 13.9]] as [RegExp, number][]) { const m = t.match(re); if (m) return { v, said: m[0] }; } return undefined;
+  for (const [re, v] of [[/\b(?:hurricanes?)\b/, 32.7], [/\bstorm(?:s|y)?(?: winds?| weather)?\b/, 24.5], [/\bgales?\b/, 17.2], [/\b(?:(?:very |really )?(?:strong|high|heavy|severe|fierce) (?:winds?|gusts?)|(?:very )?windy|windproof|wind[- ]resistant)\b/, 13.9]] as [RegExp, number][]) { const m = t.match(re); if (m) return { v, said: m[0] }; } return undefined;
 }
 const PLAIN = /\b(rac(?:e|es|er|ing)|freestyle|acrobat\w*|tricks)\b/;
 
@@ -58,7 +58,7 @@ export function droneGoal(ask: string): Heard {
   const shoots = !works && !load && !PLAIN.test(t) && !/\b(?:fpv|diy|kit|hobby|freestyle)\b/.test(t) && !out.prop ? rest.match(/\b(?:camera|photos?|photograph\w*|pictures?|film(?:s|ing)?|video\w*|footage|4k|8k)\b/) : null; if (shoots && !out.eye) put("eye", "cam-three", shoots[0]); if (out.eye) put("camera", true, out.eye.said);
   const blow = windOf(t); if (blow && blow.v >= 3) { put("wind", Math.min(40, Math.ceil(blow.v)), blow.said); if (blow.v > USUAL_WIND && !kit && !load && !PLAIN.test(t)) put("frame", "folding", blow.said); }
   // ---- the frame, only where the words really name one ----
-  const cage = t.match(/\b(prop(?:eller)?[ -]?guards?|full guards?|guards?|guarded|ducted|ducts|caged?|protected propellers?|around (?:people|kids|children)|indoors?)\b/), folds = t.match(/\b(fold(?:s|ing|able|ed)?|collapsible)\b/), small = ["cam-half", "cam-wide", "cam-three", "cam-round"];
+  const cage = t.match(/\b(prop(?:eller)?[ -]?guards?|full guards?|guards?|guarded|ducted|ducts|caged?|cine ?whoops?|protected propellers?|around (?:people|kids|children)|indoors?)\b/), folds = t.match(/\b(fold(?:s|ing|able|ed)?|collapsible)\b/), small = ["cam-half", "cam-wide", "cam-three", "cam-round"];
   if (!kit && !load && !PLAIN.test(t)) { if (cage && (!out.eye || small.includes(String(out.eye.v)))) put("frame", "guarded", cage[0]); else if (folds && (!out.eye || !["cam-cine"].includes(String(out.eye.v)))) put("frame", "folding", folds[0]); }
   // ---- what it has for not hitting things, how long, how many ----
   const beam = t.match(/\b(lidar|laser scann\w+)\b/), radio = t.match(/\bradar\b/), looks = t.match(/\b(avoid(?:s|ing|ance)?|obstacles?|omni-?directional|senses? (?:in )?all|doesn't (?:hit|crash))\b/); if (beam && (kit || load > 1500)) put("sense", "everything", radio ? `${beam[0]}, ${radio[0]}` : beam[0]) /* a drone that works needs its radars whatever else it has */; else if (radio && (kit || load > 1500)) put("sense", "radar", radio[0]); else if (beam) put("sense", "lidar", beam[0]); else if (looks && (out.eye || out.kit || out.frame || out.limit)) put("sense", works ? "radar" : /* the better camera drones look ahead with a laser as well, so they see in the dark */ ["cam-half", "cam-round", "cam-inch", "cam-twin", "cam-trio"].includes(String(out.eye?.v)) ? "lidar" : "see-round", looks[0]);
