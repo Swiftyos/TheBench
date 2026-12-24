@@ -1,0 +1,121 @@
+// Works a design out. The jobs are run with stick figures first, to see what pushes on what. Then every way of making each part that the tools allow bids for it, the best one goes in with its real weight and thickness, and the jobs are run again. It goes round until every part holds what the last runs showed, and nothing changes any more.
+// Numbers somebody may turn, a stack of plates or a hook's bend, are set so that the job still gets done with the worst of everything that can come out a bit wrong.
+import { assemble } from "../machine/model";
+import { join, solidOf } from "../machine/solid";
+import { add, cross, mul } from "../sim/engine";
+import { askFor, type Heard } from "./asks";
+import { BLOCKS } from "./blocks";
+import { listen, type Ear } from "./cases";
+import { lay, plan, slipsOf, type Slip } from "./lay";
+import { handled, resting } from "./life";
+import { MEASURES } from "./measures";
+import { memberNode, rig, spotOf, type Draft, type Rig } from "./rig";
+import { run } from "./runs";
+import { isNo, type Design, type Gear, type Go, type Job, type Made, type Member, type No, type Solved, type Use, type Way, type Workshop } from "./types";
+
+/** One way a finished thing may differ from its drawing: one of its numbers a bit out, or parts that weigh more or less. */
+export type Off = { says: string; slip?: Slip; go?: Go };
+export const AS_DRAWN: Off = { says: "as drawn" };
+/** Wood of one sort weighs up to a sixth more or less than the list says, and so do prints. */
+const HEFT: Off[] = [{ says: "the parts you make weigh 15% more", go: { rub: 1, heft: 1.15 } }, { says: "the parts you make weigh 15% less", go: { rub: 1, heft: 0.85 } }];
+export const offs = (uses: Use[]): Off[] => [AS_DRAWN, ...slipsOf(uses).map((slip) => ({ says: slip.says, slip })), ...HEFT];
+/** How much is left over, as a share of what was asked: 0 is just enough, and below that it fails. */
+export const spare = (job: Job, got: number): number => Math.min(job.least === undefined ? Infinity : (got - job.least) / Math.max(1e-9, Math.abs(job.least)), job.most === undefined ? Infinity : (job.most - got) / Math.max(1e-9, Math.abs(job.most)));
+/** One job, done once with one thing a bit out. */
+export type Seen = { job: Job; off: Off; got: number; spare: number; broke?: string };
+/** A design's numbers, and how each part has turned out so far. */
+export type Now = { uses: Use[]; made: Record<string, Made | undefined> };
+
+/** A job and the jobs that always come with it. */
+export function jobsOf(list: { measure: string; want?: number; with?: Job["with"] }[]): Job[] | No {
+  const out: Job[] = [], put = (measure: string, want: number | undefined, w: Job["with"] | undefined, set: Job["set"]): No | undefined => { const m = MEASURES[measure]; if (!m) return { no: `I can't test yet whether something ${measure}.` }; if (out.some((j) => j.measure === measure)) return; const v = want ?? m.usual.want, j: Job = { id: `j${out.length + 1}`, says: "", measure, ...(m.better === "more" ? { least: v } : { most: v }), unit: m.unit, with: { ...m.usual.with, ...w }, set }; j.says = m.line(j); out.push(j); for (const a of m.also ?? []) { const no = put(a, undefined, undefined, "rule"); if (no) return no; } return; };
+  for (const x of list) { const no = put(x.measure, x.want, x.with, x.want === undefined ? "usual" : "said"); if (no) return no; } return out;
+}
+/** What it all costs to buy, $: the bought things, and what goes into the parts. */
+export const price = (d: Draft): number => d.things.reduce((a, t) => a + (t.thing.from === "given" ? 0 : t.thing.pieces.reduce((x, p) => x + (p.own ? 0 : p.price * (p.count ?? 1)), 0)), 0) + Object.values(d.made).reduce((a, m) => a + (m?.cost.buy ?? 0), 0);
+/** How thick a finished part is where a port goes through it, mm: how much of a thin ring round the hole is really there, within what the port allows. */
+export function thickAt(g: Gear, d: Draft, member: string, ref: [string, string]): number | undefined {
+  const made = d.made[member], s = spotOf(d, ref), is = s.port.is as { d?: number; long?: number; most?: number }; if (!made || !is.d || !is.long) return undefined; const long = is.most ?? is.long, { CrossSection, Manifold } = g.k.m, r = is.d / 2 + 0.6, side = cross(s.up, s.out), t = [side[0], side[1], side[2], 0, s.up[0], s.up[1], s.up[2], 0, s.out[0], s.out[1], s.out[2], 0, ...add(s.at, mul(s.out, -long / 2 - 0.5)), 1] as Parameters<InstanceType<typeof Manifold>["transform"]>[0];
+  const ring = CrossSection.circle(r + 1, 32).subtract(CrossSection.circle(r, 32)), area = ring.area(), tube = Manifold.extrude(ring, long + 1).transform(t); let got = 0; for (const p of made.pieces) { if (p.how === "buy") continue; const whole = solidOf(g.k, join(...p.bits.map((b) => b.s))), q = p.pose, m = whole.transform([q.turn[0], q.turn[3], q.turn[6], 0, q.turn[1], q.turn[4], q.turn[7], 0, q.turn[2], q.turn[5], q.turn[8], 0, ...q.at, 1]), x = tube.intersect(m); got += x.volume(); x.delete(); m.delete(); whole.delete(); } tube.delete(); return got / area;
+}
+
+export type Tell = (says: string, round: number) => void;
+export type Solving = { ways: Way[]; picks?: Record<string, string>; tell?: Tell; /** Rounds at most. */ most?: number };
+/** Everything about one go at a design: its numbers, how it came out, and the runs that say so. */
+export type Worked = { design: Design; now: Now; dt: number; seen: Seen[] };
+
+export function solve(wish: string, jobs: Job[], shop: Workshop, g: Gear, o: Solving): Worked | No {
+  const tell: Tell = o.tell ?? (() => {}), first = plan(jobs, shop, g, { picks: o.picks }); if (isNo(first)) return first; let now: Now = { uses: first, made: {} }, dt = 1e-3, turn = 0;
+  const draft = (n: Now, off?: Off, step = dt): Draft => lay(wish, n.uses, { made: n.made, dt: step, ...(off?.slip ? { off: off.slip } : {}) });
+  // The same go always comes out the same, so none is ever run twice.
+  const ids = new WeakMap<Made, number>(), done = new Map<string, Seen>(); let next = 1; const idOf = (m?: Made) => { if (!m) return 0; let i = ids.get(m); if (!i) ids.set(m, (i = next++)); return i; }, state = (n: Now) => JSON.stringify([n.uses.map((u) => u.sizes), Object.entries(n.made).map(([k, m]) => [k, idOf(m)])]);
+  const look = (n: Now, job: Job, off: Off, more: { go?: Partial<Go>; dt?: number; ear?: (e: Ear) => void } = {}): Seen => { const key = JSON.stringify([state(n), job.id, off.slip?.as, off.slip?.key, off.slip?.by, off.go, more.go, more.dt ?? dt]), had = done.get(key); if (had && !more.ear) return had; const s = run1(n, job, off, more); done.set(key, s); return s; };
+  const run1 = (n: Now, job: Job, off: Off, more: { go?: Partial<Go>; dt?: number; ear?: (e: Ear) => void }): Seen => { const r = run(g, draft(n, off, more.dt), job, { go: { rub: 1, heft: 1, ...off.go, ...more.go }, ...(more.ear ? { watch: (s, q) => { const e = listen(q, s.b); more.ear!(e); return () => e.hear(s, 0); } } : {}) }); if (isNo(r)) throw new Stop(r); return { job, off, got: r.got, spare: spare(job, r.got), ...(r.broke ? { broke: r.broke } : {}) }; };
+  // A job that's nowhere near its limit as drawn gets all of its bad days only at the end.
+  const everything = (n: Now, all = false): Seen[] => jobs.flatMap((job) => { const one = look(n, job, AS_DRAWN); return !all && one.spare > 0.5 ? [one] : offs(n.uses).map((off) => look(n, job, off)); }), least = (l: Seen[]) => Math.min(...l.map((x) => x.spare));
+
+  // ---- the numbers somebody may turn ----
+  type Hard = { job: Job; off: Off }; const hard = new Map<string, Hard>(), nameOf = (h: Hard) => `${h.job.id}|${h.off.slip ? `${h.off.slip.as}.${h.off.slip.key}${h.off.slip.by}` : h.off.says}`;
+  /** Remembers the goes that nearly failed, so that not every one has to be run for every small change. */
+  const learn = (seen: Seen[]) => { const l = [...seen].sort((a, b) => a.spare - b.spare); for (const x of [...jobs.map((j) => l.find((s) => s.job === j)!), ...l.slice(0, 2), ...l.filter((s) => s.spare < 0).slice(0, 3)]) hard.set(nameOf(x), { job: x.job, off: x.off }); };
+  const score = (n: Now, go?: Partial<Go>) => Math.min(...[...hard.values()].map((h) => { const slip = h.off.slip && offs(n.uses).find((x) => x.slip?.as === h.off.slip!.as && x.slip.key === h.off.slip!.key && Math.sign(x.slip.by) === Math.sign(h.off.slip!.by)); return look(n, h.job, slip || h.off, { go }).spare; }));
+  const dials = (n: Now) => n.uses.flatMap((u) => Object.entries(BLOCKS[u.block].dials ?? {}).map(([key, d]) => ({ as: u.as, key, d, is: Number(u.sizes[key]) })));
+  const set = (n: Now, as: string, key: string, v: number): Now => ({ ...n, uses: n.uses.map((u) => (u.as === as ? { ...u, sizes: { ...u.sizes, [key]: v } } : u)) });
+  const step = (x: ReturnType<typeof dials>[number], way: 1 | -1, by: number): number | undefined => { const { d, is } = x, v = d.sold ? [...d.sold].sort((a, b) => way * (a - b)).find((q) => way * (q - is) > 1e-9) : Math.min(d.hi, Math.max(d.lo, is + way * by)); return v === undefined || Math.abs(v - is) < 1e-9 || v < d.lo || v > d.hi ? undefined : v; };
+  /** Turns what costs nothing to turn until the worst go is as good as it gets. */
+  const trim = (n: Now, s: number): [Now, number] => { for (const t of dials(n).filter((x) => x.d.trim)) { const wide = t.d.hi - t.d.lo; for (let by = wide / 8; by > wide / 60; ) { let moved = false; for (const way of [1, -1] as const) { const x = dials(n).find((q) => q.as === t.as && q.key === t.key)!, v = step(x, way, by); if (v === undefined) continue; const m = set(n, t.as, t.key, Math.round(v * 100) / 100), q = score(m); if (q > s + 1e-3) { n = m; s = q; moved = true; break; } } if (!moved) by /= 2; } } return [n, s]; };
+  type Try = { n: Now; s: number; c: number; says: string }; const tries = (n: Now, good: (c: number) => boolean): Try[] => { const was = price(draft(n)); return dials(n).filter((x) => !x.d.trim).flatMap((x) => ([1, -1] as const).flatMap((way) => { const v = step(x, way, (x.d.hi - x.d.lo) / 20); if (v === undefined) return []; const m = set(n, x.as, x.key, v), c = price(draft(m)) - was; return good(c) ? [{ n: m, s: score(m), c, says: `${x.d.says}: ${Math.round(v * 10) / 10}${x.d.unit ? ` ${x.d.unit}` : ""}` }] : []; })); };
+  function tune(): Seen[] {
+    let seen = everything(now); for (let k = 0; k < 6; k++) {
+      const known = hard.size; learn(seen); let s = score(now);
+      for (let q = 0; s < 0 && q < 30; q++) { [now, s] = trim(now, s); if (s >= 0) break; const l = tries(now, () => true).filter((t) => t.s > s + 1e-4); if (!l.length) break; const cost = (t: Try) => Math.max(t.c, 0.25), pick = l.filter((t) => t.s >= 0).sort((a, b) => a.c - b.c)[0] ?? l.sort((a, b) => (b.s - s) / cost(b) - (a.s - s) / cost(a))[0]; now = pick.n; s = pick.s; tell(pick.says, turn); }
+      if (s < 0) return everything(now);
+      // Doing the job with room to spare: is there anything cheaper that still does?
+      if (k < 3) for (let q = 0; q < 30; q++) { let got = false; for (const t of tries(now, (c) => c < -0.005).sort((a, b) => a.c - b.c)) { const [n, b] = t.s >= 0 ? [t.n, t.s] : t.s > -0.15 ? trim(t.n, t.s) : [t.n, t.s]; if (b >= 0) { now = n; s = b; got = true; tell(t.says, turn); break; } } if (!got) break; }
+      seen = everything(now); if (least(seen) >= 0) break; if (hard.size === known && k > 0 && seen.filter((x) => x.spare < 0).every((x) => hard.has(nameOf(x)))) break;
+    } return seen;
+  }
+  /** What a gram more on this part costs the job, $: how much it takes off, against the cheapest way of getting that back. */
+  const worth = (m: string, kg: number): number => { const s = score(now), off = (s - score(now, { of: { [m]: 1.25 } })) / (kg * 250); if (!(off > 1e-6)) return 0; const per = Math.max(0, ...tries(now, (c) => c > 0.005).map((t) => (t.s - s) / t.c)); return per > 1e-6 ? Math.min(0.25, off / per) : 0.02; };
+
+  // ---- the parts ----
+  const order = (r: Rig, d: Draft): Member[] => { const far = (id: string) => { let x = r.bone(memberNode(id)), n = 0; for (;;) { if (x.how) n++; if (x.on < 0) return x.link === 0 ? n : n + 100; x = r.bones.find((b) => b.link === x.on)!; } }; return [...d.members].sort((a, b) => far(b.id) - far(a.id)); };
+  const tried: Record<string, Solved["tried"]> = {}, asks: Record<string, Solved["ask"]> = {}, kept = new Map<string, Made[] | No>();
+  const holds = (m: Made) => m.proof.every((f) => f.ok);
+  const best = (a: Solved["ask"], had?: Made): Made | No => {
+    const list: Solved["tried"] = [], could = o.ways.flatMap((w) => { const can = w.can(shop); if (can !== true) { list.push({ way: w.id, no: can.no }); return []; } const q = w.guess(a, shop); if (isNo(q)) { list.push({ way: w.id, no: q.no }); return []; } return [{ w, q }]; }).sort((x, y) => x.q.total - y.q.total); let top: Made | undefined;
+    for (const { w, q } of could) { if (top && q.total > 1.6 * top.cost.total) { list.push({ way: w.id, total: q.total, no: `about $${q.total.toFixed(2)}, so it wasn't worked out any further` }); continue; } const key = `${w.id}|${JSON.stringify(a)}`, got = kept.get(key) ?? w.bid(a, shop, g, had?.way === w.id ? had : undefined); kept.set(key, got); if (isNo(got)) { list.push({ way: w.id, no: got.no }); continue; } for (const m of got) { const ok = holds(m); list.push({ way: w.id, total: m.cost.total, ...(ok ? {} : { no: m.proof.find((f) => !f.ok)!.says }) }); if (ok && (!top || m.cost.total < top.cost.total - 1e-9)) top = m; } }
+    tried[a.id] = list; return top ?? { no: `Nothing your tools can make holds the ${a.name.toLowerCase()} together. ${list.map((x) => x.no).filter((x, i, l) => x && l.indexOf(x) === i).join(" ")}` };
+  };
+  // What a hand does hardly changes from round to round, so it's only looked at again once something weighs a tenth more or less, or stands somewhere else.
+  let felt = { key: "", kg: 0, l: [] as Heard[] }; const hands = (n: Now, r: Rig, b: ReturnType<typeof assemble>): Heard[] => { const key = JSON.stringify(n.uses.map((u) => u.sizes)); if (key !== felt.key || Math.abs(b.kg / felt.kg - 1) > 0.1) felt = { key, kg: b.kg, l: handled(g, r, b) }; return felt.l; };
+  const hear = (n: Now): { heard: Heard[]; rooms: Ear[]; r: Rig; b: ReturnType<typeof assemble> } => {
+    const heard: Heard[] = [], rooms: Ear[] = []; for (const { job, off } of [...jobs.map((job) => ({ job, off: AS_DRAWN })), ...hard.values()]) { let ear!: Ear; look(n, job, off, { ear: (e) => (ear = e) }); if (off === AS_DRAWN) rooms.push(ear); heard.push({ says: off === AS_DRAWN ? job.says : `${job.says} And ${off.says}.`, from: "run", times: MEASURES[job.measure].times ?? 1000, ear }); }
+    const d = draft(n), r = rig(d); if (isNo(r)) throw new Stop(r); const b = assemble(g.k, g.e, r.m, { rough: true }); return { heard: [...heard, ...resting(g, r, b), ...hands(n, r, b)], rooms, r, b };
+  };
+
+  const rounds: Design["rounds"] = []; let seen: Seen[] = [];
+  try {
+    // How fine the steps have to be: until halving them changes no job's number by more than a hundredth of what was asked.
+    for (; dt > 1.3e-4; dt /= 2) if (jobs.every((j) => Math.abs(look(now, j, AS_DRAWN).got - look(now, j, AS_DRAWN, { dt: dt / 2 }).got) < 0.01 * Math.abs(j.least ?? j.most ?? 1))) break;
+    for (turn = 1; turn <= (o.most ?? 6); turn++) {
+      seen = tune(); if (least(seen) < 0 && turn > 1) { rounds.push({ kg: 0, worst: least(seen), says: "it can't do the job with any of its numbers" }); break; }
+      let moved = false; const names = order((() => { const r = rig(draft(now)); if (isNo(r)) throw new Stop(r); return r; })(), draft(now)).map((m) => m.id);
+      for (const id of names) {
+        const h = hear(now), d = draft(now), m = d.members.find((x) => x.id === id)!, kg = h.b.links[h.r.bone(memberNode(id)).link].kg, gram = m.gram ?? worth(id, kg), a = askFor(g, h.r, h.b, h.heard, id, { gram, rooms: h.rooms }), had = now.made[id]; asks[id] = a;
+        // Late on, a part that still holds stays as it is.
+        const way = had && o.ways.find((w) => w.id === had.way); if (had && turn > 2 && way?.prove && way.prove(had, a, shop, g).every((f) => f.ok)) continue;
+        tell(`Working out the ${m.name.toLowerCase()}`, turn); const got = best(a, had); if (isNo(got)) return got; if (!had || Math.abs(got.cost.kg / had.cost.kg - 1) > 0.02 || got.way !== had.way || got.pieces.length !== had.pieces.length) moved = true; now = { ...now, made: { ...now.made, [id]: got } }; tell(`${m.name}: ${got.says}`, turn);
+      }
+      // Real thicknesses go back into the blocks, so that nuts sit against wood.
+      const d = draft(now); for (const u of now.uses) for (const [key, ref] of Object.entries(BLOCKS[u.block].thick ?? {})) { const [t, p] = [`${u.as}.${ref.split(".")[0]}`, ref.split(".")[1]] as [string, string], m = d.members.find((x) => x.holds.some((q) => q.port[0] === t && q.port[1] === p)), real = m && thickAt(g, d, m.id, [t, p]); if (real && Math.abs(real - Number(u.sizes[key])) > 0.15) { now = set(now, u.as, key, Math.round(real * 10) / 10); moved = true; } }
+      const w = rig(draft(now)); if (isNo(w)) return w; rounds.push({ kg: assemble(g.k, g.e, w.m, { rough: true }).kg, worst: least(seen), says: names.map((id) => `${asks[id].name}: ${now.made[id]!.says}`).join(" ") }); if (!moved) break;
+    }
+    // The last word is for every job with every single thing a bit out.
+    seen = everything(now, true);
+  } catch (e) { if (e instanceof Stop) return e.why; throw e; }
+  const d = draft(now), solved = d.members.map((member): Solved => ({ member, ask: asks[member.id], made: now.made[member.id]!, tried: tried[member.id] ?? [] }));
+  return { now, dt, seen, design: { wish, jobs, shop, picks: o.picks ?? {}, uses: now.uses, solved, rounds, status: { ready: false, jobs: [], cuts: [], apart: { order: [] }, open: ["not proved yet"] } } };
+}
+/** Carries a plain No out from deep inside. */
+class Stop extends Error { constructor(readonly why: No) { super(why.no); } }
