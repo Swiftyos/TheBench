@@ -1,4 +1,5 @@
 // Turns a tree of blocks into a machine. Whoever wrote the tree said what sits on what; this works out the fit, the room inside, the power, the wiring and the checks.
+import type { Reshape } from "../reshape";
 import { add, clamp, euler, EYE, flip, mul, times, turned, type Engine, type Mat, type Vec } from "../../sim/engine";
 import { settle, type Set, type Slot } from "../family";
 import { eulerOf } from "../limbs";
@@ -36,7 +37,7 @@ export type Kind = {
   /** Boards it carries itself, by type, so the body needs no room for them. Its build finds them in `k.kept` and says where they go. */ keeps?(v: Set, k: Kit): RegExp;
   need?(v: Set, k: Kit): Need; build(k: Kit, s: Spot, v: Set, b: Block): Face | void;
 };
-export type Order = { name: string; blocks: Block[]; color: string; accent: string; label: string; sort: string; way: string; lives: string; plug: boolean; minutes: number; load?: number; prints?: Prints };
+export type Order = { name: string; blocks: Block[]; color: string; accent: string; label: string; sort: string; way: string; lives: string; plug: boolean; minutes: number; load?: number; prints?: Prints; reshape?: Reshape[] };
 /** What a block adds to the way the machine behaves. */
 export type Act = (s: Sim) => { tick?(dt: number, want: Want): void; hud?(): [string, string][]; skills?: Record<string, (arg: Arg) => Job>; paint?: Brain["paint"]; eye?(): Vec; down?(): string; up?(): void };
 export type Decision = { what: string; pick: string; because: string };

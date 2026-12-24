@@ -137,15 +137,8 @@ export async function* place(b: Bench, ask: string, put: Put): AsyncGenerator<Ev
   }
   const d = yield* drawn(); return d ?? { no: tries.length ? `The Bench can't design ${an(thing)} yet. The nearest it can make is ${nearestTo}. Ask for that if it would do.` : "The Bench couldn't work out what that is. Say what it's for, or what it looks like." };
 }
-<<<<<<< ours
 /** What the Bench won't design for anybody, with the reason. */
 export const refuses = (ask: string): string | undefined => danger(ask) ?? (said(ask).sort === "aircraft" || FLIER.test(ask.toLowerCase()) ? wont(ask) : undefined);
-export async function* design(b: Bench, ask: string): AsyncGenerator<Event, Plan | null> {
-  const no = refuses(ask); if (no) { yield { kind: "refused", says: no }; return null; }
-||||||| base
-export async function* design(b: Bench, ask: string): AsyncGenerator<Event, Plan | null> {
-  const no = danger(ask); if (no) { yield { kind: "refused", says: no }; return null; }
-=======
 /** Puts the one question worth asking to whoever's there, and starts again with their answer as part of the wish, so that every check on a wish sees it too. Undefined when there's nothing to ask, or they left it to the Bench. */
 export async function* asks(b: Bench, ask: string, quiz: Promise<Quiz | null> | null): AsyncGenerator<Event, Plan | null | undefined> {
   const q = await quiz; if (!q || !b.person) return undefined; yield { kind: "busy", says: "One question first" }; const r = await b.person(q), a = saidTo(q, r); if (!a) return undefined; const whole = joined(ask, a);
@@ -153,8 +146,7 @@ export async function* asks(b: Bench, ask: string, quiz: Promise<Quiz | null> | 
   return yield* design(b, whole, [{ asked: q.says, said: a }]);
 }
 export async function* design(b: Bench, ask: string, /** What they were asked, and what they said. */ told: readonly Told[] = []): AsyncGenerator<Event, Plan | null> {
-  const no = danger(ask); if (no) { yield { kind: "refused", says: no }; return null; }
->>>>>>> theirs
+  const no = refuses(ask); if (no) { yield { kind: "refused", says: no }; return null; }
   const log: Entry[] = [], put: Put = (who, what, pick, because) => { const entry = { who, what, pick, because }; log.push(entry); return { kind: "settled", entry }; };
   /** Somebody with a bigger model at hand hears that it would do better. It isn't loaded by itself: that takes a minute and puts the other one out of memory. */ const offer = b.could && !b.pen ? { offer: { model: b.could.model, says: `${b.could.name} can draw this better. It takes about a minute to load.` } } : {};
   for (const t of told) yield put("you", t.asked, t.said, "You were asked"); /* Written while the rest is being worked out, and asked only once it's known that it can be made at all. */ const quiz = b.person && !told.length ? quizFor(b.mind, ask, b.signal) : null;
