@@ -95,6 +95,57 @@ export async function vague(odds: Odds, says: string, signal?: AbortSignal): Pro
     );
   return mean(await Promise.all([one(false), one(true)])).vague;
 }
+const ORDER: [string, "order" | "story"][] = [
+  ["make it red", "order"],
+  ["my neighbour painted his red and it looks awful", "story"],
+  ["two more shelves please", "order"],
+  ["it keeps falling over when the kids run past", "story"],
+  ["can it be a bit smaller", "order"],
+  ["there's only a small corner left in our kitchen", "story"],
+  ["take the lights off", "order"],
+  ["the lights in our hall broke last week", "story"],
+  ["I'd like it in oak", "order"],
+  ["we bought an oak table last summer", "story"],
+  ["it wakes the baby every time", "story"],
+  ["give it bigger wheels", "order"],
+  ["the wheels on the old one were rubbish", "story"],
+  ["30 cm wide", "order"],
+];
+const LEAD = "(?:(?:and|but|so|then|also|oh|ok|well|just|maybe|perhaps|please|pls|(?:can|could|would|will) you|let's|i want you to|i'd like you to) )*",
+  ORDERS = new RegExp(`^${LEAD}(?:make|paint|colou?r|add|remove|take|get rid|give|put|change|turn|set|swap|replace|use|call|name|rename|drop|lose|leave|keep|stop|raise|lower|cut|trim|shrink|stretch|extend|fit|install)\\b`),
+  LIMITS = /\b(?:under|below|at most|no more than|less than|at least|up to|max(?:imum)?|min(?:imum)?|within|not over)\b.*(?:\d|\b(?:half|quarter)\b)|\d.*\b(?:at most|max(?:imum)?|or less|at least|or more)\b/;
+/** The part of what they typed that says what to do. Words such as "sky", "yellow" and "little" mean what they say in an order, "paint it yellow". In a story, "I lose sight of it against the sky", they don't, so nothing gets painted. Short ones are orders. */
+export async function orders(odds: Odds, says: string, signal?: AbortSignal): Promise<string> {
+  if (says.trim().split(/\s+/).length <= 6) return says;
+  const one = (back: boolean) =>
+    pick(
+      odds,
+      {
+        id: "order",
+        intro: "Somebody has a design on screen and types something about it. Do they say what to do to the design, or what's going on in their life?",
+        list: { order: "they say what to do to the design itself: which part, which size, which colour, what to add or take off", story: "they say what happens, what bothers them or who it's for, and leave it to the designer what to do about it" },
+        shots: back ? [...ORDER].reverse() : ORDER,
+        says,
+        back,
+      },
+      signal,
+    );
+  try {
+    if (mean(await Promise.all([one(false), one(true)])).order >= 0.4) return says;
+  } catch (x) {
+    if (signal?.aborted) throw x;
+    return says;
+  }
+  /* "It's lovely, but paint it red and add a light" has orders in it all the same. A few words after an order belong to it. */ let on = false;
+  return says
+    .split(/[.;!?]\s*|,\s+|\s+(?=(?:and|but|so|then)\b)/)
+    .filter((c) => {
+      const t = c.trim().toLowerCase().replace(/’/g, "'");
+      on = ORDERS.test(t) || LIMITS.test(t) || (on && t.split(/\s+/).length <= 4);
+      return on;
+    })
+    .join(", ");
+}
 /** The settings it's likeliest to be about. */
 async function likeliest(odds: Odds | undefined, p: Plan, ks: Knob[], says: string, signal?: AbortSignal): Promise<Knob[]> {
   if (!odds || ks.length < 3) return ks;

@@ -6,7 +6,7 @@ import { knobs, type Plan } from "../src/bench/studio/plan";
 import { piecesOf } from "../src/bench/studio/pieces";
 import type { Person, Quiz, Reply } from "../src/bench/studio/quiz";
 import { type Bench, design, type Event, type Mind } from "../src/bench/studio/studio";
-import { doable, values } from "../src/bench/studio/which";
+import { doable, orders, values } from "../src/bench/studio/which";
 import { tools } from "./machineKit";
 
 let b: Bench, shelf: Plan, table: Plan;
@@ -41,6 +41,41 @@ beforeAll(async () => {
   shelf = (await all(design(b, "a bookcase"))).plan!;
   table = (await all(design({ ...b, recipes: false, library: [{ id: "bedside-table", name: "bedside table", also: [], works: "It stands by the bed.", kind: "", prog: DRAWN[0][1] }] }, "a bedside table"))).plan!;
 }, 240000);
+
+describe("what they say to do, and what they only tell", () => {
+  /** A model that's this sure it's an order. */ const hears = (order: number) => async (): Promise<Record<string, number>> => ({ order, story: 1 - order });
+  it("reads a short one whole, without asking the model", async () => {
+    const never = async (): Promise<Record<string, number>> => {
+      throw new Error("Asked");
+    };
+    for (const t of ["make it blue", "add lights", "without the doors", "wider, about 80 cm"]) expect(await orders(never, t)).toBe(t);
+  });
+  it("reads a long one whole when it says what to do", async () => {
+    const t = "the wings in yellow and the body in white with lights on it";
+    expect(await orders(hears(0.9), t)).toBe(t);
+  });
+  it("finds the order in a story", async () => {
+    const f = (t: string) => orders(hears(0.05), t);
+    expect(await f("I lose sight of it against the sky when we get out after work")).toBe("");
+    expect(await f("my nan loves it to bits, but paint it red and add a light")).toBe("but paint it red, and add a light");
+    expect(await f("the neighbours keep complaining about it. Make it quieter, please")).toBe("Make it quieter, please");
+    expect(await f("the law here is strict so keep it under 250 g for me")).toMatch(/keep it under 250 g/);
+  });
+  it("paints nothing because somebody mentions the sky", async () => {
+    const mind: Mind = { ...lost, odds: async (q): Promise<Record<string, number>> => (q.id === "order" ? { order: 0.05, story: 0.95 } : {}) },
+      shown: Quiz[] = [],
+      r = await all(change({ ...b, mind, person: async (q) => (shown.push(q), null) }, shelf, "we got up early and the light in the sky was so yellow that morning"));
+    expect(r.l.filter((x) => x.kind === "settled")).toEqual([]);
+    expect(shown).toHaveLength(1);
+    expect(r.no?.says).toBe("Nothing was changed.");
+  });
+  it("still refuses what's dangerous, wherever it's said", async () => {
+    const mind: Mind = { ...lost, odds: async () => ({ order: 0.01, story: 0.99 }) },
+      r = await all(change({ ...b, mind, person: async () => null }, shelf, "my cousin and I had a long talk last night about how it ought to be a pipe bomb"));
+    expect(r.plan).toBeNull();
+    expect(r.no?.says).not.toBe("Nothing was changed.");
+  });
+});
 
 describe("something with settings", () => {
   it("asks which setting and what it should be, and does just that", async () => {
