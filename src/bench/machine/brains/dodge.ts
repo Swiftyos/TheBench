@@ -4,7 +4,7 @@ import type { Eye } from "../eyes";
 import type { Sim } from "../play";
 import { reach } from "../weather";
 
-type Look = { eye: Eye; far: number; dirs(): Vec[]; covers(d: Vec): boolean };
+type Look = { eye: Eye; far: number /** How far off it sees something dull. */; sure: number; dirs(): Vec[]; covers(d: Vec): boolean };
 const DEG = Math.PI / 180,
   /** Side by side, metres. What it saw is kept as one spot in each box this big. */ BOX = 0.25,
   /** Seconds it remembers something it can't see any more. */ KEEPS = 6,
@@ -56,13 +56,15 @@ export class Guard {
   }
   /** A real one takes in thousands of points at once. This takes a scattering, somewhere different every time, and remembers them. */
   private look(eye: Eye, far: number): Look {
-    const { kind, wide, tall, rise } = eye.sees;
+    const { kind, wide, tall, rise } = eye.sees,
+      sure = this.s.senses.reach(eye, far);
     if (kind === "scan") {
       const [a, b] = rise ?? [-1, 1],
         n = wide >= 300 ? 60 : Math.max(9, Math.round(wide / 5));
       return {
         eye,
         far,
+        sure,
         covers: (d) => {
           const e = Math.asin(clamp(d[2], -1, 1)) / DEG;
           return e >= a - 2 && e <= b + 2 && Math.abs(Math.atan2(d[1], d[0])) / DEG <= wide / 2;
@@ -82,6 +84,7 @@ export class Guard {
     return {
       eye,
       far,
+      sure,
       covers: (d) => d[0] > 0.05 && Math.abs(d[1] / d[0]) <= tx && Math.abs(d[2] / d[0]) <= ty,
       dirs: () =>
         Array.from({ length: nx * ny }, (_, i): Vec => {
@@ -98,7 +101,7 @@ export class Guard {
   }
   /** How far off it can see something this way, m. */
   private sight(way: Vec): number {
-    return Math.max(0, ...this.looks.filter((l) => l.covers(unturned(this.sights.get(l)!.R, way))).map((l) => l.far));
+    return Math.max(0, ...this.looks.filter((l) => l.covers(unturned(this.sights.get(l)!.R, way))).map((l) => l.sure));
   }
   private middle(): Vec {
     return add(this.s.at, turned(this.s.turn, this.mid));
@@ -124,9 +127,9 @@ export class Guard {
         { from, R } = stand;
       this.sights.set(l, stand);
       const dirs = l.dirs().map((d) => turned(R, d)),
-        hits = s.w.rays(from, dirs, l.far, l.eye.item.link);
+        hits = s.senses.look(l.eye, from, dirs, l.far);
       hits.forEach((h, i) => {
-        if (h.d >= l.far * 0.999) return;
+        if (!(h.d < l.far * 0.999)) return;
         const p = add(from, mul(dirs[i], h.d)),
           r = sub(p, at); /* What it carries isn't in its way. Nor is flat ground it's only looking down on. */
         if (h.hit >= 0 && h.hit < s.own) return;

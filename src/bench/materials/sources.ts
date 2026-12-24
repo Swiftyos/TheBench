@@ -1777,5 +1777,14 @@ export const SOURCES = {
   zotefoams3: ["Zotefoams, tis 02 Health and Safety Information, January 2018", "https://zotefoams.com/wp-content/uploads/2025/03/TIS-02-Health-and-Safety-Information.pdf"],
   zotefoams4: ["Zotefoams, Plastazote LD colours safety information sheet, November 2020", "https://www.zotefoams.com/wp-content/uploads/2025/03/PLASTAZOTE-LD-COLOURS.pdf"],
   zotefoams: ["Zotefoams, Plastazote LD33 product information sheet A012, June 2026", "https://zotefoams.com/wp-content/uploads/2025/03/PIS-A012-Plastazote-LD33.pdf"],
+  itu2040: ["ITU, Recommendation P.2040-4, building materials and radio waves, September 2025", "https://www.itu.int/dms_pubrec/itu-r/rec/p/R-REC-P.2040-4-202509-I!!PDF-E.pdf"],
+  riegl: ["RIEGL, Operation of a pulsed laser distance meter, application note AN-GI004, reflectivity", "https://www.riegl-japan.co.jp/product/pdf_1/General-Information-Distancemeter.pdf"],
+  sicklrs: ["SICK, LRS4000 laser scanner operating instructions, table 3, April 2026", "https://www.sick.com/media/docs/4/84/384/operating_instructions_lrs4000_2d_lidar_sensors_en_im0100384.pdf"],
+  raytek: ["Raytek, Emissivity table for non-metals", "https://uploads-ssl.webflow.com/631ec5c0b4ef9e7821e5dce1/64238f3b3d90a4581a57c3fe_raytek_Emissivity_Table_For_Non_Metals.pdf"],
+  etglow: ["Engineering ToolBox, Emissivity coefficients of common materials", "https://www.engineeringtoolbox.com/emissivity-coefficients-d_447.html"],
+  leafglow: ["Emissivity of the leaves of broad-leaved trees at 8 to 14 µm, Geography, Environment, Sustainability, 2019", "https://ges.rgo.ru/jour/article/download/750/384"],
+  roofglow: ["Estimation of building rooftop temperature from aerial thermal images, 2020", "https://arxiv.org/pdf/2001.09191"],
+  optris: ["Optris, Emissivity table", "https://optris.com/us/technology/emissivity-table/"],
+  pleban: ["Pleban, Sound absorption from 4 to 40 kHz, Archives of Acoustics 38, 2013", "https://journals.pan.pl/Content/101517/PDF/06-paper.pdf"],
 } as const satisfies Record<string, readonly [title: string, url: string]>;
 export type SourceId = keyof typeof SOURCES;

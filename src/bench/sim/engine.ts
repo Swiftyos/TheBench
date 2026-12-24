@@ -292,6 +292,10 @@ export class World {
   push(body: number, at: Vec, force: Vec) { this.e.x.world_push(this.p, body, ...at, ...force); }
   /** The air at any place, m/s. */ airAt(x: Vec): Vec { const a = this.e.out(this.e.x.world_air(this.p, ...x)); return [a[0], a[1], a[2]]; }
   rays(from: Vec, dirs: Vec[], max: number, skip = -1) { const l = dirs.flatMap((d) => [...from, ...d]), o = this.e.lend([l], (p) => this.e.out(this.e.x.world_rays(this.p, p, dirs.length, max, skip))); return dirs.map((_, i) => ({ d: o[i * 2], hit: o[i * 2 + 1] })); }
+  /** What a sensor gets back along each ray, from what each surface is made of: see `senses.rs`. `skins` is eight numbers for the ground, then for every solid. */
+  sense(kind: "laser" | "sonar" | "radar", from: Vec, dirs: Vec[], skins: number[], c: number[], skip = -1): Back[] { const l = dirs.flatMap((d) => [...from, ...d]), o = this.e.lend([l, skins, c], (p, q, r) => this.e.out(this.e.x.world_sense(this.p, SENSE[kind], p, dirs.length, q, skins.length / 8, r, c.length, skip))); return Array.from({ length: o.length / 5 }, (_, i) => ({ d: o[i * 5], hit: o[i * 5 + 1], strong: o[i * 5 + 2], lost: (o[i * 5 + 3] & 1) > 0, unsure: (o[i * 5 + 3] & 2) > 0, past: o[i * 5 + 4] })); }
+  /** The temperature a heat camera shows along each ray, K. */
+  warmth(from: Vec, dirs: Vec[], skins: number[], c: number[], skip = -1): number[] { const l = dirs.flatMap((d) => [...from, ...d]); return this.e.lend([l, skins, c], (p, q, r) => [...this.e.out(this.e.x.world_sense(this.p, 3, p, dirs.length, q, skins.length / 8, r, c.length, skip))]); }
   /** How many times each body has been picked up and put somewhere, which is a script's doing and not a push. */ readonly puts: Record<number, number> = {};
   put_(body: number, q: number[], stop = true) { this.puts[body] = (this.puts[body] ?? 0) + 1; this.e.lend([q], (p) => this.e.x.world_put(this.p, body, p, q.length, stop ? 1 : 0)); }
   launch(body: number, v: number[]) { this.e.lend([v], (p) => this.e.x.world_speed(this.p, body, p, v.length)); }
@@ -304,6 +308,9 @@ export class World {
 }
 /** `joint`: what it hangs from pushing on it. `child`: something that hangs from it pushing back. */
 const KINDS = ["joint", "child", "touch", "weld", "cord", "air"] as const;
+/** What a sensor got back. `d` is how far off it reads, metres, and infinite for nothing. `lost` means something was there and too little came back. `unsure` means nobody prints how that surface behaves. `hit` is the solid, -1 for the ground and -2 for nothing. */
+export type Back = { d: number; hit: number; strong: number; lost: boolean; unsure: boolean; /** The first solid it missed, or -2. */ past: number };
+const SENSE = { laser: 0, sonar: 1, radar: 2 } as const;
 export type Felt = { on: { body: number; kind: (typeof KINDS)[number]; /** Which joint, touch, weld or cord. */ id: number; at: Vec; force: Vec; twist: Vec }[]; /** How its balance point speeds up, m/s², how it spins and how that changes. */ rush: { a: Vec; w: Vec; dw: Vec }[] };
 const WHAT = { solid: 1, motor: 2, probe: 3, wheel: 4, world: 5, body: 6, control: 7, rotor: 8, pack: 9, feel: 10, drive: 11, cord: 12 } as const;
 /** Teaches a legged machine its own gait by trial and error. */

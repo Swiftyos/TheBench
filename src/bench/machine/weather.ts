@@ -68,7 +68,7 @@ export const chill = (p: Pack, temp = 20): Pack => {
 };
 
 /** Light lost in rain and fog, for each metre. Fog is measured by how far off a dark thing can just be told from the sky, which is where 95% of the light has gone (Koschmieder). Rain is Carbonneau's 1.076 R^0.67 dB for each kilometre. */
-const dims = (w: Weather) => (w.fog ? 3 / w.fog : 0) + (w.rain ? (1.076 * w.rain ** 0.67) / 4343 : 0);
+export const dims = (w: Weather) => (w.fog ? 3 / w.fog : 0) + (w.rain ? (1.076 * w.rain ** 0.67) / 4343 : 0);
 /** How far something can see in this weather, m. Radar doesn't notice. A laser's light has to get there and back. A camera needs about a quarter of the contrast left to tell how far off a thing is. */
 export function reach(s: Sees, radar: boolean, w: Weather | undefined, usual = 20): number {
   const far = s.far ?? usual,

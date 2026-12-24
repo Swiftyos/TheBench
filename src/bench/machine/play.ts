@@ -3,6 +3,7 @@ import { eyesOf, type Eye } from "./eyes";
 import { add, clamp, dot, rollOf, pitchOf, sub, Tape, turned, unturned, wrapAngle, World, yawOf, type Engine, type Mat, type Vec } from "../sim/engine";
 import { record, type Built } from "./model";
 import { PLACES, recordPlace, type Place, type Thing } from "./place";
+import { Senses } from "./senses";
 import { airIn, chill, weatherOf, type Weather } from "./weather";
 
 /** Where the sticks are, -1 to 1: ahead, left, up, turn left. Machines with more to move use `extra`. */
@@ -35,7 +36,7 @@ export class Sim {
   /** Where it turns about when it turns on the spot, metres ahead of its middle. */ readonly hub: number;
   /** How many of the solid shapes are the machine's own, and what it carries. They come first. */ readonly own: number;
   readonly w: World; readonly place: Place; readonly things: Record<string, number>; readonly brain: Brain; readonly want: Want = { x: 0, y: 0, z: 0, r: 0, extra: {} };
-  lamps: Record<string, string> = {}; specks: Specks[] = []; trail: Vec[] = []; marks: { at: Vec; c: string; r?: number }[] = []; moved: Record<string, { at: Vec; yaw: number }> = {}; doing = ""; said = ""; broke = ""; clock = 9 * 3600; /** What it sees with. */ readonly eyes: Eye[];
+  lamps: Record<string, string> = {}; specks: Specks[] = []; trail: Vec[] = []; marks: { at: Vec; c: string; r?: number }[] = []; moved: Record<string, { at: Vec; yaw: number }> = {}; doing = ""; said = ""; broke = ""; clock = 9 * 3600; /** What it sees with. */ readonly eyes: Eye[]; /** What those get back from what everything here is made of. */ readonly senses: Senses;
   /** What a gauge bolted to it would feel: ahead, left, up, in m/s². Standing still reads 9.8 up. */ feels: Vec = [0, 0, 9.80665];
   private due = 0; private queue: { task: Task; job?: Job }[] = []; private links: Record<string, number>; private motors: Record<string, number>; auto = false; steps = 0; private welds: Record<string, Record<string, number>> = {}; private holds: Record<string, string> = {};
   constructor(readonly e: Engine, readonly b: Built, place?: string | Place, readonly o: { seed?: number; weather?: Weather } = {}) {
@@ -44,7 +45,7 @@ export class Sim {
     for (const h of b.m.hands) { this.welds[h.name] = {}; for (const [id, body] of Object.entries(this.things)) if (this.place.things.find((x) => x.id === id)?.kg) this.welds[h.name][id] = t.weld(h.link, body, [h.at[0] / 1000, h.at[1] / 1000, h.at[2] / 1000], [0, 0, 0]); }
     this.hub = b.m.wheels.length ? pivot(b, poise(b)) : 0; this.w = new World(e, t); if (o.seed) this.w.seed(o.seed);
     this.links = Object.fromEntries(b.m.links.map((l, i) => [l.name, i])); this.motors = Object.fromEntries(b.m.drives.map((d, i) => [d.name, i]));
-    this.eyes = eyesOf(b.m.items); p.ready?.(this); this.brain = p.brain(this);
+    this.eyes = eyesOf(b.m.items); this.senses = new Senses(this); p.ready?.(this); this.brain = p.brain(this);
   }
   link(name: string): number { const i = this.links[name]; if (i === undefined) throw new Error(`No link called ${name}`); return i; }
   motor(name: string): number { const i = this.motors[name]; if (i === undefined) throw new Error(`No motor called ${name}`); return i; }

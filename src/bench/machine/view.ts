@@ -14,7 +14,7 @@ import type { Lump, Tree } from "../look/tree";
 import { euler, flip, type Mat, type Room, type Vec } from "../sim/engine";
 import type { Breeze as Air } from "../air/shown";
 import { Breeze, type Show } from "./breeze";
-import { plot, type Eye } from "./eyes";
+import { plot, thermal, type Eye } from "./eyes";
 import { apart, gone, holding, isSet, lumps, type Loose } from "./apart";
 import { seeThrough, type Bit, type Built } from "./model";
 import { keysOf } from "./paint";
@@ -292,7 +292,7 @@ export class MachineView {
   /** Keeps the small picture up to date, a dozen times a second. It comes back from the graphics chip when it's ready, so nothing waits for it. */
   private peep(s: Sim, real: number) {
     const p = this.peek, x = p && s.eyes[p.eye]; if (!p || !x || !p.canvas.width) return; const W = p.canvas.width, H = p.canvas.height, k = (this.small ??= { room: new Darkroom(this.renderer, this.all), to: new THREE.WebGLRenderTarget(W, H, { depthBuffer: false }), busy: false, due: 0, dots: new Uint8Array(0) }); k.due -= real; if (k.due > 0 || k.busy) return; /* Less often when frames are coming slowly, as the big picture matters more. */ k.due = real > 0.03 ? 0.2 : 0.075; const swap = this.through >= 0, g = p.canvas.getContext("2d")!;
-    if (!swap && x.sees.kind !== "camera") { plot(g, W, H, x, s); return; } if (k.to.width !== W || k.to.height !== H) k.to.setSize(W, H); const c = swap ? this.camera : this.stood(x, s, W / H), show = () => this.room2(k.room, c, k.to); let was: [number, number, number, number] | undefined;
+    if (!swap && x.item.type === "cam-heat" && x.heat) { k.due = 0.2; thermal(g, W, H, x, s); return; } if (!swap && x.sees.kind !== "camera") { plot(g, W, H, x, s); return; } if (k.to.width !== W || k.to.height !== H) k.to.setSize(W, H); const c = swap ? this.camera : this.stood(x, s, W / H), show = () => this.room2(k.room, c, k.to); let was: [number, number, number, number] | undefined;
     if (swap) { was = this.kept; this.kept = [0, 0, 0, 0]; c.clearViewOffset(); c.aspect = W / H; c.updateProjectionMatrix(); show(); this.kept = was; c.aspect = this.host.clientWidth / Math.max(1, this.host.clientHeight); this.centre(); } else { c.clearViewOffset(); this.asEye(x, show); }
     k.busy = true; if (k.dots.length !== W * H * 4) k.dots = new Uint8Array(W * H * 4); void this.renderer.readRenderTargetPixelsAsync(k.to, 0, 0, W, H, k.dots).then(() => { if (p.canvas.width !== W || p.canvas.height !== H) return; const im = g.createImageData(W, H), row = W * 4; for (let y = 0; y < H; y++) im.data.set(k.dots.subarray((H - 1 - y) * row, (H - y) * row), y * row); g.putImageData(im, 0, 0); }).catch(() => {}).finally(() => { k.busy = false; });
   }
