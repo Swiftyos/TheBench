@@ -173,7 +173,7 @@ export function MachineSpace({ id, ask, plan: start, pic, kernel, e, trouble, st
     if (!fromScratch(plan)) return void run({ do: "change", plan, words }, now);
     // What's said plainly about a piece of it is done at once. The rest is for the model.
     return studio.run<{ turned: { says: string; plan?: Plan } | null }, { do: "hear"; plan: Plan; words: string; about?: string }>({ do: "hear", plan, words: typed, ...(pid ? { about: pid } : {}) }).then((r) => r.turned, () => null).then((h) => { if (live.current !== plan) return false; if (!h) return void run({ do: "change", plan, words, ...(pid ? { piece: pid } : {}) }, now); if (!h.plan) { setNote({ says: h.says }); return false; } mark(h.plan); if (pid && !piecesOf(h.plan).has(pid)) setPart(null); setNote({ says: h.says, fine: true, act: ["Undo", () => back.current?.()] }); }); };
-  const { log: raw, gone, whose } = strip(hist, working && !hist.l.length ? feed : plan?.log ?? feed), log = [...asBuilt(raw.slice(0, gone), b?.kit?.why), ...raw.slice(gone ?? raw.length)];
+  const { log: raw, gone, whose } = strip(hist, working && !hist.l.length ? feed : plan?.log ?? feed), log = [...asBuilt(raw.slice(0, gone), b?.kit?.why ?? b?.why), ...raw.slice(gone ?? raw.length)];
   useEffect(() => { const key = (x: KeyboardEvent) => { if (x.key === "Escape") { setPart(null); setEntry(null); setPanel(""); setCutAt(null); } }; addEventListener("keydown", key); return () => removeEventListener("keydown", key); }, []);
 
   // ---- testing and studying ----

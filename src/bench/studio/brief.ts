@@ -79,6 +79,8 @@ export const mustOf = (a: Amount, f: Fit): Must => {
 };
 /** An amount in some unit, or nothing when it's another kind of thing. */
 export const inUnit = (a: Amount, unit: string): number | undefined => (DIMS[unit]?.[0] === a.dim ? Math.round((a.value / DIMS[unit][1]) * 1000) / 1000 : undefined);
+/** How many of one unit there are in another, or 1 where they measure different things. "11 m across" is still metres. */
+export const per = (from: string, to: string): number => { const [a, b] = [from, to].map((u) => DIMS[u.split(" ")[0]]); return a && b && a[0] === b[0] ? a[1] / b[1] : 1; };
 /** Is it met, and by how much? 0 or less means yes. A little slack on "about". */
 export const miss = (m: Must, v: number) => (m.op === ">=" ? (m.value - v) / Math.max(1e-9, Math.abs(m.value)) : m.op === "<=" ? (v - m.value) / Math.max(1e-9, Math.abs(m.value)) : Math.abs(v - m.value) / Math.max(1e-9, Math.abs(m.value)) - 0.08);
 export const mustSays = (m: Must) => `${m.label.toLowerCase()} ${m.op === ">=" ? "at least" : m.op === "<=" ? "at most" : "about"} ${say(m.value, m.unit)}`;

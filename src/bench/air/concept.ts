@@ -15,9 +15,9 @@ function box(l: Layout, power: Power, m: Mission, learnt: Learnt): Box {
   if (l.keen) return { ws: [2200, 6000], ar: [2.2, 4], tc: [0.035, 0.07], v: [200, Math.max(m.cruise * 1.02, 260)], dl: [100, 100] };
   if (l.id === "regional") return { ws: [1800, 4200], ar: [8, 13], tc: [0.13, 0.18], v: [95, Math.min(175, (m.cruise || 140) * 1.06)], dl: [100, 100] };
   // Rotors on the tips shake a slender wing to bits, so a tiltrotor's is short and very thick.
-  if (l.id === "tilt" && power === "turboprop") return { ws: [2000, 8600], ar: [4.5, 6.2], tc: [0.18, 0.23], v: [70, 160], dl: [350, 1330] };
+  if (l.id === "tilt" && power === "turboprop") return { ws: [2000, 8600], ar: [4.5, /* the V-22's is 7: 14 m across and 28 m² */ 7], tc: [0.18, 0.23], v: [70, 160], dl: [350, 1330] };
   const crewed = m.people > 0 || m.payload > 1500, jet = power === "jet", fuel = power !== "battery", d = l.id === "delta", arMax = Math.min(learnt.ar ?? 99, jet ? (d ? 2.2 : l.id === "blended" || l.id === "wing-jet" ? 7 : 10) : crewed ? 14 : l.tail === "none" ? 9 : 16);
-  return { ws: jet ? [d ? 2500 : 2000, d ? 6500 : 7200] : crewed ? [120, 2600] : [18, 330], ar: [d ? 1.4 : jet ? (m.people < 13 && m.payload < 1600 ? 7.5 : 5) : crewed ? 5 : 4.5, arMax], tc: jet ? (d ? [0.025, 0.035] : [0.09, 0.14]) : [Math.max(0.09, learnt.tc ?? 0), crewed ? 0.18 : 0.14], v: jet ? [170, m.cruise ? m.cruise * 1.02 : d ? 700 : 250] : l.wing ? (crewed ? [18, fuel ? 190 : 95] : [9, 45]) : crewed ? [15, 95] : [5, 34], dl: l.id === "tilt" && fuel ? [350, 1330] : crewed ? (l.id === "multicopter" || l.id === "lift-and-cruise" || l.id === "tilt" ? [120, 740] : [95, 980]) : l.id === "helicopter" || l.id === "coaxial" ? [18, 260] : [35, 330] };
+  return { ws: jet ? [d ? 2500 : 2000, d ? 6500 : 7200] : crewed ? [120, 2600] : [18, 330], ar: [d ? 1.4 : jet ? (m.people < 13 && m.payload < 1600 ? 7.5 : 5) : crewed ? 5 : 4.5, arMax], tc: jet ? (d ? [0.025, 0.035] : [0.09, 0.14]) : [Math.max(0.09, learnt.tc ?? 0), crewed ? 0.18 : 0.14], v: jet ? [170, m.cruise ? /* as fast as asked, and no faster: every bit nearer the speed of sound drags more */ m.cruise * 1.003 : d ? 700 : 250] : l.wing ? (crewed ? [18, fuel ? 190 : 95] : [9, 45]) : crewed ? [15, 95] : [5, 34], dl: l.id === "tilt" && fuel ? [350, 1330] : crewed ? (l.id === "multicopter" || l.id === "lift-and-cruise" || l.id === "tilt" ? [120, 740] : [95, 980]) : l.id === "helicopter" || l.id === "coaxial" ? [18, 260] : [35, 330] };
 }
 /** Weight if everything's met, and much worse the further off it is, so the search climbs back inside by itself. */
 export const cost = (s: Sized, m: Mission) => { const over = s.limits.reduce((a, y) => a + Math.min(4, y.over) + (y.over > 5e-3 ? 0.04 : 0), 0); return (s.why ? 1e4 * (1 + m.payload) * s.gap : s.kg) * (1 + 6 * over); };
@@ -37,7 +37,7 @@ export function tune(l: Layout, power: Power, m: Mission, learnt: Learnt = {}, s
   return { s: best!, runs };
 }
 /** What a nuisance is worth, as a share of the weight: gears that tilt, two heads on one mast, an engine that has to be fed and tuned. */
-const fuss = (l: Layout, power: Power, m: Mission) => (l.id === "tilt" ? 1.3 : l.id === "twin" ? 1.12 : l.id === "blended" ? 1.12 : l.id === "coaxial" ? 1.15 : l.id === "helicopter" && !m.people ? 1.2 : l.id === "tandem" ? 1.05 : l.id === "pusher" ? (m.said.eye ? 0.97 : 1.03) : l.id === "wing-only" ? 1.04 : 1) * (!m.people && power === "petrol" ? 1.6 : 1);
+const fuss = (l: Layout, power: Power, m: Mission) => (l.id === "tilt" ? 1.3 : l.id === "twin" ? 1.12 : l.id === "blended" ? 1.12 : /* awkward to load, and only computers can fly it */ l.id === "wing-jet" ? 1.3 : l.id === "coaxial" ? 1.15 : l.id === "helicopter" && !m.people ? 1.2 : l.id === "tandem" ? 1.05 : l.id === "pusher" ? (m.said.eye ? 0.97 : 1.03) : l.id === "wing-only" ? 1.04 : 1) * (!m.people && power === "petrol" ? 1.6 : 1);
 const nice = (kg: number) => (kg < 1 ? `${Math.round(kg * 1000)} g` : kg < 20 ? `${kg.toFixed(1)} kg` : kg < 2000 ? `${Math.round(kg)} kg` : `${(kg / 1000).toFixed(1)} t`);
 
 /** Sizes every layout for a mission, and picks one. */

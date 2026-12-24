@@ -17,7 +17,7 @@ import { MIXTURE, mixture } from "../things/any/mix-idea";
 import type { Idea } from "../things/any/way";
 
 /** Something the person's own words ask for, as a number the bench can check. */
-export type Must = { id: string; /** What is measured, in words. */ label: string; op: ">=" | "<=" | "~"; value: number; unit: string; /** The words it came from. */ words: string; /** Came from "bigger" or "smaller". The next one replaces it. */ size?: true };
+export type Must = { id: string; /** What is measured, in words. */ label: string; op: ">=" | "<=" | "~"; value: number; unit: string; /** The words it came from. */ words: string; /** Came from "bigger" or "smaller". The next one replaces it. */ size?: true; /** The setting it came from. It changes when that does. */ slot?: string; /** What else measures it, where a design hasn't the first. */ of?: string[] };
 export type Goal = { id: string; label: string; better: "less" | "more"; because?: string };
 export type Entry = Decision & { who: "you" | "model" | "bench" };
 export type Brief = { musts: Must[]; goals: Goal[]; /** Numbers or wishes the bench can't measure. Said out loud, never dropped. */ loose: string[]; /** It doesn't do the main thing they asked for, going by the kind and the parts it had when that was judged. Another kind, or a part more, and it's an open question again. */ undone?: { way: string; extras: Extra[] } };
@@ -79,7 +79,7 @@ export function workedOut(p: Plan): string[] {
   return ks.filter((k) => "pick" in k && (job && shows(k) ? !screen || (job.now !== "panel" && (job.now !== "clock" || heard(p.ask).includes("clock"))) : bare.has(k.key) && bare.get(k.key) !== k.now)).map((k) => k.key);
 }
 /** `trim` is what the screws left out of a rough build weigh and cost. */
-export type Made = Built & { kit?: Kit; trim?: { kg: number; price: number; /** Kinds of printed block the full build adds. */ parts?: number }; /** What you'd pay for it in the shop, once that's known. */ pay?: (b: Built) => number | undefined };
+export type Made = Built & { kit?: Kit; /** Why it came out as it did, where the whole of it was worked out from what it has to do. */ why?: { what: string; pick: string; because: string }[]; trim?: { kg: number; price: number; /** Kinds of printed block the full build adds. */ parts?: number }; /** What you'd pay for it in the shop, once that's known. */ pay?: (b: Built) => number | undefined };
 /** Who knows what whole boards, lengths and cloth cost. `studio/pay.ts` does those sums for the workers and the tool server, and the page repeats what a worker said. With nobody to ask, material goes by weight. */
 export const till: { price?: (kernel: Kernel, e: Engine, b: Built) => number | undefined } = {};
 /** Some of it is cut from something a shop only sells whole, so its weight doesn't say what it costs. */
@@ -89,7 +89,7 @@ const priceOf = (b: Made) => (b.trim ? cost(b) + b.trim.price : b.pay ? b.pay(b)
 export function build(kernel: Kernel, e: Engine, p: Plan, rough?: { kg: number; price: number }): Made {
   // A design from a newer Bench, or a damaged one, may go about it in a way this one has never heard of. Building something else in its place would be a lie.
   if (!known(p)) throw new Error(`This Bench doesn't know how to build "${p.way}". ${p.sort in SORTS ? `It can do ${Object.keys(SORTS[p.sort].ways).slice(0, 12).join(", ")}.` : ""}`.trim());
-  const priced = (b: Made): Made => Object.assign(b, rough ? { trim: rough } : { pay: (x: Built) => (till.price && fromStock(x) ? till.price(kernel, e, x) : cost(x)) }), f = familyOf(p); if (f) { const m = f.build(setOf(p), p.look, e, kernel); m.name = p.name; if (f.only) m.only = f.only; if (p.prints) m.prints = p.prints; return priced(repaint(assemble(kernel, e, m), p.look.parts)); } return priced(repaint(construct(kernel, e, { ...compose(answersOf(p)), prints: p.prints }, 6, !!rough), p.look.parts)); }
+  const priced = (b: Made): Made => Object.assign(b, rough ? { trim: rough } : { pay: (x: Built) => (till.price && fromStock(x) ? till.price(kernel, e, x) : cost(x)) }), f = familyOf(p); if (f) { const m = f.build(setOf(p), p.look, e, kernel); m.name = p.name; if (f.only) m.only = f.only; if (p.prints) m.prints = p.prints; const b = priced(repaint(assemble(kernel, e, m), p.look.parts)); return f.whys ? Object.assign(b, { why: f.whys(setOf(p), e) }) : b; } return priced(repaint(construct(kernel, e, { ...compose(answersOf(p)), prints: p.prints }, 6, !!rough), p.look.parts)); }
 /** What its screws weigh and cost, and how much more whole boards are than what's used of them. Nothing if there's neither. */
 export function trimOf(kernel: Kernel, e: Engine, p: Plan, full: Made): Made["trim"] { if (full.trim) return full.trim; const more = (priceOf(full) ?? cost(full)) - cost(full); if (!full.m.fasten) return fromStock(full) ? { kg: 0, price: more } : undefined; const b = build(kernel, e, p, { kg: 0, price: 0 }); return { kg: Math.max(0, full.kg - b.kg), price: Math.max(0, cost(full) - cost(b)) + more, parts: makes(full) - makes(b) }; }
 /** How many different parts there are to make. */
@@ -97,7 +97,7 @@ const makes = (b: Made) => new Set(b.m.items.filter((i) => i.how !== "buy" && !i
 export function turn(p: Plan, set: Record<string, Value>): Plan {
   const tune = { ...p.tune, ...set }; if (!fitted(p)) return { ...p, tune };
   // Kept in the list of parts alone, so the list and the settings can't disagree. GPS is fitted unless somebody says no, so only the no is a setting.
-  let extras = p.extras; for (const x of FITTED) if (typeof set[x] === "boolean" && fitted(p)?.slots.some((s) => s.id === x)) { extras = set[x] ? [...new Set([...extras, x])] : extras.filter((y) => y !== x); if (set[x] || x !== "gps") delete tune[x]; } return { ...p, extras, tune };
+  let extras = p.extras; for (const x of FITTED) if (typeof set[x] === "boolean" && fitted(p)?.slots.some((s) => s.id === x)) { extras = set[x] ? [...new Set([...extras, x])] : extras.filter((y) => y !== x); if (set[x] || x !== "gps") delete tune[x]; } const next = { ...p, extras, tune }, holds = familyOf(p)?.holds; /* What it has to do and what it's held to are the same thing, so they always change together. */ return holds ? { ...next, brief: { ...p.brief, musts: holds(setOf(next), [...p.locked, ...Object.keys(set)], p.brief.musts) } } : next;
 }
 
 // ---- what can be measured without running it ----
@@ -107,7 +107,7 @@ const HINTS: Record<string, RegExp> = {
 };
 /** Everything known about a design once it's built, with a word on which way is better. The price is what you'd pay in the shop, and it's left out while nobody has worked that out. */
 export function measures(b: Made, price = priceOf(b)): Measure[] {
-  const box = b.mine ?? b, s = box.hi.map((v, i) => v - box.lo[i]), own: Fact[] = [{ id: "kg", label: b.m.facts.some((f) => f.id === "mass") ? "Weighs empty" : "Weighs", value: b.kg + (b.trim?.kg ?? 0) - b.m.items.reduce((a, x, i) => a + (x.own ? b.bulk[i].kg : 0), 0), unit: "kg", better: "less" }, ...(price === undefined ? [] : [{ id: "price", label: "Parts cost", value: price, unit: "$", better: "less" } satisfies Fact]), { id: "long", label: "Length", value: s[0], unit: "mm" }, { id: "wide", label: "Width", value: s[1], unit: "mm" }, { id: "tall", label: "Height", value: s[2], unit: "mm" }, { id: "parts", label: "Different parts to make", value: makes(b) + (b.trim?.parts ?? 0), unit: "", better: "less" }];
+  const box = b.mine ?? b, s = box.hi.map((v, i) => v - box.lo[i]), own: Fact[] = [{ id: "kg", label: /* Its people and fuel are in the model, and what it weighs without them has a line of its own. */ b.m.facts.some((f) => f.id === "empty") ? "Weighs, loaded" : b.m.facts.some((f) => f.id === "mass") ? "Weighs empty" : "Weighs", value: b.kg + (b.trim?.kg ?? 0) - b.m.items.reduce((a, x, i) => a + (x.own ? b.bulk[i].kg : 0), 0), unit: "kg", better: "less" }, ...(price === undefined ? [] : [{ id: "price", label: "Parts cost", value: price, unit: "$", better: "less" } satisfies Fact]), { id: "long", label: "Length", value: s[0], unit: "mm" }, { id: "wide", label: "Width", value: s[1], unit: "mm" }, { id: "tall", label: "Height", value: s[2], unit: "mm" }, { id: "parts", label: "Different parts to make", value: makes(b) + (b.trim?.parts ?? 0), unit: "", better: "less" }];
   return [...b.m.facts, ...own.filter((x) => !b.m.facts.some((y) => y.id === x.id) && !(x.value === 0 && (x.id === "price" || x.id === "parts")))].map((x) => ({ ...x, hint: HINTS[x.id] }));
 }
 /** "as light as it can be", for saying what matters most. */

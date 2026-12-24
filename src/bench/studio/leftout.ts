@@ -31,8 +31,9 @@ export function leftOut({ ask, sort, way }: Pick<Plan, "ask" | "sort" | "way">):
     (sort === "aircraft" && x === "remote") /* everything here that flies is flown by hand */ ||
     (sort === "handler" && x === "grip" && way !== "launcher") /* it handles them in its own way */ ||
     (way === "drone" && (OF_DRONE.includes(x) || (x === "clock" && !heard(leftOver(ask, {})).includes("clock")))) /* "4K at 60" isn't a time */ ||
-    (x === "tray" && ((sort === "aircraft" && ["drone", "tilt wing"].includes(way)) || (sort === "worn" && way === "back"))) ||
-    (x === "seat" && ["ride", "furniture"].includes(sort));
+    (x === "tray" && ((sort === "aircraft" && ["drone", "tilt wing", "aircraft"].includes(way)) || (sort === "worn" && way === "back"))) ||
+    (x === "seat" && ["ride", "furniture"].includes(sort)) ||
+    (way === "aircraft" && (x === "seat" || (x === "lights" && !/\blights\b|\blit\b|\blight(?:ed)? up\b/i.test(ask)))) /* "light" is what it weighs, and its seats are part of its job */;
   return asked.filter((x) => !can.includes(x) && !elsewhere(x));
 }
 

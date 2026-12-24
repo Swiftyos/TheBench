@@ -13,7 +13,7 @@ import { quick, strong } from "./checks";
 import { nudges, type Fix } from "./fixes";
 import { dyes, tinted } from "./dye";
 import { babyToo } from "./notyet";
-import { build, hasPart, knobs, measures, partName, partsFor, say, turn, wayWords, whyNot, withPart, type Entry, type Knob, type Plan } from "./plan";
+import { build, familyOf, hasPart, knobs, measures, partName, partsFor, say, turn, wayWords, whyNot, withPart, type Entry, type Knob, type Plan } from "./plan";
 import { answer, design, numbers, searched, settleDown, type Bench, type Event } from "./studio";
 import { amount, around, askAbout, askBest, askFix, askJob, heardJobs, letter, named, resized, SIZES, sizeWord } from "./talk";
 
@@ -48,6 +48,7 @@ export async function* change(b: Bench, was: Plan, words: string, /** The number
   const tint = tinted(t) ? dyes(build(b.kernel, b.e, was, { kg: 0, price: 0 }), plan, words) : null; if (tint) { plan = { ...plan, look: tint.look }; yield put("you", "Colours", tint.pick); }
   if (was.made) { /* Made from scratch, so it's the pieces that change and not settings. */ const { remake } = await import("./remake"), left = tint?.only ? "" : (name ? words.replace(/\b(?:call|name|rename) (?:it|this)(?: to)? ["“']?[^"”'.,]{2,24}["”']?/i, "") : words).split(tint ? /\s*(?:[,;]|\.(?=\s|$)|\band\b)\s*/ : /$^/).filter((c) => !tint || !tinted(c)).join(" and ").replace(/^[\s,.;]*(?:and\b)?[\s,.;]*/i, ""); return yield* remake(b, plan, left, { ...(piece ? { about: piece } : {}), heard: heard > 0 }); }
   /* Worked out from its jobs, so it's those that change, and the tools it's made with. */ if (isWorked(plan)) return yield* (await import("./worked")).changeWorked(b, plan, words, put, () => plan.log, heard > 0);
+  /* An aircraft that came from what it has to do: the words change that, and then all of it is worked out again. */ if (familyOf(plan)?.holds) return yield* (await import("./crafting")).changeCraft(b, plan, words, put, () => plan.log, heard > 0);
   // ---- parts on and off, and another way of doing it ----
   const way = NO.test(t) ? undefined : wayIn(t, was.sort); if (way && way !== was.way && !(was.way === "work arm" && way === "jointed arm" && !/hobby|servos/.test(t)) /* a full-size one is a robot arm too */) { plan = { ...plan, way, tune: {}, locked: [], prints: undefined }; yield put("you", S.ask.replace(/\?$/, ""), wayWords(plan)); }
   const can = partsFor(plan), cant: Extra[] = [], barred: { name: string; why: string }[] = [];

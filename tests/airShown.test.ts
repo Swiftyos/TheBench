@@ -50,6 +50,7 @@ function right(b: Built, way: string) {
 describe("the picture", () => {
   it("settles round a small plane with an upside-down V-tail, level and slow", () => { const b = camera(); right(b, "cruise"); right(b, "slow"); }, 240000);
   it("and pulling hard, where the crease of the V used to blow up", () => { const { findings } = right(camera(), "hard"); expect(findings.some((x) => x.id === "level-hard"), "says how much elevator it takes").toBe(true); for (const x of findings) expect(x.limits, "owns up to the crease").toMatch(/V-shaped tail/); }, 240000);
+  it("can show every way of flying it offers", () => { const b = camera(), had = airsOf(e, b)?.ways.map((w) => w.id) ?? []; for (const id of waysFor(b)) expect(had, id).toContain(id); expect(had).toContain("hard"); });
   it("works on a plane whose maker says nothing about its air", () => { right(build(k, e, plan("plane")), "slow"); }, 240000);
 });
 

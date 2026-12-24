@@ -12,7 +12,7 @@ import { toTry } from "./cures";
 import { firmed } from "./prints";
 import { alters, drawn, may } from "./style";
 import { wholes } from "./talk";
-import { build, fromScratch, knobs, measures, partName, say, setOf, trimOf, turn, type Knob, type Made, type Measure, type Plan } from "./plan";
+import { build, familyOf, fromScratch, knobs, measures, partName, say, setOf, trimOf, turn, type Knob, type Made, type Measure, type Plan } from "./plan";
 
 export type Fix = { key: string; from: Value; to: Value; /** "Hip height 150 to 120 mm" */ says: string; /** What it does to the problem and to everything else, in plain words. */ gives: string; cures: boolean; left: number; plan: Plan; costs: { label: string; by: string }[]; /** What it does to the look of it, when nothing gentler would do: "shape from box to drum". */ looks?: string };
 const SKIP = /^(look|color)|(^|\.)limit$/ /* a limit is what somebody asked for, and moving it mends nothing */;
@@ -48,7 +48,7 @@ function tries(p: Plan, bold = false): Try[] {
 }
 /** `run` also puts each promising one through the simulator, for faults only running it shows. */
 export function fixes(kernel: Kernel, e: Engine, p: Plan, was: { made: Made; checks: Check[] }, o: { most?: number; run?: boolean; solid?: boolean; wall?: number; not?: Set<string>; /** False leaves out changes that alter how it looks, even when nothing else helps. */ bold?: boolean; /** Filled in as it goes. */ tally?: Tally; /** Where an earlier search had to stop. */ from?: number } = {}): Fix[] {
-  /* What was worked out from its jobs has nothing to turn. It gets worked out again. And where a whole piece is still missing, no change of size brings it. */ if (p.core || (was.checks.some((c) => c.open) && !was.checks.some((c) => !c.open && (c.state === "stop" || (c.state === "warn" && c.over > 0))))) { if (o.tally) Object.assign(o.tally, { tried: 0, of: 0 }); return []; }
+  /* What was worked out from its jobs has nothing to turn. It gets worked out again. And where a whole piece is still missing, no change of size brings it. */ if (p.core || familyOf(p)?.holds || (was.checks.some((c) => c.open) && !was.checks.some((c) => !c.open && (c.state === "stop" || (c.state === "warn" && c.over > 0))))) { if (o.tally) Object.assign(o.tally, { tried: 0, of: 0 }); return []; }
   const t0 = Date.now(), before = measures(was.made), bad = was.checks.filter((c) => !c.open && (c.state === "stop" || (c.state === "warn" && c.over > 0))), start = off(was.checks), best = new Map<string, Fix>(), late = bad.find((c) => c.group === "works")?.at, needRun = o.run ?? late !== undefined, solid = o.solid ?? bad.some((c) => c.group === "strength" && !misfit(c)), /* an overlap or a loose part needs no stress study to look at again */ misfits = bad.some(misfit);
   const time = o.wall ?? (needRun ? 16000 : 9000), trim = trimOf(kernel, e, p, was.made), cures = () => [...best.values()].filter((f) => f.cures).length;
   const judge = (plan: Plan, made: Made, ms: Measure[]): Check[] => [...quick(plan, made, ms), ...unfinished(kernel, plan), ...(solid ? strong(e, made) : misfits ? strong(e, made, "fit") : [...was.checks.filter((c) => c.group === "strength"), ...wired(made)])];
@@ -72,7 +72,7 @@ export function fixes(kernel: Kernel, e: Engine, p: Plan, was: { made: Made; che
 }
 /** "Make it faster": tries every nearby change and keeps those that really move that number without breaking anything else. */
 export function nudges(kernel: Kernel, e: Engine, p: Plan, was: { made: Made; checks: Check[] }, goal: { id: string; better: "less" | "more" }, o: { most?: number; wall?: number } = {}): Fix[] {
-  const t0 = Date.now(), trim = trimOf(kernel, e, p, was.made), before = measures(was.made), now = before.find((m) => m.id === goal.id); if (!now) return []; const start = off(was.checks), sign = goal.better === "more" ? 1 : -1, best = new Map<string, Fix & { gain: number }>();
+  if (familyOf(p)?.holds) return []; const t0 = Date.now(), trim = trimOf(kernel, e, p, was.made), before = measures(was.made), now = before.find((m) => m.id === goal.id); if (!now) return []; const start = off(was.checks), sign = goal.better === "more" ? 1 : -1, best = new Map<string, Fix & { gain: number }>();
   // What it looks like is only touched when nothing gentler moves the number, and then it says so.
   let goes = 0; for (const bold of [false, true]) if (!best.size) for (const t of tries(p, bold)) { if (spent(t0, o.wall ?? 9000, goes++)) break; try {
     const made = build(kernel, e, t.plan, trim), ms = measures(made), v = ms.find((m) => m.id === goal.id)?.value; if (v === undefined) continue; const gain = (sign * (v - now.value)) / Math.max(1e-9, Math.abs(now.value)); if (gain < 0.03 || gain <= (best.get(t.key)?.gain ?? 0)) continue;

@@ -8,6 +8,8 @@ import { filesOf } from "../src/bench/machine/xplane/can";
 import { papersOf, zipped } from "../src/bench/machine/papers";
 import { kit } from "../src/bench/mcp/kit";
 import { memory, toolbox } from "../src/bench/studio/tools";
+import { craftGoal } from "../src/bench/machine/families/craft";
+import { flies } from "../src/bench/machine/xplane/can";
 import { make, spread, tools } from "./machineKit";
 
 const FLY = ["drone", "plane", "jet", "vtol", "heli"], LB = 2.2046226218, words = (d: Uint8Array) => new TextDecoder().decode(d);
@@ -65,4 +67,49 @@ describe("the make_xplane tool", () => {
 });
 describe.each(FLY)("every setting of the %s", (id) => {
   it("still comes out whole", () => { for (const [name, set] of spread(FAMILIES[id])) { const b = make(FAMILIES[id], set), no = grounded(b.m); if (no) continue; const { folder, files } = craftFor(b, e), t = words(files[`${folder}.acf`]()); expect(/NaN|Infinity|undefined/.exec(t), name).toBeNull(); read(t); } }, 120000);
+});
+
+/** One worked out from its job, the way the app does it. */
+const worked = (ask: string) => make(FAMILIES.craft, Object.fromEntries(Object.entries(craftGoal(ask)).map(([id, h]) => [id, h.v])));
+// Engine kinds and blade kinds are X-Plane's own words, as its Cessna 172, King Air, S-76 and 747 use them.
+const JOBS: [ask: string, is: string, engine: string | null, engines: number, props: number, blades: number][] = [
+  ["Make a camera drone that has wings so it can fly 100km and land vtol all on battery", "vtol", "ELE", 5, 5, 0],
+  ["a four-seat light airplane that carries 254 kg for 640 nautical miles at 124 knots", "plane", "RCP_INJ", 1, 1, 1],
+  ["a turboprop airliner for 72 passengers flying 800 nautical miles at 275 knots", "plane", "TRB_FRE", 2, 2, 1],
+  ["an airliner for 165 passengers flying 3400 nautical miles at mach 0.78", "jet", "JET", 2, 0, 9],
+  ["a jet that turns at 9 g, dashes at mach 2 and flies 1000 nautical miles with one pilot and 900 kg aboard", "jet", "JET", 1, 0, 9],
+  ["a twin engine helicopter for ten people that flies 350 nautical miles at 130 knots", "heli", "TRB_FRE", 2, 2, 3],
+  ["a one-person lifting body that glides down to a runway", "jet", null, 0, 0, 0],
+];
+describe("aircraft worked out from their job", () => {
+  it.each(JOBS)("takes %s to X-Plane", (ask, is, engine, engines, props, blades) => {
+    const b = worked(ask),
+      { folder, files } = craftFor(b, e),
+      a = read(words(files[`${folder}.acf`]())),
+      { kg } = heft(b),
+      p = b.m.powered;
+    expect(grounded(b.m)).toBeNull();
+    expect(flies(b.m)).toBe(is);
+    for (const v of a.t.values()) expect(v).not.toMatch(/NaN|Infinity|undefined/);
+    expect((a.num("acf/_m_empty") + (a.num("acf/_m_fuel_max_tot") || 0)) / (kg * LB)).toBeCloseTo(1, 3);
+    expect([a.num("acf/_num_engn"), a.num("acf/_num_prop")]).toEqual([engines, props]);
+    if (engine) for (let i = 0; i < engines; i++) expect(a.get(`_engn/${i}/_type`)).toBe(engine);
+    if (engine) expect(a.num("_prop/0/_prop_type")).toBe(blades);
+    if (!p) return;
+    // The push and the power it was sized with, in X-Plane's pounds and horsepower.
+    if (p.kind === "jet" && engines) expect((a.num("acf/_thrust_max_limit") + a.num("acf/_burner_inc")) * 4.44822).toBeCloseTo((p.kn + p.burner) * 1000, -1);
+    if (p.kind === "petrol" || p.kind === "turboprop") expect(a.num("acf/_power_max_limit") * 0.7457).toBeCloseTo(p.kw, 0);
+    // A flap for landing brings its slowest speed down, and nothing may be asked to fly slower than it can.
+    expect(a.num("acf/_Vso_kts")).toBeLessThanOrEqual(a.num("acf/_Vs_kts"));
+    expect(a.num("acf/_Vno_kts")).toBeGreaterThanOrEqual(a.num("acf/_Vs_kts"));
+    // Every wheel it stands on is there, at the size it's drawn.
+    p.wheels.slice(0, 10).forEach((_, i) => expect(a.num(`_gear/${i}/_tire_radius`)).toBeGreaterThan(0.1));
+    const about = words(files["README.txt"]());
+    expect(about).not.toMatch(/weighs very little|zoom in/);
+    whole(words(files["objects/aircraft.obj"]()));
+  }, 300000);
+  it.each([
+    ["a tiltrotor for 27 people that carries 3600 kg for 860 nautical miles at 266 knots", /tilt/],
+    ["an electric ultralight that takes off vertically and carries one person 20 miles at 55 knots", /8 engines at most/],
+  ])("says why it can't take %s", (ask, why) => { expect(grounded(worked(ask).m)).toMatch(why); }, 300000);
 });

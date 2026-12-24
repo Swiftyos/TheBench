@@ -4,7 +4,8 @@
 import { conceive, type Concept } from "../../air/concept";
 import { detail, type Detail } from "../../air/draft";
 import { LAYOUTS, type Id } from "../../air/layouts";
-import { filled, missionOf, PERSON, type Mission, type Power } from "../../air/mission";
+import { filled, missionOf, PERSON, pilots, type Mission, type Power } from "../../air/mission";
+import { heldTo } from "../../air/needs";
 import { study, type Study } from "../../air/prove";
 import type { Engine } from "../../sim/engine";
 import { EYES } from "../airparts";
@@ -20,7 +21,7 @@ const LAYOUT: Record<string, string> = { best: "whatever does the job for the le
 const START: Record<string, string> = { runway: "along a runway or a field", up: "straight up, and lands the same way", thrown: "thrown by hand, or flung off a rail" };
 const POWER: Record<string, string> = { any: "whatever suits the job", battery: "electric motors and batteries", petrol: "a piston engine", turboprop: "a turbine turning a propeller or a rotor", jet: "jet engines" };
 /** Who has to be aboard when nobody said: nobody flies a load that big, a jet that turns that hard or a thing back from space from the ground. */
-const crew = (s: Set) => Number(N(s.payload) > 150 || (N(s.pull) >= 5 && s.power === "jet") || (s.glide === true && (N(s.payload) > 60 || !N(s.payload))));
+const crew = (s: Set) => pilots(N(s.payload) - 2 * PERSON, { pull: N(s.pull), power: String(s.power) }) * Number(N(s.payload) > 150 || (N(s.pull) >= 5 && s.power === "jet") || (s.glide === true && (N(s.payload) > 60 || !N(s.payload))));
 
 const slots: Slot[] = [
   { id: "people", name: "People aboard", says: "seats, with the pilot's. 0 if nobody rides in it", min: 0, max: 400, step: 1, usual: 0, usually: crew },
@@ -61,14 +62,19 @@ type Told = Record<string, { v: Value; said: string }>;
 /** What somebody's words settle about it. */
 export function craftGoal(ask: string): Told {
   const m = missionOf(ask), t: Told = {}, w = m.said, eye = m.eye && EYES[m.eye] ? EYES[m.eye].g / 1000 : 0, put = (id: string, v: Value, said: string | undefined) => { if (said) t[id] = { v: typeof v === "number" ? Math.round(v * 100) / 100 : v, said }; }, far = (v: number) => (Number.isFinite(v) ? v : 0);
-  put("people", m.people, m.people ? w.people : undefined); put("payload", m.payload - eye + (!m.people && !w.people && m.payload - eye > 150 ? PERSON : 0), w.payload); put("range", m.range / 1000, w.range); put("loiter", m.loiter / 60, w.loiter); put("hover", m.hover, w.hover); put("cruise", m.cruise * KMH, w.cruise); put("top", m.top * KMH, w.top); put("stall", m.stall * KMH, w.stall);
+  put("people", m.people, m.people ? w.people : undefined); put("payload", m.payload - eye + (!m.people && !w.people && m.payload - eye > 150 ? pilots(m.payload - eye, m) * PERSON : 0), w.payload); put("range", m.range / 1000, w.range); put("loiter", m.loiter / 60, w.loiter); put("hover", m.hover, w.hover); put("cruise", m.cruise * KMH, w.cruise); put("top", m.top * KMH, w.top); put("stall", m.stall * KMH, w.stall);
   put("runway", far(m.runway), w.runway); put("height", m.height, w.height); put("pull", m.pull, w.pull); put("span", far(m.span), w.span); put("kg", far(m.kg), w.kg); put("empty", far(m.empty), w.empty); put("power", m.power ?? "any", w.power); put("glide", true, w.glide); put("kit", true, w.kit); put("wings", true, w.wings); if (m.up) put("from", "up", w.up); else if (m.thrown) put("from", "thrown", w.thrown);
   if (m.eye) { put("camera", true, w.eye); put("eye", m.eye, w.eye); }
   if (m.like) put("layout", m.like === "flying-wing" ? (m.power === "jet" || m.payload >= 3000 || m.cruise > 190 ? "wing-jet" : "wing-only") : m.like, w.like); return t;
 }
 
 /** Why nothing does the job: the layout that came nearest, and what stopped it. */
-export function nothing(c: Concept): string { const near = c.tries.find((t) => t.sized) ?? c.tries[0]; return `No kind of aircraft the Bench knows can do all of that. ${near?.sized ? `The nearest is "${LAYOUT[near.layout.id]}": ${near.why.charAt(0).toLowerCase()}${near.why.slice(1)}` : near ? `The first one it tried was "${LAYOUT[near.layout.id]}": ${near.why.charAt(0).toLowerCase()}${near.why.slice(1)}` : ""}. Ask it to carry less, go less far, or use a runway.`; }
+export function nothing(c: Concept): string {
+  const near = c.tries.filter((t) => t.sized).sort((a, b) => over(a) - over(b))[0], usual = new Map<string, number>(); for (const t of c.tries) usual.set(t.why, (usual.get(t.why) ?? 0) + 1); const most = [...usual].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "";
+  return `No kind of aircraft the Bench knows can do all of that. ${near ? `The nearest is "${LAYOUT[near.layout.id]}". ${dot(near.why)}` : most ? `What rules most of them out: ${lower(dot(most))}` : ""}`.trim();
+}
+/** How far it is from doing all of it. */
+const over = (t: Concept["tries"][number]) => t.sized!.limits.reduce((a, y) => a + Math.min(4, y.over), t.sized!.why ? 9 : 0);
 const thought = new Map<string, Concept>();
 /** Every layout tried on the job, once for each job. */
 export function conceived(m: Mission): Concept { const key = JSON.stringify({ ...m, said: Object.keys(m.said) }); let c = thought.get(key); if (!c) { if (thought.size > 60) thought.clear(); thought.set(key, (c = conceive(m))); } return c; }
@@ -83,9 +89,23 @@ export function worked(e: Engine, m: Mission): Worked {
   const big = study(e, m, c.best.layout.id as Id); if (!big) throw new Error(nothing(c)); return { big: { ...big, concept: c } };
 }
 
+const lower = (t: string) => t.charAt(0).toLowerCase() + t.slice(1), listed = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`), dot = (t: string) => t.replace(/([^.!?])$/, "$1.");
+/** Why it came out like this, from the sums that chose it: which kinds were tried, what holds it back, what testing changed, and what nobody said. */
+export function reasons(set: Set, e: Engine): { what: string; pick: string; because: string }[] {
+  const w = worked(e, missionFrom(set)), c = w.small ? w.small.concept : w.big.concept, is = w.small ? w.small.draft.sized.layout : w.big.s.layout, kinds = new Map<string, Concept["tries"][number]>(); for (const t of c.tries) if (!kinds.has(t.layout.id)) kinds.set(t.layout.id, t);
+  const all = [...kinds.values()], can = all.filter((t) => t.ok), top = all[0], next = all.find((t) => t.layout.id !== is.id && t !== top) ?? all[1], own = kinds.get(is.id), out: { what: string; pick: string; because: string }[] = [];
+  out.push({ what: "Kind of aircraft", pick: lower(is.name), because: `${all.length} kinds were looked at for this job, and ${can.length === 1 ? "only this one" : can.length} can do it. ${top.layout.id === is.id ? `${dot(top.why)}${w.small ? ` That's by the first sums. Its real parts come to ${w.small.draft.kg.toFixed(1)} kg.` : ""}` : `"${top.layout.name}" came out lightest, but the Bench has no parts for one, and this comes next that it can make${own?.sized ? "" : " at home"}.`}${next && next.layout.id !== is.id ? ` "${next.layout.name}": ${lower(dot(next.why))}` : ""}` });
+  const holds = c.holds.map((y) => lower(y.name)); if (holds.length) out.push({ what: "What shapes it", pick: listed(holds.slice(0, 3)), because: "It's right up against these. Ask for less of what's behind them and it gets lighter" });
+  const n = w.small ? w.small.rounds.length : w.big.rounds.length, says = w.small ? w.small.rounds.slice(0, -1).map((r) => r.says) : w.big.rounds.slice(0, -1).flatMap((r) => r.says); out.push({ what: "Worked out", pick: `${c.runs.toLocaleString("en-GB")} sizes tried, then ${n} ${n > 1 ? "rounds" : "round"} of testing`, because: says.length ? dot([...new Set(says)].slice(0, 2).join(". ")).replace(/\.\./g, ".") : "It passed its flight and strength sums first time" });
+  for (const g of c.guessed) out.push({ what: g.what, pick: g.v, because: `${g.why.replace(/\.$/, "")}. Say otherwise and it's worked out again` }); return out;
+}
+/** What nobody said, on the design itself. A study says it already. */
+const granted = (m: Machine, c: Concept): Machine => { if (c.guessed.length) m.notes.push({ level: "ok", title: "What it took for granted", detail: c.guessed.map((g) => `${g.what}: ${g.v}. ${dot(g.why)}`).join(" ") }); return m; };
+
 export const CRAFT: Family = {
   id: "craft", name: "Aircraft from its job", what: "an aircraft worked out from what it has to do: how far, how fast, how much it carries and who rides in it", slots,
-  build(set, look, e): Machine { const m = missionFrom(set), w = worked(e, m), title = { family: "craft", name: "Aircraft" }; return w.small ? drafted(w.small, look, e, title) : grand(w.big, look, e, title); },
+  build(set, look, e): Machine { const m = missionFrom(set), w = worked(e, m), title = { family: "craft", name: "Aircraft" }; return w.small ? granted(drafted(w.small, look, e, title), w.small.concept) : grand(w.big, look, e, title); },
+  holds: heldTo, whys: reasons,
   ready: [
     { ask: "Make a camera drone that has wings so it can fly 100km and land vtol all on battery", name: "Longwing", blurb: "Four motors lift it, then it flies off on its wings and films for 100 km.", set: { range: 100, from: "up", power: "battery", camera: true, wings: true }, look: { color: "white", accent: "orange", label: "LONGWING" } },
     { ask: "An electric plane with a camera that films for 2 hours, thrown by hand", name: "Lookout", blurb: "Throw it, and it films for two hours.", set: { loiter: 120, from: "thrown", power: "battery", camera: true }, look: { color: "white", accent: "blue", label: "LOOKOUT" } },
