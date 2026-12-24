@@ -3,8 +3,8 @@
 <plist version="1.0"><dict>
   <key>CFBundleName</key><string>The Bench</string>
   <key>CFBundleDisplayName</key><string>The Bench</string>
-  <!-- The page's own storage is kept under this name, so changing it later leaves people's settings behind. Pick the real one before anybody installs this. -->
-  <key>CFBundleIdentifier</key><string>local.bench.desktop</string>
+  <!-- The page's own storage is kept under this name, and updates are only taken from apps that have it. Don't change it: installed copies would stop updating. -->
+  <key>CFBundleIdentifier</key><string>io.github.swiftyos.thebench</string>
   <key>CFBundleExecutable</key><string>Bench</string>
   <key>CFBundleIconFile</key><string>Bench</string>
   <key>CFBundlePackageType</key><string>APPL</string>

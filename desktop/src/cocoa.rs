@@ -185,6 +185,8 @@ impl Task { pub fn answer(self, status: u16, heads: &[(&str, &str)], body: &[u8]
 
 // ---- the app, its windows and its menus ----
 fn app() -> P { get(class("NSApplication"), "sharedApplication") }
+/// The name the system knows this app by.
+pub fn identifier() -> String { pool(|| text(get(get(class("NSBundle"), "mainBundle"), "bundleIdentifier"))) }
 /// Starts the app and never comes back. `ears.ready()` is the first thing it does.
 pub fn run(e: Rc<dyn Ears>) { main_only(); EARS.with(|x| *x.borrow_mut() = Some(e)); tell(app(), "setDelegate:", (hand(),)); tell(app(), "run", ()) }
 pub fn quit() { tell(app(), "terminate:", (null_mut::<c_void>(),)) }

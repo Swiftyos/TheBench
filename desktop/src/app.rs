@@ -36,6 +36,14 @@ fn swap(room: &Room, lock: &File) -> bool {
     if !ask(&another(&at, &me, &room.home), &["Use This One", "Show the Other"]) { if !TEST { cocoa::in_dock(false) } pipe::show(&room.bench); return false }
     cocoa::ask_to_quit(pid); for _ in 0..200 { if lock.try_lock().is_ok() { return true } std::thread::sleep(Duration::from_millis(50)) } ask("The other copy didn't quit. Quit it from its face in the top bar, then open this one again.", &["OK"]); false
 }
+/// Before 0.6.0 the app went by another name, and the system keeps what a page stores under the app's name. It's copied across once, before any page opens. The old one is left where it is.
+fn carry_over(home: &Path, id: &str) {
+    let kept = home.join("Library/WebKit"); let (from, to, part) = (kept.join("local.bench.desktop"), kept.join(id), kept.join(format!("{id}.part")));
+    if id != "io.github.swiftyos.thebench" || to.exists() || !from.is_dir() { return }
+    // Copied beside it first, so a copy that stops halfway is never taken for a whole one.
+    let _ = fs::remove_dir_all(&part); if std::process::Command::new("/usr/bin/ditto").arg(&from).arg(&part).status().is_ok_and(|s| s.success()) { let _ = fs::rename(&part, &to); }
+}
+
 /// Which copy is which: where the open one is, and whether this one is newer.
 fn another(at: &Path, me: &Path, home: &Path) -> String {
     let made = |p: &Path| fs::metadata(p).and_then(|m| m.modified()).ok(); let age = match (made(at), made(me)) { (Some(a), Some(b)) if b > a + Duration::from_secs(2) => " This one is newer.", (Some(a), Some(b)) if a > b + Duration::from_secs(2) => " This one is older.", _ => "" }; let dir = at.ancestors().nth(4).unwrap_or(at); let dir = dir.strip_prefix(home).map_or(dir.to_string_lossy().into_owned(), |d| format!("~/{}", d.display()));
@@ -47,6 +55,7 @@ pub fn run(quiet: bool) -> Result<(), String> {
     let room = Room::here(); let bad = |e: std::io::Error| format!("The Bench's folder can't be used: {e}"); folder(&room.bench).map_err(bad)?; cocoa::more_files();
     // One at a time. The second one asks the first for its window and goes. The file has the number of the one that's running in it.
     let mut lock = OpenOptions::new().create(true).write(true).truncate(false).open(room.bench.join("lock")).map_err(bad)?; if lock.try_lock().is_err() && (quiet || !swap(&room, &lock)) { return Ok(()) } let _ = lock.set_len(0).and_then(|_| write!(lock, "{}", std::process::id()));
+    carry_over(&room.home, &cocoa::identifier());
     let sock = pipe::open(&room.bench).map_err(bad)?; let files = site::files(&resources().join("page")); let seen = files.clone(); let wire = Arc::new(Wire::new(&room)); let tools = fs::read_to_string(resources().join("tools.json")).map_err(|e| format!("The app isn't whole: {e}"))?;
     let log = wire.clone(); let brain = Brain::start(resources().join("door.js"), room.clone(), wire, None, move |f| Door::open(seen, Some(sock), f)).map_err(bad)?; let me = std::env::current_exe().unwrap_or_default();
     let ports = std::env::var("BENCH_MODEL_PORTS").ok().filter(|p| TEST && p.bytes().all(|b| b.is_ascii_digit() || b == b',')).map_or(String::new(), |p| format!(",\"ports\":[{p}]"));
@@ -246,6 +255,13 @@ impl Ears for App {
     #[test] fn says_which_copy_is_which() {
         let dir = std::env::temp_dir().join(format!("bench-copies-{}", std::process::id())); let make = |n: &str, old: u64| { let p = dir.join(n).join("Bench.app/Contents/MacOS/Bench"); fs::create_dir_all(p.parent().unwrap()).unwrap(); File::create(&p).unwrap().set_modified(std::time::SystemTime::now() - Duration::from_secs(old)).unwrap(); p }; let (a, b) = (make("Applications", 90), make("dev/out", 0));
         let w = another(&a, &b, &dir); assert!(w.contains("in ~/Applications. This one is newer. Both"), "{w}"); let w = another(&b, &a, Path::new("/Users/x")); assert!(w.contains(&format!("in {}/dev/out. This one is older.", dir.display())), "{w}"); assert!(another(&a, &a, &dir).contains("~/Applications. Both")); fs::remove_dir_all(&dir).unwrap();
+    }
+    #[test] fn brings_what_the_old_name_had_stored() {
+        let home = std::env::temp_dir().join(format!("bench-carry-{}", std::process::id())); let _ = fs::remove_dir_all(&home); let kept = home.join("Library/WebKit"); let (old, new) = (kept.join("local.bench.desktop"), kept.join("io.github.swiftyos.thebench"));
+        fs::create_dir_all(old.join("WebsiteData")).unwrap(); fs::write(old.join("WebsiteData/a"), "old").unwrap();
+        carry_over(&home, "local.bench.probe"); assert!(!new.exists()); carry_over(&home, "io.github.swiftyos.thebench"); assert_eq!(fs::read_to_string(new.join("WebsiteData/a")).unwrap(), "old"); assert!(old.exists());
+        // Once only: what has been stored since isn't written over.
+        fs::write(new.join("WebsiteData/a"), "new").unwrap(); carry_over(&home, "io.github.swiftyos.thebench"); assert_eq!(fs::read_to_string(new.join("WebsiteData/a")).unwrap(), "new"); fs::remove_dir_all(&home).unwrap();
     }
     #[test] fn hangs_the_panel_where_it_fits() {
         let one = [Rect { x: 0., y: 80., w: 1512., h: 870. }, Rect { x: -1920., y: 0., w: 1920., h: 1055. }]; let at = |x, y, w, h| under(Rect { x, y, w, h: 24. }, &one, 348., h);

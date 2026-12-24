@@ -112,7 +112,7 @@ On the other Mac, and only with a copy from somebody you trust:
 
 Those steps are from Apple's pages, [Safely open apps on your Mac](https://support.apple.com/en-us/102445) and [Open a Mac app from an unknown developer](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unknown-developer-mh40616/mac). They haven't been tried with this app on another Mac. A Mac that a company manages may not allow it at all.
 
-To hand it out without any of that, sign and notarise it: change `local.bench.desktop` in `desktop/Info.plist` to an identifier of your own, sign with an Apple Developer ID in place of `-` at the end of `scripts/build-desktop.sh`, and send it to Apple with `notarytool`. The hardened runtime is already on, with one exception that JavaScriptCore needs to run at full speed (`desktop/entitlements.plist`).
+To hand it out without any of that, sign and notarise it: change `io.github.swiftyos.thebench` in `desktop/Info.plist` to an identifier of your own, put it and your team in `desktop/src/update.rs`, sign with an Apple Developer ID in place of `-` at the end of `scripts/build-desktop.sh`, and send it to Apple with `notarytool`. The hardened runtime is already on, with one exception that JavaScriptCore needs to run at full speed (`desktop/entitlements.plist`).
 
 ## When something's wrong
 

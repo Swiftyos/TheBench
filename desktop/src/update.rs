@@ -8,7 +8,7 @@ const FEED: &str = "https://api.github.com/repos/Swiftyos/TheBench/releases?per_
 const FROM: &str = "https://github.com/Swiftyos/TheBench/releases/download/";
 /// A new copy is only taken if it's signed by this Apple team and calls itself the Bench. Somebody who hands out their own copies puts their own team here.
 const OURS: &str = "=anchor apple generic and certificate leaf[subject.OU] = \"KWSUSB547X\"";
-const NAME: &str = " and identifier \"local.bench.desktop\"";
+const NAME: &str = " and identifier \"io.github.swiftyos.thebench\"";
 
 /// Where to look, where files may come from, and whether signatures are checked. Only the copy the tests drive can be told otherwise.
 pub struct Source { pub feed: String, pub from: String, pub signed: bool }
