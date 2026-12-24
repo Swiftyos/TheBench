@@ -13,7 +13,7 @@ const read = (ask: string) => settle(DRONE, { camera: true, ...Object.fromEntrie
 describe("a goal gives the right kind of drone", () => {
   it.each([...POCKET, ...CAMERA, ...WORK].map((r) => [r.name, r] as const))("%s", (_, r) => { expect(said(r.ask).sort).toBe("aircraft"); expect(read(r.ask)).toMatchObject({ frame: r.frame, rotors: r.rotors }); });
   it.each([
-    ["a drone", "flat-plate"], ["a fast FPV racing drone", "flat-plate"], ["a drone with six propellers", "flat-plate"], ["a drone that films my farm", "flat-plate"],
+    ["a drone", "flat-plate"], ["a fast FPV racing drone", "flat-plate"], ["a drone with six propellers", "flat-plate"], ["a drone that films my farm", "folding"], ["make me a camera drone", "folding"], ["an fpv camera drone", "flat-plate"], ["a racing drone with a camera", "flat-plate"],
     ["a drone to cover farmland faster", "big-arms"], ["a farm drone that maps my fields", "folding"], ["a drone with 16 inch propellers", "tube-arms"], ["a drone that lifts 100 kg", "big-arms"],
   ])("%s: %s", (ask, frame) => { expect(read(ask).frame).toBe(frame); });
 });

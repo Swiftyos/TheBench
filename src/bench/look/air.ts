@@ -10,6 +10,7 @@ export type Air = {
   /** Water: its level, how far you can see in it, how high its waves are, and whether there is any. */ uPool: U<THREE.Vector4>;
   /** Sun through a window: where its wall is along y, where its middle is along x, how dark it is out of the sun, and whether there is one. */ uPane: U<THREE.Vector4>;
   uWind: U<THREE.Vector2>;
+  /** Fog or rain: its colour, and the share of the light it takes each metre. */ uMist: U<THREE.Vector4>;
 };
 
 /** One small square of random numbers that every pattern is made from. It's smoothed as it shrinks, so patterns fade out with distance instead of crawling. */
@@ -20,7 +21,7 @@ function noises(): THREE.DataTexture {
 }
 export const air = (): Air => ({
   tNoise: { value: noises() }, uTime: { value: 0 }, uSunTo: { value: new THREE.Vector3(0, 0, 1) }, uSunHue: { value: new THREE.Vector3(1, 1, 1) }, uKey: { value: new THREE.Vector3(1, 1, 1) }, uTop: { value: new THREE.Vector3() }, uSide: { value: new THREE.Vector3() }, uUnder: { value: new THREE.Vector3() },
-  uAir: { value: new THREE.Vector4(0, 1000, 0, 0) }, uPool: { value: new THREE.Vector4(0, 8, 0, 0) }, uPane: { value: new THREE.Vector4(0, 0, 0.4, 0) }, uWind: { value: new THREE.Vector2(1, 0.3) },
+  uAir: { value: new THREE.Vector4(0, 1000, 0, 0) }, uPool: { value: new THREE.Vector4(0, 8, 0, 0) }, uPane: { value: new THREE.Vector4(0, 0, 0.4, 0) }, uWind: { value: new THREE.Vector2(1, 0.3) }, uMist: { value: new THREE.Vector4() },
 });
 /** Puts everything that shares this air under one of the skies. */
 export function breathe(a: Air, s: Sky, sun: { d: number[]; c: number[] }) {
@@ -37,7 +38,7 @@ vec4 rough3(vec2 p) { vec4 s = grain(p) * .54; p = SPIN * p + 3.7; s += grain(p)
 
 /** Needs GRAIN first. `cameraPosition` is three.js's own. */
 export const AIR = /* glsl */ `
-uniform float uTime; uniform vec3 uSunTo, uSunHue, uTop, uSide, uUnder; uniform vec4 uAir, uPool, uPane; uniform vec2 uWind;
+uniform float uTime; uniform vec3 uSunTo, uSunHue, uTop, uSide, uUnder; uniform vec4 uAir, uPool, uPane, uMist; uniform vec2 uWind;
 /* The clear sky, brighter and warmer towards the sun. */
 vec3 airlight(vec3 d) {
   float m = max(dot(d, uSunTo), 0.), low = 1. - smoothstep(0., .35, d.z); vec3 c = mix(uSide * 1.5, uTop * 1.12, pow(max(d.z, 0.), .5));
@@ -56,7 +57,7 @@ vec3 hazed(vec3 c, vec3 at) {
     if (in_) return mix(murk(d), c, exp(-(down > 0. ? far : min(far, (uPool.x - cameraPosition.z) / max(d.z, 1e-3))) / uPool.y));
   }
   if (uAir.x > 0.) { float t = clamp(d.z * far / uAir.y, -40., 40.), thick = uAir.x * far * exp(-max(cameraPosition.z, 0.) / uAir.y) * (abs(t) > 1e-3 ? (1. - exp(-t)) / t : 1.); c = mix(airlight(vec3(d.xy, max(d.z, 0.))), c, exp(-thick)); }
-  return c;
+  return uMist.w > 0. ? mix(uMist.rgb, c, exp(-far * uMist.w)) : c;
 }
 /* Tall windows with bars across, thrown along the floor and up whatever stands in the way. */
 float pane(vec3 at) {

@@ -236,7 +236,7 @@ export class Tape {
   jet(body: number, at: Vec, dir: Vec) { this.rec(9, [body, ...at, ...dir]); return this.n.jets++; }
   hull(body: number, at: Vec, litres: number, size: number, cda: Vec) { this.rec(10, [body, ...at, litres / 1000, size, ...cda]); }
   field(x0: number, y0: number, dx: number, nx: number, ny: number, h: ArrayLike<number>) { this.rec(11, [x0, y0, dx, nx, ny, ...Array.from(h)]); }
-  env(e: { rho?: number; wind?: Vec; gust?: number; water?: number; wave?: number; wavelen?: number; ground?: boolean; g?: number; iters?: number; mu?: number; shear?: boolean } = {}) { this.rec(12, [e.rho ?? 1.225, ...(e.wind ?? [0, 0, 0]), e.gust ?? 0, e.water ?? NaN, e.wave ?? 0, e.wavelen ?? 4, e.ground === false ? 0 : 1, e.g ?? 9.80665, e.iters ?? 30, e.mu ?? 0.8, e.shear ? 1 : 0]); }
+  env(e: { rho?: number; wind?: Vec; gust?: number; water?: number; wave?: number; wavelen?: number; ground?: boolean; g?: number; iters?: number; mu?: number; shear?: boolean; /** How rough the ground upwind is, m. With this the wind has real swirls in it, `gust` is how much it wanders, m/s, and `jolt` is how big its sudden gusts are. */ rough?: number; jolt?: number } = {}) { this.rec(12, [e.rho ?? 1.225, ...(e.wind ?? [0, 0, 0]), e.gust ?? 0, e.water ?? NaN, e.wave ?? 0, e.wavelen ?? 4, e.ground === false ? 0 : 1, e.g ?? 9.80665, e.iters ?? 30, e.mu ?? 0.8, e.shear ? 1 : 0, e.rough ?? 0, e.jolt ?? 0]); }
   pack(p: { chem: "li" | "lfp" | "nimh"; cells: number; ah: number; ohm: number; soc?: number; extra?: number }) { this.rec(13, [p.chem === "li" ? 0 : p.chem === "lfp" ? 1 : 2, p.cells, p.ah, p.ohm, p.soc ?? 1, p.extra ?? 0]); return this.n.packs++; }
   set(body: number, q: number[]) { this.rec(14, [body, ...q]); }
   weld(a: number, b: number, pa: Vec, pb: Vec, on = false, stiff = true) { this.rec(15, [a, b, ...pa, ...pb, stiff ? 1 : 0, on ? 1 : 0]); return this.n.welds++; }
@@ -287,7 +287,10 @@ export class World {
   felt(): Felt { const o = this.e.out(this.e.x.world_felt(this.p)), n = o[0], v = (i: number): Vec => [o[i], o[i + 1], o[i + 2]]; let i = 1; const on = Array.from({ length: n }, () => { const r = { body: o[i], kind: KINDS[o[i + 1]], id: o[i + 2], at: v(i + 3), force: v(i + 6), twist: v(i + 9) }; i += 12; return r; }); return { on, rush: Array.from({ length: this.n.bodies }, () => { const r = { a: v(i), w: v(i + 3), dw: v(i + 6) }; i += 9; return r; }) }; }
   get t() { return this.seen[this.o.t]; }
   get com(): Vec { const a = this.o.t + 1; return [this.seen[a], this.seen[a + 1], this.seen[a + 2]]; }
+  /** The air round the first body, m/s, when the wind is a real one. Otherwise only how much it's gusting. */ get air(): Vec { const a = this.o.t + 4; return [this.seen[a], this.seen[a + 1], this.seen[a + 2]]; }
+  /** How many places something is touching something else. */ get touching() { return this.seen[this.o.t + 7]; }
   push(body: number, at: Vec, force: Vec) { this.e.x.world_push(this.p, body, ...at, ...force); }
+  /** The air at any place, m/s. */ airAt(x: Vec): Vec { const a = this.e.out(this.e.x.world_air(this.p, ...x)); return [a[0], a[1], a[2]]; }
   rays(from: Vec, dirs: Vec[], max: number, skip = -1) { const l = dirs.flatMap((d) => [...from, ...d]), o = this.e.lend([l], (p) => this.e.out(this.e.x.world_rays(this.p, p, dirs.length, max, skip))); return dirs.map((_, i) => ({ d: o[i * 2], hit: o[i * 2 + 1] })); }
   /** How many times each body has been picked up and put somewhere, which is a script's doing and not a push. */ readonly puts: Record<number, number> = {};
   put_(body: number, q: number[], stop = true) { this.puts[body] = (this.puts[body] ?? 0) + 1; this.e.lend([q], (p) => this.e.x.world_put(this.p, body, p, q.length, stop ? 1 : 0)); }

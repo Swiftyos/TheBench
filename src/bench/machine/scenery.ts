@@ -29,8 +29,20 @@ export class Scenery {
   constructor(private all: Shared, private p: Place, private o: { /** Share of the full amount of grass and trees. */ much: number }) {
     this.sky = dome(all); this.group.add(this.sky, this.outside); this.own.push(this.sky.geometry, this.sky.material as THREE.Material); const out = p.sky !== "indoors", lay = LAYS[p.id] ?? { fields: Math.max(...p.size) * 0.5, hills: Math.max(240, Math.max(...p.size) * 0.7), plan: Math.min(300, Math.max(...p.size) * 1.2), tall: 0.05, much: 0.8 }; this.grass = p.ground === "grass" || !!lay.road;
     const w = p.wind ?? [0.7, 0.3, 0]; (all.uWind.value as THREE.Vector2).set(w[0], w[1]).multiplyScalar(0.6); all.uPool.value.set(p.water ?? 0, p.clear ?? 7, p.wave ?? 0, p.water === undefined ? 0 : lay.sea ? 2 : 1); all.uPane.value.set(0, 0, 0.42, 0);
-    if (out) this.outdoors(lay); else this.indoors();
+    if (out) this.outdoors(lay); else this.indoors(); const far = this.seen, grey = new THREE.Color("#c3cacd"); all.uMist.value.set(grey.r, grey.g, grey.b, far ? 3 / far : 0); if (far) this.mist(far); if (p.rain) this.pour(p.rain);
   }
+  // ---- weather ----
+  private haze?: THREE.Mesh; private drops?: THREE.LineSegments;
+  /** Things fade away to grey the further off they are, with nothing at all to see past the end of it. */
+  private mist(far: number) { const m = new THREE.MeshBasicMaterial({ color: "#c3cacd", side: THREE.BackSide, fog: false }), g = new THREE.SphereGeometry(far * 1.5, 24, 16); this.haze = new THREE.Mesh(g, m); this.haze.userData.unseen = true; this.group.add(this.haze); this.own.push(m, g); }
+  /** The fog the whole scene should have, if there is any. Light falls off so that a twentieth is left at the distance it's named for. */
+  get fog() { const far = this.seen; return far ? new THREE.FogExp2("#c3cacd", 1.73 / far) : null; }
+  /** How far off things can still be made out, m. Rain takes the same share of the light here as it does from the machine's own cameras: see dims in weather.ts. A twentieth is left after 13 dB. */
+  private get seen() { const { fog, rain } = this.p; return fog ?? (rain ? 13010 / (1.076 * rain ** 0.67) : undefined); }
+  /** Streaks that fall round the camera, slanted by the wind. */
+  private pour(rain: number) { const n = Math.round(Math.min(9000, 800 + rain * 220) * this.o.much), at = new Float32Array(n * 6), w = this.p.wind ?? [0, 0, 0], g = new THREE.BufferGeometry(); for (let i = 0; i < n; i++) { const x = Math.random() * 16, y = Math.random() * 16, z = Math.random() * 10; at.set([x, y, z, x - w[0] * 0.03, y - w[1] * 0.03, z + 0.24], i * 6); } g.setAttribute("position", new THREE.BufferAttribute(at, 3)); const m = new THREE.LineBasicMaterial({ color: "#eef4f8", transparent: true, opacity: 0.5, depthWrite: false }); this.drops = new THREE.LineSegments(g, m); this.drops.frustumCulled = false; this.drops.userData.unseen = true; this.group.add(this.drops); this.own.push(g, m); }
+  private weather(t: number, c: THREE.Vector3) { this.haze?.position.copy(c); const d = this.drops; if (!d) return; const a = d.geometry.getAttribute("position") as THREE.BufferAttribute, w = this.p.wind ?? [0, 0, 0], v = [w[0], w[1], -8], dt = Math.min(0.1, Math.max(0, t - this.fell)), size = [16, 16, 10], low = [c.x - 8, c.y - 8, c.z - 5]; this.fell = t; for (let i = 0; i < a.count; i += 2) for (let k = 0; k < 3; k++) { const was = a.array[i * 3 + k], to = was + v[k] * dt, now = low[k] + ((((to - low[k]) % size[k]) + size[k]) % size[k]); a.array[i * 3 + k] = now; a.array[i * 3 + 3 + k] += now - was; } a.needsUpdate = true; }
+  private fell = 0;
 
   // ---- out of doors ----
   private outdoors(lay: Lay) {
@@ -184,11 +196,12 @@ export class Scenery {
 
   /** Once a frame: the clock, where the eye is, and how wide a circle of real shadows there is round it. `foot` is what the machine flattens: its middle, how far it reaches and how hard it blows down. */
   update(o: { t: number; cam: THREE.PerspectiveCamera; look: THREE.Vector3; dots: number; shadow: number; foot: [number, number, number, number]; real: number }) {
+    if (this.haze || this.drops) this.weather(o.t, o.cam.getWorldPosition(new THREE.Vector3()));
     (this.all as Air).uTime.value = o.t; this.sky.position.copy(o.cam.position); this.plot.uEye.value.copy(o.look); this.plot.uOut.value.y = o.shadow; this.plot.uFoot.value.set(...o.foot); const high = o.cam.position.z < 1600; this.outside.visible = high;
     /* If frames are coming slowly the grass thins out, a little at a time, until they aren't. */ if (o.real > 0) { this.slow += ((o.real > 0.027 ? 1 : 0) - this.slow) * Math.min(1, o.real * 0.8); if (this.slow > 0.6 && this.share > 0.15) { this.share *= 0.72; this.slow = 0.2; } }
     this.lawn?.update(o.cam, o.look, (2 * Math.tan((o.cam.fov * Math.PI) / 360)) / o.dots, this.share);
   }
-  dispose() { this.lawn?.dispose(); for (const x of this.own) x.dispose(); this.group.removeFromParent(); this.all.uPool.value.w = 0; this.all.uPane.value.w = 0; }
+  dispose() { this.lawn?.dispose(); for (const x of this.own) x.dispose(); this.group.removeFromParent(); this.all.uPool.value.w = 0; this.all.uPane.value.w = 0; this.all.uMist.value.w = 0; }
 }
 /** An oval of water in rings fine enough to bend with the waves. */
 function pool(a: number, b: number, rings: number, n: number, /** More than 1 packs the rings closer near the middle. */ pack = 1): THREE.BufferGeometry { const pos: number[] = [0, 0, 0], ix: number[] = []; for (let j = 1; j <= rings; j++) for (let i = 0; i < n; i++) { const t = (i / n) * 2 * Math.PI; pos.push(Math.cos(t) * a * (j / rings) ** pack, Math.sin(t) * b * (j / rings) ** pack, 0); } for (let i = 0; i < n; i++) ix.push(0, 1 + i, 1 + ((i + 1) % n)); for (let j = 1; j < rings; j++) for (let i = 0; i < n; i++) { const p = 1 + (j - 1) * n + i, q = 1 + (j - 1) * n + ((i + 1) % n); ix.push(p, p + n, q + n, p, q + n, q); } const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(new Float32Array(pos.length).map((_, i) => (i % 3 === 2 ? 1 : 0)), 3)); g.setIndex(ix); return g; }

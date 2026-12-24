@@ -1,6 +1,6 @@
 // Reads what somebody wants a drone for and turns it into settings: what it carries, what it sees with, how light it must be. The kind of frame, its propellers and how many it has follow from those.
 import type { Set, Value } from "../family";
-import { fitting, FRAMES } from "./scale";
+import { fitting, FRAMES, USUAL_WIND } from "./scale";
 
 export type Heard = Record<string, { v: Value; said: string }>;
 const n = (s: string) => Number(s.replace(",", ".")), GRAMS: [RegExp, number][] = [[/^(kg|kgs|kilos?|kilograms?)$/, 1000], [/^(g|grams?|gr)$/, 1], [/^(lbs?|pounds?)$/, 453.6], [/^(oz|ounces?)$/, 28.35], [/^(l|litres?|liters?)$/, 1000], [/^(gal|gallons?)$/, 3785]];
@@ -25,6 +25,15 @@ const KIT: [RegExp, string][] = [
   [/\b((?:for|carr(?:y|ies|ying)|lift(?:s|ing)?|holds?) (?:large|big|bigger|heavy|heavier) sensors)\b/, "sensor-mount"], [/\b(winch(?:es)?|lowers? (?:it|the load|a load|loads|cargo|parcels?)|on a (?:line|rope|cable))\b/, "on-winch"], [/\b(cargo box(?:es)?|cargo|freight|crates?|supplies|haul(?:s|ing|age)?|heavy[ -]?(?:lift\w*|loads?|deliver\w*))\b/, "cargo-box"],
   [/\b(swap(?:s|ping|pable)? (?:sensors?|payloads?|cameras?)|(?:several|many|different|multiple|up to \w+) (?:sensors|payloads)|sensor payloads?|carr(?:y|ies|ying) (?:sensors?|instruments?|survey gear|a lidar)|inspect\w* (?:platform|payloads?)|quick[ -]release)\b/, "sensor-mount"],
 ];
+/** "In 50 knot winds", "winds of 60 mph", "gusts up to 20 m/s". Any other speed is how fast it goes, not the wind. */
+const SPEED = "(knots?|kts?|kn|mph|miles (?:an|per) hour|km ?\\/ ?h|kph|kmh|kilomet(?:re|er)s (?:an|per) hour|m ?\\/ ?s|met(?:re|er)s (?:a|per) second)", MPS: [RegExp, number][] = [[/^k(n|t)/, 0.5144], [/^m(ph|iles)/, 0.447], [/^k/, 1 / 3.6], [/^m/, 1]], AIR_ = "(?:head ?)?(?:winds?|gusts?|gales?|breezes?|storms?)";
+/** The lowest wind of each force on the Beaufort scale, m/s. */ const BEAUFORT = [0, 0.3, 1.6, 3.4, 5.5, 8, 10.8, 13.9, 17.2, 20.8, 24.5, 28.5, 32.7];
+/** The wind somebody wants it to fly in, m/s. Words without a number get the bottom of what the Beaufort scale calls that. */
+export function windOf(t: string): { v: number; said: string } | undefined {
+  const a = t.match(new RegExp(`\\b${NUM}[ -]?${SPEED}[ -]?(?:[a-z]+ )?${AIR_}\\b`)) ?? t.match(new RegExp(`\\b${AIR_}\\b[^.\\d]{0,24}?${NUM}[ -]?${SPEED}\\b`)); if (a) return { v: n(a[1]) * MPS.find(([re]) => re.test(a[2]))![1], said: a[0] };
+  const f = t.match(/\b(?:beaufort|force) (\d{1,2})\b/); if (f && BEAUFORT[Number(f[1])] !== undefined) return { v: BEAUFORT[Number(f[1])], said: f[0] };
+  for (const [re, v] of [[/\b(?:hurricanes?)\b/, 32.7], [/\bstorm(?:s|y)?(?: winds?| weather)?\b/, 24.5], [/\bgales?\b/, 17.2], [/\b(?:(?:very |really )?(?:strong|high|heavy|severe|fierce) (?:winds?|gusts?)|very windy|windproof|wind[- ]resistant)\b/, 13.9]] as [RegExp, number][]) { const m = t.match(re); if (m) return { v, said: m[0] }; } return undefined;
+}
 const PLAIN = /\b(rac(?:e|es|er|ing)|freestyle|acrobat\w*|tricks)\b/;
 
 /** The settings a goal asks for, each with the words that did it. */
@@ -45,6 +54,9 @@ export function droneGoal(ask: string): Heard {
   // ---- what it looks with ----
   const works = kit && kit.id !== "sensor-mount", eye = works || (!kit && load > 0) ? undefined : EYE.map(([re, id]) => ({ id, m: rest.match(re)?.[0] })).find((x) => x.m && !(PLAIN.test(t) && x.id === "cam-wide")), fpv = !eye && !works && !PLAIN.test(t) ? rest.match(/\bfpv\b/) : null, calm = t.match(/\b(newcomers?|beginners?|safe(?:ly|r)?|indoors?|guards?|guarded|ducts?|protected|around (?:people|kids|children))\b/);
   if (eye) put("eye", eye.id === "cam-three" && out.limit === undefined && /\b(flagship|professional)\b/.test(t) ? "cam-trio" : eye.id, eye.m!); else if (fpv && calm) put("eye", "cam-wide", `${fpv[0]}, ${calm[0]}`); else if (out.limit && !kit && !load && /camera|photo|film|video|4k|8k/.test(t)) put("eye", Number(out.limit.v) < 200 ? "cam-half" : "cam-three", out.limit.said); if (out.eye || out.kit) put("camera", true, (out.eye ?? out.kit).said); // whoever flies a load needs to see where it's going
+  // ---- a drone for taking pictures is a proper camera drone, not a racing frame with a camera on it. "FPV" and "racing" still are ----
+  const shoots = !works && !load && !PLAIN.test(t) && !/\b(?:fpv|diy|kit|hobby|freestyle)\b/.test(t) && !out.prop ? rest.match(/\b(?:camera|photos?|photograph\w*|pictures?|film(?:s|ing)?|video\w*|footage|4k|8k)\b/) : null; if (shoots && !out.eye) put("eye", "cam-three", shoots[0]); if (out.eye) put("camera", true, out.eye.said);
+  const blow = windOf(t); if (blow && blow.v >= 3) { put("wind", Math.min(40, Math.ceil(blow.v)), blow.said); if (blow.v > USUAL_WIND && !kit && !load && !PLAIN.test(t)) put("frame", "folding", blow.said); }
   // ---- the frame, only where the words really name one ----
   const cage = t.match(/\b(prop(?:eller)?[ -]?guards?|full guards?|guards?|guarded|ducted|ducts|caged?|protected propellers?|around (?:people|kids|children)|indoors?)\b/), folds = t.match(/\b(fold(?:s|ing|able|ed)?|collapsible)\b/), small = ["cam-half", "cam-wide", "cam-three", "cam-round"];
   if (!kit && !load && !PLAIN.test(t)) { if (cage && (!out.eye || small.includes(String(out.eye.v)))) put("frame", "guarded", cage[0]); else if (folds && (!out.eye || !["cam-cine"].includes(String(out.eye.v)))) put("frame", "folding", folds[0]); }
@@ -62,9 +74,9 @@ export const jobbed = (h: Heard) => ["kit", "eye", "limit", "frame"].some((x) =>
 /** Lenses and sensors come with sizes of their own: "1-inch", "70 mm", "4/3", "48 MP", "8K". They say which camera, not how big the drone is. */
 const OPTICS = /\b\d\/\d(?:\.\d)?(?:[- ]?inch|")?|\b(?:1|one)[ -]inch\b(?! prop)|\b\d{2,3}(?: ?mm)? and \d{2,3} ?mm\b|\b\d{2,3} ?mm (?=(?:medium|tele|lens|zoom|wide|camera|f\/))|\b\d+ ?(?:mp|megapixels?|k|fps)\b(?:\/\d+)?|\b(?:4k|8k) at \d+\b|\b360[ -]?(?:degrees?|°)?|\b1[45]\d ?(?:degrees?|°)/g;
 /** The words that are left once the goal has had what it needs, so "249 g" and "70 mm" aren't taken for something else as well. */
-export const leftOver = (ask: string, h: Heard): string => { let t = ask.toLowerCase().replace(/(\d),(\d{3})\b/g, "$1$2").replace(OPTICS, " "); for (const id of ["limit", "payload", "prop"]) if (h[id] && /\d/.test(h[id].said)) t = t.replace(h[id].said, " "); return t.replace(/\s+/g, " ").trim(); };
+export const leftOver = (ask: string, h: Heard): string => { let t = ask.toLowerCase().replace(/(\d),(\d{3})\b/g, "$1$2").replace(OPTICS, " "); for (const id of ["limit", "payload", "prop", "wind"]) if (h[id] && /\d/.test(h[id].said)) t = t.replace(h[id].said, " "); return t.replace(/\s+/g, " ").trim(); };
 /** What the finished drone is held to. */
-export const heldTo = (h: Heard): { id: string; label: string; op: "<=" | ">="; value: number; unit: string; words: string }[] => [...(h.limit ? [{ id: "kg", label: "Weight", op: "<=" as const, value: Number(h.limit.v) / 1000, unit: "kg", words: h.limit.said }] : []), ...(h.payload && /\d/.test(h.payload.said) ? [{ id: "payload", label: "Load to carry", op: ">=" as const, value: Number(h.payload.v), unit: "g", words: h.payload.said }] : [])];
+export const heldTo = (h: Heard): { id: string; label: string; op: "<=" | ">="; value: number; unit: string; words: string }[] => [...(h.limit ? [{ id: "kg", label: "Weight", op: "<=" as const, value: Number(h.limit.v) / 1000, unit: "kg", words: h.limit.said }] : []), ...(h.payload && /\d/.test(h.payload.said) ? [{ id: "payload", label: "Load to carry", op: ">=" as const, value: Number(h.payload.v), unit: "g", words: h.payload.said }] : []), ...(h.wind && h.frame?.v === "folding" && Number(h.wind.v) > USUAL_WIND ? [{ id: "wind", label: "Wind it holds still in", op: ">=" as const, value: Number(h.wind.v), unit: "m/s", words: h.wind.said }] : [])];
 const COUNT: Record<string, string> = { 4: "Four", 6: "Six", 8: "Eight", "4x2": "Eight" };
 /** The kind of drone this comes to, and why that kind. */
 export function kindOf(now: Set, given: ReadonlySet<string>, kg: number): { pick: string; why: string } | null { const p = fitting(now, given); return p.frame === "flat-plate" || !p.why ? null : { pick: `${FRAMES[p.frame]}. ${COUNT[p.rotors]} ${p.prop} inch propellers${p.rotors === "4x2" ? ", in pairs on four arms" : ""}`, why: `It takes off at ${kg >= 10 ? Math.round(kg) : kg >= 1 ? kg.toFixed(1) : Math.round(kg * 1000)} ${kg >= 1 ? "kg" : "g"}. ${p.why}` }; }

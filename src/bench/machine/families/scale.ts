@@ -29,7 +29,7 @@ export const frameOf = (prop: string): Frame => (Object.keys(PROPS) as Frame[]).
 const HOLDS: Record<string, number> = { 3: 0.11, 5: 0.5, 6: 0.085, 7: 0.75, 9: 0.28, 10: 1.35, 11: 0.42, 16: 1.35, ...Object.fromEntries(UNITS.map((u) => [String(u.inches), u.rated])) };
 const CELLS: Record<string, number> = { 3: 2, 5: 6, 6: 2, 7: 6, 9: 4, 10: 6, 11: 4, 16: 6, ...Object.fromEntries(UNITS.map((u) => [String(u.inches), u.cells])) };
 /** Kinds of battery each frame can take. Small ones want light ones; a farm drone wants one that's full again in ten minutes. */
-export const CHEMSOF: Record<Frame, Chem[]> = { "flat-plate": [], guarded: ["pouch"], folding: ["pouch"], "tube-arms": ["round", "solid"], "big-arms": ["farm"] };
+export const CHEMSOF: Record<Frame, Chem[]> = { "flat-plate": [], guarded: ["pouch"], folding: ["pouch"], "tube-arms": ["round", "solid", "pouch"], "big-arms": ["farm"] };
 /** Two rotors turning in the same column of air need this much more power than two on their own. Momentum theory says up to 1.28 and tests say 1.16 to 1.25. */
 export const STACKED = 1.22;
 /** What a coaxial lower propeller finds: air already on its way down, at the speed the upper one gave it. In turns-and-diameters, so it holds at any speed. */
@@ -43,7 +43,8 @@ export const gear = (kit: Kit, kg: number): number => ({ nothing: 0, "on-hook": 
 /** A falling load is worse than a falling drone, so what flies cargo over places people may be keeps flying on seven motors. */
 export const mustStayUp = (kit: Kit, kg: number) => (kit === "cargo-box" || kit === "on-winch") && kg > 8;
 
-export type Mission = { payload: number; minutes: number; kit: Kit; eye: string; sense: Sense; limit: number; frame?: Frame; prop?: string; rotors?: string; style: string; camera: boolean; dock: boolean };
+/** Wind an ordinary camera drone holds still in, m/s. DJI says 10.7 to 12 for its own. */ export const USUAL_WIND = 12;
+export type Mission = { /** Average wind it has to hold still in, m/s. */ wind?: number; payload: number; minutes: number; kit: Kit; eye: string; sense: Sense; limit: number; frame?: Frame; prop?: string; rotors?: string; style: string; camera: boolean; dock: boolean };
 export type Pick = { frame: Frame; prop: string; rotors: string; kg: number; minutes: number; ok: boolean; why: string };
 /** Weight without a battery or a load: what the builder's own designs come to, within about a tenth. */
 export function bare(m: Mission, prop: string, rotors: string, f: Frame = m.frame ?? frameOf(prop)): number {
@@ -72,7 +73,7 @@ const memo = new Map<string, Pick>(), PLATE_LOAD = 1.5;
 /** The smallest thing that does the job. It tries each propeller in turn, then pairs of them, and stops at the first that lifts it, for long enough, within the weight. */
 export function choose(m: Mission): Pick {
   const key = JSON.stringify(m), had = memo.get(key); if (had) return had; const kg = m.payload / 1000, up = mustStayUp(m.kit, kg), tried: (Pick & { short: string })[] = [];
-  const carries = (p: string, f: Frame) => !m.camera || !m.eye || eyesFor(p, f).includes(m.eye), all = frames(m).flatMap((f) => PROPS[f].filter((p) => (m.prop ? p === m.prop : (f !== "flat-plate" || p !== "3") && carries(p, f))).map((p) => ({ f, p }))), list = all.length ? all : [{ f: frameOf(m.prop ?? "5"), p: m.prop ?? "5" }];
+  const carries = (p: string, f: Frame) => !m.camera || !m.eye || eyesFor(p, f).includes(m.eye), all = frames(m).flatMap((f) => PROPS[f].filter((p) => (m.prop ? p === m.prop : /* The little ones' motors can't turn fast enough to keep up with a strong wind, and rings catch it. */ !(m.wind && (f === "guarded" || (f === "folding" && p !== "9" && carries("9", f)))) && (f !== "flat-plate" || p !== "3") && carries(p, f))).map((p) => ({ f, p }))), list = all.length ? all : [{ f: frameOf(m.prop ?? "5"), p: m.prop ?? "5" }];
   const layouts = m.rotors ? [m.rotors] : up ? ["4x2"] : ["4", "4x2"]; let out: Pick | undefined;
   for (const l of layouts) for (const { f, p } of list) { if (out || !LAYOUTS[f].includes(l)) continue; const g = guess(m, p, l, f), pick = { frame: f, prop: p, rotors: l, kg: g.kg, minutes: g.minutes, ok: g.ok, why: "", short: g.short }; tried.push(pick); if (g.ok) out = { ...pick, why: reason(pick, tried, up) }; }
   // Nothing does it all. The one that lifts it and stays up longest comes next, and the builder says what falls short.
@@ -100,12 +101,12 @@ export const usualLoad = (now: Choices, given: ReadonlySet<string> = new Set()):
 /** What the settings say it has to do. A choice nobody made counts for nothing. */
 export function missionOf(now: Choices, given: ReadonlySet<string>): Mission {
   const kit = (given.has("kit") ? now.kit : "nothing") as Kit, eye = given.has("eye") && now.eye !== "fpv" && now.camera !== false ? String(now.eye) : "", payload = given.has("payload") ? Number(now.payload) : usualLoad({ ...now, kit }, given), frame = given.has("frame") ? (now.frame as Frame) : undefined;
-  const m: Mission = { payload, minutes: given.has("minutes") ? Number(now.minutes) : usualMinutes(kit, eye, frame ?? "", payload), kit, eye, sense: (given.has("sense") ? now.sense : "nothing-extra") as Sense, limit: Number(now.limit) || 0, style: String(now.style), camera: now.camera !== false, dock: false, ...(frame ? { frame } : {}) };
+  const m: Mission = { payload, minutes: given.has("minutes") ? Number(now.minutes) : usualMinutes(kit, eye, frame ?? "", payload), kit, eye, sense: (given.has("sense") ? now.sense : "nothing-extra") as Sense, limit: Number(now.limit) || 0, style: String(now.style), camera: now.camera !== false, dock: false, ...(Number(now.wind) > USUAL_WIND ? { wind: Number(now.wind) } : {}), ...(frame ? { frame } : {}) };
   if (given.has("prop")) { const f = frames(m).find((x) => PROPS[x].includes(String(now.prop))); if (f) { m.frame = f; m.prop = String(now.prop); } } if (given.has("rotors")) m.rotors = String(now.rotors); return m;
 }
 /** The frame, propeller and layout that go with everything else that's been said. A plain drone stays the plain hobby one. */
 export function fitting(now: Choices, given: ReadonlySet<string>): Pick {
-  const m = missionOf(now, given), plain = m.kit === "nothing" && !m.eye && !m.limit && m.payload <= PLATE_LOAD * 1000 && (m.minutes <= 35 || m.frame === "flat-plate") && (m.frame ?? "flat-plate") === "flat-plate";
+  const m = missionOf(now, given), plain = m.kit === "nothing" && !m.wind && !m.eye && !m.limit && m.payload <= PLATE_LOAD * 1000 && (m.minutes <= 35 || m.frame === "flat-plate") && (m.frame ?? "flat-plate") === "flat-plate";
   if (plain) return { frame: "flat-plate", prop: m.prop ?? "5", rotors: m.rotors && LAYOUTS["flat-plate"].includes(m.rotors) ? m.rotors : "4", kg: 0, minutes: m.minutes, ok: true, why: "" };
   if (m.rotors && !frames(m).some((f) => LAYOUTS[f].includes(m.rotors!))) delete m.rotors; return choose(m);
 }
