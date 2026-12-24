@@ -24,7 +24,9 @@ Somebody says what they want to make. The Bench designs it in 3D, tests it, and 
 | `commit-msg` | The commit message |
 | `pre-push` | The messages and authors of every commit being pushed, in case a hook was skipped |
 
-The rules are in `scripts/attribution.mjs`, and `tests/attribution.test.ts` tests them. Hooks can't see a pull request's description, so check that yourself.
+`scripts/precommit.mjs` checks types, the quick tests, lint and format on what's staged. No hook runs it yet, so run it by hand: `node scripts/precommit.mjs`. Most older files don't pass lint or format yet, so it only asks that they're left no worse. New files must pass both. `pnpm format <files>` tidies them. See the top of `scripts/precommit.mjs`.
+
+The credit rules are in `scripts/attribution.mjs`, and `tests/attribution.test.ts` tests them. Hooks can't see a pull request's description, so check that yourself.
 
 ## Testing
 

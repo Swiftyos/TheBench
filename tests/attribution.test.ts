@@ -25,6 +25,8 @@ describe("the hooks", () => {
   const git = (...a: string[]) => spawnSync("git", a, { cwd: repo, env, encoding: "utf8" });
   const write = (f: string, s: string) => { writeFileSync(join(repo, f), s); git("add", f); };
   mkdirSync(join(repo, "scripts"), { recursive: true }); cpSync(resolve(".githooks"), join(repo, ".githooks"), { recursive: true }); cpSync(resolve("scripts/attribution.mjs"), join(repo, "scripts/attribution.mjs"));
+  // The rest of what a commit must pass is scripts/precommit.mjs. This is only about credit.
+  writeFileSync(join(repo, "scripts/precommit.mjs"), "");
   for (const h of ["pre-commit", "commit-msg", "pre-push"]) chmodSync(join(repo, ".githooks", h), 0o755);
   execFileSync("git", ["init", "-q", "-b", "main"], { cwd: repo, env }); execFileSync("git", ["init", "-q", "--bare", join(dir, "far")], { env });
   for (const [k, v] of [["user.name", "Sam"], ["user.email", "sam@example.com"], ["core.hooksPath", ".githooks"], ["remote.origin.url", join(dir, "far")]]) git("config", k, v);
