@@ -17,7 +17,7 @@ const STILL: Shift = { R: [1, 0, 0, 0, 1, 0, 0, 0, 1], at: [0, 0, 0] };
 
 export class Eye {
   readonly name: string; readonly sees: Sees; /** Where it's been told to point, degrees from straight ahead: left and up are more. */ told = { pan: 0, tilt: 0 }; /** Where it's got to. */ now = { pan: 0, tilt: 0 };
-  /** A heat camera has an ordinary one beside it. This says which it's showing. */ heat = true;
+  /** A heat camera has an ordinary one beside it. This says which it's showing. */ heat = true; /** How many times closer it's zoomed in. */ zoom = 1;
   /** How the gimbal's three joints stand, radians: round, over and up. */ private set: Vec = [0, 0, 0]; private face: Mat; private mount: Mat; private sum: Vec = [0, 0, 0]; private was?: Vec;
   constructor(readonly item: Item, name?: string) { const M = euler(item.turn), { way } = item.sees!, /* A range sensor may be screwed on sideways. Its numbers are read out the right way up whichever way that is. */ ups = item.sees!.kind === "range" ? [0, 1, 2].reduce((l, i) => [...l, cross(way, l[i])], [item.sees!.up]) : [item.sees!.up], s = { ...item.sees!, up: ups.reduce((a, b) => (turned(M, b)[2] > turned(M, a)[2] + 0.01 ? b : a)) }; this.sees = s; this.name = name ?? item.name; const left = cross(s.up, s.way); this.face = [s.way[0], left[0], s.up[0], s.way[1], left[1], s.up[1], s.way[2], left[2], s.up[2]]; this.mount = M; }
   get gimbal() { return this.sees.gimbal; }

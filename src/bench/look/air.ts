@@ -11,6 +11,7 @@ export type Air = {
   /** Sun through a window: where its wall is along y, where its middle is along x, how dark it is out of the sun, and whether there is one. */ uPane: U<THREE.Vector4>;
   uWind: U<THREE.Vector2>;
   /** Fog or rain: its colour, and the share of the light it takes each metre. */ uMist: U<THREE.Vector4>;
+  /** Lamps on the machine that light what's round it: where each is and whether it's on, which way it points and how wide its beam is, and its colour. */ uLampAt: U<THREE.Vector4[]>; uLampTo: U<THREE.Vector4[]>; uLampHue: U<THREE.Vector3[]>; /** How well the stars show, 0 to 1. */ uStars: U<number>; /** How wet the rain has made the ground, 0 to 1. */ uDamp: U<number>;
 };
 
 /** One small square of random numbers that every pattern is made from. It's smoothed as it shrinks, so patterns fade out with distance instead of crawling. */
@@ -19,13 +20,16 @@ function noises(): THREE.DataTexture {
   if (noise) return noise; const n = 256, px = new Uint8Array(n * n * 4); let s = 1234567; for (let i = 0; i < px.length; i++) { s = Math.imul(s ^ (s >>> 15), 2246822519) + 0x9e3779b9; s ^= s >>> 13; px[i] = (s >>> 8) & 255; }
   noise = new THREE.DataTexture(px, n, n, THREE.RGBAFormat); noise.wrapS = noise.wrapT = THREE.RepeatWrapping; noise.magFilter = THREE.LinearFilter; noise.minFilter = THREE.LinearMipmapLinearFilter; noise.generateMipmaps = true; noise.anisotropy = 8; noise.needsUpdate = true; return noise;
 }
+/** The most lamps that light things at once. */
+export const LAMPS = 6;
 export const air = (): Air => ({
   tNoise: { value: noises() }, uTime: { value: 0 }, uSunTo: { value: new THREE.Vector3(0, 0, 1) }, uSunHue: { value: new THREE.Vector3(1, 1, 1) }, uKey: { value: new THREE.Vector3(1, 1, 1) }, uTop: { value: new THREE.Vector3() }, uSide: { value: new THREE.Vector3() }, uUnder: { value: new THREE.Vector3() },
-  uAir: { value: new THREE.Vector4(0, 1000, 0, 0) }, uPool: { value: new THREE.Vector4(0, 8, 0, 0) }, uPane: { value: new THREE.Vector4(0, 0, 0.4, 0) }, uWind: { value: new THREE.Vector2(1, 0.3) }, uMist: { value: new THREE.Vector4() },
+  uAir: { value: new THREE.Vector4(0, 1000, 0, 0) }, uPool: { value: new THREE.Vector4(0, 8, 0, 0) }, uPane: { value: new THREE.Vector4(0, 0, 0.4, 0) }, uWind: { value: new THREE.Vector2(1, 0.3) }, /* The last number has to be said: left out, it is 1, which is a thick black fog. */ uMist: { value: new THREE.Vector4(0, 0, 0, 0) },
+  uLampAt: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4()) }, uLampTo: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4(0, 0, -1, -1)) }, uLampHue: { value: Array.from({ length: LAMPS }, () => new THREE.Vector3()) }, uStars: { value: 0 }, uDamp: { value: 0 },
 });
 /** Puts everything that shares this air under one of the skies. */
 export function breathe(a: Air, s: Sky, sun: { d: number[]; c: number[] }) {
-  const top = Math.max(...sun.c); a.uSunTo.value.set(...(sun.d as [number, number, number])); a.uSunHue.value.set(sun.c[0] / top, sun.c[1] / top, sun.c[2] / top); a.uKey.value.set(...(sun.c as [number, number, number])); a.uTop.value.set(...s.up); a.uSide.value.set(...s.mid); a.uUnder.value.set(...s.down); a.uAir.value.set(s.air?.haze ?? 0, s.air?.thins ?? 1000, s.air?.cloud ?? 0, s.air ? 1 : 0);
+  const top = Math.max(...sun.c); a.uSunTo.value.set(...(sun.d as [number, number, number])); const glare = (s.glare ?? 1) / top; a.uSunHue.value.set(sun.c[0] * glare, sun.c[1] * glare, sun.c[2] * glare); a.uStars.value = s.stars ?? 0; a.uKey.value.set(...(sun.c as [number, number, number])); a.uTop.value.set(...s.up); a.uSide.value.set(...s.mid); a.uUnder.value.set(...s.down); a.uAir.value.set(s.air?.haze ?? 0, s.air?.thins ?? 1000, s.air?.cloud ?? 0, s.air ? 1 : 0);
 }
 
 /** Smooth random numbers, four at a time, one blob to the unit. */
@@ -39,6 +43,9 @@ vec4 rough3(vec2 p) { vec4 s = grain(p) * .54; p = SPIN * p + 3.7; s += grain(p)
 /** Needs GRAIN first. `cameraPosition` is three.js's own. */
 export const AIR = /* glsl */ `
 uniform float uTime; uniform vec3 uSunTo, uSunHue, uTop, uSide, uUnder; uniform vec4 uAir, uPool, uPane, uMist; uniform vec2 uWind;
+uniform vec4 uLampAt[${LAMPS}], uLampTo[${LAMPS}]; uniform vec3 uLampHue[${LAMPS}]; uniform float uStars, uDamp;
+/* What the machine's own lamps throw on something that faces n. It falls off with the square of how far away it is. */
+vec3 lamplit(vec3 at, vec3 n) { vec3 s = vec3(0.); for (int i = 0; i < ${LAMPS}; i++) { if (uLampAt[i].w <= 0.) continue; vec3 v = uLampAt[i].xyz - at; float d2 = dot(v, v) + .015; v *= inversesqrt(d2); s += uLampHue[i] * max(dot(n, v) * .85 + .15, 0.) / d2 * smoothstep(uLampTo[i].w, mix(uLampTo[i].w, 1., .3), dot(-v, uLampTo[i].xyz)); } return s; }
 /* The clear sky, brighter and warmer towards the sun. */
 vec3 airlight(vec3 d) {
   float m = max(dot(d, uSunTo), 0.), low = 1. - smoothstep(0., .35, d.z); vec3 c = mix(uSide * 1.5, uTop * 1.12, pow(max(d.z, 0.), .5));
@@ -71,23 +78,29 @@ vec4 clouds(vec3 d, int n) {
   if (d.z < .004 || uAir.z <= 0.) return vec4(0.); vec2 p = d.xy / (d.z + .16) * 1.55 + 11.3 + uWind * uTime * .0035, to = normalize(uSunTo.xy + 1e-4) * .16 * (1.15 - uSunTo.z);
   float big = grainAt(p * .42 + 4.).y, h = heap(p + .25 * (grainAt(p * 1.7).zw - .5), n), edge = mix(.74, .4, uAir.z) + (.5 - big) * .24, thick = h - edge, a = smoothstep(0., .13, thick);
   float ahead = heap(p + to, max(3, n - 2)) - edge, light = exp(-max(0., ahead) * 5.2) * (1. - .42 * smoothstep(.05, .36, thick)), m = max(dot(d, uSunTo), 0.);
-  vec3 dim = mix(uSide, uTop, .45) * .95 + .1, bright = uSunHue * 1.85 + uSide * .2; vec3 c = mix(dim, bright, light) + uSunHue * pow(m, 14.) * (1. - a) * 1.1;
+  vec3 dim = mix(uSide, uTop, .45) * .95 + .1 * (1. - uStars), bright = uSunHue * 1.85 + uSide * .2; vec3 c = mix(dim, bright, light) + uSunHue * pow(m, 14.) * (1. - a) * 1.1;
   /* High, thin streaks behind the heaps. */ vec2 s = d.xy / (d.z + .3) * vec2(1.1, 2.7) + uWind * uTime * .0012; float thin = smoothstep(.46, .95, heap(s + grainAt(s * .8).xy * .7, max(3, n - 1))) * .42;
   float back = a + thin * (1. - a); c = mix(uSunHue * 1.35 + uSide * .25, c, a / max(back, 1e-4)); return vec4(mix(c, airlight(d), .42 * (1. - smoothstep(.0, .3, d.z))), back * smoothstep(.004, .1, d.z));
 }`;
 
+/** Needs GRAIN and AIR first. Each star is in a little box of its own on the inside of the sky. */
+const STARS = /* glsl */ `
+vec3 stars(vec3 d) {
+  vec3 q = d * 210., i = floor(q), f = fract(q) - .5; vec4 r = texelFetch(tNoise, ivec2(int(i.x) + int(i.z) * 57, int(i.y) + int(i.z) * 131) & 255, 0); float on = step(.955, r.x), dot_ = smoothstep(.3, .04, length(f - (r.yzw - .5) * .4)), size = pow(r.w, 7.) * 1.5 + .06, twinkle = .82 + .18 * sin(uTime * (3. + 5. * r.y) + r.z * 40.);
+  float band = exp(-pow(dot(d, normalize(vec3(.62, -.5, .6))) * 3.2, 2.)) * (.35 + .9 * grainAt(d.xy * 5. + d.z * 3.).x * grainAt(d.yx * 13.).y); return (mix(vec3(1., .82, .66), vec3(.74, .85, 1.), r.z) * on * dot_ * size * twinkle + vec3(.018, .02, .029) * band) * smoothstep(.02, .3, d.z) * uStars;
+}`;
 const names = (all: object, own: Record<string, THREE.IUniform> = {}) => ({ ...(all as Record<string, THREE.IUniform>), ...own });
 /** The sky all the way round, drawn behind everything else. Indoors it's a plain backdrop, the way a small set stands in a big dark studio. */
 export function dome(all: Air): THREE.Mesh {
   const m = new THREE.ShaderMaterial({ uniforms: names(all, { uBake: { value: 0 }, uFar: { value: 0 } }), side: THREE.BackSide, depthWrite: false, toneMapped: false,
     vertexShader: "varying vec3 vTo; void main() { vTo = position; gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.); gl_Position.z = gl_Position.w * .9999999; }",
-    fragmentShader: /* glsl */ `${GRAIN}\n${AIR}\n${CLOUDS}\nuniform float uBake; varying vec3 vTo;
+    fragmentShader: /* glsl */ `${GRAIN}\n${AIR}\n${CLOUDS}\n${STARS}\nuniform float uBake; varying vec3 vTo;
 void main() {
   vec3 d = normalize(vTo), c; if (uAir.w < .5) { float up = d.z * .5 + .5; c = mix(uSide * .62, uSide * 1.04, smoothstep(.36, .62, up)); c = mix(c, uTop * .92, smoothstep(.62, 1., up)); gl_FragColor = vec4(c, 1.); return; }
   if (uPool.w > .5 && cameraPosition.z < uPool.x - .002 && uBake < .5) { gl_FragColor = vec4(murk(d), 1.); return; }
   c = airlight(vec3(d.xy, max(d.z, 0.))); vec4 k = clouds(d, uBake > .5 ? 4 : 6); float m = dot(d, uSunTo);
   if (uBake > .5) { if (d.z < 0.) c = mix(uSide * .7, uUnder, pow(-d.z, .4)); /* What lights things is a little dimmer than what's seen, or shadows would fill in. */ c = mix(c, k.rgb, k.a) * .72 + uSunHue * 150. * smoothstep(.9925, .9965, m); }
-  else c = mix(c + uSunHue * 34. * smoothstep(.99986, .99995, m), k.rgb, k.a); gl_FragColor = vec4(c, 1.);
+  else c = mix(c + (uStars > 0. ? stars(d) : vec3(0.)) + uSunHue * 34. * smoothstep(.99986, .99995, m), k.rgb, k.a); gl_FragColor = vec4(c, 1.);
 }` }), mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(10, 3), m); mesh.frustumCulled = false; mesh.renderOrder = 5; mesh.userData.unseen = true; return mesh;
 }
 

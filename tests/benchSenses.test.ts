@@ -37,6 +37,16 @@ describe("what each sensor sees", () => {
     expect(radar.b.d).toBeLessThan(2.1);
     expect(laser.s.says(eye("other", "range", 4))).toBe("");
   });
+  it("a pair of cameras is no use by moonlight, says so, and a laser doesn't mind", () => {
+    const p = place([slab("the wall", 5, "plaster")], { sky: "night" }),
+      x = eye("cam-pair", "camera", 20),
+      pair = first(p, x, 20),
+      laser = first(p, eye("lidar-ahead", "range", 8), 8);
+    expect(pair.b.d).toBe(Infinity);
+    expect(pair.s.says(x)).toMatch(/dark/);
+    expect(laser.b.d).toBeLessThan(5.2);
+    expect(first({ ...p, sky: "dusk" }, x, 20).b.d).toBeLessThan(5.2);
+  });
   it("says what it missed, by name", () => {
     const x = eye("lidar-ahead", "range", 8),
       r = first(place([slab("the window", 2, "glass")]), x, 8);
