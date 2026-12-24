@@ -20,4 +20,5 @@ pub mod stage;
 pub mod touch;
 pub mod settle;
 pub mod struts;
+pub mod apart;
 pub mod abi;

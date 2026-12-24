@@ -1,5 +1,5 @@
 //! Small vector maths. SI units everywhere, z is up.
-use std::ops::*;
+use std::{cmp::Ordering, ops::*};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct V3 { pub x: f64, pub y: f64, pub z: f64 }
@@ -93,4 +93,30 @@ impl Rng {
     pub fn next(&mut self) -> u64 { self.0 = self.0.wrapping_add(0x9E3779B97F4A7C15); let mut z = self.0; z = (z ^ (z >> 30)).wrapping_mul(0xBF58476D1CE4E5B9); z = (z ^ (z >> 27)).wrapping_mul(0x94D049BB133111EB); z ^ (z >> 31) }
     pub fn uni(&mut self) -> f64 { (self.next() >> 11) as f64 / (1u64 << 53) as f64 }
     pub fn normal(&mut self) -> f64 { let (u, v) = (self.uni().max(1e-300), self.uni()); (-2.0 * u.ln()).sqrt() * (std::f64::consts::TAU * v).cos() }
+}
+
+/// Puts a list in order, and alike ones stay as they were. The standard sort gives the same answer, but it's copied out whole for every list it's used on, 7 kB a time, and everybody's browser has to fetch that. This one is there once.
+pub fn order<T>(l: &mut [T], mut by: impl FnMut(&T, &T) -> Ordering) {
+    let mut p = { let l = &*l; ranks(l.len(), &mut |a, b| by(&l[a as usize], &l[b as usize])) };
+    // Follow each ring of places round, swapping as it goes.
+    for i in 0..p.len() { let mut k = i; while p[k] as usize != i { let j = p[k] as usize; l.swap(k, j); p[k] = k as u32; k = j; } p[k] = k as u32; }
+}
+/// Which one goes where: short runs by hand, then merged two by two.
+fn ranks(n: usize, by: &mut dyn FnMut(u32, u32) -> Ordering) -> Vec<u32> {
+    let mut a: Vec<u32> = (0..n as u32).collect();
+    for s in (0..n).step_by(8) { for i in s + 1..(s + 8).min(n) { let (x, mut j) = (a[i], i); while j > s && by(x, a[j - 1]).is_lt() { a[j] = a[j - 1]; j -= 1; } a[j] = x; } }
+    let (mut b, mut w) = (a.clone(), 8);
+    while w < n {
+        for s in (0..n).step_by(2 * w) { let (m, e) = ((s + w).min(n), (s + 2 * w).min(n)); if m == e || !by(a[m], a[m - 1]).is_lt() { b[s..e].copy_from_slice(&a[s..e]); continue; } let (mut i, mut j) = (s, m); for x in &mut b[s..e] { *x = if i < m && (j == e || !by(a[j], a[i]).is_lt()) { i += 1; a[i - 1] } else { j += 1; a[j - 1] }; } }
+        std::mem::swap(&mut a, &mut b); w *= 2;
+    }
+    a
+}
+#[cfg(test)] mod tests {
+    use super::*;
+    /// Against the standard one, on lists full of ties, from none to a thousand long.
+    #[test] fn puts_lists_in_the_same_order_as_the_standard_sort() {
+        let mut seed = 7u64; let mut any = |n: u64| { seed ^= seed << 13; seed ^= seed >> 7; seed ^= seed << 17; seed % n };
+        for n in (0..70).chain([127, 128, 129, 1000]) { for ties in [1, 3, 10, 1 << 40] { let l: Vec<(u64, usize)> = (0..n).map(|i| (any(ties), i)).collect(); let (mut a, mut b) = (l.clone(), l); a.sort_by_key(|x| x.0); order(&mut b, |x, y| x.0.cmp(&y.0)); assert_eq!(a, b); } }
+    }
 }
