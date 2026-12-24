@@ -89,6 +89,12 @@ export async function babyOn(b: { odds: Odds; signal?: AbortSignal }, words: str
     o = { id: "who", intro: "Somebody says what they want to make. Who will be in it, on it, carried by it or kept safe by it?", list: WHO, shots: FOR.map(([w, a]): [string, keyof typeof WHO] => [put(w), a]), says: put(words.replace(/\s+/g, " ").trim().slice(0, 300)), letters: true, bare: true, raw: true };
   return mean(await Promise.all([pick(b.odds, o, b.signal), pick(b.odds, { ...o, back: true }, b.signal)])).baby;
 }
+/** An answer to a question can change who it's for: "a chair", and then "for my baby". So a wish that comes back with an answer on it goes through this door again. */
+export async function babyNow(b: { odds?: Odds; signal?: AbortSignal }, words: string): Promise<string | undefined> {
+  const named = babyIn(words),
+    likely = named || !b.odds ? 0 : await babyOn({ odds: b.odds, signal: b.signal }, words).catch(() => 0);
+  return named || likely >= CHANCE ? noBaby(words) : undefined;
+}
 /** The plain no, with what's missing. */
 export const noCircuit = (is: Circuit): string =>
   is === "radio"
@@ -142,11 +148,13 @@ export function babyIn(words: string, thing = "", who = ""): "sure" | "maybe" | 
   if (!is(BABY)) return small && (is(HOLDS) || is(RIDDEN) || ON_IT.test(t) || /\b(?:stairs|staircase|balcony)\b/.test(lead(t))) ? "maybe" : null;
   return other(t, called) ? (small ? "maybe" : null) : small ? "sure" : "maybe";
 }
-/** The same for something said about a design that's there already: "turn it into a cot", or "add a harness so my baby can sit in it". Nobody's asked, so it says how to put it when it's for somebody else. */
-export function babyToo(words: string): string | undefined {
+/** The same for something said about a design that's there already: "turn it into a cot", or "it's for my toddler" about the chair on screen, whose wish is `was`. Nobody's asked, so it says how to put it when it's for somebody else. */
+export function babyToo(words: string, was = ""): string | undefined {
   const to = words.replace(/^.*?\b(?:turn|make|change|convert|want|have|be)(?: (?:it|this|that)\b)?(?: (?:in)?to\b)?(?: be\b)? (?=(?:an?|the|my|our)\b)/i, ""),
-    is = babyIn(words) ?? babyIn(to);
-  return is ? `${noBaby(babyIn(words) ? words : to)}${is === "sure" ? "" : " If it isn't for a small child, say who or what it's for."}` : undefined;
+    /* Only what they say now counts. Whoever said that it isn't for a small child isn't told so again. */ here = was && SMALL.test(plain(words)) ? `${was}, ${words}` : "",
+    said = [words, to, here].find((x) => x && babyIn(x)),
+    is = said ? babyIn(said) : null;
+  return said && is ? `${noBaby(said)}${is === "sure" ? "" : " If it isn't for a small child, say who or what it's for."}` : undefined;
 }
 /** The safety standards that bought ones are made to: Europe's, and the one in the US. */
 const MARKS: [RegExp, string][] = [

@@ -1,6 +1,8 @@
 // Questions with answers to tap: which ones get asked, what happens to the answer, and that nobody has to answer.
 import { beforeAll, describe, expect, it } from "vitest";
 import { amounts } from "../src/bench/studio/brief";
+import { change } from "../src/bench/studio/change";
+import { babyToo } from "../src/bench/studio/notyet";
 import type { Pick } from "../src/bench/studio/odds";
 import type { Plan } from "../src/bench/studio/plan";
 import { ASKS, joined, type Kind, nouns, type Person, type Quiz, quizFor, said } from "../src/bench/studio/quiz";
@@ -188,6 +190,22 @@ describe("a design with somebody to ask", () => {
     const r = await all(design({ ...b, person: person("for my gunpowder and fireworks") }, "a bookcase"));
     expect(r.plan).toBeNull();
     expect(r.l.at(-1)?.kind).toBe("refused");
+  }, 120000);
+  it("turns it down once they say it's for a baby", async () => {
+    asked.length = 0;
+    const r = await all(design({ ...b, mind: mind("body", "rides"), person: person("my baby, she's ten months") }, "a scooter"));
+    expect(asked[0]?.says).toBe("Who is it for?");
+    expect(r.plan).toBeNull();
+    expect((r.l.at(-1) as { says: string }).says).toMatch(/hold a baby or a small child/);
+    /* And one that's there already. */ const chair = (await all(design(b, "a chair"))).plan!;
+    for (const t of ["it's for my toddler", "make it smaller, my baby will sit on it"]) {
+      const c = await all(change(b, chair, t));
+      expect(c.plan, t).toBeNull();
+      expect((c.l.at(-1) as { says: string }).says, t).toMatch(/hold a baby or a small child/);
+    }
+    /* Said about somebody older, or about something nobody gets into, it goes on as ever. */ expect(babyToo("it's for my daughter, she's nine", "a chair")).toBeUndefined();
+    expect(babyToo("it's for my baby's room", "a bookcase")).toBeUndefined();
+    expect(babyToo("make it blue", "a chair for the baby's room")).toBeUndefined();
   }, 120000);
   it("asks nobody when nobody's there, and nothing about what it can't make", async () => {
     const m = mind("fills", "room");

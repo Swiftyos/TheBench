@@ -33,6 +33,7 @@ import { bared, build, familyOf, FLIES, fromScratch, hasPart, knobs, measures, p
 import { cobotGoal, partsOf, promised, sized, spare } from "../machine/families/cobot-goal";
 import { droneGoal, heldTo, jobbed, kindOf, leftOver } from "../machine/families/goal";
 import { funName, labelled } from "./names";
+import { babyNow } from "./notyet";
 import { joined, quizFor, said as saidTo, type Person, type Quiz, type Told } from "./quiz";
 import { askBest, askChoices, askFix, askLook, askSize, choices, counted, letter, named, plainLine, resized, SIZES, sizeWord, truthsOf, untrue, type SizeWord } from "./talk";
 
@@ -147,7 +148,9 @@ export async function* design(b: Bench, ask: string): AsyncGenerator<Event, Plan
 =======
 /** Puts the one question worth asking to whoever's there, and starts again with their answer as part of the wish, so that every check on a wish sees it too. Undefined when there's nothing to ask, or they left it to the Bench. */
 export async function* asks(b: Bench, ask: string, quiz: Promise<Quiz | null> | null): AsyncGenerator<Event, Plan | null | undefined> {
-  const q = await quiz; if (!q || !b.person) return undefined; yield { kind: "busy", says: "One question first" }; const a = saidTo(q, await b.person(q)); return a ? yield* design(b, joined(ask, a), [{ asked: q.says, said: a }]) : undefined;
+  const q = await quiz; if (!q || !b.person) return undefined; yield { kind: "busy", says: "One question first" }; const r = await b.person(q), a = saidTo(q, r); if (!a) return undefined; const whole = joined(ask, a);
+  /* What was tapped came off a list with no small children on it. What was typed could be anything. */ const no = r?.own ? await babyNow({ odds: b.mind.odds, signal: b.signal }, whole) : undefined; if (no) { yield { kind: "refused", says: no }; return null; }
+  return yield* design(b, whole, [{ asked: q.says, said: a }]);
 }
 export async function* design(b: Bench, ask: string, /** What they were asked, and what they said. */ told: readonly Told[] = []): AsyncGenerator<Event, Plan | null> {
   const no = danger(ask); if (no) { yield { kind: "refused", says: no }; return null; }
