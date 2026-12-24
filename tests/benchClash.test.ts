@@ -2,6 +2,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import type { Kernel } from "../src/bench/geometry";
 import { bumps, clashes, crowded, dangling, film, shattered, travels, used, type Pose } from "../src/bench/lab/clash";
+import { PLANE } from "../src/bench/machine/families/plane";
 import { assemble, type Bit, type Built, Maker, restOf } from "../src/bench/machine/model";
 import { ball, box, cut, join, rod, type Solid } from "../src/bench/machine/solid";
 import { mul, type Engine, type Vec } from "../src/bench/sim/engine";
@@ -58,6 +59,12 @@ describe("parts in loose pieces", () => {
   it("says nothing of sound parts, bought ones, or dust under a cubic millimetre", () => {
     expect(shattered(k, one(cut(box(40, 20, 4), rod(5, 10))))).toEqual([]); expect(shattered(k, one(cut(box(20, 20, 20), box(10, 10, 10)))), "a hollow is one piece").toEqual([]); expect(shattered(k, one(join(box(20, 20, 20), box(0.9, 0.9, 0.9, [20, 0, 0]))))).toEqual([]); expect(shattered(k, small((m, on) => { m.buy(on, shop("set", join(box(5, 5, 5), box(5, 5, 5, [20, 0, 0])))); }))).toEqual([]);
   });
+  /* The rule that keeps a big wing's flaps clear of the piece beside them once cut this one in half, on every plane. */
+  it.each(["trainer", "sport", "glider"])("draws a %s's elevator right across in one piece, clear of the rudder and the body", (style) => {
+    const p = PLANE.ready[0], set = { ...Object.fromEntries(PLANE.slots.map((s) => [s.id, "usual" in s ? s.usual : undefined])), ...p.set, style, minutes: 12 }, b = assemble(k, e, PLANE.build(set as never, { color: "#eeeeee", accent: "#ff5522", label: "X" }, e, k));
+    expect(b.m.items.filter((i) => i.type === "tail-flap")).toHaveLength(1); expect(shattered(k, b).map((l) => type(b, l.i))).toEqual([]);
+    const t = travels(k, b), way = t.joints.find((j) => b.m.links[j.joint].name === "tail-flap-l")!; expect(t.still).toEqual([]); expect(way.hits).toEqual([]); expect(way.set.map((q) => Math.round(q * DEG))).toEqual([-26, 26]); expect(way.free).toEqual(way.set);
+  }, 60_000);
 });
 
 describe("one joint at a time", () => {
