@@ -1,7 +1,7 @@
 // The guardrail. A design isn't finished until everything here is met, whoever made the choices.
 import type { Kernel } from "../geometry";
 import { sound } from "../lab/any";
-import { checkBoard } from "../lab/board";
+import { checkBoard, STRANGERS, strangers } from "../lab/board";
 import { bumps, film, jointName, plain } from "../lab/clash";
 import { boxed } from "../lab/heat";
 import { strength } from "../lab/strength";
@@ -9,21 +9,24 @@ import type { Finding } from "../lab/finding";
 import { atRest, whole } from "../lab/whole";
 import { Sim, type Task } from "../machine/play";
 import type { Engine } from "../sim/engine";
+import { UNWIRED } from "../things/any/live";
 import { cannot, miss, mustSays } from "./brief";
+import { UNDONE, undone } from "./leftout";
 import { measures, say, type Made, type Measure, type Plan } from "./plan";
 
 /** A note is something to know, such as the law or a hot nozzle. It says nothing against the design. */
 export type State = "ok" | "note" | "warn" | "stop";
 /** Warnings about the design itself. Every other warning a design carries is care to take. */
 const FAULT = /^(About|Reaches|Wobbles|Tight|The motor will get hot|Not much lift|It'll need|Heavy for|Longer than|Could tip|The lid needs|The trays need|No room for|The computer is out of pins)/;
-export type Check = { id: string; group: "asked" | "rules" | "strength" | "wiring" | "works"; name: string; state: State; says: string; /** How far over, as a share of the limit. 0 or less is fine. */ over: number; finding?: Finding; /** Seconds into the run when it went wrong. */ at?: number; /** Short of it, but only because the same thing gets counted two ways, or because this way of building it never could. No change of size would help, so none is tried. */ near?: boolean };
+export type Check = { id: string; group: "asked" | "rules" | "strength" | "wiring" | "works"; name: string; state: State; says: string; /** How far over, as a share of the limit. 0 or less is fine. */ over: number; finding?: Finding; /** Seconds into the run when it went wrong. */ at?: number; /** Short of it, but only because the same thing gets counted two ways, or because this way of building it never could. No change of size would help, so none is tried. */ near?: boolean; /** A whole piece of the design is still missing, so nothing it has could be changed to mend this. */ open?: true };
 /** Looks worth checking at once: what was asked for, and what the rules say. Cheap enough to run on every try. */
 export function quick(p: Plan, b: Made, ms: Measure[] = measures(b)): Check[] {
   const now = (id: string) => ms.find((m) => m.id === id)?.value, out: Check[] = [];
   for (const m of p.brief.musts) { const key = m.id.split(".").pop()!, v = now(m.id) ?? now(key) ?? (typeof p.tune[m.id] === "number" ? (p.tune[m.id] as number) : undefined); if (v === undefined) continue; const over = miss(m, v), quoted = key === "minutes" ? now("quoted") : undefined; if (over > 0.001 && quoted !== undefined && m.op === ">=" && quoted >= m.value * 0.97) { out.push({ id: `ask-${m.id}`, group: "asked", name: `You said "${m.words}"`, state: "warn", over: 0, near: true, says: `${say(v, m.unit)} hovering, with a fifth of the battery left to land on. Makers count until it's flat, flying along slowly, and that way it's about ${say(quoted, m.unit)}.` }); continue; } out.push({ id: `ask-${m.id}`, group: "asked", name: `You said "${m.words}"`, state: over <= 0.001 ? "ok" : over < 0.06 ? "warn" : "stop", over, says: over <= 0.001 ? `${m.label}: ${say(v, m.unit)}. That's met.` : `${m.label}: ${say(v, m.unit)}, but it should be ${mustSays(m).slice(m.label.length + 1)}.` }); }
   for (const [i, c] of cannot(p).entries()) out.push({ id: `cannot-${i}`, group: "asked", name: `You asked for it to ${c.what}`, state: "warn", over: 0, near: true, says: `This one can't. ${c.why}` });
+  const not = undone(p); if (not) out.push({ id: "undone", group: "asked", name: UNDONE, state: "stop", over: 0.5, says: not, open: true });
   if (b.m.only) out.push({ id: "only", group: "rules", name: "Simulator only", state: "note", says: b.m.only, over: 0 });
-  for (const n of b.m.notes) if (n.level !== "ok" && !(b.m.only && n.title === "Simulator only")) out.push({ id: `note-${n.title}`, group: "rules", name: n.title, state: n.level === "warn" && !FAULT.test(n.title) ? "note" : n.level, says: n.detail, over: n.level === "stop" ? 0.5 : 0 });
+  for (const n of b.m.notes) if (n.level !== "ok" && !(b.m.only && n.title === "Simulator only")) out.push({ id: `note-${n.title}`, group: "rules", name: n.title, state: n.level === "warn" && !FAULT.test(n.title) ? "note" : n.level, says: n.detail, over: n.level === "stop" ? 0.5 : 0, ...(n.title === UNWIRED ? { open: true as const } : {}) });
   return out;
 }
 const from = (f: Finding, group: Check["group"]): Check => ({ id: f.id, group, name: f.name, state: f.ok ? "ok" : f.margin > 0.85 ? "warn" : "stop", says: f.says, over: 1 / Math.max(1e-6, f.margin) - 1, finding: f });
@@ -31,7 +34,7 @@ const seen = new Map<string, Check[]>();
 /** Every rail, wire and signal with the whole machine flat out. The same parts give the same answer, so each set is worked out once. */
 export function wired(b: Made): Check[] {
   if (!b.m.comps.length) return []; const key = JSON.stringify([b.m.comps, b.m.wiring?.awg]), had = seen.get(key); if (had) return had;
-  const out = checkBoard(b.m.comps as never, { awg: b.m.wiring?.awg }).map((f) => from(f, "wiring")); if (seen.size > 60) seen.delete(seen.keys().next().value!); seen.set(key, out); return out;
+  const out = checkBoard(b.m.comps as never, { awg: b.m.wiring?.awg }).map((f) => from(f, "wiring")), odd = strangers(b.m.comps as never, { awg: b.m.wiring?.awg }); if (odd) out.push({ id: "wiring:strangers", group: "wiring", name: STRANGERS, state: "note", over: 0, says: odd }); if (seen.size > 60) seen.delete(seen.keys().next().value!); seen.set(key, out); return out;
 }
 /** The solid modeller a machine was built with, for the checks that cut one part with another. */
 const kernelOf = (b: Made) => (b as Made & { kernel?: Kernel }).kernel;
@@ -71,5 +74,7 @@ function run(e: Engine, b: Made, o: { tasks?: Task[]; place?: string; seconds?: 
 /** Numbers somebody set themselves that it misses, however little. It works, but it isn't what they asked for, and whoever shows it has to say so. */
 export const missed = (list: Check[]): Check[] => list.filter((c) => c.group === "asked" && c.state === "warn" && c.over > 0 && !c.near);
 export const worst = (list: Check[]): State => (list.some((c) => c.state === "stop") ? "stop" : list.some((c) => c.state === "warn") ? "warn" : "ok");
+/** The same, for the parts of it that are there. What's still missing is said, and the rest can be tried and mended all the same. */
+export const sofar = (list: Check[]): State => worst(list.filter((c) => !c.open));
 /** One number for how far off a design is. 0 means nothing fails. */
-export const off = (list: Check[]) => list.reduce((a, c) => a + (c.state === "stop" ? Math.max(0.05, c.over) : c.group === "asked" || c.group === "strength" ? Math.max(0, c.over) : 0), 0);
+export const off = (list: Check[]) => list.reduce((a, c) => a + (c.open ? 0 : c.state === "stop" ? Math.max(0.05, c.over) : c.group === "asked" || c.group === "strength" ? Math.max(0, c.over) : 0), 0);
