@@ -4,7 +4,7 @@ An engineering toolkit for local AI, so it can design and build anything.
 
 > **Heavy work in progress.** Things change daily, some are half built, and some answers will be wrong. The simulations are models. Before anything has to hold a person up, or could hurt one, test the real thing.
 
-![A drone in the Bench, being changed in plain words](docs/bench.jpg)
+![A cargo drone in The Bench, designed from one sentence](docs/bench.jpg)
 
 ## The idea
 
