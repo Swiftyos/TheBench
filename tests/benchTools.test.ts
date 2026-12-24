@@ -163,6 +163,16 @@ describe("chips", () => {
   });
 });
 
+describe("putting it right", () => {
+  const perch = { v: 1, ask: "a garden seat for two", name: "Perch", blurb: "", sort: "thing", way: "gardenseat", extras: [], works: "", tune: {}, locked: [], look: { color: "#ece5d0", accent: "#ff501e", label: "" }, brief: { musts: [], goals: [], loose: [] }, log: [], by: "" };
+  it("says what doesn't go together, and mends all of it in one call", async () => {
+    store.write("perch", perch as never); const c = await call("check_design", { id: "perch" }); expect(c.say).toContain("No hole for the M8 bolt in the leg"); expect(c.say).toContain('"fix":"all"'); /* Only looking changes nothing. */ expect((store.read("perch") as { reshape?: unknown }).reshape).toBeUndefined();
+    const f = await call("find_fixes", { id: "perch" }); expect(f.data.fixes[0]).toMatchObject({ cures: true, change: { id: "perch", set: { fix: "all" } } }); const r = await call("change_design", f.data.fixes[0].change); expect(r.failed, r.say.slice(0, 400)).toBeFalsy(); expect(r.say).toContain("Drill 9 mm holes"); expect((store.read("perch") as { reshape?: unknown[] }).reshape!.length).toBeGreaterThan(0);
+    const again = await call("check_design", { id: "perch" }); expect(again.say).not.toContain("No hole for"); expect(again.data.finished).toBe(true); const none = await call("change_design", { id: "perch", set: { fix: "all" } }); expect(none.failed).toBe(true); expect(none.say).toContain("Nothing is wrong with it.");
+  }, SLOW);
+  it("mends it by itself after any other change", async () => { store.write("perch", perch as never); const r = await call("change_design", { id: "perch", name: "Rest" }); expect(r.failed, r.say.slice(0, 400)).toBeFalsy(); expect(r.say).toContain("The Bench put right: Drill 9 mm holes"); }, SLOW);
+});
+
 describe("printing it stronger", () => {
   it("offers a call that really does it, and checking alone changes nothing", async () => {
     await call("start_design", { words: "a robot dog", name: "Stout" }); const p = store.read("stout") as { prints?: Record<string, [number, number]> }; store.write("stout", { ...p, prints: { ...p.prints, shin: [1, 0.05] } } as never);
