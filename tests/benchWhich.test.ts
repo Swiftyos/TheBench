@@ -88,11 +88,11 @@ describe("something with settings", () => {
 describe("words of size", () => {
   const goes = async (words: string) => (await all(change(b, shelf, words))).l.flatMap((x) => (x.kind === "settled" && x.entry.what === "Size" ? [x.entry.pick] : []))[0];
   it("hears a complaint the right way round", async () => {
-    for (const t of ["it's too big", "too large for my room", "not so big", "it's not small enough", "smaller please"]) expect(await goes(t), t).toMatch(/^smaller/);
+    for (const t of ["it's too big", "too large for my room", "not so big", "the whole thing is too big", "it's not small enough", "smaller please"]) expect(await goes(t), t).toMatch(/^smaller/);
     for (const t of ["it's too small", "it isn't big enough", "make it a big one", "a bigger bookcase"]) expect(await goes(t), t).toMatch(/^bigger/);
   }, 240000);
   it("leaves the design's own size alone when they say how big something else is, or only what they see", async () => {
-    for (const t of ["it has to take my big cookbooks", "the big atlases poke out at the front", "it's huge"]) expect(await goes(t), t).toBeUndefined();
+    for (const t of ["it has to take my big cookbooks", "the big atlases poke out at the front", "it's huge", "the doors look tiny", "it's for my niece, she's small"]) expect(await goes(t), t).toBeUndefined();
   }, 240000);
 });
 
