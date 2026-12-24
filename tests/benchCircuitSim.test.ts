@@ -183,6 +183,33 @@ describe("boards wired wrong", () => {
     expect(strangers([feed, board, ...[1, 2, 3, 4, 5, 6].map((n) => ({ ...gate, ref: `A${n}`, value: `XYZ-${n} gate` }))])).toMatch(/for the XYZ-1 gate, the XYZ-2 gate, the XYZ-3 gate, the XYZ-4 gate and 2 more, so the check took each as/);
     expect(STRANGERS).toMatch(/no figures/);
   });
+  it("doesn't name a part where a wrong guess can't burn or starve anything", () => {
+    const feed = c("X1", "X", "5 V 3 A supply", { "+": "5V", "-": "GND" }),
+      board = c("U2", "MCU", "ESP32-S3", { "5V": "5V", GND: "GND", "3V3": "3V3", GPIO5: "S", GPIO6: "K", GPIO7: "K2" }),
+      odd = (...more: Comp[]) => strangers([feed, board, ...more]),
+      knob = (on: string) => c("B1", "module", "knob A", { VCC: on, GND: "GND", OUT: "S" });
+    // Fed by the computer's own 3.3 V: 50 mA is more than any of these take.
+    expect(odd(knob("3V3"))).toBeNull();
+    // The same knob on 5 V, or on a wire that nothing here feeds, could be anything.
+    expect(odd(knob("5V"))).toMatch(/for the knob A,/);
+    expect(odd(knob("SOMEWHERE"))).toMatch(/for the knob A,/);
+    // Only switches: they meet nothing but the computer's pins.
+    expect(odd(c("S2", "module", "Key switches in a grid", { R1: "K", C1: "K2" }))).toBeNull();
+    expect(odd(c("S2", "module", "Key switches in a grid", { R1: "K", C1: "5V" }))).toMatch(/Key switches/);
+    // These say what they are, so nothing has to be guessed.
+    expect(odd(c("A2", "module", "DC socket for charging, 5.5 × 2.1 mm, with a nut", { "+": "5V", "-": "GND" }))).toBeNull();
+    expect(odd(c("LS1", "module", "3 W speaker, 31 × 28 mm", { "SPK+": "P", "SPK-": "N" }))).toBeNull();
+    expect(odd(c("A3", "module", "cooling fan, 5 V, always on", { "+": "5V", GND: "GND" }))).toBeNull();
+    // A panel's watts are what it gives, not what it takes.
+    expect(odd(c("G2", "module", "2 W solar panel, 5 V", { "PV+": "5V", "PV-": "GND" }))).toMatch(/solar panel/);
+  });
+  it("counts what a lamp says it takes", () => {
+    const board = (watts: number) => [c("X1", "X", "5 V 3 A supply", { "+": "5V", "-": "GND" }), c("U2", "MCU", "ESP32-S3", { "5V": "5V", GND: "GND" }), c("E1", "module", `LED strip, plain white, 5 V, ${watts} W in all`, { "+": "5V", "-": "GND" })];
+    expect(strangers(board(5.6))).toBeNull();
+    expect(checkBoard(board(5.6)).filter((f) => !f.ok)).toEqual([]);
+    // 20 W at 5 V is 4 A, from a supply that gives 3.
+    expect(checkBoard(board(20)).filter((f) => !f.ok).length).toBeGreaterThan(0);
+  });
   it("knows every part the gadgets use, and copes with all of them", () => {
     for (const comps of [...STARTERS.map((s) => circuit(s.spec)), circuit({ ...STARTERS[0].spec, power: "battery", parts: PARTS.map((p) => p.id) } as (typeof STARTERS)[number]["spec"])] as Comp[][]) { const b = boardOf(comps), at = performance.now(), f = checkBoard(comps); table.push({ source: "gadget", check: `${comps.length} parts`, got: f.filter((x) => !x.ok).length, ms: Number((performance.now() - at).toFixed(0)) }); expect(b.unknown).toEqual([]); for (const x of f) { expect(x.id).not.toMatch(/:failed$/); expect(Number.isFinite(x.value) && Number.isFinite(x.limit), x.id).toBe(true); expect(x.says).not.toMatch(/NaN|undefined|Infinity|!/); } }
   });
