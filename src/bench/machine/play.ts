@@ -3,6 +3,8 @@ import { eyesOf, type Eye } from "./eyes";
 import { add, clamp, dot, rollOf, pitchOf, sub, Tape, turned, unturned, wrapAngle, World, yawOf, type Engine, type Mat, type Vec } from "../sim/engine";
 import { record, type Built } from "./model";
 import { PLACES, recordPlace, type Place, type Thing } from "./place";
+import { Senses } from "./senses";
+import { airIn, chill, weatherOf, type Weather } from "./weather";
 
 /** Where the sticks are, -1 to 1: ahead, left, up, turn left. Machines with more to move use `extra`. */
 export type Want = { x: number; y: number; z: number; r: number; extra: Record<string, number> };
@@ -14,7 +16,7 @@ export type Skill = { id: string; name: string; says: string; needs?: "spot" | "
 export type Task = { do: string; at?: string; n?: number };
 export type Play = {
   places: string[]; start(p: Place): { at: Vec; yaw?: number; held?: boolean }; dt: number; every: number; sticks: Stick[]; skills: Skill[]; hint: string;
-  /** Things only this machine's test needs, such as blocks to sort. */ things?: Thing[]; /** What "let it run itself" does. */ self: Task[]; brain(s: Sim): Brain; view?: { far?: number; from?: Vec; follow?: boolean };
+  /** Things only this machine's test needs, such as blocks to sort. */ things?: Thing[]; /** It flies, so the wind where it is has real swirls in it, even when nobody has said what the weather is. */ blown?: boolean; /** What "let it run itself" does. */ self: Task[]; brain(s: Sim): Brain; view?: { far?: number; from?: Vec; follow?: boolean };
   /** Its own program, when that's what is really running here, such as main.py. */ runs?: string; /** The computer in it, or nothing if it has none. Left out when nobody has said. */ computer?: string;
   /** How fast time runs, for slow jobs such as printing. */ fast?: number; water?: number; ready?(s: Sim): void };
 /** Little things scattered about, such as dirt or grass. */
@@ -32,17 +34,18 @@ const poise = (b: Built) => b.links.reduce((a, l, i) => a + l.kg * (b.rest[i].at
 
 export class Sim {
   /** Where it turns about when it turns on the spot, metres ahead of its middle. */ readonly hub: number;
+  /** How many of the solid shapes are the machine's own, and what it carries. They come first. */ readonly own: number;
   readonly w: World; readonly place: Place; readonly things: Record<string, number>; readonly brain: Brain; readonly want: Want = { x: 0, y: 0, z: 0, r: 0, extra: {} };
-  lamps: Record<string, string> = {}; specks: Specks[] = []; trail: Vec[] = []; marks: { at: Vec; c: string; r?: number }[] = []; moved: Record<string, { at: Vec; yaw: number }> = {}; doing = ""; said = ""; broke = ""; clock = 9 * 3600; /** What it sees with. */ readonly eyes: Eye[];
+  lamps: Record<string, string> = {}; specks: Specks[] = []; trail: Vec[] = []; marks: { at: Vec; c: string; r?: number }[] = []; moved: Record<string, { at: Vec; yaw: number }> = {}; doing = ""; said = ""; broke = ""; clock = 9 * 3600; /** What it sees with. */ readonly eyes: Eye[]; /** What those get back from what everything here is made of. */ readonly senses: Senses;
   /** What a gauge bolted to it would feel: ahead, left, up, in m/s². Standing still reads 9.8 up. */ feels: Vec = [0, 0, 9.80665];
   private due = 0; private queue: { task: Task; job?: Job }[] = []; private links: Record<string, number>; private motors: Record<string, number>; auto = false; steps = 0; private welds: Record<string, Record<string, number>> = {}; private holds: Record<string, string> = {};
-  constructor(readonly e: Engine, readonly b: Built, place?: string | Place, readonly o: { seed?: number } = {}) {
-    const p = b.m.play, at = typeof place === "object" ? place : (PLACES[place && p.places.includes(place) ? place : p.places[0]] ?? PLACES.bench)(); this.place = { ...at, things: [...at.things, ...(p.things ?? [])] };
-    const t = new Tape(); record(e, b, t, p.start(this.place)); this.things = recordPlace(this.place, t, { water: p.water });
+  constructor(readonly e: Engine, readonly b: Built, place?: string | Place, readonly o: { seed?: number; weather?: Weather } = {}) {
+    const p = b.m.play, at = typeof place === "object" ? place : (PLACES[place && p.places.includes(place) ? place : p.places[0]] ?? PLACES.bench)(); const usual = p.blown && at.sky !== "indoors" ? { wind: Math.hypot(...(at.wind ?? [0, 0, 0])) } : undefined, sky: Weather | undefined = o.weather ?? usual; this.o = { ...o, weather: sky }; this.place = { ...at, ...(sky ? airIn(sky, at) : {}), ...(at.sky === "indoors" ? {} : { fog: sky?.fog, rain: sky?.rain }), things: [...at.things, ...(p.things ?? [])] };
+    const t = new Tape(); record(e, sky?.temp === undefined ? b : { ...b, m: { ...b.m, packs: b.m.packs.map((x) => chill(x, sky.temp)) } }, t, p.start(this.place)); this.own = t.n.solids; this.things = recordPlace(this.place, t, { water: p.water, weather: sky });
     for (const h of b.m.hands) { this.welds[h.name] = {}; for (const [id, body] of Object.entries(this.things)) if (this.place.things.find((x) => x.id === id)?.kg) this.welds[h.name][id] = t.weld(h.link, body, [h.at[0] / 1000, h.at[1] / 1000, h.at[2] / 1000], [0, 0, 0]); }
     this.hub = b.m.wheels.length ? pivot(b, poise(b)) : 0; this.w = new World(e, t); if (o.seed) this.w.seed(o.seed);
     this.links = Object.fromEntries(b.m.links.map((l, i) => [l.name, i])); this.motors = Object.fromEntries(b.m.drives.map((d, i) => [d.name, i]));
-    this.eyes = eyesOf(b.m.items); p.ready?.(this); this.brain = p.brain(this);
+    this.eyes = eyesOf(b.m.items); this.senses = new Senses(this); p.ready?.(this); this.brain = p.brain(this);
   }
   link(name: string): number { const i = this.links[name]; if (i === undefined) throw new Error(`No link called ${name}`); return i; }
   motor(name: string): number { const i = this.motors[name]; if (i === undefined) throw new Error(`No motor called ${name}`); return i; }
@@ -98,7 +101,7 @@ export const creep = (now: number, to: number, most: number) => now + clamp(to -
 export const near = (a: Vec, b: Vec, r: number) => Math.hypot(a[0] - b[0], a[1] - b[1]) < r;
 export const time = (s: number) => { const h = Math.floor(s / 3600) % 24, m = Math.floor(s / 60) % 60; return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`; };
 export const S = { x: (name = "Forward"): Stick => ({ id: "x", name, keys: ["w", "s"], at: "x" }), y: (name = "Left"): Stick => ({ id: "y", name, keys: ["q", "e"], at: "y" }), z: (name = "Up"): Stick => ({ id: "z", name, keys: ["r", "f"], at: "z" }), r: (name = "Turn left"): Stick => ({ id: "r", name, keys: ["a", "d"], at: "r" }), more: (id: string, name: string, keys: [string, string], stays = true): Stick => ({ id, name, keys, at: id, stays }) };
-export { clamp, dot, wrapAngle };
+export { clamp, dot, wrapAngle, weatherOf };
 /** Drives anything that steers like a trolley to a spot. Returns when it's there. */
 export function* goTo(s: Sim, to: Vec, o: { near?: number; fast?: number; says?: string; turn?: number; dodge?: number; skip?: string } = {}): Job {
   const { near: close = 0.25, fast = 1, turn = 1.6 } = o, start = s.w.t; let stuck = s.at, since = s.w.t, back = 0, over = false;

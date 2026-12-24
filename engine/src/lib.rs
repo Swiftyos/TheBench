@@ -1,6 +1,7 @@
 //! Physics for the Bench. Everything here is checked against known answers in `tests/`.
 pub mod math;
 pub mod motion;
+pub mod gale; pub mod senses;
 pub mod sym;
 pub mod frame;
 pub mod solid;

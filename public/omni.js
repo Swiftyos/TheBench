@@ -185,7 +185,22 @@ const int64 = (values, dims) => new ort.Tensor('int64', BigInt64Array.from(value
 const rows = (data, start, n) => new ort.Tensor('float32', data ? data.subarray(start * HIDDEN, (start + n) * HIDDEN) : new Float32Array(0), [n, HIDDEN]);
 
 // messages: [{role, content}], the last one the user's; image: Blob; audio: Float32Array (16 kHz mono)
-export async function answer({ messages, image, audio, maxNewTokens = 256, mask, onStatus, onText }) {
+// One of the likeliest 50 words, picked by chance. The warmer it is, the more often an unlikely one.
+function drawn(logits, warmth) {
+  const top = [];
+  for (let i = 0; i < logits.length; i++) {
+    if (top.length === 50 && logits[i] <= logits[top[49]]) continue;
+    let at = top.length;
+    while (at > 0 && logits[top[at - 1]] < logits[i]) at--;
+    top.splice(at, 0, i);
+    if (top.length > 50) top.pop();
+  }
+  const odds = top.map(i => Math.exp((logits[i] - logits[top[0]]) / warmth));
+  let left = Math.random() * odds.reduce((a, b) => a + b, 0);
+  return top[odds.findIndex(p => (left -= p) <= 0)] ?? top[0];
+}
+
+export async function answer({ messages, image, audio, maxNewTokens = 256, temperature = 0, mask, onStatus, onText }) {
   onStatus?.('Pal is looking and listening…');
   const img = image ? await encodeImage(image) : null;
   const snd = audio ? await encodeAudio(audio) : null;
@@ -245,7 +260,8 @@ export async function answer({ messages, image, audio, maxNewTokens = 256, mask,
       for (const id of SUPPRESS) logits[id] = -Infinity;
       for (const id of blocked) logits[id] = -Infinity;
       let best = 0;
-      for (let i = 1; i < logits.length; i++) if (logits[i] > logits[best]) best = i;
+      if (temperature > 0) best = drawn(logits, temperature);
+      else for (let i = 1; i < logits.length; i++) if (logits[i] > logits[best]) best = i;
       if (best === T.eos || best === T.textEnd) break;
       out.push(best);
       const full = tokenizer.decode(out, { skip_special_tokens: true });

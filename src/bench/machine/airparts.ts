@@ -14,6 +14,7 @@ export const CALM: Brushless[] = [
   { id: "1503", name: "1503 motor, 2000 KV", kv: 2000, ohm: 0.3, i0: 0.2, imax: 6, g: 6.2, d: 18.6, h: 10.5, cells: [2, 2], prop: [5.5, 6.5], price: 14, hole: 12 },
   { id: "2206", name: "2206 motor, 900 KV", kv: 900, ohm: 0.14, i0: 0.35, imax: 14, g: 25, d: 27.5, h: 16, cells: [4, 4], prop: [8, 9.5], price: 22, hole: 16 },
   { id: "2810", name: "2810 motor, 700 KV", kv: 700, ohm: 0.1, i0: 0.4, imax: 20, g: 41, d: 33.5, h: 19, cells: [4, 4], prop: [10, 12], price: 30, hole: 19 },
+  { id: "2812", name: "2812 motor, 900 KV", kv: 900, ohm: 0.055, i0: 0.9, imax: 38, g: 62, d: 34, h: 23, cells: [6, 6], prop: [8, 10], price: 32, hole: 19 }, // † typical of the ones sold for 9 inch long-range drones. For strong wind, where slow propellers can't keep up with the air
 ];
 
 // ---- arm power units: motor, speed controller and folding propeller, sold as one piece that clamps on the end of a tube ----
@@ -49,16 +50,17 @@ export const unitProp = (u: Unit, dir: number, tip: string): Bought => ({ ...fol
 export const foldProp = (d: number, pitch: number, blades: number, dir: number, tip: string): Bought => { const p = propeller(d, pitch, blades, dir, K, true); return { ...folding(p, d, pitch, blades, dir, tip, blades > 2 ? 1.35 : 1.1), kg: p.kg * (blades === 2 ? 0.42 : 0.8) }; };
 
 // ---- batteries ----
-export type Chem = "pouch" | "round" | "solid" | "farm";
+export type Chem = "pouch" | "sprint" | "round" | "solid" | "farm";
 /** What each kind holds and gives: watt-hours a kilogram, amps for each amp-hour for a few seconds and all day, and its resistance (ohms times amp-hours, a cell). */
 export const CHEMS: Record<Chem, { name: string; whkg: number; burst: number; steady: number; ohm: number; volts: number; usd: number }> = {
+  sprint: { name: "high-power LiPo pack", whkg: 145, burst: 45, steady: 25, ohm: 0.006, volts: 3.7, usd: 1.7 }, // † typical of 6S packs for long-range and film drones. It gives four times the current of the one below, and holds little over half as much for its weight
   pouch: { name: "high-energy pouch pack", whkg: 250, burst: 10, steady: 6, ohm: 0.018, volts: 3.65, usd: 2.6 }, // † a small camera drone's pack holds 248 to 287
   round: { name: "21700 cell pack", whkg: 218, burst: 8.9, steady: 6, ohm: 0.045, volts: 3.6, usd: 1.1 },
   solid: { name: "semi-solid pack", whkg: 272, burst: 3.5, steady: 1.5, ohm: 0.03, volts: 3.7, usd: 1.43 }, // † Tattu Neo Compact 12S 26 Ah
   farm: { name: "fast-charging smart pack", whkg: 160, burst: 32, steady: 14, ohm: 0.012, volts: 3.7, usd: 0.5 }, // † weight between Tattu's 14S 22 Ah (177) and DJI's 14S 41 Ah (145). Its amps are worked back from DJI's T100, which hovers and climbs with 177 kg in the air on one 41 Ah pack
 };
 /** Sizes they're sold in, amp-hours. */
-const SIZES: Record<Chem, (cells: number) => number[]> = { pouch: (c) => (c <= 2 ? [1.3, 1.6, 1.85, 2.15, 2.45, 2.8, 3.1, 3.85, 4.7] : [1.5, 2.15, 3, 3.6, 4.3, 5.2, 6.7, 8]), round: () => [4.8, 9.6, 14.4, 19.2, 24, 28.8, 33.6, 38.4], solid: () => [16, 22, 26, 30, 33], farm: () => [12, 16, 22, 30, 41] };
+const SIZES: Record<Chem, (cells: number) => number[]> = { sprint: () => [1.5, 2.2, 3, 4, 5, 6, 8], pouch: (c) => (c <= 2 ? [1.3, 1.6, 1.85, 2.15, 2.45, 2.8, 3.1, 3.85, 4.7] : [1.5, 2.15, 3, 3.6, 4.3, 5.2, 6.7, 8]), round: () => [4.8, 9.6, 14.4, 19.2, 24, 28.8, 33.6, 38.4], solid: () => [16, 22, 26, 30, 33], farm: () => [12, 16, 22, 30, 41] };
 export type Pack = { chem: Chem; cells: number; /** Of one pack. */ ah: number; count: number; kg: number; wh: number; burst: number; steady: number; ohm: number };
 /** Every battery worth trying at this voltage, lightest first. */
 export const packs = (cells: number, chems: Chem[], most = 1): Pack[] => chems.flatMap((chem) => SIZES[chem](cells).flatMap((ah) => Array.from({ length: most }, (_, i): Pack => { const c = CHEMS[chem], n = i + 1, wh = cells * c.volts * ah * n; return { chem, cells, ah, count: n, wh, kg: wh / c.whkg, burst: ah * n * c.burst, steady: ah * n * c.steady, ohm: (cells * c.ohm) / (ah * n) + 0.003 }; }))).sort((a, b) => a.kg - b.kg);

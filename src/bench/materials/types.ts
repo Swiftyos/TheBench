@@ -35,6 +35,12 @@ export const PROPS = {
   weight: ["Weight of a square metre", "g/m²", "How cloth and paper are sold."],
   thick: ["Thickness", "mm", ""],
   strip: ["A strip breaks at", "N", "The pull that breaks a strip of the width given. 10 N is about a kilo."],
+  laser: ["Sends back laser light", "%", "How much of a distance sensor's near-infrared light comes back. Matt white is 100. Something shiny can beat that when it's hit square on, and sends back almost nothing at a slant."],
+  through: ["Lets laser light through", "%", "A distance sensor sees through it to whatever is behind."],
+  echo: ["Soaks up a sonar's sound", "%", "At 40 kHz. The rest bounces off."],
+  eps: ["Slows radio", "", "Permittivity, near 24 GHz. The further it is from 1, the better a radar sees it."],
+  sigma: ["Soaks up radio", "S/m", "Conductivity at 24 GHz. A metal sends back everything."],
+  glow: ["Gives off heat as light", "", "Emissivity, 0 to 1. A heat camera reads something near 1 rightly. Near 0 it shows whatever is mirrored in it."],
   breaks: ["Breaks at", "N", "The pull that breaks it, new and with no knot unless it says so. 10 N is about a kilo."],
 } as const satisfies Record<string, readonly [string, string, string]>;
 export type Prop = keyof typeof PROPS;

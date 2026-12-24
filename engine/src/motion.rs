@@ -3,6 +3,7 @@
 //! Bodies form trees. Joint space mass matrix by composite inertias, forces by Newton-Euler, contact and
 //! joint stops by projected Gauss-Seidel at velocity level, semi-implicit stepping with implicit servo gains.
 use crate::math::*;
+use crate::gale::Gale;
 
 pub const G: f64 = 9.80665;
 
@@ -92,8 +93,8 @@ pub struct Rush { pub a: V3, pub w: V3, pub dw: V3 }
 pub struct Weld { pub a: usize, pub b: usize, pub pa: V3, pub pb: V3, pub rel: M3, pub stiff_turn: bool, pub on: bool, pub force: f64 }
 
 #[derive(Clone)]
-pub struct Env { pub rho: f64, pub wind: V3, pub gust: f64, pub water: f64, pub wave: f64, pub wavelen: f64, pub ground: bool, pub g: f64, pub iters: usize, pub mu: f64, pub shear: bool }
-impl Default for Env { fn default() -> Self { Env { rho: 1.225, wind: V3::ZERO, gust: 0.0, water: f64::NAN, wave: 0.0, wavelen: 4.0, ground: true, g: G, iters: 30, mu: 0.8, shear: false } } }
+pub struct Env { pub rho: f64, pub wind: V3, pub gust: f64, pub water: f64, pub wave: f64, pub wavelen: f64, pub ground: bool, pub g: f64, pub iters: usize, pub mu: f64, pub shear: bool, /** How big the sudden gusts are, m/s. Only in a gale. */ pub jolt: f64 }
+impl Default for Env { fn default() -> Self { Env { rho: 1.225, wind: V3::ZERO, gust: 0.0, water: f64::NAN, wave: 0.0, wavelen: 4.0, ground: true, g: G, iters: 30, mu: 0.8, shear: false, jolt: 0.0 } } }
 
 #[derive(Clone, Default)]
 struct Tree { s: usize, e: usize, root: usize, o: V3 }
@@ -104,7 +105,7 @@ struct Touch { a: usize, b: i32, x: V3, n: V3, t: [V3; 2], depth: f64, mu: f64, 
 pub struct Sim {
     pub bodies: Vec<Body>, pub motors: Vec<Motor>, pub solids: Vec<Solid>, pub probes: Vec<Probe>, pub wheels: Vec<Wheel>, pub rotors: Vec<Rotor>, pub strips: Vec<Strip>,
     pub drags: Vec<Drag>, pub jets: Vec<Jet>, pub hulls: Vec<Hull>, pub packs: Vec<Pack>, pub welds: Vec<Weld>, pub drives: Vec<Drive>, pub cords: Vec<Cord>, /** Things that touch although they belong to one machine: (0 probe or 1 wheel, which, which solid). */ pub meets: Vec<(u8, usize, usize)>, /** Note down every push on every body as it goes. */ pub feel: bool, pub felt: Vec<Felt>, pub rush: Vec<Rush>, pub field: Option<Field>, pub env: Env,
-    pub shoves: Vec<(usize, V3, V3)>, pub ctrl: Vec<f64>, pub q: Vec<f64>, pub v: Vec<f64>, pub t: f64, pub blow: V3, pub hits: usize,
+    pub shoves: Vec<(usize, V3, V3)>, pub ctrl: Vec<f64>, pub q: Vec<f64>, pub v: Vec<f64>, pub t: f64, pub blow: V3, /** Real wind, with swirls in it. Without one, gusts push on everything alike. */ pub gale: Option<Gale>, pub hits: usize,
     trees: Vec<Tree>, sw: Vec<V3>, sv: Vec<V3>, m: Vec<f64>, l: Vec<f64>, bias: Vec<f64>, memo: Vec<(u64, [f64; 3])>, groups: Vec<(f64, f64)>, rng: Rng,
     jac: Vec<f64>, inv: Vec<f64>,
 }
@@ -112,9 +113,9 @@ pub struct Sim {
 impl Sim {
     pub fn new() -> Sim {
         Sim { bodies: vec![], motors: vec![], solids: vec![], probes: vec![], wheels: vec![], rotors: vec![], strips: vec![], drags: vec![], jets: vec![], hulls: vec![], packs: vec![], welds: vec![], drives: vec![], cords: vec![], meets: vec![], feel: false, felt: vec![], rush: vec![], field: None, env: Env::default(),
-            shoves: vec![], ctrl: vec![0.0; 32], q: vec![], v: vec![], t: 0.0, blow: V3::ZERO, hits: 0, trees: vec![], sw: vec![], sv: vec![], m: vec![], l: vec![], bias: vec![], memo: vec![], groups: vec![(0.0, 0.0); 16], rng: Rng::new(7), jac: vec![], inv: vec![] }
+            shoves: vec![], ctrl: vec![0.0; 32], q: vec![], v: vec![], t: 0.0, blow: V3::ZERO, gale: None, hits: 0, trees: vec![], sw: vec![], sv: vec![], m: vec![], l: vec![], bias: vec![], memo: vec![], groups: vec![(0.0, 0.0); 16], rng: Rng::new(7), jac: vec![], inv: vec![] }
     }
-    pub fn seed(&mut self, s: u64) { self.rng = Rng::new(s); }
+    pub fn seed(&mut self, s: u64) { self.rng = Rng::new(s); if let Some(g) = &self.gale { self.gale = Some(Gale::new(g.rough, s)); } }
     /// Bodies must be added parent first, one tree at a time.
     pub fn add(&mut self, mut b: Body) -> usize {
         let i = self.bodies.len();
@@ -151,6 +152,7 @@ impl Sim {
     pub fn twist(&mut self, i: usize, m: V3) { self.bodies[i].mx += m; }
 
     pub fn air_at(&self, x: V3) -> V3 {
+        if let Some(g) = &self.gale { return g.at(x, x.z - self.ground_at(x.x, x.y).0, self.env.wind, self.env.gust, self.env.jolt); }
         let k = if self.env.shear { (x.z.max(0.3) / 10.0).powf(0.15) } else { 1.0 };
         self.env.wind * k + self.blow
     }
@@ -173,7 +175,8 @@ impl Sim {
 
     fn outside(&mut self, dt: f64) {
         // Gusts: slowly wandering air, about three seconds to forget.
-        if self.env.gust > 0.0 {
+        if let Some(g) = &mut self.gale { g.step(self.env.wind, dt); let x = self.bodies.first().map_or(V3::ZERO, |b| b.p); self.blow = self.air_at(x); }
+        else if self.env.gust > 0.0 {
             let k = (-dt / 3.0f64).exp(); let s = self.env.gust * (1.0 - k * k).sqrt();
             self.blow = self.blow * k + v3(self.rng.normal() * s, self.rng.normal() * s, self.rng.normal() * s * 0.5);
         } else { self.blow = V3::ZERO; }

@@ -16,7 +16,7 @@ import { build, loadKernel, type Kernel } from "./geometry";
 import { save } from "./kit";
 import { findLocalModels, shortName, type Found } from "./localServer";
 import { said, type Question } from "./machine/blocks/interview";
-import { chip, copy, isReady, KEY, load, machine, nameOf, project, radio, READY, rechip, rename, reradio, same, store, update, type Project } from "./projects";
+import { chip, copy, isReady, KEY, load, machine, nameOf, project, radio, READY, rechip, rename, renamed, reradio, same, store, update, type Project } from "./projects";
 import { go as reload, leaving, newer, renew, steady, typed } from "./newer";
 import { Engine } from "./sim/engine";
 import engineUrl from "./sim/engine.wasm?url";
@@ -28,6 +28,7 @@ import { decodeChip, decodePlan, decodeRadio, encodeChip, encodePlan, encodeRadi
 import { isRadio, type RadioPlan } from "./radio/plan";
 import { saidRadio } from "./radio/words";
 import { known as heardOf, type Plan } from "./studio/plan";
+import { funName, namesFor, unused } from "./studio/names";
 import { oddsFrom, oddsOf, type Odds } from "./studio/odds";
 import type { Settled } from "./studio/notyet";
 import { plainly, route, type Route } from "./studio/route";
@@ -35,7 +36,7 @@ import { callIt } from "./studio/drawers";
 import type { Mind, Offer } from "./studio/studio";
 import { hasCore, needCore, type Kept } from "./core/kept";
 import { mixture, needMix, type MixIdea } from "./things/any/mix-idea";
-import { cap, low, MODES, UndoSpot, Version, type Mode, type Note } from "./ui/bits";
+import { cap, low, MODES, Namer, UndoSpot, Version, type Mode, type Note } from "./ui/bits";
 import { GadgetSpace } from "./ui/Gadget";
 import { baked, Home, readyMade, type ReadyPlan } from "./ui/Home";
 import { Tools } from "./ui/Tools";
@@ -131,12 +132,14 @@ export function Bench() {
   /** Nobody at the other end. Whatever's going on carries on with the usual choices, and the person is told. */
   const missing = useCallback(async () => { setNote({ says: "The model stopped answering, so the usual choices were used for the rest.", act: ["Connect a model", ask], lost: true }); if (!(await findLocalModels()).length) model.cancel(); }, [ask, model.cancel]);
   /** The last thing it said something is. Two places want to know, and once is enough to ask. */
-  const known = useRef<{ ask: string; a: Record<string, unknown> } | null>(null), put1 = useCallback(async (q: Question, signal?: AbortSignal) => extractJson(await client.stream("generate", q.messages, { maxNewTokens: 260, schema: q.schema, signal })) as Record<string, unknown>, []);
+  const known = useRef<{ ask: string; a: Record<string, unknown> } | null>(null), put1 = useCallback(async (q: Question, signal?: AbortSignal) => extractJson(await client.stream("generate", q.messages, { maxNewTokens: 260, schema: q.schema, signal, temperature: q.warm })) as Record<string, unknown>, []);
   /** How likely it is to give each of a few answers. A server that doesn't tell is simply asked. */
   const odds = useCallback<Odds>(async (q, signal) => { const at = client["provider"]; try { return await (at ? oddsFrom(at) : oddsOf({ ask: put1 }))(q, signal); } catch (x) { if (signal?.aborted) throw x; if (at && !/fetch|network|load failed/i.test(String(x)) && !GONE.test(String(x))) return oddsOf({ ask: put1 })(q, signal); void missing(); throw x; } }, [put1, missing]);
-  const mind = useMemo<(Mind & { odds: Odds }) | null>(() => (ready ? { odds, name: shortName(client.modelName), ask: async (q: Question, signal) => { if (q.id === "what" && known.current?.ask === q.messages.at(-1)?.content) return known.current!.a; try { return await put1(q, signal); } catch (x) { if (!signal?.aborted && GONE.test(String(x))) void missing(); throw x; } } } : null), [ready, model.phase, missing, odds]);
+  const mind = useMemo<(Mind & { odds: Odds }) | null>(() => (ready ? { odds, name: shortName(client.modelName), ask: async (q: Question, signal) => { if (q.id === "what" && known.current?.ask === q.messages.at(-1)?.content) return known.current!.a; try { const a = await put1(q, signal); return q.id === "names" ? unused(a, all.current.map(nameOf)) : a; } catch (x) { if (!signal?.aborted && GONE.test(String(x))) void missing(); throw x; } } } : null), [ready, model.phase, missing, odds]);
 
   useEffect(() => { studio.who = () => (client.ready ? client["provider"] ?? null : null); if (ready) void studio.draws(); }, [studio, ready, model.phase]);
+  /** Another name for what's on screen, each time it's asked. It says so itself when there's none. */
+  const namer = useMemo(() => mind && ((words: string, had: string) => { const names = namesFor(mind, words, [had]); return async () => { try { const { value } = await names.next(); if (!value) setNote({ says: "This one is best named by you. Click its name to type one.", fine: true, toast: true }); return value ?? null; } catch { return null; } }; }), [mind]);
   /** Loads a bigger model that's on the same server, because somebody pressed for it. A first question is what makes the server do it, and if it can't, the one that was there comes back. */
   const bigger = useCallback(async (o: Offer, signal: AbortSignal) => {
     const was = client["provider"]; if (!was) throw new Error("No model is connected."); try { if (!(await connect({ ...was, model: o.model, app: "" }))) throw new Error("Its server didn't take it."); signal.throwIfAborted(); await put1({ id: "what", messages: [{ role: "user", content: "Say ok." }], schema: { type: "object", properties: { ok: { type: "string", enum: ["ok"] } }, required: ["ok"] } } as Question, signal); studio.forget(); }
@@ -156,7 +159,7 @@ export function Bench() {
     if (!client.ready && !alone && seeking.current) { wait("Looking for a model"); await seeking.current; over(); if (stop.signal.aborted) return; }
     if (!client.ready && !alone) { later.current = words; return ask(); }
     setNote(null); studio.warm(); if (sure) return go({ id: null, ask: words, ...(sure.to === "chip" ? { chip: true } : sure.to === "radio" ? { radio: true } : {}) });
-    wait(`Reading "${words}"`); try { const r = await route(words, { ask: put1, odds, box: (w, signal) => design(client, w, signal), signal: stop.signal, sure: had }); if (stop.signal.aborted) return; if (r.to === "no") return no(r); if (r.to === "box") return add(r.spec); if (r.to === "studio" && r.what) known.current = { ask: words, a: r.what }; go({ id: null, ask: words, ...(r.to === "chip" ? { chip: true } : r.to === "radio" ? { radio: true } : {}) }); }
+    wait(`Reading "${words}"`); try { const r = await route(words, { ask: put1, odds, box: (w, signal) => design(client, w, signal), signal: stop.signal, sure: had }); if (stop.signal.aborted) return; if (r.to === "no") return no(r); if (r.to === "box") { wait("Giving it a name"); const { name } = await funName({ mind: { ask: put1, odds }, signal: stop.signal }, words); if (stop.signal.aborted) return; return add(name ? renamed(r.spec, name) : r.spec); } if (r.to === "studio" && r.what) known.current = { ask: words, a: r.what }; go({ id: null, ask: words, ...(r.to === "chip" ? { chip: true } : r.to === "radio" ? { radio: true } : {}) }); }
     catch (x) { if (stop.signal.aborted) return; setWords(words); setNote({ says: GONE.test(String(x)) ? "The model stopped answering." : `That didn't work. ${x instanceof Error ? x.message : ""}`, act: ["Try again", () => void make(words)] }); if (GONE.test(String(x)) && !(await findLocalModels()).length) model.cancel(); } finally { over(); }
   }, [ask, go, studio, model.cancel]); // eslint-disable-line
   useEffect(() => { if (ready && later.current) { const w = later.current; later.current = ""; setup.current?.close(); void make(w); } }, [ready]); // eslint-disable-line
@@ -178,7 +181,7 @@ export function Bench() {
 
   const what: Thing | undefined = plan ?? silicon ?? air ?? spec, title = what?.name ?? "", modelName = ready ? shortName(client.modelName) : model.phase === "downloading" || model.phase === "checking" ? "Loading model…" : "Connect a model", showing = open !== null && (openId === null || !!what), /** One that's been fetched before, on its way back after a reload. */ coming = !!openId?.startsWith(THING) && !what && openId !== lost, /** The wall of things people make. */ walled = wall && !showing && !coming;
   const same4 = { id: openId, studio, mind, mode, go: look, setup: ask, note, say: setNote, stuff: materials, failed, bigger }, warming = <p className="u-wait">Warming up…</p>, plain = later.current && (saidChip(later.current) || saidRadio(later.current) || said(later.current).sort) ? later.current : "";
-  return <UndoSpot.Provider value={spot}><div className="bench">
+  return <UndoSpot.Provider value={spot}><Namer.Provider value={namer}><div className="bench">
     <header className="u-top">{stuff !== undefined ? <button className="u-back" onClick={() => materials(undefined)} aria-label="Back"><span>‹</span> {showing ? title || "Back" : "Projects"}</button> : walled ? <button className="u-back" onClick={() => things(false)}><span>‹</span> Projects</button> : showing ? <div className="u-left">{openId?.startsWith(THING) ? <button className="u-back" onClick={() => things(true)}><span>‹</span> Things people make</button> : <button className="u-back" onClick={() => go(null)} aria-label="All projects"><span>‹</span> Projects</button>}<span className="u-undo" ref={setSpot} /></div> : <div className="u-left"><a className="wordmark" href="./"><Wordmark name="The Bench" /></a><span className="u-name"><Version /></span></div>}
       {showing && stuff === undefined ? <nav aria-label="Ways to look at it">{MODES.map(([id, name]) => <button key={id} aria-current={mode === id ? "page" : undefined} disabled={!openId && id !== "design"} onClick={() => look(id)}>{name}</button>)}</nav> : stuff !== undefined || walled ? <span className="u-name"><strong>The Bench</strong><Version /></span> : <span />}
       <div><button className="u-model" onClick={ask} title="The model that does the designing"><i className={ready ? "on" : ""} />{modelName}</button>{showing && stuff === undefined && what && openId && <button className="u-share" onClick={() => pop(share.current)} aria-label="Share"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 9.5V2M5.2 4.6 8 1.8l2.8 2.8M4.8 7H3.5v6.8h9V7h-1.3" /></svg><span>Share</span></button>}</div></header>
@@ -199,7 +202,7 @@ export function Bench() {
         <details className="u-fold"><summary>Run one inside the browser, or use an API</summary><ModelSetup model={model.model} phase={model.phase} status={model.status} error="" device={model.device} onChoose={model.choose} onDownload={model.download} onCancel={model.cancel} /></details></>}
       {!SMALL && <details className="u-fold"><summary>Designs from your AI apps</summary><Tools open={(x) => { setup.current?.close(); const had = twin(all.current, x); if (had) go({ id: had.id }); else add(x); }} /></details>}</dialog>
     <dialog ref={share} tabIndex={-1} className="u-dialog" aria-label="Share"><button className="u-x" onClick={() => share.current?.close()} aria-label="Close">×</button>{what && <ShareCard x={what} name={title} />}</dialog>
-  </div></UndoSpot.Provider>;
+  </div></Namer.Provider></UndoSpot.Provider>;
 }
 /** If a screen breaks, the frame round it stays and says so. Only a class can catch that. A page older than its server can't fetch its screens, so it looks for a newer one first. */
 class Safe extends Component<{ children: ReactNode }, { broke?: "looking" | "yes" }> {

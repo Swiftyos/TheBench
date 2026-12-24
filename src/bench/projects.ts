@@ -3,6 +3,7 @@ import { STARTERS } from "./design";
 import type { RadioPlan } from "./radio/plan";
 import type { ChipPlan } from "./studio/chips";
 import { sameChip, samePlan, sameRadio, sanitizeChip, sanitizePlan, sanitizeRadio } from "./studio/keep";
+import { labelled } from "./studio/names";
 import type { Plan } from "./studio/plan";
 import { encodeSpec, sanitize, slug, type Spec } from "./spec";
 
@@ -25,7 +26,7 @@ export const chip = (c: ChipPlan, at = Date.now()): Project & { chip: ChipPlan }
 export const radio = (r: RadioPlan, at = Date.now()): Project & { radio: RadioPlan } => ({ id: uid(), radio: r, at });
 export const nameOf = (p: Project) => (p.spec ?? p.plan ?? p.chip ?? p.radio).name;
 /** The same design under another name. What's written on the front goes with it, if that was the name. */
-export function renamed<T extends { name: string; look: { label: string } }>(x: T, to: string): T { const name = to.replace(/\s+/g, " ").trim().slice(0, 40), was = x.name.toUpperCase(); return !name ? x : { ...x, name, look: { ...x.look, label: x.look.label && was.startsWith(x.look.label) ? name.toUpperCase().slice(0, 14).trim() : x.look.label } }; }
+export function renamed<T extends { name: string; look: { label: string } }>(x: T, to: string): T { const name = to.replace(/\s+/g, " ").trim().slice(0, 40), was = x.name.toUpperCase(); return !name ? x : { ...x, name, look: { ...x.look, label: x.look.label && was.startsWith(x.look.label) ? labelled(name) : x.look.label } }; }
 export const rename = (p: Project, to: string): Project => (p.spec ? { ...p, spec: sanitize(renamed(p.spec, to)) } : p.plan ? { ...p, plan: renamed(p.plan, to) } : p.chip ? { ...p, chip: renamed(p.chip, to) } : { ...p, radio: renamed(p.radio, to) });
 /** Another one like it, to try something on without losing the first. */
 export function copy(p: Project, all: Project[], at = Date.now()): Project { const base = nameOf(p).replace(/ copy( \d+)?$/, "").slice(0, 32), taken = new Set(all.map(nameOf)); let name = `${base} copy`; for (let n = 2; taken.has(name); n++) name = `${base} copy ${n}`; return { ...rename(p, name), id: uid(), at }; }

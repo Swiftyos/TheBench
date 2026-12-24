@@ -118,12 +118,12 @@ self.onmessage=async({data})=>{
    if(!active)throw Error('The local model is not loaded yet.');
    const maxNewTokens=route?1:data.maxNewTokens??(data.type==='generate'?768:96);
    if(active==='omni'){
-    const reply=await omni.answer({messages:data.messages,image:data.image,audio:data.audio,maxNewTokens,mask:route?routeMask:data.pageContent?pageMask:null,
+    const reply=await omni.answer({messages:data.messages,image:data.image,audio:data.audio,maxNewTokens,temperature:data.temperature,mask:route?routeMask:data.pageContent?pageMask:null,
      onStatus:status=>send({type:'status',status}),onText:delta=>send({type:'chunk',delta})});
     send({type:'done',reply});return;
    }
    const streamer=new TextStreamer(generate.tokenizer,{skip_prompt:true,callback_function:delta=>send({type:'chunk',delta})});
-   const result=await generate(data.messages,{streamer,...(route||data.pageContent?{suppress_tokens:(route?routeMask:pageMask)(generate.tokenizer)}:{}),max_new_tokens:maxNewTokens,do_sample:false,repetition_penalty:1.1,return_full_text:false});
+   const result=await generate(data.messages,{streamer,...(route||data.pageContent?{suppress_tokens:(route?routeMask:pageMask)(generate.tokenizer)}:{}),max_new_tokens:maxNewTokens,...(data.temperature>0?{do_sample:true,temperature:data.temperature,top_k:50}:{do_sample:false}),repetition_penalty:1.1,return_full_text:false});
    const answer=result[0].generated_text;
    send({type:'done',reply:typeof answer==='string'?answer:answer.at(-1).content});
    return;

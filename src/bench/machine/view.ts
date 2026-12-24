@@ -14,7 +14,7 @@ import type { Lump, Tree } from "../look/tree";
 import { euler, flip, type Mat, type Room, type Vec } from "../sim/engine";
 import type { Breeze as Air } from "../air/shown";
 import { Breeze, type Show } from "./breeze";
-import { plot, type Eye } from "./eyes";
+import { plot, thermal, type Eye } from "./eyes";
 import { apart, gone, holding, isSet, lumps, type Loose } from "./apart";
 import { seeThrough, type Bit, type Built } from "./model";
 import { keysOf } from "./paint";
@@ -22,6 +22,7 @@ import type { Place, Thing } from "./place";
 import type { Sim } from "./play";
 import { across, cutFor, placed, raw, saw, type Way } from "./saw";
 import { Scenery, type Stand } from "./scenery";
+import { Sock } from "./sock";
 import { atRest } from "./screens";
 import { shapeOf } from "./solid";
 import { Whirl } from "./whirl";
@@ -247,11 +248,12 @@ export class MachineView {
   }
   /** Its propellers going round, while it's being tried out. */ private whirl?: Whirl;
   leave() { if (this.built) this.show(this.built); }
-  private land?: Scenery;
-  private build(p: Place) { const land = (this.land = new Scenery(this.all, p, { much: matchMedia("(pointer: coarse)").matches ? 0.35 : 1 })); this.set.add(land.group); for (const th of p.things) this.add(th); land.settled(); this.walls.push(...land.stands); }
+  private land?: Scenery; private sock?: Sock;
+  private build(p: Place) { const land = (this.land = new Scenery(this.all, p, { much: matchMedia("(pointer: coarse)").matches ? 0.35 : 1 })); this.set.add(land.group); this.scene.fog = land.fog; for (const th of p.things) this.add(th); land.settled(); this.walls.push(...land.stands); }
   private add(th: Thing) {
-    const land = this.land!, { left, group: grown } = land.takes(th), own = land.paint(), list = left.map((i) => th.bits[i]), { group, mats } = this.bits(list, list.map((b) => shapeOf(this.kernel, b.s))), hold = new THREE.Group(), still = !th.kg && !th.moves, all: THREE.Material[] = [...mats];
+    const land = this.land!, { left, group: grown } = land.takes(th), own = land.paint(), /* A wind sock's cloth is drawn by itself, because it moves. */ cloth = th.id === "windsock" ? th.bits.find((x) => x.shine === "cloth") : undefined, list = left.map((i) => th.bits[i]).filter((x) => x !== cloth), { group, mats } = this.bits(list, list.map((b) => shapeOf(this.kernel, b.s))), hold = new THREE.Group(), still = !th.kg && !th.moves, all: THREE.Material[] = [...mats];
     if (own && group.children[0]) { const m = group.children[0] as THREE.Mesh; mats[0]?.dispose(); m.material = all[0] = own; if (own.transparent) { m.castShadow = false; m.userData.unseen = true; m.renderOrder = 6; } } if (!th.hits.length && !th.kg) all.forEach((m, i) => Object.assign(m, { polygonOffset: true, polygonOffsetFactor: -2 - i * 2, polygonOffsetUnits: -8 - i * 8 }));
+    if (cloth) { this.sock = new Sock([th.at[0], th.at[1], th.at[2] + 3.85], [cloth.c, "#f2efe6"], underLight(new THREE.MeshStandardMaterial({ roughness: 0.85 }), this.all)); this.set.add(this.sock.mesh); }
     group.scale.setScalar(0.001); hold.add(group); const y = th.yaw ?? 0; pose(hold, th.at, [Math.cos(y), -Math.sin(y), 0, Math.sin(y), Math.cos(y), 0, 0, 0, 1]); this.set.add(hold); this.things.set(th.id, hold); if (still && th.as !== "tree") { land.covers(hold); if (grown) land.covers(grown); }
     if (grown) { this.set.add(grown); grown.traverse((o) => { const m = (o as THREE.Mesh).material; if (m) all.push(...[m].flat()); }); } if (still && th.hits.length) { const box = new THREE.Box3(); for (const o of [hold, grown]) if (o) { o.updateMatrixWorld(true); box.expandByObject(o); } this.walls.push({ box, mats: all, hid: false }); }
   }
@@ -269,7 +271,7 @@ export class MachineView {
       const at = this.middle(s), yaw = s.yaw, k = dt ? 1 - Math.exp(-dt * 7) : 1, was = this.was ?? at, move = [0, 1, 2].map((i) => { const go = (at[i] - was[i]) * 0.95; return go + (at[i] - this.eye[i] - go) * k; }) as Vec; this.was = at; this.eye = [this.eye[0] + move[0], this.eye[1] + move[1], this.eye[2] + move[2]]; this.controls.target.set(...this.eye); this.camera.position.add(new THREE.Vector3(...move));
       if (s.b.m.play.view?.follow && performance.now() - this.hands > 2500) { let d = yaw - this.yaw; d -= 2 * Math.PI * Math.round(d / (2 * Math.PI)); const t = d * (dt ? 1 - Math.exp(-dt * 2.2) : 1); this.yaw += t; this.camera.position.sub(this.controls.target).applyAxisAngle(UP, t).add(this.controls.target); } else this.yaw = yaw;
       this.keepDry(s.place, at, k); this.seeThrough(at); { const far = this.camera.position.distanceTo(this.controls.target); this.light(Math.max(this.size * 2.4, s.place.size[0] > 60 ? far * 0.8 : Math.min(3.2, s.place.size[0] / 3, Math.max(1.2, far * 1.1))), this.eye); }
-      { const m = s.b.m, inside = this.inside(s), low = at[2] < this.size * 1.6 + 0.1, up = m.rotors.length > 0 && at[2] > this.size * 0.6 + 0.08 && at[2] < 4; this.land?.update({ t: s.w.t, cam: inside ?? this.camera, look: inside ? inside.getWorldDirection(new THREE.Vector3()).setZ(0).multiplyScalar(this.size * 3).add(inside.position) : this.controls.target, dots: this.renderer.getDrawingBufferSize(new THREE.Vector2()).y, shadow: this.lamp, foot: [at[0], at[1], low || m.wheels.length || up ? this.size * 0.72 : 0, up ? 1.1 * (1 - at[2] / 4) : 0], real }); }
+      { const m = s.b.m, inside = this.inside(s), low = at[2] < this.size * 1.6 + 0.1, up = m.rotors.length > 0 && at[2] > this.size * 0.6 + 0.08 && at[2] < 4; this.sock?.step(s.w.airAt(this.sock.top), s.w.t); this.land?.update({ t: s.w.t, cam: inside ?? this.camera, look: inside ? inside.getWorldDirection(new THREE.Vector3()).setZ(0).multiplyScalar(this.size * 3).add(inside.position) : this.controls.target, dots: this.renderer.getDrawingBufferSize(new THREE.Vector2()).y, shadow: this.lamp, foot: [at[0], at[1], low || m.wheels.length || up ? this.size * 0.72 : 0, up ? 1.1 * (1 - at[2] / 4) : 0], real }); }
       if (this.trail && s.trail.length > 1) { this.trail.geometry.dispose(); this.trail.geometry = new THREE.BufferGeometry().setFromPoints(s.trail.map((p) => new THREE.Vector3(...p))); } while (this.dots.children.length < s.marks.length) this.dots.add(new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10), new THREE.MeshBasicMaterial())); this.dots.children.forEach((d, i) => { const m = s.marks[i]; d.visible = !!m; if (m) { d.position.set(...m.at); d.scale.setScalar(m.r ?? 0.02); ((d as THREE.Mesh).material as THREE.MeshBasicMaterial).color.set(m.c); } });
       for (const [name, mats] of this.lamps) { const c = s.lamps[name]; for (const m of mats) { m.emissiveIntensity = c ? 1.6 : 0; if (c) m.emissive.set(c); } } this.paintDue -= dt; if (this.paintDue <= 0) { this.paintDue = 0.12; for (const p of this.screens) this.fillIn(p, s.brain.paint?.[p.name]); }
     } else if (this.open !== this.openNow) { const was = this.openNow, step = (this.open - was) * (dt ? 1 - Math.exp(-real * 9) : 1); this.openNow = Math.abs(this.open - was - step) < 2e-3 ? this.open : was + step; this.spread(this.openNow); this.follow(was, this.openNow); }
@@ -290,7 +292,7 @@ export class MachineView {
   /** Keeps the small picture up to date, a dozen times a second. It comes back from the graphics chip when it's ready, so nothing waits for it. */
   private peep(s: Sim, real: number) {
     const p = this.peek, x = p && s.eyes[p.eye]; if (!p || !x || !p.canvas.width) return; const W = p.canvas.width, H = p.canvas.height, k = (this.small ??= { room: new Darkroom(this.renderer, this.all), to: new THREE.WebGLRenderTarget(W, H, { depthBuffer: false }), busy: false, due: 0, dots: new Uint8Array(0) }); k.due -= real; if (k.due > 0 || k.busy) return; /* Less often when frames are coming slowly, as the big picture matters more. */ k.due = real > 0.03 ? 0.2 : 0.075; const swap = this.through >= 0, g = p.canvas.getContext("2d")!;
-    if (!swap && x.sees.kind !== "camera") { plot(g, W, H, x, s); return; } if (k.to.width !== W || k.to.height !== H) k.to.setSize(W, H); const c = swap ? this.camera : this.stood(x, s, W / H), show = () => this.room2(k.room, c, k.to); let was: [number, number, number, number] | undefined;
+    if (!swap && x.item.type === "cam-heat" && x.heat) { k.due = 0.2; thermal(g, W, H, x, s); return; } if (!swap && x.sees.kind !== "camera") { plot(g, W, H, x, s); return; } if (k.to.width !== W || k.to.height !== H) k.to.setSize(W, H); const c = swap ? this.camera : this.stood(x, s, W / H), show = () => this.room2(k.room, c, k.to); let was: [number, number, number, number] | undefined;
     if (swap) { was = this.kept; this.kept = [0, 0, 0, 0]; c.clearViewOffset(); c.aspect = W / H; c.updateProjectionMatrix(); show(); this.kept = was; c.aspect = this.host.clientWidth / Math.max(1, this.host.clientHeight); this.centre(); } else { c.clearViewOffset(); this.asEye(x, show); }
     k.busy = true; if (k.dots.length !== W * H * 4) k.dots = new Uint8Array(W * H * 4); void this.renderer.readRenderTargetPixelsAsync(k.to, 0, 0, W, H, k.dots).then(() => { if (p.canvas.width !== W || p.canvas.height !== H) return; const im = g.createImageData(W, H), row = W * 4; for (let y = 0; y < H; y++) im.data.set(k.dots.subarray((H - 1 - y) * row, (H - y) * row), y * row); g.putImageData(im, 0, 0); }).catch(() => {}).finally(() => { k.busy = false; });
   }
@@ -344,7 +346,7 @@ export class MachineView {
     const p = new Photo(this.renderer), was = this.hush; this.hush = true; try { await p.warm(); p.load({ ...set.brief, tree, cut: undefined }); p.aim(cam, w, h); const end = performance.now() + 60000; while (p.count < samples && performance.now() < end) { p.step(16); await new Promise<void>((go) => (document.hidden || this.o.still ? setTimeout(go, 0) : requestAnimationFrame(() => go()))); }
       return this.whole(w, h, paper, () => { this.room.print(p.develop(), BRIGHT[this.lit.sky.id] ?? 1); return this.saved(type, paper, 0.92); }); } finally { this.hush = was; p.dispose(); set.shows?.dispose(); }
   }
-  private leaveSet() { this.land?.dispose(); this.land = undefined; this.set.traverse((o) => { const m = o as THREE.Mesh; if (m.material) for (const x of [m.material].flat()) { (x as THREE.MeshStandardMaterial).map?.dispose(); x.dispose(); } if (o instanceof THREE.InstancedMesh) o.geometry.dispose(); }); this.set.clear(); this.things.clear(); this.walls = []; this.specks = []; this.dots.clear(); this.trail = undefined; }
+  private leaveSet() { this.land?.dispose(); this.land = undefined; this.sock?.mesh.geometry.dispose(); this.sock = undefined; this.scene.fog = null; this.set.traverse((o) => { const m = o as THREE.Mesh; if (m.material) for (const x of [m.material].flat()) { (x as THREE.MeshStandardMaterial).map?.dispose(); x.dispose(); } if (o instanceof THREE.InstancedMesh) o.geometry.dispose(); }); this.set.clear(); this.things.clear(); this.walls = []; this.specks = []; this.dots.clear(); this.trail = undefined; }
   private clear() { for (const [mesh, { was, to }] of this.swapped) { mesh.material = was; to.dispose(); } this.swapped.clear(); this.drop(); this.whirl?.dispose(); this.whirl = undefined; this.blow(null); this.untint(); this.leaveSet(); this.slice(null); this.sawOpen(null); this.root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) for (const x of [m.material].flat()) x.dispose(); }); this.root.clear(); this.links = []; for (const s of this.screens) s.texture.dispose(); this.screens = []; }
   dispose() { cancelAnimationFrame(this.frame); this.watch?.disconnect(); this.clear(); this.controls.dispose(); this.sorter?.terminate(); this.shots?.dispose(); this.atlas?.dispose(); this.room.dispose(); this.small?.room.dispose(); this.small?.to.dispose(); for (const l of this.lits.values()) { l.room.dispose(); l.view.dispose(); } (this.ground.material as THREE.Material).dispose(); this.ground.geometry.dispose(); this.renderer.dispose(); this.renderer.domElement.remove(); }
 }

@@ -3,6 +3,7 @@
 import { GROUPS, IDS, MAINS, left, type GroupId, type Main, type MaterialId } from "./main";
 import { RULES, limits } from "./rules";
 import { HAZARDS } from "./safety";
+import { SENSED, SENSES } from "./sensed";
 import { SOURCES, type SourceId } from "./sources";
 import { KINDS, PROPS, type Cur, type More, type Num, type Prop, type Size } from "./types";
 import { job } from "./usual";
@@ -18,7 +19,7 @@ export { usual } from "./usual";
 /** `limit` is what it may carry in MPa: `day` for a load that comes and goes, `long` for one that never comes off. Null when nobody prints a strength to work from. */
 export type Material = Main & More & { id: MaterialId; limit: { day: number | null; long: number | null } };
 const MORE: Record<string, More> = { ...PRINTS, ...WOODS, ...BOARDS, ...METALS, ...SOFTMETALS, ...PLASTICS, ...FIBRES, ...FOAMS, ...RUBBERS, ...CLOTHS, ...LEATHERS, ...PAPERS, ...CLAYS, ...STONES, ...CASTS };
-export const MATERIALS = Object.fromEntries(IDS.map((id) => [id, { id, ...MAINS[id], ...MORE[id], limit: limits(MAINS[id]) }])) as Readonly<Record<MaterialId, Material>>;
+export const MATERIALS = Object.fromEntries(IDS.map((id) => [id, { id, ...MAINS[id], ...MORE[id], num: { ...MORE[id].num, ...SENSED[id] }, gaps: [...MORE[id].gaps, ...SENSES.filter((p) => p !== "through" && !SENSED[id][p])], limit: limits(MAINS[id]) }])) as unknown as Readonly<Record<MaterialId, Material>>;
 export const isMaterial = (id: string): id is MaterialId => Object.hasOwn(MATERIALS, id);
 export const material = (id: string): Material | undefined => (isMaterial(id) ? MATERIALS[id] : undefined);
 export const groups: readonly { id: GroupId; name: string; list: readonly Material[] }[] = (Object.keys(GROUPS) as GroupId[]).map((id) => ({ id, name: GROUPS[id], list: IDS.filter((i) => MAINS[i].in === id).map((i) => MATERIALS[i]) }));

@@ -39,6 +39,17 @@ it('streams only answer text across arbitrary SSE boundaries with the requested 
     temperature: 0, stream: true, chat_template_kwargs: { enable_thinking: false } });
 });
 
+it('answers one question more freely when it asks for that, and no other', async () => {
+  const fetch = server();
+  const client = new LocalModelClient();
+  await client.load('api', false, {}, localQwen);
+  const reply = () => new Response('data: {"choices":[{"delta":{"content":"A"}}]}\n\ndata: [DONE]\n\n', { headers: { 'content-type': 'text/event-stream' } });
+  fetch.mockResolvedValueOnce(reply()).mockResolvedValueOnce(reply());
+  await client.stream('generate', turns, { maxNewTokens: 8, temperature: 1 });
+  await client.stream('generate', turns, { maxNewTokens: 8 });
+  expect(fetch.mock.calls.slice(1).map(([, o]) => JSON.parse(o.body).temperature)).toEqual([1, 0]);
+});
+
 it('rejects interrupted streams and cancels pending requests on disconnect', async () => {
   const fetch = server();
   const client = new LocalModelClient();
