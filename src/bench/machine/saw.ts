@@ -46,8 +46,11 @@ export const placed = (b: Pick<Built, "m" | "rest">, i: number): { turn: Mat; at
 export const raw = (c: string): string => { const [r, g, b] = tint(c), dark = r * 0.3 + g * 0.6 + b * 0.1 < 0.24; return `#${[r, g, b].map((v) => Math.round(255 * (dark ? v * 0.6 + 0.17 : v * 0.76)).toString(16).padStart(2, "0")).join("")}`; };
 /** A hair off the round number, so that the saw never runs along the face of a part. */
 const HAIR = 0.0137;
+/** A cut somebody has chosen: straight across one axis. It takes away the far end of that axis, or the near end when flipped. */
+export type Way = { axis: 0 | 1 | 2; flip: boolean };
 /** The best cut to see into a machine: straight down through it, along the way that shows the most, with the half nearer the eye taken off. `share` is how far through, 0 to 1. Millimetres, as it rests. */
-export function across(b: Pick<Built, "lo" | "hi">, share = 0.5): Cut & { /** Where to stand to look into it. */ from: Vec } {
+export function across(b: Pick<Built, "lo" | "hi">, share = 0.5, way?: Way): Cut & { /** Where to stand to look into it. */ from: Vec } {
+  if (way) { const { axis, flip } = way, up = flip ? -1 : 1, n: Vec = [0, 0, 0]; n[axis] = up; const at = up > 0 ? b.hi[axis] - (b.hi[axis] - b.lo[axis]) * share : b.lo[axis] + (b.hi[axis] - b.lo[axis]) * share, look: Vec = [0.42, -0.6, 0.45]; look[axis] = up; return { n, d: up * at - HAIR, from: look }; }
   const long = b.hi[0] - b.lo[0], wide = b.hi[1] - b.lo[1], front = wide > long * 1.15; return front ? { n: [1, 0, 0], d: b.hi[0] - long * share - HAIR, from: [1, -0.42, 0.34] } : { n: [0, -1, 0], d: -(b.lo[1] + wide * share) - HAIR, from: [0.42, -1, 0.34] };
 }
 /** Whether there's more to see inside than one solid lump or one plain shell: a part within a part, or a wall within a wall. */

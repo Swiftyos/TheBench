@@ -11,6 +11,7 @@ import type { Built } from "../model";
 import { craftFor } from "../xplane";
 import { filesOf, folderOf, grounded } from "../xplane/can";
 import { arrangement, exploded, listSheets, partsList, pulled } from "./arrange";
+import { beds, type Bed } from "./beds";
 import { stepPicture, stepSheet, stepTitle, tasks } from "./assembly";
 import { checksOf, howOf, page, partRows, plain, toHtml, write, type Decision, type Facts, type Listed } from "./brief";
 import { blockPlan, blockSheets, blockTitle, circuitSheets, plates, wirePages, wireSheets } from "./circuits";
@@ -47,7 +48,7 @@ export type Docs = { /** One sentence: build it or not, and why. */ decision: st
 export type Papers = {
   name: string; code: string; rev: string; date: string; /** Why there are no drawings and no kit, for a machine that's only ever simulated. */ only?: string;
   /** The main set. */ drawings: () => Due[]; /** How the parts lie on the boards and bars you buy. */ cutting: () => Due[]; circuit: () => Due[];
-  docs: () => Docs; /** The build guide in Markdown, with its pictures. */ guide: () => { md: string; pictures: Record<string, string> }; files: () => Thing[];
+  /** The printer beds and the boards, with what lies on each. */ beds: () => Bed[]; docs: () => Docs; /** The build guide in Markdown, with its pictures. */ guide: () => { md: string; pictures: Record<string, string> }; files: () => Thing[];
 };
 const once = <T,>(f: () => T) => { let v: { is: T } | undefined; return () => (v ??= { is: f() }).is; };
 /** Where each table goes. The rest go in docs. */
@@ -106,7 +107,7 @@ export function papersOf(built: Built & { kit?: { why?: Decision[] } }, info: In
     if (jobs().length) put("cad/make-step.py", "Run it in FreeCAD to make STEP files of the parts and the whole thing.", () => stepScript(s(), (x) => engine.bulk(x).volume)); for (const [n, text] of Object.entries(m.code)) put(`code/${n.replace(/[^\w.-]+/g, "-")}`, "What goes on its computer.", () => text);
     if (!grounded(m)) { const craft = once(() => craftFor(b, engine)), folder = folderOf(m.name); for (const path of filesOf(folder)) put(`xplane/${folder}/${path}`, "For flying it in X-Plane 11. Copy the folder into Aircraft.", () => craft().files[path]()); } return more();
   };
-  return { name, code, rev, date, ...(m.only ? { only: m.only } : {}), drawings, cutting, circuit, docs: () => written().docs, guide, files };
+  return { name, code, rev, date, ...(m.only ? { only: m.only } : {}), drawings, cutting, circuit, beds: once(() => (m.only || card ? [] : beds(printing(jobs()), cut(), (type) => m.items.find((i) => i.type === type)?.bits[0]?.c))), docs: () => written().docs, guide, files };
 }
 
 /** The kit as a zip, a piece at a time, so a page can show how far it's got. `of` is 0 until the number of pieces is known. The zip is what it returns at the end. */

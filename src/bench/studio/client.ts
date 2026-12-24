@@ -37,7 +37,7 @@ class Hand { private w = new Worker(new URL("./worker.ts", import.meta.url), { t
   quit() { this.w.terminate(); }
 }
 /** Work that's soon over, so nobody has to throw a worker away to be rid of it. */
-const SHORT = new Set<Work["do"]>(["check", "fixes", "cure", "checkchip", "papers", "picture", "reins", "tried", "hear", "things", "thing"]);
+const SHORT = new Set<Work["do"]>(["check", "fixes", "cure", "checkchip", "papers", "beds", "picture", "reins", "tried", "hear", "things", "thing"]);
 export class Studio {
   /** Who's connected. A bigger model on the same server may be able to draw, so the server is asked which it has. Nothing gets loaded by asking. */
   who: () => Provider | null = () => null; private asked: { p: Provider; at: number; d: Promise<Draws | undefined> } | null = null;
