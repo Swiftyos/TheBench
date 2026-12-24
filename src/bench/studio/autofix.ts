@@ -1,6 +1,7 @@
 // The fix button. Every issue goes to the menders who know its kind. Whatever they suggest is built and put through the same checks the issue came from, and it only counts as a fix when the issue is gone and nothing else is new or worse.
 import { quick, strong, trial, type Check, worst } from "./checks";
 import { spent, unfinished } from "./fixes";
+import { craft } from "./menders/craft";
 import { holes } from "./menders/holes";
 import type { Case, Issue, Mender, Remedy } from "./menders/kinds";
 import { build, measures, type Made, type Plan } from "./plan";
@@ -8,7 +9,7 @@ import { studies, study } from "./study";
 
 export type { Case, Issue, Mender, Remedy } from "./menders/kinds";
 /** Who gets asked, in this order. */
-export const MENDERS: Mender[] = [holes];
+export const MENDERS: Mender[] = [holes, craft];
 /** What was done, what couldn't be, and for those what would work if they gave something up. */
 export type Mended = { plan: Plan; made: Made; did: { issue: Issue; fix: Remedy }[]; left: { issue: Issue; near: Remedy[] /** Why each thing tried was no good. */; why: string[] }[]; tried: number /** How many issues there were, and how many are gone. */; had: number; gone: number };
 

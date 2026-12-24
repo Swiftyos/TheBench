@@ -64,33 +64,35 @@ async function screen(plan: Plan, who: "bench" | "both" | "me", answers: Record<
 }
 const ready = (id: string) => structuredClone(READY.find((r) => r.id === `ready:${id}`)!.plan) as Plan, drone = () => ready("drone"), ARM = bad("strength-arm", "Arm strength", "The arm would snap in a hard landing."), HOT = bad("motor-heat", "Motor heat", "The motors would get too hot.");
 let flier: Made; const keyOf = (type: RegExp) => { flier ??= build(k, e, drone()); return flier.m.items.find((i) => type.test(i.type) && i.how !== "buy")!.key; };
+/** The fixer's answer: this changed, and these were put right. */
+const cured = (key: string, to: string | number, name = "Arm strength") => (w: Job) => ({ mended: { plan: turn(w.plan, { [key]: to }), had: 1, gone: 1, tried: 1, did: [{ name, says: `${key} ${to}` }], left: [] } }), beaten = (w: Job) => ({ mended: { plan: null, had: 1, gone: 0, tried: 3, did: [], left: (w as { only?: { name: string }[] }).only?.map((x) => ({ name: x.name, says: "It would snap.", near: [] })) ?? [] } });
 const undo = () => press(/^Undo$/), chip = (set: { key: string; to: unknown }) => () => ({ part: { keys: [set.key], main: [set.key], can: [{ id: "it", name: "In another shape", set }] } });
 /** A worker that changes the plan the way `next` does, and finds this wrong with it. */
 const turned = (key: string, to: string | number, checks: Check[], who: "bench" | "you" = "bench") => (w: Job, o: Told) => done(o, { ...turn(w.plan, { [key]: to }), log: [...w.plan.log, { who, what: "Fix", pick: `${key} ${to}`, because: "It helps" }] }, checks);
 
 describe("with the Bench deciding", () => {
   it("leaves a design alone that was failing before somebody asked for a colour", async () => {
-    const s = await screen(drone(), "bench", { check: () => result([ARM]), settle: turned("minutes", 20, []) }); await s.calm(); expect(s.did()).toEqual(["check"]); await s.say("Make it blue"); await s.calm();
-    expect(s.plan().look.color).not.toBe(drone().look.color); expect(s.n("settle")).toBe(0); expect(s.title()).toContain("Arm strength");
+    const s = await screen(drone(), "bench", { check: () => result([ARM]), fix: cured("minutes", 20) }); await s.calm(); expect(s.did()).toEqual(["check"]); await s.say("Make it blue"); await s.calm();
+    expect(s.plan().look.color).not.toBe(drone().look.color); expect(s.n("fix")).toBe(0); expect(s.title()).toContain("Arm strength");
   }, 30000);
   it("changes nothing after Stop, and says so the first time", async () => {
-    const s = await screen(drone(), "bench", { check: () => result([ARM]), change: () => undefined, settle: () => undefined }); await s.calm(); await s.say("Carry more"); await until("the change", () => s.n("change")); await press("Stop"); await s.calm();
-    expect(s.note()).toContain("Stopped. Nothing changed."); expect(s.n("settle")).toBe(0); expect(s.title()).toContain("Arm strength");
+    const s = await screen(drone(), "bench", { check: () => result([ARM]), change: () => undefined, fix: () => undefined }); await s.calm(); await s.say("Carry more"); await until("the change", () => s.n("change")); await press("Stop"); await s.calm();
+    expect(s.note()).toContain("Stopped. Nothing changed."); expect(s.n("fix")).toBe(0); expect(s.title()).toContain("Arm strength");
   }, 30000);
   it("keeps the reason on show when it can't do what was asked", async () => {
-    const s = await screen(drone(), "bench", { check: () => result([ARM]), change: async (_, o) => { await sleep(300); o.on?.({ kind: "refused", says: "I couldn't tell which part of it that's about." }); return { plan: null }; }, settle: () => undefined }); await s.calm(); await s.say("Frobnicate it"); await s.calm();
-    expect(s.note()).toContain("I couldn't tell which part of it that's about."); expect(s.n("settle")).toBe(0);
+    const s = await screen(drone(), "bench", { check: () => result([ARM]), change: async (_, o) => { await sleep(300); o.on?.({ kind: "refused", says: "I couldn't tell which part of it that's about." }); return { plan: null }; }, fix: () => undefined }); await s.calm(); await s.say("Frobnicate it"); await s.calm();
+    expect(s.note()).toContain("I couldn't tell which part of it that's about."); expect(s.n("fix")).toBe(0);
   }, 30000);
   it("doesn't put back a fix of its own that somebody has undone", async () => {
-    const s = await screen(drone(), "bench", { check: () => result([ARM]), settle: turned("minutes", 20, []) }); await s.calm(); await press("Find a way round it"); await until("a fix", () => s.plan().tune.minutes === 20); await s.calm(); await undo(); await s.calm(); expect(s.plan().tune.minutes).not.toBe(20);
-    await s.say("Make it blue"); await s.calm(); expect(s.n("settle")).toBe(1); expect(s.plan().tune.minutes).not.toBe(20);
+    const s = await screen(drone(), "bench", { check: (w) => result(w.plan.tune.minutes === 20 ? [] : [ARM]), fix: cured("minutes", 20) }); await s.calm(); await press("Fix it"); await until("a fix", () => s.plan().tune.minutes === 20); await s.calm(); await undo(); await s.calm(); expect(s.plan().tune.minutes).not.toBe(20);
+    await s.say("Make it blue"); await s.calm(); expect(s.n("fix")).toBe(1); expect(s.plan().tune.minutes).not.toBe(20);
   }, 30000);
   it("puts right once what a change of theirs broke, with a way back", async () => {
-    const s = await screen(drone(), "bench", { check: (w) => result(w.plan.tune.frame === "guarded" ? [ARM] : []), part: chip({ key: "frame", to: "guarded" }), settle: turned("minutes", 20, [HOT]) }); await s.calm(); await s.pick(keyOf(/^arm-front/)); await until("what it can do", () => page().includes("In another shape")); await press("In another shape"); await s.calm();
-    expect(s.did()).toEqual(["check", "check", "settle"]); expect(s.plan().tune).toMatchObject({ frame: "guarded", minutes: 20 }); expect(s.title()).toContain("Motor heat"); expect(s.note()).toMatch(/^Fix: minutes 20\. ?Undo/);
+    const s = await screen(drone(), "bench", { check: (w) => result(w.plan.tune.frame !== "guarded" ? [] : w.plan.tune.minutes === 20 ? [HOT] : [ARM]), part: chip({ key: "frame", to: "guarded" }), fix: cured("minutes", 20) }); await s.calm(); await s.pick(keyOf(/^arm-front/)); await until("what it can do", () => page().includes("In another shape")); await press("In another shape"); await s.calm();
+    /* It looks at what it did, and doesn't go round again for what turned up then. */ expect(s.did()).toEqual(["check", "check", "fix", "check"]); expect((s.jobs.find((j) => j.do === "fix") as { only?: unknown }).only).toEqual([{ on: "card", id: "strength-arm", name: "Arm strength" }]); expect(s.plan().tune).toMatchObject({ frame: "guarded", minutes: 20 }); expect(s.plan().log.at(-1)).toMatchObject({ who: "bench", what: "Fixed" }); expect(s.title()).toContain("Motor heat"); expect(s.note()).toMatch(/^Fixed\. What changed: minutes 20\. ?Undo/);
   }, 30000);
   it("doesn't look again for what a change has looked for already, and Undo takes back what they asked for", async () => {
-    const s = await screen(drone(), "bench", { check: () => result([]), change: turned("minutes", 40, [HOT], "you"), settle: turned("minutes", 40, [HOT]) }); await s.calm(); await s.say("It has to weigh under 100 g"); await s.calm();
+    const s = await screen(drone(), "bench", { check: () => result([]), change: turned("minutes", 40, [HOT], "you"), fix: cured("minutes", 40) }); await s.calm(); await s.say("It has to weigh under 100 g"); await s.calm();
     expect(s.did()).toEqual(["check", "change"]); expect(s.title()).toContain("Motor heat"); expect(s.note()).toContain("Fix: minutes 40"); await undo(); await s.calm(); expect(s.plan().tune.minutes).not.toBe(40);
   }, 30000);
   it("checks what was changed a moment before, when the next thing asked for comes to nothing", async () => {
@@ -98,9 +100,9 @@ describe("with the Bench deciding", () => {
     expect(s.note()).toContain("It can't do that."); expect(s.title()).toContain("Arm strength");
   }, 30000);
   it("puts right what a change broke even when nobody had looked before it, and leaves alone what was wrong already", async () => {
-    /* The first look at it never comes back, because they change it first. */ const hasty = async (was: Check[]) => { let first = true; const s = await screen(drone(), "bench", { check: (w) => { if (first) { first = false; return undefined; } return result(w.plan.tune.frame === "guarded" ? [ARM] : was); }, part: chip({ key: "frame", to: "guarded" }), settle: turned("minutes", 20, []) }); await until("the first look", () => s.n("check")); await s.pick(keyOf(/^arm-front/)); await until("what it can do", () => page().includes("In another shape")); await press("In another shape"); await s.calm(); return s; };
-    const s = await hasty([]); expect(s.n("settle")).toBe(1); expect(s.plan().tune).toMatchObject({ frame: "guarded", minutes: 20 }); close();
-    const t = await hasty([ARM]); expect(t.n("settle")).toBe(0); expect(t.card()).toContain("arm strength");
+    /* The first look at it never comes back, because they change it first. */ const hasty = async (was: Check[]) => { let first = true; const s = await screen(drone(), "bench", { check: (w) => { if (first) { first = false; return undefined; } return result(w.plan.tune.frame === "guarded" && (was.length || w.plan.tune.minutes !== 20) ? [ARM] : was); }, part: chip({ key: "frame", to: "guarded" }), fix: cured("minutes", 20) }); await until("the first look", () => s.n("check")); await s.pick(keyOf(/^arm-front/)); await until("what it can do", () => page().includes("In another shape")); await press("In another shape"); await s.calm(); return s; };
+    const s = await hasty([]); expect(s.n("fix")).toBe(1); expect(s.plan().tune).toMatchObject({ frame: "guarded", minutes: 20 }); close();
+    const t = await hasty([ARM]); expect(t.n("fix")).toBe(0); expect(t.card()).toContain("arm strength");
   }, 40000);
 });
 
@@ -130,8 +132,8 @@ describe("what fails while a part is picked", () => {
     let held = false; const s = await screen(drone(), "both", { check: () => (held ? undefined : result([])), part: chip({ key: "frame", to: "guarded" }) }); await s.calm(); await s.pick(keyOf(/^tub/)); await until("what it can do", () => page().includes("In another shape")); expect(s.card()).not.toContain("Checking it"); held = true; await press("In another shape"); await until("a look at the change", () => s.n("check") === 2); expect(s.title()).toContain("Body"); expect(s.card()).toContain("Checking it");
   }, 30000);
   it("puts what's new before what was wrong already", async () => {
-    const s = await screen(drone(), "bench", { check: (w) => result(w.plan.tune.frame === "guarded" ? [ARM, HOT] : [ARM]), part: chip({ key: "frame", to: "guarded" }), settle: () => undefined }); await s.calm(); await s.pick(keyOf(/^tub/)); await until("what it can do", () => page().includes("In another shape")); await press("In another shape"); await s.calm();
-    expect(s.title()).toContain("Motor heat"); expect(s.n("settle")).toBe(0);
+    const s = await screen(drone(), "bench", { check: (w) => result(w.plan.tune.frame === "guarded" ? [ARM, HOT] : [ARM]), part: chip({ key: "frame", to: "guarded" }), fix: beaten }); await s.calm(); await s.pick(keyOf(/^tub/)); await until("what it can do", () => page().includes("In another shape")); await press("In another shape"); await s.calm();
+    expect(s.title()).toContain("Motor heat"); /* It tries for the new one only, and leaves the other to them. */ expect((s.jobs.filter((j) => j.do === "fix") as { only?: { id: string }[] }[]).map((j) => j.only?.map((x) => x.id))).toEqual([["motor-heat"]]);
   }, 30000);
   it("keeps the card after words about a part when nothing new is wrong", async () => {
     const s = await screen(drone(), "both", { check: () => result([ARM]), part: chip({ key: "frame", to: "guarded" }), change: turned("minutes", 20, [ARM], "you") }); await s.calm(); await s.pick(keyOf(/^tub/)); await s.say("Make it thicker"); await s.calm(); expect(s.title()).toContain("Body"); expect(s.card()).toContain("arm strength");
