@@ -234,3 +234,29 @@
   font-size: 12.5px;
   font-variant-numeric: tabular-nums;
 }
+.h-from {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+.h-from .h-seg {
+  width: 100%;
+}
+.h-from p {
+  margin: 0;
+  color: var(--dim);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.h-walk {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  width: 100%;
+}
+.h-walk button {
+  min-height: 44px;
+  border-radius: 9px;
+  background: var(--g3);
+  touch-action: none;
+}

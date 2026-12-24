@@ -1,4 +1,5 @@
 // A machine running in a place. The brain turns "go forward a bit" into motor commands; skills string those together into jobs.
+import { pilotOf, roomFor, somebody, You } from "./stand";
 import { eyesOf, type Eye } from "./eyes";
 import { add, clamp, dot, rollOf, pitchOf, sub, Tape, turned, unturned, wrapAngle, World, yawOf, type Engine, type Mat, type Vec } from "../sim/engine";
 import { record, type Built } from "./model";
@@ -39,16 +40,18 @@ export class Sim {
   /** Where it turns about when it turns on the spot, metres ahead of its middle. */ readonly hub: number;
   /** How many of the solid shapes are the machine's own, and what it carries. They come first. */ readonly own: number;
   readonly w: World; readonly place: Place; readonly things: Record<string, number>; readonly brain: Brain; readonly want: Want = { x: 0, y: 0, z: 0, r: 0, extra: {} };
+  /** Whoever has the controller, if there's somebody to be. */ you?: You;
   lamps: Record<string, string> = {}; shows: Shows = {}; specks: Specks[] = []; trail: Vec[] = []; marks: { at: Vec; c: string; r?: number }[] = []; moved: Record<string, { at: Vec; yaw: number }> = {}; doing = ""; said = ""; broke = ""; clock = 9 * 3600; /** What it sees with. */ readonly eyes: Eye[]; /** What those get back from what everything here is made of. */ readonly senses: Senses;
   /** What a gauge bolted to it would feel: ahead, left, up, in m/s². Standing still reads 9.8 up. */ feels: Vec = [0, 0, 9.80665];
   private due = 0; private queue: { task: Task; job?: Job }[] = []; private links: Record<string, number>; private motors: Record<string, number>; auto = false; steps = 0; private welds: Record<string, Record<string, number>> = {}; private holds: Record<string, string> = {};
-  constructor(readonly e: Engine, readonly b: Built, place?: string | Place, readonly o: { seed?: number; weather?: Weather; /** What time of day it is out of doors. Left out, it's what the place is. */ light?: "day" | "dusk" | "night" } = {}) {
-    const p = b.m.play, at = typeof place === "object" ? place : (PLACES[place && p.places.includes(place) ? place : p.places[0]] ?? PLACES.bench)(); const usual = p.blown && at.sky !== "indoors" ? { wind: Math.hypot(...(at.wind ?? [0, 0, 0])) } : undefined, sky: Weather | undefined = o.weather ?? usual; this.o = { ...o, weather: sky }; this.place = { ...at, ...(sky ? airIn(sky, at) : {}), ...(at.sky === "indoors" ? {} : { sky: o.light ?? at.sky, fog: sky?.fog, rain: sky?.rain }), things: [...at.things, ...(p.things ?? [])] };
+  constructor(readonly e: Engine, readonly b: Built, place?: string | Place, readonly o: { seed?: number; weather?: Weather; /** What time of day it is out of doors. Left out, it's what the place is. */ light?: "day" | "dusk" | "night"; /** Put somebody here to be, if there's nobody with a controller already. */ you?: boolean } = {}) {
+    const p = b.m.play, at = typeof place === "object" ? place : (PLACES[place && p.places.includes(place) ? place : p.places[0]] ?? PLACES.bench)(); const usual = p.blown && at.sky !== "indoors" ? { wind: Math.hypot(...(at.wind ?? [0, 0, 0])) } : undefined, sky: Weather | undefined = o.weather ?? usual; this.o = { ...o, weather: sky }; this.place = { ...at, ...(sky ? airIn(sky, at) : {}), ...(at.sky === "indoors" ? {} : { sky: o.light ?? at.sky, fog: sky?.fog, rain: sky?.rain }), things: [...at.things, ...(p.things ?? []), ...(o.you && !pilotOf(at) && roomFor(at) ? [somebody()] : [])] };
     const t = new Tape(); record(e, sky?.temp === undefined ? b : { ...b, m: { ...b.m, packs: b.m.packs.map((x) => chill(x, sky.temp)) } }, t, p.start(this.place)); this.own = t.n.solids; this.things = recordPlace(this.place, t, { water: p.water, weather: sky });
     for (const h of b.m.hands) { this.welds[h.name] = {}; for (const [id, body] of Object.entries(this.things)) if (this.place.things.find((x) => x.id === id)?.kg) this.welds[h.name][id] = t.weld(h.link, body, [h.at[0] / 1000, h.at[1] / 1000, h.at[2] / 1000], [0, 0, 0]); }
     this.hub = b.m.wheels.length ? pivot(b, poise(b)) : 0; this.w = new World(e, t); if (o.seed) this.w.seed(o.seed);
     this.links = Object.fromEntries(b.m.links.map((l, i) => [l.name, i])); this.motors = Object.fromEntries(b.m.drives.map((d, i) => [d.name, i]));
     this.eyes = eyesOf(b.m.items); this.senses = new Senses(this); p.ready?.(this); this.brain = p.brain(this);
+    { const who = roomFor(this.place) ? pilotOf(this.place) : undefined; if (who) { let first = this.own; for (const x of this.place.things) { if (x === who) break; first += x.hits.length; } const you = new You(this, who, first); if (you.here) this.you = you; else this.place.things = this.place.things.filter((x) => x !== who); } }
   }
   link(name: string): number { const i = this.links[name]; if (i === undefined) throw new Error(`No link called ${name}`); return i; }
   motor(name: string): number { const i = this.motors[name]; if (i === undefined) throw new Error(`No motor called ${name}`); return i; }
@@ -60,7 +63,7 @@ export class Sim {
   /** Speed and spin as the machine feels them: ahead, left, up. */
   get going(): Vec { return unturned(this.turn, this.w.speed(0)); } get spin(): Vec { return unturned(this.turn, this.w.spin(0)); }
   point(link: number | string, mm: Vec): Vec { const i = typeof link === "string" ? this.link(link) : link, p = this.w.place(i), q = turned(this.w.turn(i), [mm[0] / 1000, mm[1] / 1000, mm[2] / 1000]); return [p[0] + q[0], p[1] + q[1], p[2] + q[2]]; }
-  thingAt(id: string): Vec { const i = this.things[id]; if (i !== undefined) return this.w.place(i); const t = this.place.things.find((t) => t.id === id); if (!t) throw new Error(`Nothing here called ${id}`); return this.moved[id]?.at ?? t.at; }
+  thingAt(id: string): Vec { if (this.you?.moved && this.you.thing.id === id) return this.you.at; const i = this.things[id]; if (i !== undefined) return this.w.place(i); const t = this.place.things.find((t) => t.id === id); if (!t) throw new Error(`Nothing here called ${id}`); return this.moved[id]?.at ?? t.at; }
   /** Closes a hand on whatever loose thing is in reach. Returns what it got. */
   grab(hand: string, want?: string): string | undefined { const h = this.b.m.hands.find((x) => x.name === hand)!, at = this.point(h.link, h.at); let best: string | undefined, far = h.reach / 1000; for (const id of Object.keys(this.welds[hand])) { if (want && id !== want) continue; const p = this.thingAt(id), d = Math.hypot(p[0] - at[0], p[1] - at[1], p[2] - at[2]); if (d < far) { far = d; best = id; } } if (best) { this.drop(hand); this.w.weld(this.welds[hand][best], true); this.holds[hand] = best; } return best; }
   drop(hand: string) { const id = this.holds[hand]; if (id) { this.w.weld(this.welds[hand][id], false); delete this.holds[hand]; } }
