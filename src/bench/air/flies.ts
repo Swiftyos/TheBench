@@ -2,7 +2,7 @@
 // Every wing and tail that was drawn goes into one vortex lattice, which gives the push and twist for each way it can move. Those go into the equations of motion of a stiff body, and the roots say what each wobble does.
 // Axes as everywhere here: x ahead, y left, z up. Turning is right-handed about them, so nose down, left wing up and nose left are plus. Works on anything that has wings, whoever designed it.
 import type { Built } from "../machine/model";
-import { flapWorth, patches, topLift, type Surface } from "../machine/families/wings";
+import { flapWorth, mirrored, patches, topLift, type Surface } from "../machine/families/wings";
 import { roots, toTf, type Cx } from "../lab/control";
 import { finding, type Finding } from "../lab/finding";
 import type { Engine, Patch, Vec } from "../sim/engine";
@@ -28,7 +28,7 @@ export function airOf(e: Engine, y: Flyer): Air {
   // The lattice has three sticks. A V-tail uses the second for its left half and the third for its right, and gets put back together below; then a separate rudder or tail, if there is one, is added on.
   const vee = y.list.some((s) => s.vee), ps: Patch[] = [], owner: { s: Surface; main: boolean; side: number; f0: number; f1: number }[] = []; let mainCount = 0;
   const order = [...y.list].sort((a, b) => Number(!!(a.tail || a.fin)) - Number(!!(b.tail || b.fin)));
-  for (const s of order) for (const side of s.fin && !s.pair ? [1] : [1, -1]) { const own = patches(s, side, s.vee ? (side > 0 ? 1 : 2) : s.flap?.channel ?? -1, s.flap?.split ? side : 1, 1.83 * (s.camber ?? 0)), main = !s.tail && !s.fin; own.forEach((p, i) => { ps.push(p); const cuts = s.flap ? [...new Set([0, s.flap.from, s.flap.to, 1])].sort((a, b) => a - b) : [0, 1]; owner.push({ s, main, side, f0: cuts[i], f1: cuts[i + 1] }); }); if (main) mainCount += own.length; }
+  for (const s of order) for (const side of s.fin && !s.pair ? [1] : [1, -1]) { const own = patches(s, side, s.vee ? (side > 0 ? 1 : 2) : s.flap?.channel ?? -1, mirrored(s, side), 1.83 * (s.camber ?? 0)), main = !s.tail && !s.fin; own.forEach((p, i) => { ps.push(p); const cuts = s.flap ? [...new Set([0, s.flap.from, s.flap.to, 1])].sort((a, b) => a - b) : [0, 1]; owner.push({ s, main, side, f0: cuts[i], f1: cuts[i + 1] }); }); if (main) mainCount += own.length; }
   const A = 0.04, W = 0.05, T = 0.1, ways = [{ alpha: 0 }, { alpha: A }, { alpha: A, beta: A }, { alpha: A, beta: -A }, { alpha: A, spin: [W, 0, 0] as Vec }, { alpha: A, spin: [0, W, 0] as Vec }, { alpha: A, spin: [0, 0, W] as Vec }, { alpha: A, stick: [T, 0, 0] as Vec }, { alpha: A, stick: [0, T, 0] as Vec }, { alpha: A, stick: [0, 0, T] as Vec }], w = e.wing(ps, mainCount, y.com, ways);
   // A tail flies in air the wing and body have already slowed, and feels about 0.9 of it (Raymer has 0.85 to 0.95). So the wing is worked out alone as well, and what the tail adds is cut by that much.
   const alone = mainCount < ps.length ? e.wing(ps.slice(0, mainCount), mainCount, y.com, ways) : w, ETA = 0.9, at = (i: number): Push => { const mix = (a: Vec, b: Vec) => a.map((x, k) => x + ETA * (b[k] - x)) as Vec; return { f: mix(alone.runs[i].force, w.runs[i].force), m: mix(alone.runs[i].twist, w.runs[i].twist) }; };
@@ -43,7 +43,9 @@ export function airOf(e: Engine, y: Flyer): Air {
   // The slowest it goes: nose up until some slice of the wing gives all it has.
   let top = Infinity, first = 0; w.runs[0].strips.forEach((s0, i) => { const o = owner[s0.patch]; if (!o.main) return; const s = o.s, f = Math.min(1, Math.max(0, (Math.abs(s0.at[1]) * 1000 - s.lead[1]) / s.span)), out = Math.abs(s0.at[1]) / (b / 2), lean = Math.cos(Math.atan((s.sweep ?? 0) / s.span)); if (out > 0.97) return; const chord = s.chord[0] + (s.chord[1] - s.chord[0]) * f, l0 = s0.lift / s0.area, l1 = (w.runs[1].strips[i].lift - s0.lift) / s0.area / A, a = (topLift(chord, y.v * 0.8, s.camber ?? 0) * Math.min(1, 0.62 + Math.max(0, (s.thick ?? 0.1) - 0.04) * 7.6) * lean * Math.sign(l1 || 1) - l0) / l1; if (a > 0 && a < top) { top = a; first = out; } });
   const free = at0.f[2] + d.alpha.f[2] * top, pull = Math.abs(d.pitch.m[1]) < 1e-9 ? 0 : -(at0.m[1] + d.alpha.m[1] * top) / d.pitch.m[1], clmax = (free + d.pitch.f[2] * Math.max(-1, Math.min(1, pull))) / S + (y.flaps ?? 0), stall = Math.sqrt((2 * y.kg * G) / (RHO * S * clmax));
-  return { S, c, b, alpha, trim, at0, d, neutral, steady: (y.com[0] - neutral) / c, clmax, stall, first, pull, k: w.k, clAlpha: d.alpha.f[2] / S };
+  // Drag that comes with lift goes up as a curve: what the twist costs on its own, and more either side. Three points on it give the whole of it, and it's read at the angle it cruises at.
+  const D0 = w.runs[0].drag, D2 = (w.k * w.area * sq(w.slope * 0.1) - D0) / 0.01, D1 = (w.runs[1].drag - D0) / A - D2 * A, swirl = Math.max(D0 + D1 * alpha + D2 * alpha * alpha, (need * need) / (Math.PI * b * b * 1.15)), k = (swirl * S) / (need * need);
+  return { S, c, b, alpha, trim, at0, d, neutral, steady: (y.com[0] - neutral) / c, clmax, stall, first, pull, k, clAlpha: d.alpha.f[2] / S };
 }
 // ---- how it moves ----
 /** The slope of every state against every other, flying level at `v`: ahead, up, nosing down, nose; and sideways, rolling, turning, bank. */

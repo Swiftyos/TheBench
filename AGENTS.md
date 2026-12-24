@@ -8,6 +8,7 @@ Somebody says what they want to make. The Bench designs it in 3D, tests it, and 
 - **Never skip the hooks** with `--no-verify`. If one stops you, take out the line it names.
 - **Commit and push only when asked.** The GitHub repository is public.
 - **Other sessions may be editing this folder.** Commit only your own files, by name. Don't undo, stash, move or delete changes you didn't make.
+- **Heavy engineering simulation goes in the Rust engine.** Any engineering simulation code that works the processor hard, such as motion, strength, vibration, air, heat, fields, circuits or fatigue, belongs in `engine/`. TypeScript sets the problem up and shows the answer. Don't write a new solver in TypeScript, not even as a first version. If you're changing one that's there already, move it across. See the `change-engine` skill.
 - **No Rust crates** in `engine/` or `desktop/`, for tests and builds too. C, C++ or Rust source may be copied in, with its licence.
 - **Make the general designer better.** Don't add another recipe for one kind of product. The model answers narrow questions; code works out size, strength, joints, wiring and checks.
 - **Never weaken a check to make it pass.** Don't loosen a limit, skip a test or drop a safety note. If the check is wrong, show why from a source or a sum done by hand.
@@ -74,7 +75,7 @@ They're in `.agents/skills/`. Claude Code finds them through links in `.claude/s
 | `prove-change` | Show that a change is right and broke nothing |
 | `speed-up` | Make designing, checking or drawing faster |
 | `shrink-download` | Make the pages and the app smaller |
-| `change-engine` | Change or speed up the Rust physics |
+| `change-engine` | Add, change or speed up any heavy engineering simulation, in Rust |
 | `check-look` | Judge the 3D view and the screens by eye |
 | `ready-to-release` | Decide whether a version can go out |
 

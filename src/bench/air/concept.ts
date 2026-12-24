@@ -28,7 +28,7 @@ export function tune(l: Layout, power: Power, m: Mission, learnt: Learnt = {}, s
   const go = (x: X) => { runs++; const s = sizeUp(l, power, m, x, learnt); return { s, c: cost(s, m) }; };
   for (const from of start ? [start] : [at(0.3), at(0.5), at(0.7), at(0.9)]) {
     let x = Object.fromEntries((Object.keys(b) as (keyof X)[]).map((k) => [k, keep(k, k === "v" && m.cruise ? Math.max(from.v, m.cruise * 1.001) : from[k])])) as X, now = go(x);
-    for (let step = 0.28; step > 0.004; ) { let moved = false; for (const k of keys) for (const way of [1, -1]) { const v = keep(k, x[k] * (1 + step) ** way); if (v === x[k]) continue; const n = go({ ...x, [k]: v }); if (n.c < now.c * (1 - 1e-5)) { x = { ...x, [k]: v }; now = n; moved = true; break; } }
+    const till = runs + 2500; for (let step = 0.28; step > 0.004 && runs < till; ) { let moved = false; for (const k of keys) for (const way of [1, -1]) { const v = keep(k, x[k] * (1 + step) ** way); if (v === x[k]) continue; const n = go({ ...x, [k]: v }); if (n.c < now.c * (1 - 1e-5)) { x = { ...x, [k]: v }; now = n; moved = true; break; } }
       // Loading and speed pull on each other: a wing loaded more wants to fly faster. Stepping both at once gets along that ridge.
       if (l.wing) for (const way of [1, -1]) { const y = { ...x, ws: keep("ws", x.ws * (1 + step) ** (2 * way)), v: keep("v", x.v * (1 + step) ** way) }, n = go(y); if (n.c < now.c * (1 - 1e-5)) { x = y; now = n; moved = true; break; } }
       if (!moved) step /= 2; }

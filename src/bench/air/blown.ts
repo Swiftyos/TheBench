@@ -28,10 +28,10 @@ export function blown(e: Engine, h: Shape, c: Craft, learnt: Learnt = {}, bend?:
   const jet = h.s.power === "jet"; let n = 0; const { wind, at, nudged } = blow(e, c, cruiseOf(h), { nudge: jet ? 1 : 0, seen: () => seen?.(Math.min(0.95, ++n / 26)) }); wind.free(); return at.ok ? judge(at, tookFrom(h, learnt, bend), nudged, !!c.jigged) : null;
 }
 /** The ways of flying worth seeing the air in. */
-export function waysOf(c: Craft, o: { v: number; high: number; /** Slowest it can fly near the ground, wing clean, m/s. */ stall: number; /** Hardest it's ever pulled, g. */ pull: number; jet?: boolean; /** Fastest it ever goes near the ground, m/s. */ fast: number }): (Way & { says: string; both?: boolean })[] {
+export function waysOf(_c: Craft | undefined, o: { v: number; high: number; /** Slowest it can fly near the ground, wing clean, m/s. */ stall: number; /** Hardest it's ever pulled, g. */ pull: number; jet?: boolean; /** Fastest it ever goes near the ground, m/s. */ fast: number }): (Way & { says: string; both?: boolean })[] {
   const sky = air(o.high), M = o.v / sky.a, slow = Math.min(o.v * 0.9, o.stall * 1.25), hard = Math.min(o.pull / 1.5, 0.7 * sq(o.v * Math.sqrt(sky.rho / 1.225) / o.stall)), out: (Way & { says: string; both?: boolean })[] = [{ id: "cruise", name: "Cruise", v: o.v, high: o.high, says: "level, at the speed it was made for" }, { id: "slow", name: "Slow flight", v: slow, high: 0, says: "near the ground, a quarter above the speed where the wing lets go" }, { id: "side", name: "Side wind", v: slow * 1.1, high: 0, slip: 10 * RAD, both: true, says: "the wind ten degrees off its nose" }];
   if (hard > 1.3) out.push({ id: "hard", name: "Hard turn", v: o.v, high: o.high, pull: hard, says: `pulling ${hard.toFixed(1)} times its weight` });
   if (o.jet && M > 0.6 && M < 1) out.push({ id: "sonic", name: "Near the speed of sound", v: 0.93 * sky.a, high: o.high, says: "Mach 0.93, faster than it should go, to see the shock waves" }); else if (M > 1) out.push({ id: "sonic", name: "Breaking through", v: 1.1 * sky.a, high: o.high, says: "Mach 1.1, on the way up to its cruise" }); else out.push({ id: "fast", name: "Flat out", v: o.fast, high: 0, says: "as fast as it's ever allowed to go" });
-  void c; return out;
+  return out;
 }
 export { craftOf, G, type Wind };

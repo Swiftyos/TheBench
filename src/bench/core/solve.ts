@@ -4,7 +4,7 @@ import { assemble } from "../machine/model";
 import { join, solidOf } from "../machine/solid";
 import { toolPrice, type ToolId } from "../materials/tools";
 import { WORTH } from "../materials/workshop";
-import { add, cross, mul } from "../sim/engine";
+import { add, cross, dot, len, mul, sub, type Vec } from "../sim/engine";
 import { askFor, type Heard } from "./asks";
 import { BLOCKS } from "./blocks";
 import { listen, type Ear } from "./cases";
@@ -90,23 +90,41 @@ export function* solving(wish: string, jobs: Job[], shop: Workshop, g: Gear, o: 
   // ---- the parts ----
   const order = (r: Rig, d: Draft): Member[] => { const far = (id: string) => { let x = r.bone(memberNode(id)), n = 0; for (;;) { if (x.how) n++; if (x.on < 0) return x.link === 0 ? n : n + 100; x = r.bones.find((b) => b.link === x.on)!; } }; return [...d.members].sort((a, b) => far(b.id) - far(a.id)); };
   const tried: Record<string, Solved["tried"]> = {}, asks: Record<string, Solved["ask"]> = {}, kept = new Map<string, Made[] | No>();
+  /** Why one way couldn't, how far it got before that, and what it had guessed it would cost. */ type Nay = { no: No; far: number; way: Way; about?: number };
   const holds = (m: Made) => m.proof.every((f) => f.ok), /** Another way of making it has to be this much cheaper before it takes the place of the one there is. Two that cost the same would take turns for ever. */ SWAP = 0.95;
   /** Every way bids, and the cheapest that holds wins. `at` is the workshop it's for: theirs, or theirs with a tool more, to see whether that would help. */
-  const best = function* (a: Solved["ask"], had?: Made, at = shop): Generator<Word, Made | No> {
-    const list: Solved["tried"] = [], /** What stood in the way, and how far it got before that. */ nos: { no: No; far: number }[] = [], out = (way: Way, no: No, far: number, total?: number) => { list.push({ way: way.id, ...(total === undefined ? {} : { total }), no: no.no }); nos.push({ no, far }); }, extra = at === shop ? "" : at.tools.join();
-    const could = o.ways.flatMap((w) => { const can = w.can(at); if (can !== true) { out(w, can, 0); return []; } const q = w.guess(a, at); if (isNo(q)) { out(w, q, 1); return []; } return [{ w, q }]; }).sort((x, y) => x.q.total - y.q.total); let top: Made | undefined; const real = (m: Made) => m.cost.total * (had && m.way === had.way ? SWAP : 1);
-    for (const { w, q } of could) { yield { says: `${a.name}: trying ${w.name.charAt(0).toLowerCase()}${w.name.slice(1)}`, round: turn }; if (top && q.total > 1.6 * top.cost.total) { list.push({ way: w.id, total: q.total, no: `about $${q.total.toFixed(2)}, so it wasn't worked out any further` }); continue; } const key = `${w.id}|${extra}|${JSON.stringify(a)}`, got = kept.get(key) ?? w.bid(a, at, g, had?.way === w.id ? had : undefined); kept.set(key, got); if (isNo(got)) { out(w, got, 2); continue; } for (const m of got) { const ok = holds(m); if (ok) list.push({ way: w.id, total: m.cost.total }); else out(w, { no: m.proof.find((f) => !f.ok)!.says }, 3, m.cost.total); if (ok && (!top || real(m) < real(top) - 1e-9)) top = m; } }
-    if (at === shop) tried[a.id] = list; if (top) return top; const named = nos.flatMap(({ no }): Would[] => [...(no.would ?? []).filter((w) => w.do === "tool" && w.tool), ...(no.buy ? [{ do: "tool" as const, says: "", tool: no.buy }] : [])]).filter((w, i, l) => !at.tools.includes(w.tool!) && l.findIndex((x) => x.tool === w.tool) === i);
-    if (at !== shop) return { no: "", would: named }; const near = nos.filter((x) => x.far > 0 && (x.far > 1 || x.no.would?.length)).sort((x, y) => y.far - x.far)[0], no = `The tools you've ticked can't make the ${a.name.toLowerCase()}.`, tool = yield* helps(a, named);
+  const best = function* (a: Solved["ask"], had?: Made, at = shop, /** Only this way. */ only?: Way): Generator<Word, { top?: Made; nos: Nay[] }> {
+    const list: Solved["tried"] = [], nos: Nay[] = [], out = (way: Way, no: No, far: number, total?: number, about?: number) => { list.push({ way: way.id, ...(total === undefined ? {} : { total }), no: no.no }); nos.push({ no, far, way, ...(about === undefined ? {} : { about }) }); }, extra = at === shop ? "" : at.tools.join();
+    const could = (only ? [only] : o.ways).flatMap((w) => { const can = w.can(at); if (can !== true) { out(w, can, 0); return []; } const q = w.guess(a, at); if (isNo(q)) { out(w, q, 1); return []; } return [{ w, q }]; }).sort((x, y) => x.q.total - y.q.total); let top: Made | undefined; const real = (m: Made) => m.cost.total * (had && m.way === had.way ? SWAP : 1);
+    for (const { w, q } of could) { yield { says: `${a.name}: trying ${w.name.charAt(0).toLowerCase()}${w.name.slice(1)}`, round: turn }; if (top && q.total > 1.6 * top.cost.total) { list.push({ way: w.id, total: q.total, no: `about $${q.total.toFixed(2)}, so it wasn't worked out any further` }); continue; } const key = `${w.id}|${extra}|${JSON.stringify(a)}`, got = kept.get(key) ?? w.bid(a, at, g, had?.way === w.id ? had : undefined); kept.set(key, got); if (isNo(got)) { out(w, got, 2, undefined, q.total); continue; } for (const m of got) { const ok = holds(m); if (ok) list.push({ way: w.id, total: m.cost.total }); else out(w, { no: m.proof.find((f) => !f.ok)!.says }, 3, m.cost.total); if (ok && (!top || real(m) < real(top) - 1e-9)) top = m; } }
+    if (at === shop) tried[a.id] = [...(only ? (tried[a.id] ?? []).filter((x) => x.way !== only.id) : []), ...list]; return { ...(top ? { top } : {}), nos };
+  };
+  /** The tools that somebody who couldn't make it asked for. */
+  const asked = (nos: Nay[], at = shop): Would[] => nos.flatMap(({ no }): Would[] => [...(no.would ?? []).filter((w) => w.do === "tool" && w.tool), ...(no.buy ? [{ do: "tool" as const, says: "", tool: no.buy }] : [])]).filter((w, i, l) => !at.tools.includes(w.tool!) && l.findIndex((x) => x.tool === w.tool) === i);
+  /** Nothing they have can make it. So: the tool that would, or else the one reason that got furthest. */
+  const refuse = function* (a: Solved["ask"], nos: Nay[]): Generator<Word, No> {
+    const near = nos.filter((x) => x.far > 0 && (x.far > 1 || x.no.would?.length)).sort((x, y) => y.far - x.far)[0], no = `The tools you've ticked can't make the ${a.name.toLowerCase()}.`, tool = yield* helps(a, asked(nos));
     return tool ? { no, buy: tool.tool, would: [tool] } : { no: `${no}${near ? ` ${near.no.no}` : ""}`, would: near?.no.would?.slice(0, 1) };
+  };
+  /** The same design with one place on this part moved as somebody asked, if a block only guessed where that place is and nothing else on the part moves with it. */
+  const nudged = (n: Now, id: string, w: Would): Now | undefined => {
+    if (w.do !== "port" || !w.hold || !w.by) return undefined; const places = (q: Now) => { const d = draft(q); return new Map(d.members.find((m) => m.id === id)!.holds.map((h): [string, Vec] => [h.port.join("."), spotOf(d, h.port).at])); }, was = places(n), from = was.get(w.hold); if (!from) return undefined;
+    for (const u of n.uses) for (const key of BLOCKS[u.block].guessed ?? []) { const v = Number(u.sizes[key]), go = sub(places(set(n, u.as, key, v + 1)).get(w.hold)!, from), far = dot(go, go); if (far < 1e-6) continue; const to = set(n, u.as, key, Math.round((v + dot(w.by, go) / far) * 10) / 10), now2 = places(to); if ([...was].every(([h, p]) => len(sub(now2.get(h)!, h === w.hold ? add(p, w.by!) : p)) < 0.2)) return to; }
+    return undefined;
+  };
+  /** Somebody could make it, or make it for less, if something touched it a little further along. Each such offer is really tried, and only taken if it pays. */
+  const offers = function* (id: string, name: string, nos: Nay[], ask: (n: Now) => Solved["ask"], top?: Made): Generator<Word, { n: Now; a: Solved["ask"]; top: Made } | undefined> {
+    const port = (x: Nay) => x.no.would?.find((w) => w.do === "port" && w.hold && w.by), list = nos.filter((x) => port(x) && x.about !== undefined && (!top || x.about < SWAP * top.cost.total)).sort((x, y) => x.about! - y.about!);
+    for (const x of list) { let n: Now | undefined = now, w = port(x); for (let k = 0; k < 3 && w; k++) { n = nudged(n, id, w); if (!n) break; yield { says: `${name}: ${w.says.charAt(0).toLowerCase()}${w.says.slice(1).replace(/\.$/, "")}, so trying that`, round: turn }; const a = ask(n), r: { top?: Made; nos: Nay[] } = yield* best(a, undefined, shop, x.way); if (r.top) { if (top && r.top.cost.total >= SWAP * top.cost.total) break; return { n, a, top: r.top }; } w = r.nos.map(port).find((q) => q); } }
+    return undefined;
   };
   /** The cheapest tool, or two or three, that would make this part possible. Each is really tried, so that nobody buys one that doesn't help. */
   const helps = function* (a: Solved["ask"], named: Would[]): Generator<Word, Would | undefined> {
     const cost = (l: ToolId[]) => l.reduce((s, t) => s + toolPrice(t), 0), queue = named.map((w) => [w.tool!]), seen = new Set<string>(), list = (l: string[]) => (l.length < 2 ? l.join("") : `${l.slice(0, -1).join(", ")} and ${l.at(-1)}`);
     for (let n = 0; n < 8 && queue.length; ) {
-      queue.sort((p, q) => cost(p) - cost(q)); const l = queue.shift()!, id = [...l].sort().join(); if (seen.has(id) || cost(l) > WORTH) continue; seen.add(id); n++; const got = yield* best(a, undefined, { ...shop, tools: [...shop.tools, ...l] });
-      if (!isNo(got)) return { do: "tool", tool: l[0], cost: cost(l), says: `With ${list(l.map(aTool))}, about $${Math.round(cost(l))}, it could be made: ${got.says.charAt(0).toLowerCase()}${got.says.slice(1).replace(/\.$/, "")}.` };
-      if (l.length < 3) for (const w of got.would ?? []) queue.push([...l, w.tool!]);
+      queue.sort((p, q) => cost(p) - cost(q)); const l = queue.shift()!, id = [...l].sort().join(); if (seen.has(id) || cost(l) > WORTH) continue; seen.add(id); n++; const at = { ...shop, tools: [...shop.tools, ...l] }, { top: got, nos } = yield* best(a, undefined, at);
+      if (got) return { do: "tool", tool: l[0], cost: cost(l), says: `With ${list(l.map(aTool))}, about $${Math.round(cost(l))}, it could be made: ${got.says.charAt(0).toLowerCase()}${got.says.slice(1).replace(/\.$/, "")}.` };
+      if (l.length < 3) for (const w of asked(nos, at)) queue.push([...l, w.tool!]);
     }
     return undefined;
   };
@@ -125,10 +143,10 @@ export function* solving(wish: string, jobs: Job[], shop: Workshop, g: Gear, o: 
       seen = yield* tune(); if (least(seen) < 0 && turn > 1) { rounds.push({ kg: 0, worst: least(seen), says: "it can't do the job with any of its numbers" }); break; }
       let moved = false; const names = order((() => { const r = rig(draft(now)); if (isNo(r)) throw new Stop(r); return r; })(), draft(now)).map((m) => m.id);
       for (const id of names) {
-        const h = hear(now), d = draft(now), m = d.members.find((x) => x.id === id)!, kg = h.b.links[h.r.bone(memberNode(id)).link].kg, gram = m.gram ?? worth(id, kg), a = askFor(g, h.r, h.b, h.heard, id, { gram, rooms: h.rooms }), had = now.made[id]; if (turn > 2) a.cases = must[id] = [...(must[id] ?? asks[id].cases), ...a.cases]; asks[id] = a;
+        const h = hear(now), d = draft(now), m = d.members.find((x) => x.id === id)!, kg = h.b.links[h.r.bone(memberNode(id)).link].kg, gram = m.gram ?? worth(id, kg), had = now.made[id], again = (n: Now) => { const q = hear(n); return askFor(g, q.r, q.b, q.heard, id, { gram, rooms: q.rooms }); }; let a = askFor(g, h.r, h.b, h.heard, id, { gram, rooms: h.rooms }); if (turn > 2) a.cases = must[id] = [...(must[id] ?? asks[id].cases), ...a.cases]; asks[id] = a;
         // Late on, a part that still holds stays as it is.
         if (had && turn > 2 && wayOf(had)?.prove?.(had, a, shop, g).every((f) => f.ok)) continue;
-        const got = yield* best(a, had); if (isNo(got)) return got; if (!had || Math.abs(got.cost.kg / had.cost.kg - 1) > 0.02 || got.way !== had.way || got.pieces.length !== had.pieces.length) moved = true; now = { ...now, made: { ...now.made, [id]: got } }; yield { says: `${m.name}: ${got.says}`, round: turn, now };
+        const bid = yield* best(a, had), other = yield* offers(id, m.name, bid.nos, again, bid.top); if (other) { now = other.n; asks[id] = a = other.a; moved = true; if (must[id]) must[id] = a.cases; } const got = other?.top ?? bid.top; if (!got) return yield* refuse(a, bid.nos); if (!had || Math.abs(got.cost.kg / had.cost.kg - 1) > 0.02 || got.way !== had.way || got.pieces.length !== had.pieces.length) moved = true; now = { ...now, made: { ...now.made, [id]: got } }; yield { says: `${m.name}: ${got.says}`, round: turn, now };
       }
       // Real thicknesses go back into the blocks, so that nuts sit against wood.
       const d = draft(now); for (const u of now.uses) for (const [key, ref] of Object.entries(BLOCKS[u.block].thick ?? {})) { const [t, p] = [`${u.as}.${ref.split(".")[0]}`, ref.split(".")[1]] as [string, string], m = d.members.find((x) => x.holds.some((q) => q.port[0] === t && q.port[1] === p)), real = m && thickAt(g, d, m.id, [t, p]); if (real && Math.abs(real - Number(u.sizes[key])) > 0.15) { now = set(now, u.as, key, Math.round(real * 10) / 10); moved = true; } }

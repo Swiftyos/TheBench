@@ -5,8 +5,8 @@ import { code, isModule, turns, type Wants } from "./code";
 import { design, lowest, MANY, RATE } from "./design";
 import type { Chip, Mic, Module } from "./parts";
 import { A, burst, exact, FAST, limit, LINEAR } from "./weight";
-import { play, run, STUCK, type Ran, type Sound, type Unit } from "./world";
-export { code, turns } from "./code"; export type { Program, Wants } from "./code"; export { design, lowest, RATE } from "./design"; export { CHIPS, MICS, MODULES } from "./parts"; export type { Chip, Mic, Module } from "./parts"; export { play, run } from "./world"; export type { Played, Ran, Sound, Unit } from "./world"; export * as weight from "./weight";
+import { play, run, STUCK, type Joined, type Ran, type Sound, type Unit } from "./world";
+export { code, turns } from "./code"; export type { Program, Wants } from "./code"; export { design, lowest, RATE } from "./design"; export { CHIPS, MICS, MODULES } from "./parts"; export type { Chip, Mic, Module } from "./parts"; export { play, run } from "./world"; export type { Joined, Played, Ran, Sound, Unit } from "./world"; export * as weight from "./weight";
 
 const IEC = "IEC 61672-1:2002, tables 2, 3 and A.1, class 2", dp = (x: number, n = 1) => x.toFixed(n);
 /** The notes a class 2 meter is tried at here, Hz. */ export const NOTES = [63, 125, 250, 500, 1000, 2000, 4000, 8000] as const;
@@ -33,10 +33,10 @@ export function sums(mic: Mic | Module, chip: Chip): Sums {
 }
 /** The new CAL: what a trusted meter showed, what this one showed, and the CAL it had then. */ export const calibrate = (theirs: number, ours: number, cal = 0): number => Math.round((cal + theirs - ours) * 10) / 10;
 
-export type Try = { /** Another program instead, to see that the test can tell. */ text?: string; unit?: Unit; wants?: Wants; /** How long the screen takes to draw, s. */ draws?: number; /** How much of that is one go, with nothing else let in, s. */ stuck?: number };
+export type Try = { /** Another program instead, to see that the test can tell. */ text?: string; unit?: Unit; wants?: Wants; /** How long the screen takes to draw, s. */ draws?: number; /** How much of that is one go, with nothing else let in, s. */ stuck?: number; /** The screen that's really joined on. Then what it shows is what counts, and it takes as long as it takes. */ also?: Joined };
 /** The test. The text that goes on the chip runs against sounds of a known loudness, and what it shows is held against them. */
 export function check(mic: Mic | Module, chip: Chip, o: Try = {}): Finding[] {
-  const mod = isModule(mic), ours = code(mic, chip, o.wants), text = o.text ?? ours.text, go = (s: Sound, u: Unit = {}): Ran => run(text, chip, play(s, mic, { ...o.unit, ...u }), { draws: o.draws, stuck: o.stuck, pins: ours.pins, input: o.unit?.input }), out: Finding[] = [], shown = (x: Ran) => (x.broke ? `it stopped: ${x.broke}` : x.number === null ? x.shown.at(-1)?.words ?? "nothing" : `${dp(x.number)} dB(A)`), far = (x: Ran, dba: number) => (x.number === null || x.loud ? Infinity : x.number - dba);
+  const mod = isModule(mic), ours = code(mic, chip, o.wants), text = o.text ?? ours.text, go = (s: Sound, u: Unit = {}): Ran => run(text, chip, play(s, mic, { ...o.unit, ...u }), { draws: o.draws, stuck: o.stuck, pins: ours.pins, input: o.unit?.input, also: o.also }), out: Finding[] = [], shown = (x: Ran) => (x.broke ? `it stopped: ${x.broke}` : x.number === null ? x.shown.at(-1)?.words ?? "nothing" : `${dp(x.number)} dB(A)`), far = (x: Ran, dba: number) => (x.number === null || x.loud ? Infinity : x.number - dba);
   const cap = (v: number) => Math.min(99, v), how = "The program's own text ran in the app, with sound made up to be exactly this loud. The number is what its screen showed.";
   let worst = -1, line = ""; const off: number[] = []; const notes = NOTES.map((hz): [string, string] => { const f = exact(hz), dba = (mod ? 80 : 94) + A(f), x = go({ kind: "tone", hz: f, dba }), d = far(x, dba), [under, over] = limit(hz), s = cap(Math.abs(d) / (d < 0 ? under : over)); off.push(Math.abs(d)); if (s > worst) { worst = s; line = `${hz} Hz: played ${dp(dba)}, showed ${shown(x)}`; } return [`${hz} Hz at ${dp(dba)} dB(A)`, `${shown(x)}, allowed -${dp(under)} to +${dp(over)}`]; });
   out.push(finding({ id: "sound-notes", name: "Every note, low to high", value: worst, limit: 1, unit: "of what's allowed", better: "less", says: worst <= 1 ? `From 63 Hz to 8 kHz it stays inside the limits of a class 2 meter. The furthest off is ${line}.` : `It is outside the limits of a class 2 meter. ${line}.`, how, sums: notes, source: IEC, limits: `An ordinary ${mic.name}, just as its sheet draws it. A real one may differ.` }));

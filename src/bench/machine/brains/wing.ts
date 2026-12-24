@@ -20,7 +20,8 @@ export function wingBrain(s: Sim, o: WingPlan) {
   // A balanced aircraft pushes back against every degree its nose is raised, so holding a steep angle takes a steady bit of stick, the same at any speed.
   const trim = -b.m.strips.reduce((a, t) => a + (t.up?.[2] ?? 1) ** 2 * armOf(t)[1] * q0 * t.area * t.slope * ((t.from ?? -1) < 0 ? 1 : 1 - (t.eps ?? 0) * b.m.strips[t.from!].slope), 0) / grip[1];
   // Long wings roll slowly. How fast it can roll sets how hard it may chase a heading, or it would swing from side to side.
-  const rollTop = clamp(grip[0] / drag[0], 0.6, 5), bankMax = Math.min(o.bank ?? 0.78, 0.38 + rollTop * 0.18), chase = clamp(rollTop * 0.32, 0.3, 0.9);
+  // One with heavy engines out at its wingtips takes a while to start and stop rolling, so it's only asked for what it can stop again within about 25 degrees.
+  const rollTop = clamp(Math.min(Math.max(0.6, grip[0] / drag[0]), Math.sqrt((0.9 * grip[0]) / I[0])), 0.15, 5), bankMax = Math.min(o.bank ?? 0.78, 0.38 + rollTop * 0.18), chase = clamp(rollTop * 0.32, 0.3, 0.9);
   /** Moves the stick. Each half of a V-tail gets both orders at once, added the way round that helps. */
   const now = [0, 0, 0, 0], stick = (i: number, v: number) => { now[i] = v; w.stick(i, v); if (i === CH.pitch || i === CH.yaw) for (const h of vee) w.stick(h.ch, clamp(now[1] * Math.sign(h.pitch) + now[2] * Math.sign(h.yaw), -1, 1)); };
   const sum = [0, 0, 0]; let thr = 0, tsum = 0.4, csum = 0, hold = s.at[2], head = s.yaw, flying = false, flap = 0, order: Order | null = null;

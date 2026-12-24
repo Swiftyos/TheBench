@@ -23,7 +23,7 @@ export const jetKg = (kn: number, n = 1) => n * read(JETS, Math.max(0.05, kn / n
 export const jetBurn = (kn: number, mach: number) => (mach > 1.1 ? 1.195 : read([[0.1, 1.6], [0.4, 1.4], [8.2, 0.72], [41, 0.64], [121, 0.54], [330, 0.52]], Math.max(0.08, kn)));
 
 /** Batteries, by what they hold for their weight and how fast they'll give it: watt-hours a kilogram, and steady hours to empty (its C rating). */
-export const CELLS = { "lithium polymer": { whkg: 145, c: 25 }, "21700 cells": { whkg: 218, c: 4 }, "semi-solid cells": { whkg: 272, c: 1.6 }, "certified aircraft pack": { whkg: 200, c: 4 } } as const;
+export const CELLS = { "lithium polymer": { whkg: 145, c: 25 }, "21700 cells": { whkg: 218, c: 6 }, "high-energy pouch cells": { whkg: 250, c: 6 }, "semi-solid cells": { whkg: 272, c: 1.6 }, "certified aircraft pack": { whkg: 200, c: 4 } } as const;
 export type Cell = keyof typeof CELLS;
 /** The share of a pack it's fair to plan on using. */
 export const USABLE = 0.8;

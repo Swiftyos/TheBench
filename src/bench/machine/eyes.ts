@@ -1,13 +1,13 @@
 // What a design's cameras and distance sensors see while it's being tried out, and the gimbals that aim them.
-// A gimbal is a real part with real limits, but it isn't a joint in the engine: its camera is balanced about the point it turns on, so aiming it hardly pushes on whatever carries it. It's worked out here from how the machine is tilted, the way the gimbal's own little computer does it.
+// Where to point is worked out here from how the machine is tilted, the way the gimbal's own little computer does it. A drone's gimbal is made of real joints with real motors, in `gimbal.ts`, and this only tells them where to go. One that's a single part, as on a plane, isn't a joint in the engine: its camera is balanced about the point it turns on, so aiming it hardly pushes on whatever carries it.
 import { add, euler, flip, mul, times, turned, type Mat, type Vec } from "../sim/engine";
 import type { Item } from "./model";
 import type { Sim } from "./play";
 
 /** Where it looks from in the part's own millimetres, which way it looks, and which way is up in its picture. `wide` and `tall` are the whole angle it takes in, degrees. `far` is as far as it can measure, metres. */
-export type Sees = { kind: "camera" | "scan" | "range"; at: Vec; way: Vec; up: Vec; wide: number; tall: number; far?: number; gimbal?: Gimbal };
+export type Sees = { kind: "camera" | "scan" | "range"; at: Vec; way: Vec; up: Vec; wide: number; tall: number; far?: number; /** How far below and above level a scanner that turns can see, degrees. */ rise?: [number, number]; gimbal?: Gimbal };
 /** `tilt` and `pan` are how far it can be aimed, degrees, up and left being more. A `level` one also keeps its picture level whatever the drone does. `head` is which of the part's pieces turn with the camera, and `arm` which carry it round. `back` is how far behind the camera the arm is held, mm. */
-export type Gimbal = { tilt: [number, number]; pan: [number, number]; level: boolean; head: number[]; arm: number[]; back: number };
+export type Gimbal = { tilt: [number, number]; pan: [number, number]; level: boolean; head: number[]; arm: number[]; back: number; /** The motors that move it, outermost first, when it's made of real joints, and the link they hang from. */ drives?: string[]; on?: number };
 
 const DEG = Math.PI / 180, clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x)), cross = (a: Vec, b: Vec): Vec => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const about = { x: (a: number): Mat => [1, 0, 0, 0, Math.cos(a), -Math.sin(a), 0, Math.sin(a), Math.cos(a)], y: (a: number): Mat => [Math.cos(a), 0, Math.sin(a), 0, 1, 0, -Math.sin(a), 0, Math.cos(a)], z: (a: number): Mat => [Math.cos(a), -Math.sin(a), 0, Math.sin(a), Math.cos(a), 0, 0, 0, 1] };
@@ -17,7 +17,7 @@ const STILL: Shift = { R: [1, 0, 0, 0, 1, 0, 0, 0, 1], at: [0, 0, 0] };
 
 export class Eye {
   readonly name: string; readonly sees: Sees; /** Where it's been told to point, degrees from straight ahead: left and up are more. */ told = { pan: 0, tilt: 0 }; /** Where it's got to. */ now = { pan: 0, tilt: 0 };
-  /** How the gimbal's three joints stand, radians: round, over and up. */ private set: Vec = [0, 0, 0]; private face: Mat; private mount: Mat;
+  /** How the gimbal's three joints stand, radians: round, over and up. */ private set: Vec = [0, 0, 0]; private face: Mat; private mount: Mat; private sum: Vec = [0, 0, 0]; private was?: Vec;
   constructor(readonly item: Item, name?: string) { const M = euler(item.turn), { way } = item.sees!, /* A range sensor may be screwed on sideways. Its numbers are read out the right way up whichever way that is. */ ups = item.sees!.kind === "range" ? [0, 1, 2].reduce((l, i) => [...l, cross(way, l[i])], [item.sees!.up]) : [item.sees!.up], s = { ...item.sees!, up: ups.reduce((a, b) => (turned(M, b)[2] > turned(M, a)[2] + 0.01 ? b : a)) }; this.sees = s; this.name = name ?? item.name; const left = cross(s.up, s.way); this.face = [s.way[0], left[0], s.up[0], s.way[1], left[1], s.up[1], s.way[2], left[2], s.up[2]]; this.mount = M; }
   get gimbal() { return this.sees.gimbal; }
   /** Moves the aim by some degrees, as far as it goes. */
@@ -25,13 +25,16 @@ export class Eye {
   /** Points it at an angle. */
   point(pan: number, tilt: number) { this.told = { pan: 0, tilt: 0 }; this.aim(pan, tilt); }
   step(s: Sim, dt: number) {
-    const g = this.gimbal; if (!g) return; const creep = (a: number, b: number) => a + clamp(b - a, -110 * dt, 110 * dt); this.now = { pan: creep(this.now.pan, this.told.pan), tilt: creep(this.now.tilt, this.told.tilt) }; const pan = this.now.pan * DEG, tilt = this.now.tilt * DEG; if (!g.level) { this.set = [pan, 0, tilt]; return; }
+    const g = this.gimbal; if (!g) return; const creep = (a: number, b: number) => a + clamp(b - a, -110 * dt, 110 * dt); this.now = { pan: creep(this.now.pan, this.told.pan), tilt: creep(this.now.tilt, this.told.tilt) }; const pan = this.now.pan * DEG, tilt = this.now.tilt * DEG; if (!g.level && !g.drives) { this.set = [pan, 0, tilt]; return; }
     // Which way the camera should face in the world: the way the drone does, turned by the aim, and level. What's left over after the drone's own tilt is for the joints to make up.
-    const F = times(s.w.turn(this.item.link), this.mount), ahead = Math.atan2(F[3], F[0]), Q = times(flip(F), times(about.z(ahead + pan), about.y(-tilt))), to: Vec = [clamp(Math.atan2(-Q[1], Q[4]), g.pan[0] * DEG - 0.5, g.pan[1] * DEG + 0.5), clamp(Math.asin(clamp(Q[7], -1, 1)), -0.8, 0.8), clamp(-Math.atan2(-Q[6], Q[8]), g.tilt[0] * DEG - 0.6, g.tilt[1] * DEG + 0.6)];
+    const F = times(s.w.turn(g.on ?? this.item.link), this.mount), ahead = Math.atan2(F[3], F[0]), Q = times(flip(F), times(about.z(ahead + pan), about.y(-tilt))), to: Vec = [clamp(Math.atan2(-Q[1], Q[4]), g.pan[0] * DEG - 0.5, g.pan[1] * DEG + 0.5), clamp(Math.asin(clamp(Q[7], -1, 1)), -0.8, 0.8), clamp(-Math.atan2(-Q[6], Q[8]), g.tilt[0] * DEG - 0.6, g.tilt[1] * DEG + 0.6)];
+    if (g.drives) { this.push(s, g.drives, to, dt); return; }
     /* Its little motors are quick, but not instant. */ this.set = this.set.map((a, i) => a + clamp(to[i] - a, -9 * dt, 9 * dt)) as Vec;
   }
+  /** Tells real motors where to go. It leads them a little when they have to keep moving, and leans harder on one that's being held off its mark. */
+  private push(s: Sim, names: string[], to: Vec, dt: number) { const n = names.length === 3 ? [0, 1, 2] : [2], sign = [1, 1, -1], was = this.was ?? to; names.forEach((name, i) => { const k = n[i], want = to[k] * sign[k], d = s.b.m.drives[s.motor(name)], l = s.b.m.links[d.link], miss = want - s.joint(name).q; this.sum[k] = clamp(this.sum[k] + miss * dt * 12, -0.25, 0.25); s.drive(name, clamp(want + (((to[k] - was[k]) * sign[k]) / dt) * (d.kd / d.kp) + this.sum[k], l.lo - 0.05, l.hi + 0.05)); }); this.was = [...to]; }
   /** Where the gimbal's arm and its camera have turned to, from how they're drawn. */
-  get turns(): { arm: Shift; head: Shift } { const g = this.gimbal; if (!g) return { arm: STILL, head: STILL }; const [pan, roll, tilt] = this.set, R = times(about.z(pan), about.x(roll)), p: Vec = [-g.back, 0, 0], q = turned(R, p), at: Vec = [p[0] - q[0], p[1] - q[1], p[2] - q[2]]; return { arm: { R, at }, head: { R: times(R, about.y(-tilt)), at } }; }
+  get turns(): { arm: Shift; head: Shift } { const g = this.gimbal; if (!g || g.drives) return { arm: STILL, head: STILL }; const [pan, roll, tilt] = this.set, R = times(about.z(pan), about.x(roll)), p: Vec = [-g.back, 0, 0], q = turned(R, p), at: Vec = [p[0] - q[0], p[1] - q[1], p[2] - q[2]]; return { arm: { R, at }, head: { R: times(R, about.y(-tilt)), at } }; }
   /** Where it's looking from, in metres, and which way: ahead, left and up in its picture are the three columns. */
   stand(s: Sim): { from: Vec; R: Mat } { const B = s.w.turn(this.item.link), { head } = this.turns, p = add(this.item.at, turned(this.mount, add(head.at, turned(head.R, this.sees.at)))); return { from: add(s.w.place(this.item.link), turned(B, mul(p, 0.001))), R: times(B, times(this.mount, times(head.R, this.face))) }; }
 }

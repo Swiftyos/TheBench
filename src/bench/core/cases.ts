@@ -57,6 +57,7 @@ export function listen(r: Rig, b: Built, o: { /** Skips a moment that's this muc
   const stand = (s: Sim) => ({ at: lumps.map((l) => s.w.place(l.bones[0].link)), turn: lumps.map((l) => s.w.turn(l.bones[0].link)), cords: (r.m.cords ?? []).map((_, i) => s.w.cord(i).on) });
   const under = r.bones.map((x) => { const l: number[] = [x.link]; for (const y of r.bones) if (l.includes(y.on) || (y.along !== undefined && l.includes(y.on))) l.push(y.link); return [x.link, new Set(l)] as const; }), below = new Map(under);
   const turnNow = (s: Sim) => { for (const l of lumps) was.set(l.bones[0].link, s.w.turn(l.bones[0].link)); };
+  /** How far a lump turns between two looks, rad. Everything else is looked at from the parts somebody makes, so those are followed more closely: at one degree, something 300 mm away from it is 5 mm further on. */ const fine = lumps.map((_, i) => (members.some((m) => m.lump === i) ? 0.018 : 0.075));
   function hear(s: Sim, run: number) {
     // The engine's pushes are for where everything stood when the step began.
     if (!was.size || run !== ran) { ran = run; for (const m of members) last.delete(m.m.id); s.w.feel(true); turnNow(s); ear.trail.push(stand(s)); return; }
@@ -87,7 +88,7 @@ export function listen(r: Rig, b: Built, o: { /** Skips a moment that's this muc
       // Of moments that are much alike, the hardest one is kept.
       const kept = ear.moments[m.m.id]; if (!w || off > like * most) { last.set(m.m.id, v); top.set(m.m.id, most); kept.push({ v, t: s.w.t, run }); } else if (most > top.get(m.m.id)!) { top.set(m.m.id, most); kept[kept.length - 1] = { v, t: s.w.t, run }; }
     }
-    turnNow(s); const at = stand(s), old = ear.trail.at(-1)!; if (at.at.some((p, i) => Math.hypot(...sub(p, old.at[i])) > 0.004) || at.turn.some((t, i) => away(t, old.turn[i]) > 0.075)) ear.trail.push(at);
+    turnNow(s); const at = stand(s), old = ear.trail.at(-1)!; if (at.at.some((p, i) => Math.hypot(...sub(p, old.at[i])) > 0.004) || at.turn.some((t, i) => away(t, old.turn[i]) > fine[i])) ear.trail.push(at);
   }
   let ran = -1; return ear;
 }

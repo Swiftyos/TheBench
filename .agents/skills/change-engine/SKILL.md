@@ -1,10 +1,20 @@
 ---
 name: change-engine
-description: Change, extend or speed up the Bench's Rust physics engine in engine/ - motion, strength, vibration, air, heat, fields and waves. Use for any edit under engine/, a new analysis that needs heavy sums, or when engine.wasm must be rebuilt.
+description: Change, extend or speed up the Bench's Rust physics engine in engine/ - motion, strength, vibration, air, heat, fields and waves. Use for any edit under engine/, any new or existing engineering simulation that works the processor hard, moving a TypeScript solver to Rust, or when engine.wasm must be rebuilt.
 ---
 # Change the engine
 
 One Rust library, run two ways: as WebAssembly in the page and MCP server, and natively in the Mac app. It has no outside crates, and must stay that way.
+
+## What belongs here
+
+All engineering simulation code that works the processor hard. That means solvers, time-stepping, meshes, big matrices, and sweeps that run a simulation many times.
+
+TypeScript keeps the rest: turning a design into the engine's inputs, one-line textbook sums, and turning the answer into a `Finding` and a picture. Send the whole problem over in one call. Crossing back and forth inside a loop loses the gain.
+
+To move a TypeScript solver here, keep the old one until the new one matches it and a known answer. Then delete the old one, so there's only one.
+
+## Steps
 
 1. **Start from a known answer.** Add a test in `engine/tests/` against a published result or an exact formula, with its source, before changing the code. Give the error allowed and why.
 2. **Change it.** What the page can call is in `engine/src/abi.rs`, and its other side is `src/bench/sim/engine.ts`. Change both together.

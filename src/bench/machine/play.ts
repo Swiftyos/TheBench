@@ -15,6 +15,7 @@ export type Task = { do: string; at?: string; n?: number };
 export type Play = {
   places: string[]; start(p: Place): { at: Vec; yaw?: number; held?: boolean }; dt: number; every: number; sticks: Stick[]; skills: Skill[]; hint: string;
   /** Things only this machine's test needs, such as blocks to sort. */ things?: Thing[]; /** What "let it run itself" does. */ self: Task[]; brain(s: Sim): Brain; view?: { far?: number; from?: Vec; follow?: boolean };
+  /** Its own program, when that's what is really running here, such as main.py. */ runs?: string; /** The computer in it, or nothing if it has none. Left out when nobody has said. */ computer?: string;
   /** How fast time runs, for slow jobs such as printing. */ fast?: number; water?: number; ready?(s: Sim): void };
 /** Little things scattered about, such as dirt or grass. */
 export type Specks = { at: Float32Array; on: Uint8Array; color: string; size: number; changed: number; tall?: boolean };

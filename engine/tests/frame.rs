@@ -91,3 +91,34 @@ fn tubes() -> (Section, Section) { let (e, g, r) = al(); (Section::tube(0.025, 0
     known("frame", "stress in the middle of a tube in one piece, MPa", a.stress[0] / 1e6, r * sec.a * 9.81 * l * l / 8.0 * 0.01 / sec.iy / 1e6, 0.001, "w L2 / 8");
     let (mut f, ids) = beam(Section::tube(0.02, 0.01, e, g, r), 1.0, 4); f.fixed[0] = [true; 6]; let s = f.solve().unwrap(); let p = 10.0 / 2f64.sqrt(); let load = |v: V3| f.load(&s, &Case { loads: vec![(*ids.last().unwrap(), v, V3::ZERO)], felt: V3::ZERO }).stress[0]; let (straight, slant) = (load(v3(0.0, 0.0, 10.0)), load(v3(0.0, p, p))); assert!((slant / straight - 1.0).abs() < 1e-9, "a round rod is as strong every way: {straight} {slant}");
 }
+// ---- places tied to each other by things that give ----
+/// A tie that holds every way about as hard as one screw would: `k` sideways along x and z, a lot harder along y.
+fn screw(a: usize, b: usize, at: V3, k: f64) -> Tie { Tie { a, b, at, turn: M3::I, k: [k, 100.0 * k, k, 0.0, 0.0, 0.0] } }
+#[test] fn a_screwed_corner_gives() {
+    // A stick held to a wall by two screws one above the other. It hangs down by its own bend, by both screws giving, and by the turn that makes: 2 k (s/2)^2 for each radian.
+    let s = slim(0.018, 0.044); let (l, p, k, gap) = (0.3, 13.0, 1.5e6, 0.026); let (mut f, n) = beam(s, l, 6); let wall = f.node(v3(0.0, 0.05, 0.0)); f.fixed[wall] = ALL;
+    let ties = [screw(wall, n[0], v3(0.0, 0.02, gap / 2.0), k), screw(wall, n[0], v3(0.0, 0.02, -gap / 2.0), k)]; f.fixed[n[0]] = [false, true, false, true, false, true];
+    let c = Case { loads: vec![(n[6], v3(0.0, 0.0, -p), V3::ZERO)], felt: V3::ZERO }; let a = f.load(&f.solve_tied(&ties).unwrap(), &c);
+    let turn = 2.0 * k * (gap / 2.0f64).powi(2); known("frame", "sag of a stick held by two screws, mm", -a.move_[n[6]][2] * 1e3, (p * l.powi(3) / (3.0 * s.e * s.iy) + p / (2.0 * k) + p * l * l / turn) * 1e3, 1e-6, "P L3 / 3EI + P / 2k + P L2 / (k s2 / 2)");
+    known("frame", "sideways push on the upper screw, N", a.tied[0][0].abs(), p * l / gap, 1e-6, "P L / s"); known("frame", "what each screw holds up, N", -a.tied[0][2], p / 2.0, 1e-6, "forces balance");
+    let r = a.reaction.iter().find(|r| r.0 == wall).unwrap(); known("frame", "what the wall gives back, N", r.1.z, p, 1e-9, "forces balance"); known("frame", "the twist the wall gives back, Nm", -r.2.y, p * l, 1e-6, "P L");
+    // One screw lets it turn, so nothing holds it up. Screws a million times stiffer leave only its own bend.
+    assert!(f.solve_tied(&ties[..1]).is_err(), "one screw is a pin, and the stick would swing down"); let stiff: Vec<Tie> = ties.iter().map(|t| Tie { k: t.k.map(|x| x * 1e6), ..*t }).collect(); let b = f.load(&f.solve_tied(&stiff).unwrap(), &c); known("frame", "the same with screws a million times stiffer, mm", -b.move_[n[6]][2] * 1e3, (p * l.powi(3) / (3.0 * s.e * s.iy) + (p / (2.0 * k) + p * l * l / turn) / 1e6) * 1e3, 1e-6, "only its own bend is left");
+}
+#[test] fn sticks_side_by_side_pull_each_other_over() {
+    // A stick laid on another and pulled along: the pull runs `e` above the lower one's middle, so it bends as well as stretches.
+    let s = slim(0.044, 0.018); let (l, p, k, e) = (0.25, 40.0, 1.5e6, 0.018); let (mut f, n) = beam(s, l, 5); f.fixed[n[0]] = ALL; let top = f.node(v3(l, 0.0, e)); let t = Tie { a: n[5], b: top, at: v3(l, 0.0, e / 2.0), turn: M3::I, k: [k, k, k, 500.0, 500.0, 500.0] };
+    let a = f.load(&f.solve_tied(&[t]).unwrap(), &Case { loads: vec![(top, v3(p, 0.0, 0.0), V3::ZERO)], felt: V3::ZERO }); let ei = s.e * s.iy;
+    known("frame", "a lapped stick lifts its neighbour's end, mm", -a.move_[n[5]][2] * 1e3, p * e * l * l / (2.0 * ei) * 1e3, 1e-6, "M L2 / 2EI, M = P e");
+    known("frame", "and how far it's pulled along, mm", a.move_[top][0] * 1e3, (p * l / (s.e * s.a) + p / k + p * e * l / ei * e + (p * e / 2.0) / 500.0 * e / 2.0) * 1e3, 1e-6, "stretch, the screw's give, and both turns times their arms");
+}
+#[test] fn tied_things_ring_and_buckle() {
+    // Two weights in a row on two springs.
+    let (m, k) = (0.4, 9e3); let mut f = Frame::default(); let only = [false, true, true, true, true, true]; let wall = f.node(V3::ZERO); f.fixed[wall] = ALL; let ids: Vec<usize> = (1..3).map(|i| { let n = f.node(v3(i as f64 * 0.1, 0.0, 0.0)); f.fixed[n] = only; f.lumps.push((n, m, 0.0)); n }).collect();
+    let on = |a: usize, b: usize, x: f64| Tie { a, b, at: v3(x, 0.0, 0.0), turn: M3::I, k: [k, 0.0, 0.0, 0.0, 0.0, 0.0] }; let r = f.ring_tied(&[on(wall, ids[0], 0.05), on(ids[0], ids[1], 0.15)], 2); let root = 5f64.sqrt();
+    for (i, w) in [(3.0 - root) / 2.0, (3.0 + root) / 2.0].into_iter().enumerate() { known("vibration", &format!("two weights on two springs, note {}, Hz", i + 1), r[i].0, (w * k / m).sqrt() / (2.0 * PI), 1e-6, "k/m (3 -+ root 5) / 2"); }
+    // A pole on a springy foot. With c = EI tan(1) / L it gives way at EI / L2.
+    let s = slim(0.02, 0.02); let l = 0.7; let (mut f, n) = beam(s, l, 10); let ground = f.node(V3::ZERO); f.fixed[ground] = ALL; f.fixed[n[0]] = [false, false, false, true, false, false]; let c = s.e * s.iy * 1f64.tan() / l; let foot = Tie { a: ground, b: n[0], at: V3::ZERO, turn: M3::I, k: [1e9, 1e9, 1e9, 0.0, c, c] };
+    let q = f.solve_tied(&[foot]).unwrap(); let a = f.load(&q, &Case { loads: vec![(n[10], v3(-1.0, 0.0, 0.0), V3::ZERO)], felt: V3::ZERO }); known("buckling", "pole on a foot that gives, gives way at, N", f.buckle(&q, &a).unwrap().0, s.e * s.iy / (l * l), 1e-3, "Timoshenko and Gere: kL tan kL = cL / EI");
+}
+#[test] fn a_bad_tie_is_refused() { let (mut f, n) = beam(slim(0.02, 0.01), 0.5, 2); f.fixed[n[0]] = ALL; let t = screw(n[0], n[1], V3::ZERO, 1e6); for bad in [Tie { b: n[0], ..t }, Tie { b: 99, ..t }, Tie { k: [f64::NAN; 6], ..t }, Tie { k: [-1.0; 6], ..t }] { assert!(f.solve_tied(&[bad]).is_err()); } assert!(f.solve_tied(&[t]).is_ok()); }

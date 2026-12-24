@@ -1,6 +1,7 @@
 // Things that turn and shake: balance, mounts, noise, gear trains, couplings, cams, clutches, brakes, chains, pulley blocks and plain bearings.
 // Sizes in mm, loads in N, twist in N·m, speed in turns a minute, weight in kg. "Nominal" marks a figure that is only a fair guess.
-import { STUFF, type Mat } from "../../machine/stuff";
+import type { Mat } from "../../machine/stuff";
+import { STUFF } from "../stuffs";
 import { belt, gear, hertz, leadScrew, whip } from "../hand";
 import { answer as told, between, by, down as sizesDown, fig as figure, okOf, swap, up as sizesUp, type Answer, type Check, type Method, type Try } from "../life";
 
@@ -17,7 +18,7 @@ function sound(name: string, needs: Record<string, string>, all: Record<string, 
     const v = i[k], kind = kinds[k], no = (why = ""): never => { throw new Error(`${name.toLowerCase()}: ${k} can't be ${(typeof v === "object" ? JSON.stringify(v) : String(v)).slice(0, 60)}${why}. It's ${all[k]}`); }; if (v === undefined || v === null) { if (v === null) delete i[k]; continue; }
     if (all[k].startsWith("yes")) { const s = String(v).trim(); if (typeof v === "object" || !/^(yes|y|true|1|no|n|false|0)$/i.test(s)) no(", only yes or no"); i[k] = /^(yes|y|true|1)$/i.test(s); }
     else if (kind === "words" || kind === "lists") { if (typeof v === "boolean" || (kind === "words" ? typeof v === "object" : typeof v !== "string" && !Array.isArray(v))) no(); }
-    else if (typeof kind === "object" && "each" in kind) { const cut = typeof v === "string" ? v.split(/;|\n|\]\s*,\s*\[/).map((t) => (t.match(NUMBERS) ?? []).map(Number)).filter((l) => l.length) : Array.isArray(v) ? (Array.isArray(v[0]) ? v : [v]) : [[v]]; if (!cut.length || (!kind.groups && cut.length > 1) || cut.some((l) => !Array.isArray(l) || l.length < kind.each[0] || l.length > kind.each[1] || l.some((x) => typeof x !== "number" || !(Math.abs(x) <= MOST)))) no(); i[k] = kind.groups ? cut : cut[0]; }
+    else if (typeof kind === "object" && "each" in kind) { const odd = typeof v === "string" ? v.replace(NUMBERS, " ").match(/[a-z]+/gi)?.find((w) => !/^(?:db|dba|a|lwa|and|x|by|to|at)$/i.test(w) && !new RegExp(`\\b${w}\\b`, "i").test(all[k])) : undefined; if (odd) no(); const cut = typeof v === "string" ? v.split(/;|\n|\]\s*,\s*\[/).map((t) => (t.match(NUMBERS) ?? []).map(Number)).filter((l) => l.length) : Array.isArray(v) ? (Array.isArray(v[0]) ? v : [v]) : [[v]]; if (!cut.length || (!kind.groups && cut.length > 1) || cut.some((l) => !Array.isArray(l) || l.length < kind.each[0] || l.length > kind.each[1] || l.some((x) => typeof x !== "number" || !(Math.abs(x) <= MOST)))) no(); i[k] = kind.groups ? cut : cut[0]; }
     else if (v === false && !(k in needs)) delete i[k];
     else {
       const n = typeof v === "string" && v.trim() ? Number(v) : v, [a, b] = kind === "share" ? [0, 1] : ((kind as readonly [number, number] | undefined) ?? (k in needs ? SOME : ANY)); if (typeof n !== "number" || Number.isNaN(n)) no(typeof v === "string" && /\d/.test(v) ? ": write a plain number, with no unit, comma or fraction" : "");

@@ -27,7 +27,7 @@ export type Plan = {
 };
 export type Knob = Slot & { key: string; of: string; now: Value; locked: boolean; /** The kind of block it belongs to, or the family. */ kind?: string };
 /** Aircraft have their own rules; everything else is put together from blocks. */
-export const FLIES: Record<string, string> = { drone: "drone", plane: "plane", jet: "jet", "tilt wing": "vtol", helicopter: "heli", jetpack: "jetpack", rocket: "rocket", "space rocket": "launcher" };
+export const FLIES: Record<string, string> = { drone: "drone", plane: "plane", jet: "jet", "tilt wing": "vtol", helicopter: "heli", jetpack: "jetpack", rocket: "rocket", "space rocket": "launcher", aircraft: "craft" };
 /** So does the full-size arm. The small one is put together from blocks. */
 export const LIFTS: Record<string, string> = { "work arm": "cobot" };
 /** Enough of a plan to say what kind of thing it is. */

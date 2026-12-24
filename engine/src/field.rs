@@ -2,6 +2,8 @@
 //! a quick solver that says how hard every bit is working, and a watertight mesh at the end.
 use crate::{math::*, mesh::Mesh};
 mod cubes;
+pub mod feel;
+pub mod grow;
 mod lattice;
 mod press;
 mod skin;

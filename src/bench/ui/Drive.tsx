@@ -1,5 +1,6 @@
 // Testing it somewhere real: the machine in a place, with keys to drive it and jobs it can do by itself.
 import { useCallback, useEffect, useRef, useState, type PointerEvent, type RefObject } from "react";
+import { honest } from "../machine/honest";
 import { placeName } from "../machine/place";
 import { Sim, type Skill, type Task } from "../machine/play";
 import type { MachineView } from "../machine/view";
@@ -7,6 +8,8 @@ import type { Engine } from "../sim/engine";
 import type { Made } from "../studio/plan";
 import { quietFor } from "./away";
 import { cap, Card, Fold, low } from "./bits";
+import { Pick } from "./Pick";
+import { Real } from "./Real";
 import { Sight } from "./Sight";
 
 /** Whether anything on it moves, or it's meant to go somewhere. */
@@ -35,7 +38,7 @@ export function useDrive(b: Made | null, e: Engine | null, view: RefObject<Machi
   /** False if there was nothing in the list it knows how to do. */
   const run = useCallback((list: Task[], says = "") => { if (!sim) return false; setAsk(null); setDid(""); sim.run(list); if (!sim.left) return false; told.current = list.filter((t) => sim.brain.skills?.[t.do]); for (const t of told.current) tried.current.add(t.do); setNow({ says: b?.m.play.skills.find((x) => x.id === told.current[0]?.do)?.says ?? "", n: 1, of: told.current.length, end: "" }); setTodo((job.current = says || list.map((t) => name(b, t)).join(", then "))); return true; }, [sim, b]);
   const halt = () => { job.current = ""; sim?.stop(); setTodo(""); setDid(""); };
-  const start = (s: Skill) => { if (s.needs) setAsk(s); else run([{ do: s.id }]); }, skills = b?.m.play.skills ?? [];
+  const start = (s: Skill) => { if (s.needs) setAsk(s); else run([{ do: s.id }]); }, /* Nobody wants to see a dough dropped. */ skills = b?.m.play.skills.filter((s) => !(b.m.mix && s.id === "drop")) ?? [];
   // Something it could really be told, made from what it knows and what's lying about.
   const things = sim?.place.things.filter((t) => t.kg || t.moves) ?? [], spots = Object.values(sim?.place.spots ?? {}), eg = skills.slice(0, 2).map((s) => (s.needs === "thing" ? things[0] && `${s.name} ${things[0].name}` : s.needs === "spot" ? (things[0] ?? spots[0]) && `${s.name} ${(things[0] ?? spots[0]).name}` : s.needs === "number" ? `${s.name} ${s.usual ?? s.max ?? ""} ${s.unit ?? ""}`.trim() : s.name)).filter((x) => x).map((x, i) => (i ? low(x!) : x)).join(", then ");
   return { sim, view, eye, hud, doing, now, broke, down, /** What it hasn't been put through yet. */ next: skills.find((s) => !s.needs && !tried.current.has(s.id)), up: () => { if (!sim?.brain.up) return setTurn((n) => n + 1); sim.brain.up(); setDown(""); }, ask, setAsk, todo, did, halt, place: sim?.place.id ?? "", places: b?.m.play.places ?? [], move: setPlace, again: () => setTurn((n) => n + 1), run, start, slow, setSlow, pad, where: sim ? sim.place.name : "", hint: eg ? `${eg}` : "Tell it what to do", chips: skills.filter((s) => s.needs || skills.length > 1 || b!.m.play.self[0]?.do !== s.id).slice(0, 5).map((s): [string, () => void] => [s.name, () => start(s)]), self: () => b && run(b.m.play.self, b.m.play.self.length === 1 ? undefined : ALONE) };
@@ -52,11 +55,12 @@ function Told({ d, b }: { d: Driving; b: Made | null }) {
   const { self, sticks } = b.m.play, touch = matchMedia("(pointer: coarse)").matches, about = b.m.play.hint.replace(/ on the strength page\b/, " in Analyse"), /* A phone has no R key, so it's told which button that is. */ hint = touch ? about.replace(/\bthe keys\b/, "the buttons").replace(/\b[A-Z]\b/g, (k) => { const s = sticks.find((x) => x.keys.includes(k.toLowerCase())); return s ? `${both(s.name)} ${arrow(s, s.keys[0] === k.toLowerCase())}` : k; }) : about;
   // Something with no motor in it isn't told to do anything. It's what happens to it that counts, and how it ends.
   const still = !sticks.length && !lively(b) && !!d.now.says, /** The one thing to press next. Something that does nothing by itself can do the first thing it knows, as often as they like. */ next = (still && d.did) || !self.length ? d.next ?? (self.length ? undefined : b.m.play.skills.find((s) => !s.needs)) : undefined, by = (d.todo || d.did) === ALONE, same = !d.doing || low(d.now.says).startsWith(low(d.doing)); return <Card tone={d.did ? "good" : undefined} title={d.todo ? (still ? cap(d.now.says) : cap(d.doing || d.todo)) : d.did ? (still && d.now.end ? cap(d.now.end) : "Done") : sticks.length ? "Your turn" : "Ready"} line={d.todo ? (still ? (!same ? sentence(d.doing) : d.now.of > 1 ? `${d.now.n} of ${d.now.of}.` : "Watch what it does.") : by ? "By itself." : `Told to: ${d.todo}`) : d.did ? (still ? sentence(d.now.says) : by ? "It did all of that by itself." : sentence(d.did)) : hint} label="Test">
+    <Real h={honest(b.m, sim)} />
     {d.todo ? <button className="b-alt" onClick={d.halt}>Stop</button> : next ? <button className="u-go" onClick={() => d.start(next)}>{cap(next.name)}</button> : self.length > 0 && <button className="u-go" onClick={d.self}>{!sticks.length && (self.length === 1 || !lively(b)) ? cap(self.map((t) => name(b, t)).join(", then ")) : "Let it run itself"}</button>}
     {touch && sticks.length > 0 && <Pads d={d} b={b} />}
     <dl className="u-nums">{d.hud.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
     {!touch && sticks.length > 0 && <Fold title="Keys" open={!d.todo}><ul className="u-keys">{b.m.play.sticks.map((s) => <li key={s.id}><kbd>{s.keys[0].toUpperCase()}</kbd><kbd>{s.keys[1].toUpperCase()}</kbd>{both(s.name)}</li>)}{d.sim?.eyes.some((x) => x.gimbal) && <><li><kbd>I</kbd><kbd>K</kbd>Camera up and down</li>{d.sim.eyes.some((x) => (x.gimbal?.pan[1] ?? 0) > 0) && <li><kbd>J</kbd><kbd>L</kbd>Turn the camera</li>}</>}</ul></Fold>}
-    <div className="u-row">{d.places.length > 1 && <label className="u-sel">Where<select value={d.place} onChange={(e) => d.move(e.target.value)}>{d.places.map((p) => <option key={p} value={p}>{placeName(p)}</option>)}</select></label>}<button className="u-quiet" aria-pressed={d.slow} onClick={() => d.setSlow(!d.slow)}>{d.slow ? "Normal speed" : "Slow motion"}</button><button className="u-quiet" onClick={d.again}>Start again</button></div>
+    <div className="u-row">{d.places.length > 1 && <Pick label="Where" value={d.place} list={d.places.map((p) => [p, placeName(p)])} go={d.move} />}<button className="u-quiet" aria-pressed={d.slow} onClick={() => d.setSlow(!d.slow)}>{d.slow ? "Normal speed" : "Slow motion"}</button><button className="u-quiet" onClick={d.again}>Start again</button></div>
   </Card>;
 }
 const arrow = (s: { at: string }, first: boolean) => (s.at === "y" || s.at === "r" ? (first ? "◀" : "▶") : first ? "▲" : "▼");

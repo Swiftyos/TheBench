@@ -30,5 +30,5 @@ function droneBrain(s: Sim, o: Flight): Brain {
         yield* to(by(-2.2), `Lining up on ${says}`, 0.5); for (const from = s.w.t; s.w.t - from < 8 && aside([s.at[0] - t.at[0], s.at[1] - t.at[1], s.at[2] - t.at[2]]) + aside(v()) * 0.4 > room; ) yield `Lining up on ${says}`; yield* to(by(1.8), `Through ${says}`, 0.6); } },
     // The clear strip of the field, south of the pad.
     *rows() { const gap = clamp(o.row ?? 4, 3, 7), n = Math.max(2, Math.floor(14 / gap) + 1), z = o.height; for (let i = 0; i < n; i++) { const y = -15 - i * gap, ends = i % 2 ? [20, 2] : [2, 20]; yield* i ? to([ends[0], y, z], "Moving over one row", 0.6, false) : over([ends[0], y, z], "Going to the first row", 0.6); yield* to([ends[1], y, z], `Row ${i + 1} of ${n}`, 0.6, false); } },
-    *drop() { if (carry) { s.w.weld(0, false); h.carry([0]); yield* wait(s, 1.2, "Parcel away"); } } } });
+    *drop() { if (carry) { s.w.weld(0, false); h.carry(s.b.links.map((_, i) => i).filter((i) => i !== s.b.m.grips[0].b)); yield* wait(s, 1.2, "Parcel away"); } } } });
 }

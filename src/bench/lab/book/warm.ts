@@ -1,12 +1,14 @@
 // Heat and pressure: seals, flat lids, tanks, flanges, insulation, fins, heat exchangers, fridges, and the heat things take and give. Water, steam and engines are in steam.ts.
 // Sizes in mm, pressure in bar above the air outside, heat in W, temperatures in °C, stress in MPa. "Nominal" marks a figure that is only a fair guess.
 // Nothing home-made goes over 2 bar here. Past that a sum only explains a tank somebody else made and tested, once `bought` says that's what it is, and the answer says so first.
-import { PRINTED, STUFF, type Mat } from "../../machine/stuff";
+import type { Mat } from "../../machine/stuff";
+import { lining } from "../said";
+import { isPrint, STUFF } from "../stuffs";
 import { a, answer, between, by, fig, growth, isWood, okOf, rowOf, steadyOf, swap, type Answer, type Check, type Method, type Try } from "../life";
 import { CARRIES } from "../../things/warm";
 import { airAt, atMost, banned, BARELY, bigger, called, ceil2, enough, heater, less, more, over0, parts, percents, pick, row, smaller, sq, STEAM, STORED, trying, yes, type Named, type Sums } from "./steam";
 
-const E = (m: Mat) => STUFF[m].e / 1e6, printed = (m?: Mat) => !!m && PRINTED.includes(m), plastic = (m: Mat) => rowOf(m)?.creep?.bend !== undefined;
+const E = (m: Mat) => STUFF[m].e / 1e6, printed = (m?: Mat) => !!m && isPrint(m), plastic = (m: Mat) => rowOf(m)?.creep?.bend !== undefined;
 /** What flies to pieces when it bursts: whatever breaks like crockery, and two plastics that do too. OSHA's hazard bulletin of 20 May 1988 keeps compressed air out of PVC pipe for that. */
 const SHATTERS = (m: Mat) => !!rowOf(m)?.crush || m === "pvc" || m === "acrylic";
 /** Home-made things stop at 2 bar, and prints at half a bar. Over that this is the only thing worth saying, so it's the only check handed back. */
@@ -193,7 +195,7 @@ const no = (says: string): Check[] => [{ v: 1, lim: 0, unit: "", says }];
 const splits = (m: Mat, then: string): Check[] | undefined => (grained(m) ? no(`${STUFF[m].name} splits along its grain, ${then}`) : undefined);
 /** What water does to these, as the library's own notes have it (materials/boards.ts, papers.ts and clays.ts). */
 const RUINED: Partial<Record<Mat, string>> = { paper: "makes paper fall apart", card: "makes card fall apart", cardboard: "turns cardboard to pulp", mache: "turns paper and paste back to pulp", plaster: "softens plaster and slowly dissolves it", mdf: "makes MDF swell up and fall apart" };
-/** Whether they said it's lined or coated, whatever with. */ const lines = (v: unknown) => v !== undefined && !/\b(no|not|none|false|bare|un\w+)\b|^0?$/i.test(String(v).trim());
+/** Whether they said it's lined or coated, whatever with. */ const lines = (v: unknown) => { if (v === undefined || v === "") return false; const y = lining(v); if (y === undefined) throw new Error(`lined can't be ${String(v).slice(0, 40)}. It's yes or no, or what it's lined with`); return y; };
 /** Things water ruins, asked to hold something back. Water needs a liner, and so does air over half a bar, because the safe way to test a tank is full of water. `wet` is left out when nobody said what's in it. */
 const soggy = (m: Mat, bar: number, lined: unknown, wet?: boolean, asks?: boolean): Check[] | undefined => (!RUINED[m] || lines(lined) ? undefined : wet || (asks && wet === undefined) ? no(`Water ${RUINED[m]}. Line it with something that keeps it dry, or make it of something else.${wet ? "" : " If it only holds air, say so."}`) : bar > BARELY ? no(`Water ${RUINED[m]}, so this can't be tested the safe way, full of water. Keep it to ${BARELY} bar, line it, or make it of something else.`) : undefined);
 const LINE: Try = { key: "lined", to: ["yes"], says: () => "Line it with something that lets nothing through." };

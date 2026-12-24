@@ -35,7 +35,7 @@ const STEPS = {
   engine: cargo("engine"),
   desktop: cargo("desktop"),
   // Drives a copy of the Mac app made now, out of sight. An old copy would fail for changes it doesn't have.
-  app: ["sh", "-ec", `PROBE=1 CARGO_TARGET_DIR="$P/target" WEB="$P/web" sh scripts/build-desktop.sh "$P"; export BENCH_APP="$P/Bench.app/Contents/MacOS/Bench"; ${bin("vitest")} run tests/benchDesk.test.ts; ${bin("vitest")} run --config desktop/vitest.config.ts`],
+  app: ["sh", "-ec", `bad=0; PROBE=1 CARGO_TARGET_DIR="$P/target" WEB="$P/web" sh scripts/build-desktop.sh "$P"; export BENCH_APP="$P/Bench.app/Contents/MacOS/Bench"; ${bin("vitest")} run tests/benchDesk.test.ts || bad=1; ${bin("vitest")} run --config desktop/vitest.config.ts || bad=1; exit $bad`],
 };
 const all = mode === "fast" ? ["credit", "types", "tests"] : Object.keys(STEPS).filter((s) => s !== "app" || process.platform === "darwin"), want = after("--only")?.split(",") ?? all;
 for (const w of want) if (!all.includes(w)) stop(`There's no step called "${w}" in ${mode}. There's ${all.join(", ")}.`);

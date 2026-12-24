@@ -12,6 +12,7 @@ import { faultTree, fmea, hazards, outing, trees } from "../lab/risk";
 import { fits } from "../lab/stack";
 import { whole } from "../lab/whole";
 import { blow } from "../lab/wind";
+import { seen, WAYS, waysFor, type Breeze } from "../air/shown";
 import { asked } from "../machine/inside";
 import { BED, cutUp, printed } from "../machine/papers/bed";
 import { read } from "../machine/papers/read";
@@ -24,12 +25,13 @@ export type Group = "strength" | "air" | "heat" | "making" | "life" | "power" | 
 export type Study = { id: string; group: Group; name: string; says: string; /** Rough seconds. */ takes: number; /** Things to do before or while building it, not something that gives way. */ advice?: boolean };
 export type { Sheet };
 export type Plot = { name: string; x: string; y: string; lines: { name: string; pts: [number, number][] }[] };
-export type Result = { findings: Finding[]; /** Colours for one part. */ block?: Block; sheet?: Sheet; plots?: Plot[] };
+export type Result = { findings: Finding[]; /** Colours for one part. */ block?: Block; sheet?: Sheet; plots?: Plot[]; /** The air round it, to look at. */ flow?: Breeze };
 export type Tell = (share: number, says: string) => void;
 
 export function studies(b: Built): Study[] {
   /** Nothing in it moves by itself or carries a current, like a bottle or a shelf. */ const idle = !b.m.drives.length && !b.m.comps.length && !b.m.legs && !b.m.rotors.length && !b.m.wheels.length;
   const own: Study[] = b.m.finds ? [{ id: "own", group: b.m.mix ? "making" : "strength", name: "Doing its job", says: "The things this one has to manage that nothing else does", takes: 0.1 }] : [], out: Study[] = own.concat(b.m.tests.map((t): Study => ({ id: t.id, group: t.kind === "tunnel" ? "air" : t.kind === "warm" ? "heat" : "strength", name: t.name, says: t.says, takes: t.kind === "frame" ? 0.1 : t.kind === "block" ? 2 : t.kind === "warm" ? 2 : 25 })));
+  for (const w of waysFor(b)) out.push({ id: `flow-${w}`, group: "air", name: WAYS[w][0], says: `${WAYS[w][1]}. Real air worked out all round it, with the wing bending and the tail holding it level`, takes: w === "side" ? 18 : 12 });
   if (b.m.items.some((i) => i.how === "print")) out.push({ id: "making", group: "making", name: "Printing it", says: "Which way up each part prints best, thin walls, and what's too big for the bed", takes: 4 });
   if (!b.m.only && !b.m.mix && b.m.items.length > 1 && b.m.items.some((i) => i.how !== "buy" && !i.own)) out.push({ id: "fit", group: "making", name: "Going together", says: "Looks for parts drawn in the same place, in loose bits or held by nothing, then tries every screw, bearing, tube, servo and board in the hole drawn for it, with the errors a home printer or saw really makes", takes: 1 });
   if (!b.m.only && /* followed through every one of its jobs already, when it was proved */ !b.m.proof && b.m.links.some((l) => l.parent >= 0 && l.joint !== "fixed" && l.joint !== "free")) out.push({ id: "room", group: "making", name: "Room to move", says: "Swings every joint through its whole travel, then follows every part through a run of its own job, to find anything that hits", takes: 4 });
@@ -42,7 +44,7 @@ export function studies(b: Built): Study[] {
   if (!b.m.only) { if (!idle || fmea(b).length) out.push({ id: "wrong", group: "risk", name: "What could go wrong", says: "Goes through what each part can do to let you down, how bad it would be, how often, and whether you'd notice in time", takes: 0.5, advice: true }); if (!idle || hazards(b).length) out.push({ id: "harm", group: "risk", name: "What could hurt somebody", says: "The ways it could hurt a person, how likely each one is, and what makes it safer", takes: 0.2, advice: true }); if (!idle) out.push({ id: "lasts", group: "risk", name: "How often it breaks down", says: "Adds up how often parts like these fail, for the chance of getting through a day out", takes: 0.2, advice: true }); } return out;
 }
 export function study(e: Engine, b: Built, id: string, tell: Tell = () => {}, kernel?: Kernel): Result {
-  if (id === "own") return { findings: b.m.finds?.(b, e) ?? [] };
+  if (id === "own") return { findings: b.m.finds?.(b, e) ?? [] }; if (id.startsWith("flow-")) return seen(e, b, id.slice(5), tell);
   if (id === "making") return { findings: printing(e, b, tell, kernel) }; if (id === "wear") return { findings: wear(e, b, tell) };
   if (id === "wiring") return { findings: checkBoard(b.m.comps as never, { awg: b.m.wiring?.awg }) }; if (id === "steady") return { findings: loopsOf(b) };
   if (id === "fit") { tell(0.1, "Looking for parts in the same place, loose bits and parts held by nothing"); const w = whole(b, kernel); tell(0.6, "Trying every joint"); return { findings: [...w.filter((f) => !f.ok), ...gathered(fits(b), "Everything else goes together", (n) => `${n === 1 ? "The one kind of joint in it goes" : `All ${n} kinds of joint in it go`} together`), ...w.filter((f) => f.ok)] }; } if (id === "room") { if (!kernel) return { findings: [] }; tell(0.1, "Doing its job, with every part followed"); const poses = recorded(e, b); tell(0.6, "Swinging every joint"); return { findings: clashes(kernel, b, poses) }; }

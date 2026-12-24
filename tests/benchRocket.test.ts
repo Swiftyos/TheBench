@@ -77,9 +77,11 @@ describe("model rockets", () => {
     say(n, `sets of sums, ${tube} mm, least:`, Object.entries(least).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(", "));
   }, 60000);
   // The fins are sized from weights worked out on paper. The nose's own note once asked for a thinner print than it's drawn as, so the finished one came out a quarter lighter and every rocket less steady than its sums said.
-  test.each([["25", "recorder", "classic"], ["42", "none", "classic"], ["66", "camera", "dart"]])("a %s mm rocket with %s, %s, weighs what its sums say", (tube, carry, style) => {
-    const set = { height: 200, tube, carry, fins: "3", style }, b = make(ROCKET, set), r = choose({ ...set, tube: Number(tube) as 25, fins: 3, style: style as "classic" }), of = (t: RegExp) => b.m.items.reduce((a, x, i) => a + (t.test(x.type) ? b.bulk[i].kg : 0), 0), nose = r.list.find(([n]) => n === "nose")![1];
-    expect(of(/^(nose|tip|plug)$/) / nose, "nose, built against on paper").toBeGreaterThan(0.95); expect(of(/^(nose|tip|plug)$/) / nose).toBeLessThan(1.05); expect(b.kg / r.kg, "whole rocket").toBeGreaterThan(0.98); expect(b.kg / r.kg).toBeLessThan(1.03); expect(Math.abs(b.com[2] * 1000 - r.cg) / r.D, "balance point, tube widths out").toBeLessThan(0.1);
+  test.each([["25", "recorder", "classic"], ["42", "nothing", "classic"], ["66", "camera", "dart"]])("a %s mm rocket with %s, %s, weighs what its sums say", (tube, carry, style) => {
+    const set = { height: 200, tube, carry, fins: "3", style }, b = make(ROCKET, set), r = choose({ ...set, tube: Number(tube) as 25, fins: 3, style: style as "classic" });
+    // The nose's wall is drawn at its real thickness, so it weighs its whole volume in PLA, 1.24 g a cubic centimetre.
+    b.m.items.forEach((x, i) => { if (/^(nose|tip)$/.test(x.type)) expect(b.bulk[i].kg / (b.bulk[i].volume * 1.24e-6), `${x.type}, against solid plastic`).toBeCloseTo(1, 3); });
+    expect(b.kg / r.kg, "whole rocket, built against on paper").toBeGreaterThan(0.98); expect(b.kg / r.kg).toBeLessThan(1.02); expect(Math.abs(b.com[2] * 1000 - r.cg) / r.D, "balance point, tube widths out").toBeLessThan(0.1);
   });
   test.each(["25", "34", "42", "66"])("every choice of a %s mm rocket is steady and lands softly", (tube) => {
     let n = 0; const seen = { margin: [9, 0], rail: [99, 0], land: [99, 0], flutter: [99, 0] }, keep = (k: keyof typeof seen, v: number) => { seen[k] = [Math.min(seen[k][0], v), Math.max(seen[k][1], v)]; };

@@ -185,13 +185,17 @@ const designs = (t, some) => kept(t, "designs " + some, async () => {
   const bad = (await Promise.all(Array.from({ length: PARTS }, async (_, i) => { const at = join(t.dir, `judge-look-${sha(some).slice(0, 6)}-${i + 1}.json`), r = await run(process.execPath, [b.out, "look", String(i + 1), String(PARTS), some, at], { cwd: t.dir, env: { ROOT: t.dir }, minutes: 180 }); if (r.code !== 0 || !existsSync(at)) return why(r.err + "\n" + r.out) || String(r.code); Object.assign(all, JSON.parse(readFileSync(at, "utf8"))); }))).filter(Boolean);
   return bad.length ? { broken: bad[0] } : { all };
 });
-// One thread and fixed seeds: the work then repeats to within about 0.5%, however busy the computer is. Peak memory doesn't: it swings by up to 10%.
+// One thread and fixed seeds: the work then repeats to within about 0.5%, however busy the computer is. Peak memory doesn't: see sideBySide.
 const once = async (t, b, name, n) => { const r = await run("/usr/bin/time", ["-l", process.execPath, "--single-threaded", "--hash-seed=7", "--random-seed=7", b.out, "cost", name, String(n)], { cwd: t.dir, env: { ROOT: t.dir } }), get = (w) => Number(new RegExp(`(\\d+)\\s+${w}`).exec(r.err)?.[1]); return r.code === 3 ? null : r.code !== 0 ? { broken: why(r.err) } : { work: get("instructions retired"), memory: get("peak memory footprint") }; };
-/** One design measured four more times. The least of them is what it really needs: a busy computer only ever adds. */
-const steady = (t, n, k, first, base) => kept(t, "steady " + n, async () => {
-  const b = await bundle(t); if (b.broken) return b; const l = [first];
-  for (let i = 0; i < 4; i++) { const v = await once(t, b, n === "starting up" ? "nothing" : n, k); if (v && !v.broken) l.push({ work: n === "starting up" ? v.work : (v.work - base) / k, memory: v.memory }); }
-  return { work: Math.min(...l.map((v) => v.work)), memory: Math.min(...l.map((v) => v.memory)) };
+/** Both versions of one design, measured side by side five times, and the middle value of each. Peak memory goes up when the computer is calm and
+ *  down when it's busy, so a number from another moment can't be compared with one from now. */
+const sideBySide = (x, y, n, k, bases) => kept(y, `side by side ${n} ${x.key}`, async () => {
+  const b = [await bundle(x), await bundle(y)], got = [[], []]; if (b[0].broken || b[1].broken) return { broken: b[0].broken ?? b[1].broken };
+  // Three rounds that all say the same are enough.
+  const clear = () => got.every((l) => l.length === 3) && ["work", "memory"].some((w) => got[0].every((p, r) => got[1][r][w] > p[w] * (1 + LIMIT) && (w === "work" || got[1][r][w] - p[w] > 10e6)));
+  for (let i = 0; i < 5 && !(i === 3 && clear()); i++) (await Promise.all([x, y].map((t, s) => once(t, b[s], n === "starting up" ? "nothing" : n, k)))).forEach((v, s) => { if (v && !v.broken) got[s].push({ work: n === "starting up" ? v.work : (v.work - bases[s]) / k, memory: v.memory }); });
+  const middle = (l, w) => l.map((v) => v[w]).sort((a, b) => a - b)[l.length >> 1]; if (got.some((l) => l.length < 3)) return { broken: "it stopped while being measured again" };
+  return { was: { work: middle(got[0], "work"), memory: middle(got[0], "memory") }, now: { work: middle(got[1], "work"), memory: middle(got[1], "memory") } };
 });
 const costs = (t) => kept(t, "costs " + JSON.stringify(COSTS), async () => {
   if (process.platform !== "darwin") return { cant: "instructions are only counted on a Mac" };
@@ -261,7 +265,7 @@ async function compare(before, after, o) {
       for (let [n, p] of Object.entries(x.out)) {
         let q = y.out[n]; if (!q) continue; if (p.broken || q.broken) { if (!p.broken) bad(`broken:${n}`, `${n} stopped while being measured: ${q.broken}`); continue; }
         const far = (a, b) => Math.abs(b.work / a.work - 1) > LIMIT || (Math.abs(b.memory / a.memory - 1) > LIMIT && Math.abs(b.memory - a.memory) > 10e6), k = COSTS.find(([c]) => c === n)?.[1] ?? 0;
-        if (far(p, q)) { const [a, b] = await Promise.all([steady(before, n, k, p, x.out["starting up"].work), steady(after, n, k, q, y.out["starting up"].work)]); if (!a.broken && !b.broken) [p, q] = [a, b]; }
+        if (far(p, q)) { const both = await sideBySide(before, after, n, k, [x.out["starting up"].work, y.out["starting up"].work]); if (!both.broken) [p, q] = [both.was, both.now]; }
         const r = q.work / p.work, m = q.memory / p.memory; sum[0] += p.work; sum[1] += q.work; worst = Math.max(worst, r);
         if (r > 1 + LIMIT) bad(`cost:${n}`, `${n} takes ${pc(r)} more work: ${(p.work / 1e9).toFixed(2)} → ${(q.work / 1e9).toFixed(2)} billion instructions`.replace("+", "")); else if (r < 1 - LIMIT) better.push(`${n} takes ${pc(r).slice(1)} less work`);
         if (m > 1 + LIMIT && q.memory - p.memory > 10e6) bad(`memory:${n}`, `${n} needs more memory at its peak: ${Math.round(p.memory / 1e6)} → ${Math.round(q.memory / 1e6)} MB`); else if (m < 1 - LIMIT && p.memory - q.memory > 10e6) better.push(`${n} needs ${Math.round((p.memory - q.memory) / 1e6)} MB less memory`);

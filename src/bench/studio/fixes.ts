@@ -15,7 +15,7 @@ import { wholes } from "./talk";
 import { build, fromScratch, knobs, measures, partName, say, setOf, trimOf, turn, type Knob, type Made, type Measure, type Plan } from "./plan";
 
 export type Fix = { key: string; from: Value; to: Value; /** "Hip height 150 to 120 mm" */ says: string; /** What it does to the problem and to everything else, in plain words. */ gives: string; cures: boolean; left: number; plan: Plan; costs: { label: string; by: string }[]; /** What it does to the look of it, when nothing gentler would do: "shape from box to drum". */ looks?: string };
-const SKIP = /^(look|color)/;
+const SKIP = /^(look|color)|(^|\.)limit$/ /* a limit is what somebody asked for, and moving it mends nothing */;
 /** How long to watch it for. Something with nothing in it that moves has fallen over by then, or it won't. */
 export const watch = (made: Built) => (made.m.links.length > 1 || made.m.wheels.length || made.m.rotors.length || made.m.legs ? 10 : 3);
 /** What's still wrong with a drawing itself. The other checks only see what could be built of it, so a piece that touches nothing would go missing without a word. */

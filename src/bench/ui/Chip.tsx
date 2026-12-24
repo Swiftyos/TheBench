@@ -13,6 +13,7 @@ import type { ChipChecked, ChipWork } from "../studio/work";
 import { keepPast, past } from "../past";
 import { isReady, renamed } from "../projects";
 import { sanitizeChip } from "../studio/keep";
+import { Real } from "./Real";
 import { Card, cap, Feed, Fold, KnobRow, low, Notice, Prompt, Timeline, Title, UndoBar, useWide, WHO, type Note, type Space } from "./bits";
 import { nameOf } from "../machine/paint";
 import { ChipMap, Waves } from "./ChipMap";
@@ -96,6 +97,7 @@ export function ChipSpace({ id, ask, plan: start, studio, mind, mode, go, keep, 
   const hold = (b: number) => ({ onPointerDown: (x: React.PointerEvent) => { x.currentTarget.setPointerCapture(x.pointerId); live.press(b, true); }, onPointerUp: () => live.press(b, false), onPointerCancel: () => live.press(b, false) });
   const testing = () => { if (!plan || !d) return null; if (live.broke) return <Card tone="bad" title="The simulated chip stopped" line={live.broke} label="Test"><button className="u-go" onClick={live.again}>Start it again</button></Card>;
     const slow = live.now.real, tune = plan.chip === "sound" || plan.chip === "console"; return <Card title={{ gpu: "What it draws", cpu: plan.set.program === "blink" && !plan.code ? "What it lights up" : "What it prints", sound: "What it plays", console: "Your turn" }[plan.chip]} line={{ gpu: `${scene(plan)}, sent by the Pico and drawn by the chip.`, cpu: plan.set.program === "blink" && !plan.code ? "Look at the row of lights on the board. Hold a button and they hurry." : "Every line comes from the program inside it.", sound: "The wave is what leaves the chip's pin.", console: "Hold left or right to move the bat. It plays by itself until you do." }[plan.chip]} label="Test">
+      <Real h={{ runs: "program", title: "Running the chip itself", says: "The same design that goes on the board, simulated.", rows: [["Worked out", "Every wire in the chip, on every tick."], ["Pretend", "The board round it, and whatever is plugged in."]] }} />
       {tune && <button className={loud ? "u-quiet" : "u-go"} aria-pressed={loud} onClick={() => setLoud(!loud)}>{loud ? "Turn the sound off" : "Turn the sound on"}</button>}
       {buttons > 0 && <ul className="u-pads">{names.slice(0, buttons).map((x, i) => <li key={x}><button {...hold(i)}>{x}</button></li>)}</ul>}
       {plan.chip === "cpu" && live.now.where && <p className="u-mono"><small>Now doing</small>{live.now.where}</p>}

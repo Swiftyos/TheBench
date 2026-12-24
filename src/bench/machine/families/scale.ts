@@ -9,8 +9,17 @@ export type Frame = "flat-plate" | "guarded" | "folding" | "tube-arms" | "big-ar
 export const FRAMES: Record<Frame, string> = { "flat-plate": "Flat carbon plates, for racing and tinkering", guarded: "Rings round the propellers, for flying near people", folding: "A slim body with folding arms", "tube-arms": "Carbon tube arms on tall legs", "big-arms": "Thick folding arms, for farm and cargo loads" };
 export type Kit = "nothing" | "on-hook" | "cargo-box" | "on-winch" | "spray-tank" | "dry-spreader" | "sensor-mount";
 export const KITS: Record<Kit, string> = { nothing: "Nothing but its camera", "on-hook": "A parcel on a hook that lets go", "cargo-box": "A cargo box between its legs", "on-winch": "A load on a winch line", "spray-tank": "A tank and spray nozzles", "dry-spreader": "A hopper that spreads seed or feed", "sensor-mount": "Sensors on a quick-release mount" };
-export type Sense = "nothing-extra" | "see-round" | "lidar" | "radar";
-export const SENSES: Record<Sense, string> = { "nothing-extra": "None, the pilot looks out", "see-round": "Range sensors on every side", lidar: "Range sensors and a laser scanner", radar: "Radar and cameras, through dust and spray" };
+export type Sense = "nothing-extra" | "ahead" | "behind" | "see-round" | "lidar" | "radar" | "everything";
+export const SENSES: Record<Sense, string> = { "nothing-extra": "None, the pilot looks out", ahead: "Infrared ahead and a camera below", behind: "Cameras below and behind", "see-round": "Cameras on every side", lidar: "Cameras on every side and a laser", radar: "Radar and cameras, through dust and spray", everything: "Radar, lasers and cameras together" };
+/** Which way each lot looks. Everything that looks at all looks down, for landing and for holding still where there's no GPS. */
+export const eyesOf = (s: Sense) => ({ front: s !== "nothing-extra" && s !== "behind" && s !== "ahead", back: s !== "nothing-extra" && s !== "ahead", below: s !== "nothing-extra", laser: s === "lidar" || s === "everything", infrared: s === "ahead", radar: s === "radar" || s === "everything" });
+/** What the best drones of each kind carry. The dearer its camera or its load, and the more people it flies near, the more it needs to see. */
+export function suite(frame: Frame, eye: string, kit: Kit, payload: number, rotors: string): Sense {
+  if (frame === "flat-plate") return "nothing-extra";
+  if (frame === "guarded" || frame === "folding") return eye === "cam-wide" ? "behind" : eye === "cam-three" ? (frame === "guarded" ? "ahead" : "see-round") : eye === "cam-map" || eye === "cam-heat" ? "see-round" : eye ? "lidar" : "see-round";
+  if (kit === "sensor-mount") return "everything"; if (kit === "nothing") return "see-round";
+  return payload > 45000 && rotors === "4x2" ? "everything" : frame === "tube-arms" ? "see-round" : "radar";
+}
 
 /** Which propellers go with which frame, smallest first. */
 export const PROPS: Record<Frame, string[]> = { "flat-plate": ["3", "5", "7", "10"], guarded: ["3", "6"], folding: ["6", "9", "11"], "tube-arms": ["16", "24"], "big-arms": ["34", "43", "48", "56", "63"] };
@@ -38,7 +47,7 @@ export type Mission = { payload: number; minutes: number; kit: Kit; eye: string;
 export type Pick = { frame: Frame; prop: string; rotors: string; kg: number; minutes: number; ok: boolean; why: string };
 /** Weight without a battery or a load: what the builder's own designs come to, within about a tenth. */
 export function bare(m: Mission, prop: string, rotors: string, f: Frame = m.frame ?? frameOf(prop)): number {
-  const inches = Number(prop), eye = m.camera ? (EYES[m.eye]?.g ?? 29) / 1000 : 0, n = rotors === "4x2" ? 8 : Number(rotors), extra = m.sense === "nothing-extra" ? 0 : f === "guarded" || f === "folding" ? (m.sense === "see-round" ? 0.006 : 0.011) : m.sense === "radar" ? 0.62 : m.sense === "lidar" ? 0.35 : 0.08;
+  const inches = Number(prop), eye = m.camera ? (EYES[m.eye]?.g ?? 29) / 1000 : 0, n = rotors === "4x2" ? 8 : Number(rotors), extra = m.sense === "nothing-extra" ? 0 : f === "guarded" || f === "folding" ? ({ ahead: 0.009, behind: 0.01, "see-round": 0.0115, lidar: 0.015, radar: 0.015, everything: 0.015 } as Record<string, number>)[m.sense] : m.sense === "everything" ? (m.kit === "sensor-mount" ? 0.45 : 0.92) : m.sense === "radar" ? 0.6 : m.sense === "lidar" ? 0.35 : 0.08;
   if (f === "flat-plate") return (inches === 3 ? 0.035 : inches === 5 ? 0.07 : inches === 7 ? 0.105 : 0.21) * n + 0.12 + eye;
   if (f === "guarded" || f === "folding") return (prop === "3" ? 0.092 : prop === "6" ? (f === "guarded" ? 0.136 : 0.12) : prop === "9" ? 0.337 : 0.515) + eye + extra;
   const u = UNITS.find((x) => x.inches === inches), own = u ? (u.g / 1000) * n : 0.215 * n, D = inches / 24;
@@ -104,7 +113,7 @@ const EYED: Record<string, string[]> = { 3: ["cam-half", "cam-wide", "cam-round"
 /** Cameras each size can carry, its usual one first. */
 export const eyesFor = (prop: string, f: Frame = frameOf(prop)): string[] => (f === "flat-plate" ? ["fpv"] : EYED[prop] ?? ["cam-wide", "cam-heat", "cam-map", "cam-cine"]);
 const RIGS: Record<Frame, Kit[]> = { "flat-plate": ["nothing", "on-hook"], guarded: ["nothing"], folding: ["nothing"], "tube-arms": ["nothing", "on-hook", "cargo-box", "on-winch", "sensor-mount"], "big-arms": ["nothing", "on-hook", "cargo-box", "on-winch", "spray-tank", "dry-spreader", "sensor-mount"] };
-const LOOKS: Record<Frame, Sense[]> = { "flat-plate": ["nothing-extra"], guarded: ["see-round", "nothing-extra", "lidar"], folding: ["see-round", "nothing-extra", "lidar"], "tube-arms": ["see-round", "nothing-extra", "lidar", "radar"], "big-arms": ["radar", "nothing-extra", "see-round", "lidar"] };
+const LOOKS: Record<Frame, Sense[]> = { "flat-plate": ["nothing-extra"], guarded: ["see-round", "nothing-extra", "ahead", "behind", "lidar"], folding: ["see-round", "nothing-extra", "ahead", "behind", "lidar"], "tube-arms": ["see-round", "nothing-extra", "lidar", "radar", "everything"], "big-arms": ["radar", "nothing-extra", "see-round", "lidar", "everything"] };
 const NONE: ReadonlySet<string> = new Set();
 /** Once a frame or a propeller has been chosen, only what fits it is on offer. Until then anything is, and the frame follows. */
 const free = (given: ReadonlySet<string>) => !given.has("frame") && !given.has("prop");
@@ -116,6 +125,6 @@ export const SCALED: Record<"frame" | "prop" | "rotors" | "kit" | "eye" | "sense
   rotors: { id: "rotors", name: "Propellers", pick: { 4: "Four", 6: "Six", 8: "Eight", "4x2": "Eight, in pairs on four arms" }, usual: "4", says: "how many propellers", usually: (now, given = NONE) => fitting(now, new Set([...given, "frame", "prop"].filter((x) => x !== "rotors"))).rotors, can: (now) => LAYOUTS[now.frame as Frame] },
   kit: { id: "kit", name: "Load gear", pick: KITS, usual: "nothing", says: "what holds the load, and what it does with it", usually: (now) => (Number(now.payload) > 0 && ["tube-arms", "big-arms"].includes(String(now.frame)) ? (Number(now.payload) > 8000 ? "cargo-box" : "on-hook") : "nothing"), can: (now, given = NONE) => (free(given) ? Object.keys(KITS) : RIGS[now.frame as Frame]) },
   eye: { id: "eye", name: "Camera kind", pick: { fpv: "A small camera to fly by", ...Object.fromEntries(Object.entries(EYES).map(([id, x]) => [id, x.says[0].toUpperCase() + x.says.slice(1)])) }, usual: "fpv", says: "which camera it carries, if it has one", usually: (now) => (now.style === "race" && now.prop === "3" ? "cam-wide" : Number(now.payload) > 0 && now.prop === "24" ? "cam-wide" : eyesFor(String(now.prop), now.frame as Frame)[0]), can: (now, given = NONE) => (free(given) ? ["fpv", ...Object.keys(EYES)] : eyesFor(String(now.prop), now.frame as Frame)) },
-  sense: { id: "sense", name: "Eyes for obstacles", pick: SENSES, usual: "nothing-extra", says: "what it has for not hitting things", usually: (now) => LOOKS[now.frame as Frame][0] /* a laser scanner costs a big drone about three minutes, so it's only there if they ask */, can: (now) => LOOKS[now.frame as Frame] },
+  sense: { id: "sense", name: "Eyes for obstacles", pick: SENSES, usual: "nothing-extra", says: "what it has for not hitting things", usually: (now) => suite(now.frame as Frame, now.camera === false || now.eye === "fpv" ? "" : String(now.eye), (Number(now.payload) > 0 ? now.kit : "nothing") as Kit, Number(now.payload), String(now.rotors)), can: (now) => LOOKS[now.frame as Frame] },
   limit: { id: "limit", name: "Weight limit, 0 for none", unit: "g", min: 0, max: 25000, step: 1, usual: 0, says: "most it may weigh, for a rule such as 250 grams" },
 };

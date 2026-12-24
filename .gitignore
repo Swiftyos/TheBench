@@ -10,6 +10,7 @@ target/
 *.tsbuildinfo
 .vite/
 coverage/
+.cluade/worktrees
 
 # Secrets and local settings
 .env

@@ -14,6 +14,7 @@ import { keepPast, past as pastOf } from "../past";
 import { isReady, renamed } from "../projects";
 import { Stage } from "../stage";
 import { nameOf } from "../machine/paint";
+import { Real } from "./Real";
 import { Card, cap, Fold as More, Prompt, Title, UndoBar, useLater, useWide, type Mode } from "./bits";
 import { handOver, unpacked } from "./hand";
 import { Papers } from "./MakeIt";
@@ -60,7 +61,7 @@ export function GadgetSpace({ id, spec, note: first, change: put, kernel, troubl
     if (trial) { const worse = fresh(spec, trial.spec), moved = made && next ? effects({ spec, build: made }, { spec: trial.spec, build: next }) : [], bad = worse.find((c) => c.level === "stop");
       return <Card title="Keep this?" line={`You asked: "${trial.ask}"`} tone={bad ? "bad" : undefined} label="A change to look over"><ul className="r-diff">{trial.changes.map((c, i) => <li key={i}>{c.was && <del>{c.was}</del>}{c.now ? <ins>{c.now}</ins> : <em>gone</em>}</li>)}</ul>{trial.note && <p className="u-note">{trial.note}</p>}{worse.map((c) => <p key={c.title} className="u-note">{c.title}. {c.detail}</p>)}
         <button className="u-go" disabled={!next || !!bad} onClick={() => { change(logged(trial.spec, trial.ask)); setTrial(null); setNote(""); }}>Keep it</button><button className="u-quiet" onClick={() => setTrial(null)}>No, put it back</button>{moved.length > 0 && <Fold title="What that does to the build"><table className="u-table"><tbody>{moved.map((m) => <tr key={m.label}><td>{m.label}</td><td>{m.was}</td><td>{m.now}</td></tr>)}</tbody></table></Fold>}</Card>; }
-    if (mode === "test") return <section className="u-card u-try" aria-label="Test"><TryIt spec={spec} readings={readings} outputs={outputs} set={(id, v) => setWorld((w) => ({ ...w, [id]: v }))} /></section>;
+    if (mode === "test") return <section className="u-card u-try" aria-label="Test"><TryIt spec={spec} readings={readings} outputs={outputs} set={(id, v) => setWorld((w) => ({ ...w, [id]: v }))} /><Real h={{ runs: "standin", title: "Its rules, not its program", says: "The Bench follows the same rules. The main.py that goes on its chip isn't running.", rows: [] }} /></section>;
     if (mode === "design" && panel === "adjust") return <Card title="By hand" line="Every drawing, wire and line of code moves with it." close={() => setPanel("")} label="Settings"><ByHand spec={spec} change={change} /></Card>;
     if (mode === "design" && panel === "colours") return <Tints rows={tints(spec)} live={(x) => on && stage.current?.show(on, x ? { ...spec, look: { ...spec.look, [x.id]: x.c } } : spec)} put={(id, c) => change(logged({ ...spec, look: { ...spec.look, [id]: c } }, `${tints(spec).find((r) => r.id === id)!.name}: ${nameOf(c).toLowerCase()}`))} close={() => setPanel("")} />;
     const top = stop ?? warn[0], list = <ul className="u-checks">{[...(stop ? [stop] : []), ...warn, ...fine].map((c) => <li key={c.title} className={c.level}><strong>{c.title}</strong><p>{c.detail}</p></li>)}</ul>;
