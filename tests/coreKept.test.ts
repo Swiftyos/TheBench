@@ -1,12 +1,15 @@
 // From a sentence to a finished design and back: what they said is read by code, the design is worked out once, kept, opened again, sent to a friend and changed.
 import { beforeAll, describe, expect, it } from "vitest";
-import { isWorked, keyOf, needCore, stale, WORKED, type Kept } from "../src/bench/core/kept";
+import { isWorked, keyOf, lacking, needCore, others, stale, WORKED, type Kept } from "../src/bench/core/kept";
 import { doneOf } from "../src/bench/core/family";
 import { MEASURES } from "../src/bench/core/measures";
+import { WORDS } from "../src/bench/core/measures/words";
 import { pack, unpack } from "../src/bench/core/pack";
 import { isNo, type Made, type Way } from "../src/bench/core/types";
+import { Sim } from "../src/bench/machine/play";
 import { START, TOOL_IDS } from "../src/bench/materials/tools";
 import { quick, strong, trial, worst } from "../src/bench/studio/checks";
+import type { Pick } from "../src/bench/studio/odds";
 import { change } from "../src/bench/studio/change";
 import { decodePlan, encodePlan, sameBuild, samePlan, sanitizePlan } from "../src/bench/studio/keep";
 import { build, familyOf, known, measures, type Plan } from "../src/bench/studio/plan";
@@ -20,24 +23,28 @@ const sawn: Way = { ...bars, bid: (a, s, g) => { const l = bars.bid(a, s, g); re
 /** Is there a test for this job yet? They come in one design at a time. */ const there = (id: string) => Object.hasOwn(MEASURES, id);
 const HAVE = TOOL_IDS.filter((t) => START.includes(t));
 const nobody = { name: "nobody", ask: async () => { throw new Error("Nobody to ask"); } };
+/** A model that's this sure of one job, and then this sure that what the Bench would make for it will do. */
+const model = (id: string, p: number, fits = 1, rest = 1 - p) => { const m = { name: "", asked: 0, ask: async () => ({}), odds: async (q: Pick): Promise<Record<string, number>> => { m.asked++; if (q.marks.includes("yes")) return { yes: fits, no: 1 - fits }; const at = (x: string) => q.messages[0].content.split("\n").find((l) => l.slice(3).startsWith(x === "none" ? "None of those" : WORDS[x].does!))![0]; return id === "none" ? { [at("none")]: p } : { [at(id)]: p, [at("none")]: rest }; } }; return m; };
 const read = (ask: string, main: string) => { const r = jobsFrom(ask, main); if (isNo(r)) throw new Error(r.no); return Object.fromEntries(r.jobs.map((j) => [j.measure, { v: j.least ?? j.most, with: j.with, set: j.set }])); };
 
 describe("what they said", () => {
   it("knows a thing by its name without asking anybody", async () => {
     for (const [ask, id] of [["a trebuchet that throws 5 m", "throws"], ["Make me a desktop catapult please", "throws"], ["I want to build a sound level meter", "tells"], ["a noise meter for the classroom", "tells"], ["can you make a pen plotter for A4", "draws"], ["an XY plotter", "draws"]].filter(([, id]) => there(id))) expect((await jobIn({ mind: nobody }, ask))?.id, ask).toBe(id);
   });
-  it.runIf(there("draws"))("leaves alone what only goes with such a thing", async () => {
-    expect(front("make me a shelf for my trebuchet")).toBe("a shelf"); expect(front("I'd like to make a trebuchet that throws 5 m")).toBe("a trebuchet"); let asked = 0; const no = { name: "", ask: async () => ({}), odds: async (q: { messages: { content: string }[]; marks: string[] }) => { asked++; const none = q.messages[0].content.match(/^([A-Z])\. none/m)![1]; return { [none]: 1 }; } };
-    for (const ask of ["a shelf for my trebuchet", "a throw for the sofa", "a chest of drawers with a drawing on it"]) expect(await jobIn({ mind: no }, ask), ask).toBeNull(); expect(asked).toBe(6);
-    /* Nobody gets asked about a wish that sounds like none of the jobs. */ expect(await jobIn({ mind: no }, "a water bottle")).toBeNull(); expect(asked).toBe(6);
+  it("only takes a name for it when that's the thing itself", async () => {
+    expect((await jobIn({ mind: nobody }, "a catapult kit"))?.id).toBe("throws"); expect(front("make me a shelf for my trebuchet")).toBe("a shelf"); expect(front("I'd like to make a trebuchet that throws 5 m")).toBe("a trebuchet");
+    for (const ask of ["a shelf for my trebuchet", "a throw for the sofa", "a water bottle"]) { const m = model("none", 1); expect(await jobIn({ mind: m }, ask), ask).toBeNull(); /* Forwards and backwards, and no more once that's settled. */ expect(m.asked, ask).toBe(2); }
+    /* These only go with one, and their own names say so. */ for (const ask of ["a decibel meter holder for my tripod", "a trebuchet poster", "a pen plotter stand", "a slingshot holder"].filter((x) => !/decibel/.test(x) || there("tells")).filter((x) => !/plotter/.test(x) || there("draws"))) { const m = model("throws", 1); expect(await jobIn({ mind: m }, ask), ask).toBeNull(); expect(m.asked, ask).toBe(0); }
+    /* These throw too, but nothing here makes one yet, and nobody has to be asked about that. */ for (const ask of ["a slingshot", "a rubber band gun", "a marshmallow cannon for the kids", "a water rocket launcher", "a boomerang that comes back", "an atlatl"]) { const m = model("throws", 1); expect(await jobIn({ mind: m }, ask), ask).toBeNull(); expect(m.asked, ask).toBe(0); }
   });
-  it.runIf(there("draws"))("goes with what the model says when it's sure both ways round", async () => {
-    const says = (id: string, p: number) => ({ name: "", ask: async () => ({}), odds: async (q: { messages: { content: string }[]; marks: string[] }) => { const at = (x: string) => q.messages[0].content.match(new RegExp(`^([A-Z])\\. ${x}\\b`, "m"))![1]; return { [at(id)]: p, [at("none")]: 1 - p }; } });
-    expect((await jobIn({ mind: says("draws", 0.9) }, "something that draws my cat all by itself"))?.id).toBe("draws"); expect(await jobIn({ mind: says("draws", 0.5) }, "something that draws my cat all by itself")).toBeNull();
+  it("goes with what the model says when it's sure both ways round, and what would be made is what they want", async () => {
+    const ask = "something that flings sweets at my brother"; expect((await jobIn({ mind: model("throws", 0.9) }, ask))?.id).toBe("throws"); expect(await jobIn({ mind: model("throws", 0.4) }, ask)).toBeNull(); /* Each more likely than not, but not both together. */ expect(await jobIn({ mind: model("throws", 0.7, 0.6) }, ask)).toBeNull(); expect(await jobIn({ mind: model("throws", 0.9, 0.2) }, ask)).toBeNull();
+    /* One that starts to chat hasn't answered, however the few odds that are left are shared out. */ expect(await jobIn({ mind: model("throws", 0.04, 1, 0.001) }, ask)).toBeNull();
+    /* One that can't be reached hasn't either. */ expect(await jobIn({ mind: nobody }, ask)).toBeNull();
   });
   it("reads how far, and what it throws", () => {
-    expect(read("a trebuchet that throws 5 m", "throws")).toMatchObject({ throws: { v: 5, set: "said" }, waits: { v: 5, set: "rule" } }); expect(read("a trebuchet", "throws").throws).toMatchObject({ v: 5, set: "usual", with: { d: 46, g: 4.5 } });
-    expect(read("a trebuchet 40 cm tall that throws a ping pong ball 6 metres", "throws").throws).toMatchObject({ v: 6, with: { d: 40, g: 2.7 } }); expect(read("a catapult that can fling a 60 mm ball that weighs 30 g about 3 metres", "throws").throws).toMatchObject({ v: 3, with: { d: 60, g: 30 } });
+    expect(read("a trebuchet that throws 5 m", "throws")).toMatchObject({ throws: { v: 5, set: "said" }, waits: { v: 5, set: "rule" } }); expect(read("a trebuchet", "throws").throws).toMatchObject({ v: 5, set: "usual", with: { d: 42, g: 4.5, what: "foam" } });
+    expect(read("a trebuchet 40 cm tall that throws a ping pong ball 6 metres", "throws").throws).toMatchObject({ v: 6, with: { d: 40, g: 2.7, what: "pingpong" } }); /* These are made of foam, and are no golf balls. */ expect(read("a catapult for foam golf balls", "throws").throws.with).toMatchObject({ d: 42, g: 4.5, what: "foam" }); expect(read("a catapult for golf balls", "throws").throws.with).toMatchObject({ d: 42.7, g: 45.9, what: "golf" }); /* Twice as far across is eight times as heavy. */ expect(read("a catapult for 60 mm foam balls", "throws").throws.with).toMatchObject({ d: 60, g: 13.1, what: "foam" }); expect(read("a catapult that can fling a 60 mm ball that weighs 30 g about 3 metres", "throws").throws).toMatchObject({ v: 3, with: { d: 60, g: 30 } });
     /* Twenty feet. */ expect(read("a trebuchet that launches foam balls 20 feet", "throws").throws.v).toBeCloseTo(6.096, 3); /* How tall it is isn't how far it throws. */ expect(read("a trebuchet 1 m tall", "throws").throws.v).toBe(5);
   });
   it.runIf(there("tells") && there("lasts"))("reads how loud, how close and how long", () => {
@@ -63,7 +70,19 @@ describe("a design that was worked out", () => {
   it("builds a machine that says how it's made and how it did", () => {
     const m = build(b.kernel, b.e, plan), ms = Object.fromEntries(measures(m).map((x) => [x.id, x.value])); expect(m.m.steps.length).toBeGreaterThan(5); expect(m.m.steps.every((s) => (s.items ?? []).every((i) => m.m.items.some((x) => x.key === i)))).toBe(true); expect(ms.throws).toBeGreaterThanOrEqual(5); expect(ms.price).toBeGreaterThan(5); expect(ms.price).toBeLessThan(80); expect(m.m.proof).toMatchObject({ ready: true, works: true }); expect(m.m.proof!.runs).toBeGreaterThan(20);
     expect(m.m.notes.filter((n) => n.level === "stop")).toEqual([]); expect(Object.keys(m.m.stock ?? {}).length).toBeGreaterThan(0); expect(Object.keys(m.m.use?.does ?? {}).length).toBeGreaterThan(0); expect(m.m.tools?.some((t) => /^Spanners/.test(t))).toBe(true);
-    const t = trial(b.e, m); expect(t.check.state).toBe("ok"); expect(t.check.says).toMatch(/Throws a 46 mm ball.*It did [\d.]+ m.*at worst/); expect(worst([...quick(plan, m), ...strong(b.e, m)])).not.toBe("stop");
+    const t = trial(b.e, m); expect(t.check.state).toBe("ok"); expect(t.check.says).toMatch(/Throws a foam ball \(42 mm, 4\.5 g\).*It did [\d.]+ m.*at worst/); expect(worst([...quick(plan, m), ...strong(b.e, m)])).not.toBe("stop");
+  });
+  it("says what to buy to use it, what's dangerous about it, and how hard it hits", () => {
+    const { m } = build(b.kernel, b.e, plan), m1 = build(b.kernel, b.e, plan), care = m.notes.filter((n) => n.care).map((n) => n.detail).join(" "), hits = m.finds!(m1, b.e).find((f) => f.id === "hits")!;
+    /* The ball is no part of the machine, but nobody can use it without one. */ expect(m.extras).toEqual([expect.objectContaining({ name: "Foam practice golf balls, 42 mm, a few", qty: 1, price: 5 })]); expect(m.items.find((i) => /^Foam ball/.test(i.name))?.own).toBe(true);
+    expect(care).toMatch(/Never point it at people/); expect(care).toMatch(/nail on its end/); expect(m.steps[0].title).toBe("Weigh the ball"); expect(m.steps[0].text).toMatch(/worked out for 4\.5 g.*from 3\.5 to 6 g/);
+    /* Worked out apart from the simulator, step by step through air with a drag of 0.47: let go 0.6 m up at 36°, 9 m/s lands 5.9 m away and 10 m/s 6.7 m. That's how far this one throws with everything a bit out. */ const fast = Number(hits.says.match(/([\d.]+) m\/s/)![1]); expect(hits.ok).toBe(true); expect(fast).toBeGreaterThan(8.5); expect(fast).toBeLessThan(10.5); expect(hits.value).toBeLessThan(1000);
+  });
+  it("says how far it threw to whoever tries it on screen, and it's what the proof found", () => {
+    const m = build(b.kernel, b.e, plan), s = new Sim(b.e, m), hud = () => Object.fromEntries(s.brain.hud?.() ?? []), saw = new Set<string>(); try {
+      s.go(0.5); expect(hud()).toEqual({}); s.run([{ do: "let-go" }]); for (let i = 0; i < 100; i++) { s.go(0.05); for (const [k, v] of Object.entries(hud())) saw.add(`${k} ${v}`); }
+      const far = m.m.facts.find((f) => f.id === "throws")!.value; expect([...saw]).toEqual(["Ball in the air", `Landed ${far.toFixed(1)} m away`]);
+    } finally { s.free(); }
   });
   it("is the same after it's been kept", () => { const back = sanitizePlan(JSON.parse(JSON.stringify(plan)))!; expect(samePlan(back, plan)).toBe(true); expect(sameBuild(back, plan)).toBe(true); expect(isWorked(back) && stale(back.core)).toBe(false); expect(back.core!.shop.tools).toEqual(HAVE); const d = doneOf(plan.core)!; expect(unpack(pack(d))).toEqual(d); expect(plan.core.out!.length).toBeLessThan(400000); });
   it("can't be made to look proved by whoever sends it", () => {
@@ -76,6 +95,16 @@ describe("a design that was worked out", () => {
   });
   it("drops whatever isn't right in a file", () => { const raw = JSON.parse(JSON.stringify(plan)); raw.core.jobs.push({ measure: "../x", least: 3 }, { measure: "waits" }, null); raw.core.shop.tools.push("deathray"); raw.core.picks = { a: { b: 1 }, off: "button", "<b>": "x" }; const got = sanitizePlan(raw)!; expect(got.core!.jobs.map((j) => j.measure)).toEqual(["throws", "waits"]); expect(got.core!.shop.tools).toEqual(HAVE); expect(got.core!.picks).toEqual({ off: "button" }); raw.core.jobs = []; expect(sanitizePlan(raw)?.core).toBeUndefined(); });
   it("works a friend's link out to the very same thing", async () => { const got = decodePlan(encodePlan(plan))!, r = await all(settleDown(b, got)); expect(r.l.at(-1)!.kind).toBe("done"); const [x, y] = [doneOf(plan.core)!, doneOf(r.plan!.core!)!]; expect(y.uses).toEqual(x.uses); expect(Object.values(y.made).map((m) => m.says)).toEqual(Object.values(x.made).map((m) => m.says)); expect(y.proof!.went).toEqual(x.proof!.went); }, 240000);
+  it("gets made again for other tools, and is left alone for the same ones", async () => {
+    const made = (p: Plan | null) => p!.log.filter((x) => x.what === "Made with"), same = await all(settleDown({ ...b, tools: [...HAVE] }, plan)); expect(same.l.map((x) => x.kind)).toEqual(["done"]); expect(same.plan).toBe(plan);
+    const fewer = HAVE.filter((t) => t !== "hammer"), r = await all(settleDown({ ...b, tools: fewer }, plan)); expect(r.l.at(-1)!.kind).toBe("done"); expect(r.plan!.core!.shop.tools).toEqual(fewer); expect(stale(r.plan!.core!)).toBe(false); expect(doneOf(r.plan!.core!)!.proof!.ready).toBe(true);
+    /* It's the same decision, made again, so it's in there once. */ expect(made(plan)).toHaveLength(1); expect(made(r.plan)).toHaveLength(1); expect(made(r.plan)[0]).toMatchObject({ who: "you", because: expect.stringMatching(/ticked under Materials/) });
+  }, 120000);
+  it("stays as it was when their tools can't make it", async () => { const r = await all(settleDown({ ...b, ways: [], tools: ["rule"] }, plan)), end = r.l.at(-1)!; expect(end.kind).toBe("refused"); expect(end.kind === "refused" && end.says).toMatch(/^The tools you've ticked can't make the /); expect(r.plan).toBe(plan); }, 60000);
+  it("knows which of its tools they haven't got", () => {
+    const m = build(b.kernel, b.e, plan).m, all_ = lacking(m.tools, []); expect(all_).toContain("handsaw"); expect(all_).toContain("spanners"); expect(lacking(m.tools, HAVE)).toEqual([]); expect(lacking(m.tools, HAVE.filter((t) => t !== "handsaw"))).toEqual(["handsaw"]); expect(lacking(undefined, [])).toEqual([]);
+    expect(others(plan.core, [...HAVE].reverse())).toBe(false); expect(others(plan.core, [...HAVE, "diodelaser"])).toBe(true); expect(others(plan.core, HAVE.slice(1))).toBe(true);
+  });
   it("takes another colour without working anything out again", async () => { const r = await all(change(b, plan, "make it blue")); expect(r.plan!.core!.out).toBe(plan.core.out); expect(r.plan!.look.color).not.toBe(plan.look.color); expect(r.l.at(-1)!.kind).toBe("done"); }, 60000);
   it("hears what's to be different", () => {
     const got = (t: string) => { const r = heardChange(plan.core, t); return isNo(r) ? r.no : { far: r.core.jobs[0].least, tools: r.core.shop.tools.length - START.length, out: r.core.out, with: r.core.jobs[0].with }; };

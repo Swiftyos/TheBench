@@ -8,6 +8,7 @@ import { gaps, treeOf, type Placed, type Tree } from "../sim/touch";
 import { holdsOf } from "./asks";
 import { clear } from "./clear";
 import { lay } from "./lay";
+import { MEASURES } from "./measures";
 import { spotOf, under, without, type Draft } from "./rig";
 import { lost, run } from "./runs";
 import { AS_DRAWN, offs, spare, type Now, type Seen, type Worked } from "./solve";
@@ -97,11 +98,13 @@ export function* proving(w: Worked, g: Gear): Generator<string, Proof> {
     jobs.push(finding({ id: `job-${job.id}`, name: job.says, value: Number.isFinite(worst.got) ? worst.got : more ? 0 : 1e9, limit, unit: job.unit, better: more ? "more" : "less", says: `${n(drawn.got)} as drawn, and ${n(worst.got)} at worst, when ${worst.off.says}.`, how: `Done ${l.length} times in the simulator, each time with one thing a bit wrong.` }));
     jobs.push(finding({ id: `sure-${job.id}`, name: `${job.says} Is the sum settled?`, value: off * 100, limit: 2, unit: "%", better: "less", says: `Worked out twice as finely it comes to ${n(fine)}.`, how: "The same run with steps half as long." }));
     if (spare(job, worst.got) < 0) open.push(`${job.says} It doesn't when ${worst.off.says}.`);
+    // What else the runs showed, at its worst in any of them. Something to be careful with isn't a fault in the design.
+    const most: Record<string, number> = {}; for (const s of l) for (const [k, v] of Object.entries(s.most ?? {})) most[k] = Math.max(most[k] ?? -Infinity, v); for (const f of MEASURES[job.measure].finds?.(job, most) ?? []) { jobs.push(f); if (!f.ok && !f.advice) open.push(f.says); }
   }
   for (const f of [...design.solved.flatMap((s) => s.made.proof), ...d.things.flatMap((t) => t.thing.checks ?? []), ...(d.checks ?? [])]) if (!f.ok && !f.advice) open.push(f.says);
   const cuts: Status["cuts"] = [];
   for (const { thing: t } of d.things) { if (t.from === "given") continue; yield `Trying it without the ${t.name.toLowerCase()}`; const less = without(d, t.id); let fails: string | null = null; for (const job of design.jobs) { let r; runs++; try { r = run(g, less, job); } catch (e) { fails = `It can't even start: ${e instanceof Error ? e.message : e}`; break; } if (isNo(r)) { fails = `It falls apart. ${r.no}`; break; } if (spare(job, r.got) < 0) { fails = job.says; break; } } cuts.push({ piece: t.name, fails }); if (fails === null) open.push(`Without the ${t.name.toLowerCase()} it still does everything, so either it isn't needed or nothing tests what it's for.`); }
   yield "Taking it apart"; const l = piecesOf(d), un = undone(g, d, l), { took, tied } = un; open.push(...tied.adrift); if (took.stuck) open.push(took.stuck.says); for (const x of looseIn(d, l, tied.parts, tied.ties)) open.push(`The ${x[0].toLowerCase()}${x.length > 1 ? ` and ${x.length - 1} more with it` : ""} can come off with nothing undone.`);
   const way = yield* clear(g, (o) => lay(design.wish, now.uses, { made: now.made, dt, ...(o.slip ? { off: o.slip } : {}) }), design.jobs, offs(now.uses), l, tied.how.values()); jobs.push(way.finding); open.push(...way.bad); runs += way.runs;
-  return { ready: !open.length && jobs.every((f) => f.ok), jobs, cuts, apart: { order: took.moves.map((m) => ({ pieces: m.parts, way: m.way, undo: m.undo.map((u) => u.tie) })), ...(took.stuck ? { stuck: took.stuck.says } : {}) }, open, undone: un, runs };
+  return { ready: !open.length && jobs.every((f) => f.ok || f.advice), jobs, cuts, apart: { order: took.moves.map((m) => ({ pieces: m.parts, way: m.way, undo: m.undo.map((u) => u.tie) })), ...(took.stuck ? { stuck: took.stuck.says } : {}) }, open, undone: un, runs };
 }

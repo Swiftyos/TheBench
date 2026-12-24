@@ -8,7 +8,7 @@ import { MEASURES } from "./measures";
 import { bringCore, keyOf, WORKED, type Done, type Kept } from "./kept";
 import { lay, plan } from "./lay";
 import { unpack } from "./pack";
-import { rig, type Draft } from "./rig";
+import { rig, type Draft, type Rig } from "./rig";
 import { spotsOf } from "./spots";
 import { isNo, type Made, type Piece } from "./types";
 
@@ -42,12 +42,20 @@ function dress(m: Machine, d: Draft, k: Kept, done?: Done): Machine {
   m.use = { works: k.jobs.map((j) => j.says).join(" "), does, where: d.place === "floor" ? "floor" : "desk" };
   m.play.hint = (d.acts ?? []).map((a) => a.says).filter(Boolean).join(" ");
   // What can hurt somebody or break something, and whatever nobody has settled.
-  const said = new Set<string>(); for (const t of things) for (const x of t.dangers ?? []) if (!said.has(x)) { said.add(x); m.notes.push({ level: "warn", title: t.name, detail: x }); }
+  const said = new Set<string>(); for (const t of things) for (const x of t.dangers ?? []) if (!said.has(x)) { said.add(x); m.notes.push({ level: "warn", title: t.name, detail: x, care: true }); }
+  // What to buy to use it with isn't a part of it, so it goes on the list by itself.
+  for (const { get } of things) if (get && !m.extras.some((x) => x.name === get.name)) m.extras.push({ ...get, qty: 1 });
   if (!proof) m.notes.unshift({ level: "stop", title: "Not worked out yet", detail: "This is only a stick figure of it. Its parts still have to be worked out and tried." }); else for (const [i, x] of proof.open.entries()) m.notes.unshift({ level: "stop", title: proof.open.length > 1 ? `Not settled yet (${i + 1})` : "Not settled yet", detail: x });
   // The proof was made in the simulator, with this very design. Checks that guess how a drawing might be used have nothing to add to it.
   const seen = new Set<string>(), own: Finding[] = [...things.flatMap((t) => t.checks ?? []), ...(d.checks ?? [])], parts = Object.entries(done?.made ?? {}).flatMap(([id, x]) => x.proof.map((f): Finding => ({ ...f, id: `${id}-${f.id}`, name: `${d.members.find((q) => q.id === id)?.name ?? id}: ${low(f.name)}` }))), finds = [...(proof?.jobs ?? []), ...own, ...parts].filter((f) => !seen.has(f.id) && !!seen.add(f.id)); m.finds = () => finds;
-  m.proof = { ready: !!proof?.ready, works: !!proof && proof.jobs.length > 0 && proof.jobs.every((f) => f.ok), runs: proof?.runs ?? 0, says: proof ? k.jobs.flatMap((j) => { const w = went(j.id); if (j.set === "rule" && proof.jobs.every((f) => f.ok || !f.id.endsWith(`-${j.id}`))) return []; return w ? [`${j.says} ${Number.isFinite(w.got) ? `It did ${Number(w.got.toPrecision(3))} ${j.unit}, and ${Number.isFinite(w.worst) ? `${Number(w.worst.toPrecision(3))} ${j.unit}` : "nothing"} at worst, when ${w.when}.` : "It never did."}`] : []; }) : [] };
+  m.proof = { ready: !!proof?.ready, works: !!proof && proof.jobs.length > 0 && proof.jobs.every((f) => f.ok || f.advice), runs: proof?.runs ?? 0, says: proof ? k.jobs.flatMap((j) => { const w = went(j.id); if (j.set === "rule" && proof.jobs.every((f) => f.ok || f.advice || !f.id.endsWith(`-${j.id}`))) return []; return w ? [`${j.says} ${Number.isFinite(w.got) ? `It did ${Number(w.got.toPrecision(3))} ${j.unit}, and ${Number.isFinite(w.worst) ? `${Number(w.worst.toPrecision(3))} ${j.unit}` : "nothing"} at worst, when ${w.when}.` : "It never did."}`] : []; }) : [] };
   return m;
+}
+
+/** Lets whoever tries it on screen see how it does its job, measured the way the proof measures it. */
+function shown(r: Rig, k: Kept): Machine {
+  const { m } = r, was = m.play.brain, jobs = k.jobs.filter((j) => MEASURES[j.measure]?.shows); if (!jobs.length) return m;
+  m.play.brain = (s) => { const own = was(s); let eyes: { look(t: number): void; says(): [string, string][] }[] | undefined; return { ...own, tick: (dt, want) => { eyes ??= jobs.map((job) => MEASURES[job.measure].shows!({ s, rig: r, job, get: <T,>(id: string) => r.got<T>(s, id)! })); for (const e of eyes) e.look(s.w.t); own.tick(dt, want); }, hud: () => [...(own.hud?.() ?? []), ...(eyes ?? []).flatMap((e) => e.says())] }; }; return m;
 }
 
 const known = new WeakMap<Kept, Family>();
@@ -56,7 +64,7 @@ export function family(k: Kept): Family {
   const f: Family = { id: WORKED, name: cap(k.thing), what: k.thing, slots: [], ready: [], build(_, look, e, kernel) {
     const done = doneOf(k), o = { look: { color: look.color, accent: look.accent } }; let d: Draft;
     if (done) d = lay(cap(k.thing), done.uses, { ...o, made: done.made, dt: done.dt }); else { if (!kernel) throw new Error("The solid modeller isn't loaded yet."); const uses = plan(k.jobs, k.shop, { k: kernel, e }, { picks: k.picks }); if (isNo(uses)) throw new Error(uses.no); d = lay(cap(k.thing), uses, o); }
-    const r = rig(d); if (isNo(r)) throw new Error(r.no); return dress(r.m, d, k, done);
+    const r = rig(d); if (isNo(r)) throw new Error(r.no); return dress(shown(r, k), d, k, done);
   } }; known.set(k, f); return f;
 }
 bringCore({ family, fresh: (k) => !!doneOf(k)?.proof });

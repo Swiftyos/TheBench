@@ -29,7 +29,7 @@ export type Pack = { name: string; chem: "li" | "lfp" | "nimh"; cells: number; a
 export type Comp = { ref: string; kind: string; value: string; part: string; pins: Pin[] };
 export type Fact = { id: string; label: string; value: number; unit: string; better?: "more" | "less" };
 export type Step = { title: string; text: string; items?: string[] };
-export type Note = { level: "ok" | "warn" | "stop"; title: string; detail: string };
+export type Note = { level: "ok" | "warn" | "stop"; title: string; detail: string; /** How to use the finished thing without getting hurt. There's nothing to put right first. */ care?: true };
 /** For wear: how much of the first load is on it at this moment, 1 being all of it, and what it's made of. */
 export type Felt = { felt?: (s: Sim) => number; mat?: Mat };
 /** A strength job for the solver. Lengths in millimetres, forces in newtons, in the item's or the machine's own frame. */

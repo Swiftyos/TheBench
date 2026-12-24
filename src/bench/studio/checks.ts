@@ -44,7 +44,7 @@ const harmless = (b: Made): Check[] => (sound(b).filter((f) => !f.advice).map((f
 /** Is it a fault in how it's put together, cooled or meant to be used? Those take no stress study to look at again. */
 export const misfit = (c: Check) => /^(same|bits|slack|idle|loose|bare|heat|safe|hold|stand)-/.test(c.id);
 /** Everything that takes sums: what holds, how it goes together, how hot it gets, and what the wiring can take. `solid` false leaves out the slow ones, and "fit" only the stress studies, which are the slowest by far. */
-export const strong = (e: Engine, b: Made, solid: boolean | "fit" = true): Check[] => [...(b.m.finds?.(b, e) ?? []).map((f) => from(f, "strength")), /* One that was worked out from its jobs has been proved with the pushes it really gets, so nothing here has to guess at them. */ ...(b.m.proof ? (solid ? wired(b) : []) : [...strength(e, b, solid === true).map((f) => from(f, "strength")), ...harmless(b), ...(solid ? [...together(b), ...warm(e, b), ...wired(b)] : [])])];
+export const strong = (e: Engine, b: Made, solid: boolean | "fit" = true): Check[] => [...(b.m.finds?.(b, e) ?? []).filter((f) => !f.advice).map((f) => from(f, "strength")), /* One that was worked out from its jobs has been proved with the pushes it really gets, so nothing here has to guess at them. */ ...(b.m.proof ? (solid ? wired(b) : []) : [...strength(e, b, solid === true).map((f) => from(f, "strength")), ...harmless(b), ...(solid ? [...together(b), ...warm(e, b), ...wired(b)] : [])])];
 
 export type Trial = { check: Check; went: number; seconds: number; end: string };
 /** Runs it for real in the simulator, doing its own job, and says how that went. */

@@ -25,7 +25,7 @@ export const offs = (uses: Use[]): Off[] => [AS_DRAWN, ...slipsOf(uses).map((sli
 /** How much is left over, as a share of what was asked: 0 is just enough, and below that it fails. */
 export const spare = (job: Job, got: number): number => Math.min(job.least === undefined ? Infinity : (got - job.least) / Math.max(1e-9, Math.abs(job.least)), job.most === undefined ? Infinity : (job.most - got) / Math.max(1e-9, Math.abs(job.most)));
 /** One job, done once with one thing a bit out. */
-export type Seen = { job: Job; off: Off; got: number; spare: number; broke?: string };
+export type Seen = { job: Job; off: Off; got: number; spare: number; broke?: string; most?: Record<string, number> };
 /** A design's numbers, and how each part has turned out so far. */
 export type Now = { uses: Use[]; made: Record<string, Made | undefined> };
 
@@ -58,7 +58,7 @@ export function* solving(wish: string, jobs: Job[], shop: Workshop, g: Gear, o: 
   // The same go always comes out the same, so none is ever run twice.
   const ids = new WeakMap<Made, number>(), done = new Map<string, Seen>(); let next = 1; const idOf = (m?: Made) => { if (!m) return 0; let i = ids.get(m); if (!i) ids.set(m, (i = next++)); return i; }, state = (n: Now) => JSON.stringify([n.uses.map((u) => u.sizes), Object.entries(n.made).map(([k, m]) => [k, idOf(m)])]);
   const look = (n: Now, job: Job, off: Off, more: { go?: Partial<Go>; dt?: number; ear?: (e: Ear) => void } = {}): Seen => { const key = JSON.stringify([state(n), job.id, off.slip?.as, off.slip?.key, off.slip?.by, off.go, more.go, more.dt ?? dt]), had = done.get(key); if (had && !more.ear) return had; const s = run1(n, job, off, more); done.set(key, s); return s; };
-  const run1 = (n: Now, job: Job, off: Off, more: { go?: Partial<Go>; dt?: number; ear?: (e: Ear) => void }): Seen => { const r = run(g, draft(n, off, more.dt), job, { go: { rub: 1, heft: 1, ...off.go, ...more.go }, ...(more.ear ? { watch: (s, q) => { const e = listen(q, s.b); more.ear!(e); return () => e.hear(s, 0); } } : {}) }); if (isNo(r)) throw new Stop(r); return { job, off, got: r.got, spare: spare(job, r.got), ...(r.broke ? { broke: r.broke } : {}) }; };
+  const run1 = (n: Now, job: Job, off: Off, more: { go?: Partial<Go>; dt?: number; ear?: (e: Ear) => void }): Seen => { const r = run(g, draft(n, off, more.dt), job, { go: { rub: 1, heft: 1, ...off.go, ...more.go }, ...(more.ear ? { watch: (s, q) => { const e = listen(q, s.b); more.ear!(e); return () => e.hear(s, 0); } } : {}) }); if (isNo(r)) throw new Stop(r); return { job, off, got: r.got, spare: spare(job, r.got), ...(r.broke ? { broke: r.broke } : {}), ...(r.most ? { most: r.most } : {}) }; };
   // A job that's nowhere near its limit as drawn gets all of its bad days only at the end.
   const everything = (n: Now, all = false): Seen[] => jobs.flatMap((job) => { const one = look(n, job, AS_DRAWN); return !all && one.spare > 0.5 ? [one] : offs(n.uses).map((off) => look(n, job, off)); }), least = (l: Seen[]) => Math.min(...l.map((x) => x.spare));
 

@@ -103,6 +103,8 @@ export function Margin({ f }: { f: Finding }) {
   const share = f.better === "less" ? f.value / Math.max(1e-12, f.limit) : f.limit / Math.max(1e-12, f.value), at = Math.min(1, share / 1.5) * 100;
   return <div className={f.ok ? "u-margin" : "u-margin bad"} role="img" aria-label={f.ok ? `${f.margin.toFixed(1)} times better than it has to be` : `Only ${Math.round(f.margin * 100)}% of what it needs`}><i style={{ width: `${at}%` }} /><b style={{ left: `${100 / 1.5}%` }} /></div>;
 }
+/** Met to the letter: all 33 parts, 7 days of 7. There's no more to be had, so there's no margin to talk about. */
+export const exact = (f: Finding) => f.ok && f.value === f.limit;
 /** The margin in words: what's to spare, or how short it falls. */
 export const spare = (m: number) => (m >= 10 ? "plenty" : m >= 2 ? `${m.toFixed(1)}× over` : m >= 1.05 ? `${Math.round((m - 1) * 100)}% spare` : m >= 1 ? "just enough" : m > 0 ? `${Math.max(1, Math.round((1 - m) * 100))}% short` : "well short");
 /** What the colours mean. */

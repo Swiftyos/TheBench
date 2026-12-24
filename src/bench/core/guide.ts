@@ -57,11 +57,13 @@ export function guide({ d, b, order, how, solved = [], uses = [], tried = [] }: 
     return [...[...tools].map(([t, l]) => `Do up ${and(l)} with ${t}.`), ...rest].join(" ");
   };
 
-  // ---- cut, and make ----
+  // ---- measure, cut, and make ----
+  // What the drawing only guessed gets measured before anything is cut.
+  for (const { thing: t } of d.things) for (const s of t.says ?? []) if (s.first === "measure") put(s.title, stop(s.text), all.filter((x) => x.thing === t.id));
   const cuts = new Map<string, Stood[]>(); for (const x of all) if (x.piece.cut && !x.piece.own) { const k = x.piece.search ?? x.piece.name; cuts.set(k, [...(cuts.get(k) ?? []), x]); }
   if (cuts.size) { const l = [...cuts.values()], hard = l.filter((q) => !q[0].piece.soft), soft = l.filter((q) => q[0].piece.soft), say = (q: Stood[]) => q.map((x) => `${x.piece.cut} mm for ${alone(x) ? `the ${called(x)}` : an(called(x))}`), stuff = (q: Stood[]) => low((q[0].piece.search ?? q[0].piece.name).replace(/ \d+(\.\d+)? m$/, "")); put("Cut to length", [...hard.map((q) => `Saw the ${stuff(q)}: ${and(say(q))}.`), ...(hard.length ? ["File the ends clean. On a threaded rod, run a nut on before you saw: when you take it off again it puts the thread right."] : []), ...soft.map((q) => `Cut the ${stuff(q)}: ${and(say(q))}.`)].join(" "), l.flat()); }
   for (const s of solved) for (const q of s.made.steps) put(q.title, q.text, all.filter((x) => x.member === s.member.id && (!q.pieces.length || q.pieces.includes(x.piece.id))));
-  const mine = (id: string) => all.filter((x) => x.thing === id), told = new Set<string>(); for (const { thing: t } of d.things) for (const s of t.says ?? []) if (s.first) put(s.title, stop(s.text), mine(t.id));
+  const mine = (id: string) => all.filter((x) => x.thing === id), told = new Set<string>(); for (const { thing: t } of d.things) for (const s of t.says ?? []) if (s.first === true) put(s.title, stop(s.text), mine(t.id));
 
   // ---- put together: how it came apart, backwards ----
   type Lot = { in: Stood[]; way: Vec; up: string[]; via: Stood[]; on?: Stood; /** Screws that go in last, to hold it there. */ fix: Stood[] };
