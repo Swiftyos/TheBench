@@ -33,7 +33,7 @@ export function Asks({ q, answer }: { q: Quiz; answer: (r: Reply) => void }) {
         </button>
       )}
       <button type="button" className="u-quiet" onClick={() => answer(null)}>
-        You decide
+        {q.skip ?? "You decide"}
       </button>
     </Card>
   );

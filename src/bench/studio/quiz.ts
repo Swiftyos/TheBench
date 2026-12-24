@@ -3,7 +3,7 @@ import type { Question } from "../machine/blocks/interview";
 import { type Odds, pick } from "./odds";
 
 /** One question. `own` is the hint in the box where they can type their own answer. */
-export type Quiz = { id: string; says: string; list: { id: string; says: string }[] /** More than one can be true. */; many?: true; own: string };
+export type Quiz = { id: string; says: string; list: { id: string; says: string }[] /** More than one can be true. */; many?: true; own: string /** What the way out says, where "You decide" makes no sense. */; skip?: string };
 /** What they tapped and what they typed. Null means "you decide". */
 export type Reply = { picks: string[]; own?: string } | null;
 export type Person = (q: Quiz) => Promise<Reply>;

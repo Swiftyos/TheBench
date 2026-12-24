@@ -3,6 +3,7 @@ import { handsFor } from "./anything";
 import { changeIt, inShort, worse, type Pen } from "./drawn";
 import { hear } from "./hear";
 import { drewOf, lineOf, piecesOf } from "./pieces";
+import { askPiece } from "./which";
 import type { Entry, Plan } from "./plan";
 import { reprogrammed, written } from "./redraw";
 import { settleDown, type Bench, type Event } from "./studio";
@@ -30,5 +31,7 @@ export async function* remake(b: Bench, was: Plan, words: string, o: { /** The n
   const settle = (plan: Plan) => settleDown({ ...b, improve: false }, plan); if (!words.trim()) return yield* settle(was);
   const t = hear(was, words, o.about); if (t) { if (t.plan === was) { yield { kind: "refused", says: t.says }; return null; } for (const entry of t.plan.log.slice(was.log.length)) yield { kind: "settled", entry }; return yield* settle(t.plan); }
   if (b.pen && drewOf(was)) { const plan = yield* redrawn(b, b.pen, was, words, o.about); return plan ? yield* settle(plan) : o.heard ? yield* settle(was) : null; }
-  if (o.heard) return yield* settle(was); yield { kind: "refused", says: "I couldn't tell which part of it that's about. Try naming a part, a size, a number or a colour.", ...(b.could && drewOf(was) ? { offer: { model: b.could.model, says: `${b.could.name} can change the drawing itself. It takes about a minute to load.` } } : {}) }; return null;
+  if (o.heard) return yield* settle(was);
+  /* Nobody could tell, so ask. An answer goes the same way as anything typed, safety check and all, and nobody is asked twice. */ if (b.person) { const a = await askPiece(b.person, was, words, o.about); if (!a) { yield { kind: "refused", says: "Nothing was changed." }; return null; } return yield* (await import("./change")).change({ ...b, person: undefined }, was, a.words, a.about); }
+  yield { kind: "refused", says: "I couldn't tell which part of it that's about. Try naming a part, a size, a number or a colour.", ...(b.could && drewOf(was) ? { offer: { model: b.could.model, says: `${b.could.name} can change the drawing itself. It takes about a minute to load.` } } : {}) }; return null;
 }

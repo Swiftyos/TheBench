@@ -15,6 +15,7 @@ import { dyes, tinted } from "./dye";
 import { babyToo } from "./notyet";
 import { build, familyOf, hasPart, knobs, measures, partName, partsFor, say, turn, wayWords, whyNot, withPart, type Entry, type Knob, type Plan } from "./plan";
 import { answer, design, numbers, searched, settleDown, type Bench, type Event } from "./studio";
+import { askSetting } from "./which";
 import { amount, around, askAbout, askBest, askFix, askJob, heardJobs, letter, named, resized, SIZES, sizeWord } from "./talk";
 
 const NO = /\b(no|not|without|remove|removing|lose|get rid of|(take|leave) (off|away|out)|drop|delete|don'?t (want|need)|doesn'?t need|fewer)\b/, INSTEAD = /\binstead\b|turn (it|this) into|make (it|this) (a|an) |change (it|this) (in)?to (a|an) |swap .* for/;
@@ -92,6 +93,12 @@ export async function* change(b: Bench, was: Plan, words: string, /** The piece 
     if (k) { const h = await answer(b, askHow(plan, k, words), (z) => String(z.pick)), v: Value | undefined = h.v === null ? undefined : "min" in k ? (() => { const n = k as Knob & { min: number; max: number; step: number }, s = Math.max(n.step, Math.abs(Number(n.now)) * 0.2, (n.max - n.min) * 0.05) * (MORE[h.v as keyof typeof MORE] ?? 0), x = Math.min(n.max, Math.max(n.min, Number(n.now) + s)); return Math.round((Math.round((x - n.min) / n.step) * n.step + n.min) * 1e6) / 1e6; })() : "pick" in k ? h.v : h.v === "yes"; if (v !== undefined && v !== k.now) { plan = { ...turn(plan, { [k.key]: v }), locked: [...new Set([...plan.locked, k.key])] }; yield put("model", k.name, "pick" in k ? k.pick[String(v)] : typeof v === "number" ? say(v, (k as { unit?: string }).unit ?? "") : v ? "yes" : "no", h.because || w.because); } }
     else if (w.v === "part") { const off = NO.test(t), open = off ? can.filter((x) => hasPart(plan, x)) : can.filter((x) => !hasPart(plan, x)), h = open.length ? await answer(b, askPart(plan, open, words), (z) => String(z.pick)) : { v: null, because: "" }; if (h.v && h.v !== "none") { const x = h.v as Extra; plan = withPart(plan, x, !off); yield put("model", off ? "Taken off" : "Added", partName(plan, x), h.because); } }
     else if (w.v === "way") { const h = await answer(b, askWay(`${plan.ask}. Now they say: ${words}`, plan.works, plan.sort), (z) => (String(z.pick) in S.ways ? String(z.pick) : null)); if (h.v && h.v !== plan.way) { plan = { ...plan, way: h.v, tune: {}, locked: [] }; yield put("model", S.ask.replace(/\?$/, ""), wayWords(plan), h.because); } }
+  }
+  /* Nobody could tell, so ask. What's typed goes the same way as any other words, safety check and all, and nobody is asked twice. */
+  if (!heard && b.person) {
+    const a = await askSetting({ ...b, person: b.person }, plan, knobs(plan).filter((k) => !/\.(at|of)$/.test(k.key)), words); if (!a) { yield { kind: "refused", says: "Nothing was changed." }; return null; }
+    if ("words" in a) return yield* change({ ...b, person: undefined }, was, a.words, piece);
+    plan = { ...turn(plan, { [a.knob.key]: a.v }), locked: [...new Set([...plan.locked, a.knob.key])] }; yield put("you", a.knob.name, a.says, "You were asked");
   }
   if (!heard) { yield { kind: "refused", says: "I couldn't tell which part of it that's about. Try naming a part, a size, a number or a colour." }; return null; }
   /* One setting can move others along with it: a weight limit asks for another frame. What they asked for stands, and somebody who sets every number is told which others went along, and which one wouldn't go where they wanted it. */
