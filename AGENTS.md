@@ -46,7 +46,7 @@ pnpm test:full --only tests --part 1/4     # and 2/4, 3/4, 4/4
 pnpm test:full --only engine,desktop,app
 ```
 
-**Time limits are hard.** `pnpm test` gets 2 minutes, and each step of `pnpm test:full` gets 15. A step still going then is stopped and marked `LATE`. `LATE` means not checked, not passed. Don't wait or run it again: say what wasn't checked, and carry on. A fault seen before the limit still says `FAILED`, and that still stops you. `pnpm test` ends well when it's only late. `test:full` ends with 3. The same goes for agents and helpers: give them these limits, and don't hold work waiting for their tests.
+**Time limits are hard.** `pnpm test` gets 2 minutes, and each step of `pnpm test:full` gets 15. A step still going then is stopped and marked `LATE`. `LATE` means not checked, not passed. Don't wait or run it again: say what wasn't checked, and carry on. A fault seen before the limit still says `FAILED`, and that still stops you. `pnpm test` ends well when it's only late. `test:full` ends with 3. A release is the exception: every step has to finish, so use `pnpm test:full --budget 3600` and put right anything `LATE`. The same goes for agents and helpers: give them these limits, and don't hold work waiting for their tests.
 
 It uses fewer cores when the computer is busy. Whole logs are in `node_modules/.cache/check/`.
 

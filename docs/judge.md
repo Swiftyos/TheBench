@@ -36,7 +36,7 @@ Then judge with `--against my-name`.
 
 Type errors, failing tests and broken builds can't be confirmed away. Everything else can.
 
-A quick run covers 25 fast test files, 16 designs, and the rest of any sort whose file you changed (`ride.ts` adds every ride). It names the slower tests closest to your change. Run those with `--tests benchRide`.
+A quick run covers 23 fast test files, 16 designs, and the rest of any sort whose file you changed (`ride.ts` adds every ride). It names the slower tests closest to your change. Run those with `--tests benchRide`.
 
 ## What it can't tell you
 

@@ -29,7 +29,7 @@ const busy = () => loadavg()[0] > availableParallelism() * 1.5;
 const NICE = "15";
 const PARTS = 4;
 // Finish in well under a minute together. The rest run with --full.
-const QUICK = ["agent", "benchDesign", "benchDesk", "benchIdeas.jobs", "benchIdeas.words", "benchOutdoor", "benchPaper", "benchPieces", "benchRefine", "brief", "briefEdit", "briefEvals", "detailedBrief", "errorReport", "folder", "nativeBrief", "openAICompatible", "palArt", "planning", "protocol", "repair", "research", "researchReview", "workbench", "workspace"];
+const QUICK = ["agent", "benchDesign", "benchIdeas.jobs", "benchIdeas.words", "benchPaper", "benchPieces", "benchRefine", "brief", "briefEdit", "briefEvals", "detailedBrief", "errorReport", "folder", "nativeBrief", "openAICompatible", "palArt", "planning", "protocol", "repair", "research", "researchReview", "workbench", "workspace"];
 // Cheap and dear, and different kinds of work. The number is how many times, so that each is big enough to measure.
 const COSTS = [["furniture/cabinet", 6], ["device/desk box", 3], ["device/wall panel", 2], ["arm/pan and tilt", 1], ["arm/turntable", 1], ["ride/kart", 1]];
 // At least one design of every sort. Changing a file named after a sort, such as blocks/ride.ts, adds the rest of that sort.
