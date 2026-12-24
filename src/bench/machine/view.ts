@@ -17,8 +17,9 @@ import type { Breeze as Air } from "../air/shown";
 import { Breeze, type Show } from "./breeze";
 import { Effects } from "./effects";
 import { plot, thermal, type Eye } from "./eyes";
+import { dragged, jointOf, moved, placesOf, spotOn } from "./hand";
 import { apart, gone, holding, isSet, lumps, type Loose } from "./apart";
-import { seeThrough, type Bit, type Built } from "./model";
+import { restOf, seeThrough, type Bit, type Built } from "./model";
 import { keysOf } from "./paint";
 import type { Place, Thing } from "./place";
 import type { Sim } from "./play";
@@ -28,6 +29,9 @@ import { Sock } from "./sock";
 import { atRest } from "./screens";
 import { shapeOf } from "./solid";
 import { Whirl } from "./whirl";
+
+/** How taking it apart looks. Every part goes straight out from the middle, this many times as far again, and a share of the way it really comes off, so what's tucked inside something gets clear of it. */
+const BURST = 1.5, SLIDES = 0.35;
 
 const geos = new WeakMap<Shape, THREE.BufferGeometry>();
 function geo(s: Shape): THREE.BufferGeometry { let g = geos.get(s); if (!g) { g = geometryOf(dress(s)); geos.set(s, g); } return g; }
@@ -55,6 +59,7 @@ export class MachineView {
     this.renderer = new THREE.WebGLRenderer({ antialias: false, alpha: true, preserveDrawingBuffer: true, powerPreference: "high-performance" }); void letters(); this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.BasicShadowMap; this.renderer.toneMapping = THREE.NoToneMapping; host.append(this.renderer.domElement); this.room = new Darkroom(this.renderer, this.all); graphics.meet(rigOf(this.renderer.getContext())); this.unhear = graphics.hear(() => this.regrade()); this.renderer.domElement.addEventListener("webglcontextrestored", () => this.recover());
     this.camera.up.set(0, 0, 1); this.sun.castShadow = true; this.sun.shadow.mapSize.setScalar(graphics.now.shadow); this.room.how = graphics.now; this.ground = floored(this.all); this.scene.add(this.sun, this.sun.target, this.ground, this.root, this.set, this.dots); this.under("studio");
     this.controls = new OrbitControls(this.camera, this.renderer.domElement); Object.assign(this.controls, { enableDamping: true, enablePan: false, maxPolarAngle: Math.PI / 2 - 0.02 }); this.controls.addEventListener("start", () => { this.hands = performance.now(); this.glide = undefined; this.own = true; }); this.controls.addEventListener("end", () => (this.hands = performance.now()));
+    if (!o.still) { host.addEventListener("pointerdown", this.press, true); addEventListener("pointermove", this.drag); addEventListener("pointerup", this.letGo); addEventListener("pointercancel", this.letGo); }
     if (!o.still) { this.watch = new ResizeObserver(() => this.resize()); this.watch.observe(host); const tick = () => { this.frame = requestAnimationFrame(tick); if (!this.host.clientWidth) { this.last = performance.now(); return; } const now = performance.now(), real = (now - this.last) / 1000, dt = Math.min(0.05, real); this.last = now; this.onFrame?.(dt); this.draw(dt, Math.min(0.3, real)); }; tick(); } this.resize();
   }
   private unhear?: () => void; private fx?: Effects;
@@ -77,12 +82,54 @@ export class MachineView {
   /** The mat it stands on, ruled at a round distance apart so size can be read off the screen, and fading out. */
   private rule(r: number, at: Vec) { const a = this.all; this.gap = [0.01, 0.05, 0.1, 0.5, 1, 5].find((s) => r / s < 9) ?? 10; const far = r * 8; a.uLine.value = this.o.dark ? this.gap * 1000 : 1e7; a.uReach.value = far * 1000; a.uHub.value.set(at[0] * 1000, at[1] * 1000, 0); a.uGround.value.set(...(this.o.dark ? DARK : PAPER)); this.ground.scale.setScalar(far); this.ground.position.set(...at); this.ground.visible = true; }
   /** Metres between two floor lines. */ get step(): number { return this.gap; }
+  // ---- taking hold of what moves ----
+  /** Where each joint has been put by hand, on the bench. Nothing when it's as it was built. */ private qs: number[] | null = null;
+  /** Says when something has been moved by hand, or put back. */ onPose?: () => void;
+  private grip: { joint: number; link: number; local: Vec; x: number; y: number; id: number } | null = null; private hover = 0;
+  /** Whether hands can get at it: not in pieces, and not sawn open. */
+  private get handy() { return !!this.built && (!!this.sim || (!this.open && this.share === null)); }
+  private under_hand(x: number, y: number) {
+    if (!this.handy) return; const h = this.hitAt(x, y), item = h && this.built!.m.items.find((i) => i.key === h.key); if (!h || !item) return; const joint = jointOf(this.built!.m, item.link); if (joint === undefined) return;
+    const l = this.links[item.link]; l.updateMatrixWorld(true); const p = l.worldToLocal(h.point.clone()); return { joint, link: item.link, local: [p.x * 1000, p.y * 1000, p.z * 1000] as Vec };
+  }
+  private readonly press = (e: PointerEvent) => {
+    if (this.grip || e.button !== 0 || e.shiftKey || e.ctrlKey || e.metaKey || e.target !== this.renderer.domElement) return; const g = this.under_hand(e.clientX, e.clientY); if (!g) return;
+    // The camera leaves this drag alone.
+    this.grip = { ...g, x: e.clientX, y: e.clientY, id: e.pointerId }; this.controls.enabled = false; this.glide = undefined; this.host.style.cursor = "grabbing";
+  };
+  private readonly drag = (e: PointerEvent) => {
+    const g = this.grip;
+    if (!g) { if (e.buttons || e.pointerType === "touch" || e.target !== this.renderer.domElement) return; cancelAnimationFrame(this.hover); const { clientX: x, clientY: y } = e; this.hover = requestAnimationFrame(() => (this.host.style.cursor = this.under_hand(x, y) ? "grab" : "")); return; }
+    if (e.pointerId !== g.id || !this.built) return; const by: [number, number] = [e.clientX - g.x, e.clientY - g.y]; if (!by[0] && !by[1]) return; g.x = e.clientX; g.y = e.clientY;
+    const m = this.built.m, sim = this.sim, now = sim ? m.links.map((_, i) => ({ at: sim.w.place(i).map((v) => v * 1000) as Vec, turn: sim.w.turn(i) })) : null, from = now ? placesOf(m, now) : (this.qs ?? m.links.map((l) => l.q));
+    // Its motor may have pulled it back a little since. The hand builds on where the hand had it.
+    if (sim?.handled?.joint === g.joint) from[g.joint] = sim.handled.q;
+    let root = g.link; while (m.links[root].parent >= 0) root = m.links[root].parent;
+    const pose = (qs: number[]) => restOf(m.links.map((l, i) => ({ ...l, q: qs[i] }))), box = this.renderer.domElement.getBoundingClientRect(), was = pose(from)[root];
+    // In a test it may have driven off and turned round, so the spot is carried to wherever it is now.
+    const seen = (q: number): [number, number] => {
+      const posed = pose(moved(m, from, g.joint, q)); let p = spotOn(posed, g.link, g.local);
+      if (now) { const d = p.map((v, k) => v - was.at[k]) as Vec, R = was.turn, own: Vec = [R[0] * d[0] + R[3] * d[1] + R[6] * d[2], R[1] * d[0] + R[4] * d[1] + R[7] * d[2], R[2] * d[0] + R[5] * d[1] + R[8] * d[2]]; p = spotOn(now, root, own); }
+      const s = new THREE.Vector3(p[0] / 1000, p[1] / 1000, p[2] / 1000).project(this.camera); return [(s.x * box.width) / 2, (-s.y * box.height) / 2];
+    };
+    const q = dragged(m, g.joint, from[g.joint], by, seen);
+    if (sim) sim.handled = { joint: g.joint, q }; else this.setJoint(g.joint, q);
+  };
+  private readonly letGo = (e: PointerEvent) => { if (!this.grip || e.pointerId !== this.grip.id) return; this.grip = null; this.controls.enabled = true; this.host.style.cursor = ""; if (this.sim) this.sim.handled = null; };
+  /** Where a joint is now, radians or metres. */
+  jointAt(joint: number): number { return this.qs?.[joint] ?? this.built?.m.links[joint]?.q ?? 0; }
+  /** Puts a joint somewhere by hand, and whatever goes with it. */
+  setJoint(joint: number, q: number) { const b = this.built; if (!b || !this.handy || this.sim) return; this.qs = moved(b.m, this.qs ?? b.m.links.map((l) => l.q), joint, q); this.stand(this.qs); this.onPose?.(); }
+  /** Back to how it was built. */
+  unpose() { if (!this.qs || this.sim) return; this.qs = null; this.stand(null); this.onPose?.(); }
+  get posed() { return !!this.qs; }
+  private stand(qs: number[] | null) { const b = this.built!, r = qs ? restOf(b.m.links.map((l, i) => ({ ...l, q: qs[i] }))) : b.rest; r.forEach((p, i) => pose(this.links[i], [p.at[0] / 1000, p.at[1] / 1000, p.at[2] / 1000], p.turn)); this.stale = true; this.wake(); }
   /** The part under the pointer, by its key. */
   hit(x: number, y: number): string | null { return this.hitAt(x, y)?.key ?? null; }
   /** The same, and which piece of it. */
-  hitAt(x: number, y: number): { key: string; bit: number } | null {
-    const box = this.renderer.domElement.getBoundingClientRect(), ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(((x - box.left) / box.width) * 2 - 1, 1 - ((y - box.top) / box.height) * 2), this.camera); let best: { key: string; bit: number } | null = null, near = Infinity;
-    for (const [key, p] of this.parts) { if (!p.group.visible) continue; const h = ray.intersectObject(p.group, true).find((h) => (h.object as THREE.Mesh).isMesh && (this.share === null || this.plane.distanceToPoint(h.point) > -1e-5)); if (h && h.distance < near) { near = h.distance; best = { key, bit: p.group.children.indexOf(h.object) }; } } return best;
+  hitAt(x: number, y: number): { key: string; bit: number; point: THREE.Vector3 } | null {
+    const box = this.renderer.domElement.getBoundingClientRect(), ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(((x - box.left) / box.width) * 2 - 1, 1 - ((y - box.top) / box.height) * 2), this.camera); let best: { key: string; bit: number; point: THREE.Vector3 } | null = null, near = Infinity;
+    for (const [key, p] of this.parts) { if (!p.group.visible) continue; const h = ray.intersectObject(p.group, true).find((h) => (h.object as THREE.Mesh).isMesh && (this.share === null || this.plane.distanceToPoint(h.point) > -1e-5)); if (h && h.distance < near) { near = h.distance; best = { key, bit: p.group.children.indexOf(h.object), point: h.point }; } } return best;
   }
   /** Lays a coloured sheet of numbers through the machine: air speed, heat. Millimetres, in the machine's own frame. */
   slice(s: { w: number; h: number; data: ArrayLike<number>; hole?: ArrayLike<number>; lo: number; hi: number; /** Speed of air nothing has disturbed. That's left clear. */ calm?: number; /** How far off that speed, as a share of it, the colour starts to show, and how much further it's solid. */ clear?: readonly [number, number] } | null, at: Vec = [0, 0, 0], size: [number, number] = [1, 1], flip = false) {
@@ -119,7 +166,7 @@ export class MachineView {
   private way?: Way; private sawn: { mesh: THREE.Mesh; rim: THREE.LineSegments; area: number; item: number }[] = []; private plane = new THREE.Plane(); private share: number | null = null; private shut = -1e9; private own = false;
   /** Saws it open and takes the nearer half away, `share` of the way through. Null closes it up again. Gives back the places in the list of the parts it goes through, the biggest first. */
   sawOpen(share: number | null, way = this.way): number[] {
-    const turned = way?.axis !== this.way?.axis || way?.flip !== this.way?.flip; this.way = way; this.wake(); if (share !== this.share || turned) this.stale = true; const b = this.built, was = turned ? null : this.share; if (this.share !== null) this.shut = performance.now(); for (const s of this.sawn) { s.mesh.removeFromParent(); s.rim.removeFromParent(); s.mesh.geometry.dispose(); s.rim.geometry.dispose(); (s.mesh.material as THREE.Material).dispose(); } this.sawn = []; if (!b || this.sim) share = null; this.share = share;
+    if (share !== null) this.unpose(); const turned = way?.axis !== this.way?.axis || way?.flip !== this.way?.flip; this.way = way; this.wake(); if (share !== this.share || turned) this.stale = true; const b = this.built, was = turned ? null : this.share; if (this.share !== null) this.shut = performance.now(); for (const s of this.sawn) { s.mesh.removeFromParent(); s.rim.removeFromParent(); s.mesh.geometry.dispose(); s.rim.geometry.dispose(); (s.mesh.material as THREE.Material).dispose(); } this.sawn = []; if (!b || this.sim) share = null; this.share = share;
     const cut = share === null || !b ? null : across(b, share, way), planes = cut ? [this.plane] : null; if (cut) this.plane.set(new THREE.Vector3(...cut.n).negate(), cut.d / 1000); this.renderer.localClippingEnabled = !!cut; for (const p of this.parts.values()) for (const m of p.mats) { m.clippingPlanes = planes; m.clipShadows = true; } for (const s of this.screens) (s.mesh.material as THREE.Material).clippingPlanes = planes;
     // The lamps come round to whichever side has been opened, or there'd be nothing to see but shade.
     if (!this.sim) this.under(cut?.n[0] ? "opened" : "studio"); if (!this.sim && (turned || (was === null) !== (share === null))) this.light(this.size); this.restyle(); if (!cut || !b) return [];
@@ -131,7 +178,7 @@ export class MachineView {
   }
   /** Puts a machine on show, standing as it rests. */
   show(b: Built) {
-    /* Somebody making one part bigger, press by press, is still looking at that part. */ const near = this.near && !!this.built, eye0 = this.eye, at0 = this.camera.position.clone(), to0 = this.controls.target.clone(); this.wake(); this.stale = true; this.faded = this.numbers = false; this.built = b; this.sim = null; this.through = -1; this.peek = undefined; this.chosen = null; this.clear(); this.under("studio"); this.lamps.clear(); this.parts.clear(); this.away = undefined; this.open = 0; this.glide = undefined; this.near = false; const mid: Vec = [(b.lo[0] + b.hi[0]) / 2, (b.lo[1] + b.hi[1]) / 2, (b.lo[2] + b.hi[2]) / 2];
+    /* Somebody making one part bigger, press by press, is still looking at that part. */ const near = this.near && !!this.built, eye0 = this.eye, at0 = this.camera.position.clone(), to0 = this.controls.target.clone(); this.wake(); this.stale = true; this.faded = this.numbers = false; this.built = b; this.sim = null; this.qs = null; this.grip = null; this.controls.enabled = true; this.onPose?.(); this.through = -1; this.peek = undefined; this.chosen = null; this.clear(); this.under("studio"); this.lamps.clear(); this.parts.clear(); this.away = undefined; this.open = 0; this.glide = undefined; this.near = false; const mid: Vec = [(b.lo[0] + b.hi[0]) / 2, (b.lo[1] + b.hi[1]) / 2, (b.lo[2] + b.hi[2]) / 2];
     b.m.links.forEach((_, n) => { const g = new THREE.Group(); this.links.push(g); this.root.add(g); pose(g, [b.rest[n].at[0] / 1000, b.rest[n].at[1] / 1000, b.rest[n].at[2] / 1000], b.rest[n].turn); });
     b.m.items.forEach((item, i) => { const { group, mats } = this.bits(item.bits, isSet(b, i) ? [lumps(b.shapes[i][0])[0]] : b.shapes[i], item), m = euler(item.turn), hold = new THREE.Group(); hold.scale.setScalar(0.001); const inner = group; pose(inner, item.at, m); hold.add(inner); this.links[item.link].add(hold); if (isSet(b, i)) for (const s of lumps(b.shapes[i][0]).slice(1)) { const one = group.children[0] as THREE.Mesh, m = new THREE.Mesh(geo(s), one.material); Object.assign(m.userData, one.userData, { shape: s }); m.castShadow = one.castShadow; m.receiveShadow = true; group.add(m); } this.parts.set(item.key, { group: inner, home: inner.matrix.clone(), mats }); });
     for (const s of b.m.screens) { const canvas = document.createElement("canvas"); canvas.width = s.px; canvas.height = Math.round((s.px * s.h) / s.w); const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace; const g = canvas.getContext("2d")!; g.fillStyle = s.bg; g.fillRect(0, 0, canvas.width, canvas.height); const mesh = new THREE.Mesh(new THREE.PlaneGeometry(s.w / 1000, s.h / 1000), underLight(new THREE.MeshPhysicalMaterial({ color: "#060607", emissive: "#fff", emissiveMap: texture, emissiveIntensity: GLOW, roughness: 0.12 }), this.all)); pose(mesh, [s.at[0] / 1000, s.at[1] / 1000, s.at[2] / 1000], euler(s.turn)); this.links[s.link].add(mesh); this.screens.push({ name: s.name, canvas, texture, mesh }); }
@@ -185,11 +232,13 @@ export class MachineView {
   private light(r: number, at: Vec = [0, 0, 0]) { this.wake(100); const s = this.sun, k = Math.max(r * 2.2, 0.05), { d, wide } = this.lit.key, far = k * 5 + Math.min(60, Math.max(0, at[2]) * 2.2); s.position.set(at[0] + d[0] * k * 2.6, at[1] + d[1] * k * 2.6, at[2] + d[2] * k * 2.6); s.target.position.set(...at); Object.assign(s.shadow.camera, { left: -k, right: k, top: k, bottom: -k, near: 0, far }); s.shadow.camera.updateProjectionMatrix(); s.shadow.normalBias = k * (this.sim ? 0.0012 : 0.0022); s.shadow.bias = -0.0002; this.soft = (far * (this.lit.sky.disc ?? wide)) / (2 * k); this.lamp = k; }
   /** Half the width of the patch that shadows are worked out for. */ private lamp = 1;
   /** Takes it apart: 0 is put together, 1 is every part and screw by itself, well clear of the rest. */
-  setOpen(v: number) { v = Math.min(1, Math.max(0, v)); if (v === this.open || this.sim || !this.built) return; this.wake(); if (v && !this.away) this.loosen(); this.open = v; this.near = false; if (this.glide) { this.camera.position.copy(this.glide.to); this.controls.target.copy(this.glide.at1); this.glide = undefined; } if (this.o.still) { this.openNow = v; this.spread(v); this.home(); } }
+  setOpen(v: number) { v = Math.min(1, Math.max(0, v)); if (v === this.open || this.sim || !this.built) return; if (v) this.unpose(); this.wake(); if (v && !this.away) this.loosen(); this.open = v; this.near = false; if (this.glide) { this.camera.position.copy(this.glide.to); this.controls.target.copy(this.glide.at1); this.glide = undefined; } if (this.o.still) { this.openNow = v; this.spread(v); this.home(); } }
   /** Works out how it comes apart. Takes a moment, so it waits until it's wanted. */
   private loosen() {
     const b = this.built!, { loose, size } = apart(b), mid = this.eye; this.wider = size; this.away = loose.map((l) => { const item = b.m.items[l.item], p = this.parts.get(item.key)!, link = m3(b.rest[item.link].turn), own = m3(euler(item.turn)), one = l.one !== undefined, group = one ? p.group.children[l.one!] : p.group, box = new THREE.Box3();
-      if (one) box.setFromArray((group as THREE.Mesh).geometry.attributes.position.array as Float32Array); const at = new THREE.Vector3(...item.at), off = new THREE.Vector3(...b.rest[item.link].at), pts = one ? Array.from({ length: 8 }, (_, c) => new THREE.Vector3(c & 1 ? box.max.x : box.min.x, c & 2 ? box.max.y : box.min.y, c & 4 ? box.max.z : box.min.z).applyMatrix3(own).add(at).applyMatrix3(link).add(off).divideScalar(1000).sub(new THREE.Vector3(...mid))) : this.points.slice(l.item * 8, l.item * 8 + 8); return { l, group, home: one ? new THREE.Matrix4() : p.home, back: (one ? link.clone().multiply(own) : link).transpose(), pts }; });
+      if (one) box.setFromArray((group as THREE.Mesh).geometry.attributes.position.array as Float32Array); const at = new THREE.Vector3(...item.at), off = new THREE.Vector3(...b.rest[item.link].at), pts = one ? Array.from({ length: 8 }, (_, c) => new THREE.Vector3(c & 1 ? box.max.x : box.min.x, c & 2 ? box.max.y : box.min.y, c & 4 ? box.max.z : box.min.z).applyMatrix3(own).add(at).applyMatrix3(link).add(off).divideScalar(1000).sub(new THREE.Vector3(...mid))) : this.points.slice(l.item * 8, l.item * 8 + 8);
+      // On the screen it all goes at once and every way, not only the way each part slides.
+      const off1 = gone(l.moves, 1), heart = pts.reduce((a, q) => a.add(q), new THREE.Vector3()).multiplyScalar(1000 / pts.length).toArray(), by = off1.map((v, k) => v * SLIDES + heart[k] * BURST) as Vec; return { l: l.poured ? l : { ...l, moves: [{ by, from: 0 }] }, group, home: one ? new THREE.Matrix4() : p.home, back: (one ? link.clone().multiply(own) : link).transpose(), pts }; });
     // A picture on a screen goes along with the display it's on.
     const on = holding(b); this.riders = this.screens.map((s) => { const n = b.m.screens.findIndex((q) => q.name === s.name); return { mesh: s.mesh, home: s.mesh.matrix.clone(), on: this.away!.find((x) => x.l.item === on[n]), link: m3(flip(b.rest[b.m.screens[n].link].turn)) }; });
   }
@@ -251,7 +300,7 @@ export class MachineView {
   }
   /** Drops the machine into a running test. */
   enter(sim: Sim) {
-    this.blow(null); this.sawOpen(null); this.own = false; this.sim = sim; this.was = undefined; this.leaveSet(); const p = sim.place; this.under(p.sky === "day" && (p.rain || (p.fog ?? 1e3) < 300) ? "grey" : p.sky); this.build(p); this.restyle(); this.controls.maxPolarAngle = Math.PI / 2 - 0.02; this.ground.visible = false; this.spread(0); this.open = this.openNow = 0; this.whirl ??= new Whirl(sim.b.m.rotors, sim.b.m.items, this.parts, this.all);
+    this.unpose(); this.blow(null); this.sawOpen(null); this.own = false; this.sim = sim; this.was = undefined; this.leaveSet(); const p = sim.place; this.under(p.sky === "day" && (p.rain || (p.fog ?? 1e3) < 300) ? "grey" : p.sky); this.build(p); this.restyle(); this.controls.maxPolarAngle = Math.PI / 2 - 0.02; this.ground.visible = false; this.spread(0); this.open = this.openNow = 0; this.whirl ??= new Whirl(sim.b.m.rotors, sim.b.m.items, this.parts, this.all);
     for (const s of sim.specks) { const g = s.tall ? new THREE.ConeGeometry(s.size * 0.35, s.size, 4).rotateX(Math.PI / 2).translate(0, 0, s.size / 2) : new THREE.BoxGeometry(s.size, s.size * 0.7, s.size * 0.3), mesh = new THREE.InstancedMesh(g, underLight(new THREE.MeshStandardMaterial({ color: s.color, roughness: 0.9 }), this.all), s.at.length / 3); this.set.add(mesh); this.specks.push({ mesh, seen: -1 }); }
     const v = sim.b.m.play.view, at = this.middle(sim); this.eye = at; this.yaw = sim.yaw; /* Low enough that the place shows behind it, and not just the floor. */ const from = v?.follow ? [-1, -0.3, 0.2] as Vec : v?.from ?? [-1, -0.5, 0.36], c = Math.cos(sim.yaw), n = Math.sin(sim.yaw); this.aim(v?.follow || !v?.from ? [from[0] * c - from[1] * n, from[0] * n + from[1] * c, from[2]] : from, (v?.far ?? 1.5) * (this.camera.aspect < 0.8 ? 0.7 : 1) * (p.sky === "indoors" ? 1 : 1.12), at); this.trail = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: "#ff501d", transparent: true, opacity: 0.7 })); this.trail.frustumCulled = false; this.set.add(this.trail);
   }
@@ -357,8 +406,8 @@ export class MachineView {
   untint() { this.wake(); this.numbers = false; for (const p of this.parts.values()) { if (!p.plain) continue; const mesh = p.group.children[0] as THREE.Mesh; (mesh.material as THREE.Material).dispose(); mesh.material = p.plain; p.plain = undefined; p.group.children.forEach((o) => (o.visible = true)); } this.inner?.dispose(); this.inner = undefined; }
   /** Does something with the whole of it, put together and seen from its usual side, whatever's going on in the window, then puts everything back. `paper` stands it on white. */
   private whole<T>(w: number, h: number, paper: boolean, f: () => T): T {
-    const { glide, near: close, open, openNow, share, kept, faded, style, out } = this; this.dress(PLAIN); this.hide(new Set()); const dark = this.o.dark, look = this.all.uGround.value.clone(), line = this.all.uLine.value; if (share !== null) this.sawOpen(null); if (!this.sim) { this.open = 0; this.spread(0); } if (paper && !this.sim) { this.all.uGround.value.set(...PAPER); this.all.uLine.value = 1e7; } const old = new THREE.Vector2(); this.renderer.getSize(old); const at = this.camera.position.clone(), to = this.controls.target.clone(), { near, far } = this.camera, { minDistance, maxDistance } = this.controls; this.kept = [0, 0, 0, 0]; this.plate = true; this.resize(w, h); this.camera.clearViewOffset(); if (this.points.length && !this.sim) this.aim(this.usual(), 0.92);
-    try { return f(); } finally { this.plate = false; this.o.dark = dark; this.all.uGround.value.copy(look); this.all.uLine.value = line; this.kept = kept; this.camera.position.copy(at); this.controls.target.copy(to); Object.assign(this.camera, { near, far }); Object.assign(this.controls, { minDistance, maxDistance }); if (old.x) this.resize(old.x, old.y); this.controls.update(); if (share !== null) this.sawOpen(share); Object.assign(this, { glide, near: close, open, faded }); if (!this.sim) this.spread(openNow); this.dress(style); this.hide(out); this.wake(); }
+    const { glide, near: close, open, openNow, share, kept, faded, style, out } = this, held = this.sim ? null : this.qs; if (held) this.stand(null); this.dress(PLAIN); this.hide(new Set()); const dark = this.o.dark, look = this.all.uGround.value.clone(), line = this.all.uLine.value; if (share !== null) this.sawOpen(null); if (!this.sim) { this.open = 0; this.spread(0); } if (paper && !this.sim) { this.all.uGround.value.set(...PAPER); this.all.uLine.value = 1e7; } const old = new THREE.Vector2(); this.renderer.getSize(old); const at = this.camera.position.clone(), to = this.controls.target.clone(), { near, far } = this.camera, { minDistance, maxDistance } = this.controls; this.kept = [0, 0, 0, 0]; this.plate = true; this.resize(w, h); this.camera.clearViewOffset(); if (this.points.length && !this.sim) this.aim(this.usual(), 0.92);
+    try { return f(); } finally { this.plate = false; this.o.dark = dark; this.all.uGround.value.copy(look); this.all.uLine.value = line; this.kept = kept; this.camera.position.copy(at); this.controls.target.copy(to); Object.assign(this.camera, { near, far }); Object.assign(this.controls, { minDistance, maxDistance }); if (old.x) this.resize(old.x, old.y); this.controls.update(); if (share !== null) this.sawOpen(share); Object.assign(this, { glide, near: close, open, faded }); if (!this.sim) this.spread(openNow); if (held) this.stand(held); this.dress(style); this.hide(out); this.wake(); }
   }
   /** A quick picture of it. */
   picture(w = 1200, h = 850, type = "image/png", paper = type === "image/png"): string { return this.whole(w, h, paper, () => { this.expose(); return this.saved(type, paper, 0.9); }); }
@@ -372,7 +421,7 @@ export class MachineView {
   }
   private leaveSet() { this.fx?.dispose(); this.fx = undefined; this.land?.dispose(); this.land = undefined; this.sock?.mesh.geometry.dispose(); this.sock = undefined; this.scene.fog = null; this.set.traverse((o) => { const m = o as THREE.Mesh; if (m.material) for (const x of [m.material].flat()) { (x as THREE.MeshStandardMaterial).map?.dispose(); x.dispose(); } if (o instanceof THREE.InstancedMesh) o.geometry.dispose(); }); this.set.clear(); this.things.clear(); this.walls = []; this.specks = []; this.dots.clear(); this.trail = undefined; }
   private clear() { for (const [mesh, { was, to }] of this.swapped) { mesh.material = was; to.dispose(); } this.swapped.clear(); this.drop(); this.whirl?.dispose(); this.whirl = undefined; this.blow(null); this.untint(); this.leaveSet(); this.slice(null); this.sawOpen(null); this.root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) for (const x of [m.material].flat()) x.dispose(); }); this.root.clear(); this.links = []; for (const s of this.screens) s.texture.dispose(); this.screens = []; }
-  dispose() { this.unhear?.(); cancelAnimationFrame(this.frame); this.watch?.disconnect(); this.clear(); this.controls.dispose(); this.sorter?.terminate(); this.shots?.dispose(); this.atlas?.dispose(); this.room.dispose(); this.small?.room.dispose(); this.small?.to.dispose(); for (const l of this.lits.values()) { l.room.dispose(); l.view.dispose(); } (this.ground.material as THREE.Material).dispose(); this.ground.geometry.dispose(); this.renderer.dispose(); this.renderer.domElement.remove(); }
+  dispose() { this.unhear?.(); cancelAnimationFrame(this.frame); cancelAnimationFrame(this.hover); this.host.removeEventListener("pointerdown", this.press, true); removeEventListener("pointermove", this.drag); removeEventListener("pointerup", this.letGo); removeEventListener("pointercancel", this.letGo); this.watch?.disconnect(); this.clear(); this.controls.dispose(); this.sorter?.terminate(); this.shots?.dispose(); this.atlas?.dispose(); this.room.dispose(); this.small?.room.dispose(); this.small?.to.dispose(); for (const l of this.lits.values()) { l.room.dispose(); l.view.dispose(); } (this.ground.material as THREE.Material).dispose(); this.ground.geometry.dispose(); this.renderer.dispose(); this.renderer.domElement.remove(); }
 }
 /** The mat for a dark screen, and for printing on paper. */ const DARK: Vec = [0.027, 0.0275, 0.0298], PAPER: Vec = [0.8, 0.795, 0.78];
 /** How far the shutter opens under each sky, and when colours stand for numbers. */ const BRIGHT: Record<string, number> = { grey: 1.02, studio: 0.72, opened: 0.72, day: 0.86, indoors: 0.95, dusk: 1.05, night: 2.6 }, /** How bright the sunbeams are under each. */ BEAMS: Record<string, number> = { day: 0.9, dusk: 1.6, night: 0.03 }, FLAT = 0.42, GLOW = 1.5;

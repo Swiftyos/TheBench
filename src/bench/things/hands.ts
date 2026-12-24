@@ -25,7 +25,7 @@ export function hands(k: Thing, all: Motion[], links: Map<string, { n: number }>
   if (!all.length) return {}; const n = (q: { id: string }) => links.get(q.id)!.n, has = (q: Motion) => q.by && q.by.id !== q.id && links.has(q.by.id), free = all.filter((q) => !has(q)), led: Motion[] = []; for (let more = true; more; ) { more = false; for (const q of all) if (has(q) && !led.includes(q) && (free.some((f) => f.id === q.by!.id) || led.some((f) => f.id === q.by!.id))) { led.push(q); more = true; } }
   const leads = new Set(led.map((q) => q.by!.id)), grip = new Map<string, number>(); for (const q of free) k.drive(q.id, n(q), { mode: spins(q) ? "speed" : "angle", kp: 1, kd: 0.1, max: 1e-6, open: true });
   // Cranks and what they move only ever go together, so nothing may look at one of them alone. It gets its real limits back once it runs.
-  for (const q of all) if (leads.has(q.id) || led.includes(q)) Object.assign(k.m.links[n(q)], { lo: -5e-5, hi: 5e-5 });
+  for (const q of all) if (leads.has(q.id) || led.includes(q)) Object.assign(k.m.links[n(q)], { lo: -5e-5, hi: 5e-5, span: spins(q) ? [-1e9, 1e9] : [q.lo * siOf(q), q.hi * siOf(q)] });
   if (led.length) k.m.leads = led.map((q) => ({ link: n(q), by: links.get(q.by!.id)!.n, ...("ratio" in q.by! ? { ratio: q.by.ratio } : { table: q.by!.table }) }));
   const was = k.m.after; k.m.after = (b: Built) => {
     was?.(b); for (const q of free) {

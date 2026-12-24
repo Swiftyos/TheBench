@@ -20,14 +20,37 @@ export class Stage {
   private outputs: Outputs = {}; private readings: Readings = {}; private spec?: Spec;
   private servo?: THREE.Object3D; private knob?: THREE.Object3D; private cap?: THREE.Object3D; private wheels: THREE.Object3D[] = []; private leds: THREE.MeshPhysicalMaterial[] = []; private lamp?: THREE.MeshPhysicalMaterial; private glow = new THREE.PointLight("#fff", 0, 0.4, 1.2);
   private screen?: { canvas: HTMLCanvasElement; texture: THREE.CanvasTexture; shown: string };
+  /** A hand on the knob or the button says so here, as if it were a reading. */ onSet?: (id: string, value: number) => void;
+  /** What a hand has hold of, and how far it has turned the wheels and the flag away from where its program has them. */ private grip: { what: "knob" | "button" | "wheel" | "servo"; o: THREE.Object3D; x: number; y: number; id: number } | null = null; private flag = 0; private bent = 0;
 
   constructor(private host: HTMLElement, o: { /** Lit for a dark page, with a faint ruled floor. */ dark?: boolean } = {}) {
     this.room = new Lightbox(host, !!o.dark, () => this.wake(1000)); this.camera.up.set(0, 0, 1); this.yard.scale.setScalar(0.001); this.yard.add(this.root, this.tails); this.room.scene.add(this.yard);
     this.controls = new OrbitControls(this.camera, this.room.renderer.domElement); Object.assign(this.controls, { enableDamping: true, enablePan: false, maxPolarAngle: Math.PI / 2 - 0.03 }); this.controls.addEventListener("start", () => (this.goal = null)); // their hand wins
+    host.addEventListener("pointerdown", this.press, true); addEventListener("pointermove", this.drag); addEventListener("pointerup", this.lift_); addEventListener("pointercancel", this.lift_);
     this.watch = new ResizeObserver(() => this.resize()); this.watch.observe(host); this.resize(); const tick = () => { this.frame = requestAnimationFrame(tick); if (this.host.clientWidth) this.animate(); else this.last = performance.now(); }; tick();
   }
   private wake(ms = 300) { this.until = Math.max(this.until, performance.now() + ms); }
 
+  // ---- taking hold of what moves ----
+  private moving(x: number, y: number) {
+    const b = this.room.renderer.domElement.getBoundingClientRect(), ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(((x - b.left) / b.width) * 2 - 1, 1 - ((y - b.top) / b.height) * 2), this.camera);
+    for (let o: THREE.Object3D | null = ray.intersectObject(this.yard, true)[0]?.object ?? null; o; o = o.parent) { const what = o === this.knob ? "knob" : o === this.cap ? "button" : o === this.servo ? "servo" : this.wheels.includes(o) ? "wheel" : null; if (what) return { what, o } as const; }
+    return null;
+  }
+  private readonly press = (e: PointerEvent) => {
+    if (this.grip || e.button !== 0 || e.target !== this.room.renderer.domElement) return; const g = this.moving(e.clientX, e.clientY); if (!g) return;
+    this.grip = { ...g, x: e.clientX, y: e.clientY, id: e.pointerId }; this.controls.enabled = false; this.host.style.cursor = "grabbing"; if (g.what === "button") this.onSet?.("button.pressed", 1); this.wake(600);
+  };
+  private readonly drag = (e: PointerEvent) => {
+    const g = this.grip;
+    if (!g) { if (e.buttons || e.pointerType === "touch" || e.target !== this.room.renderer.domElement) return; this.host.style.cursor = this.moving(e.clientX, e.clientY) ? "grab" : ""; return; }
+    if (e.pointerId !== g.id) return; /* Up or to the right turns it up. */ const by = e.clientX - g.x - (e.clientY - g.y); g.x = e.clientX; g.y = e.clientY;
+    if (g.what === "knob") { const v = Math.max(0, Math.min(100, (this.readings["knob.level"] ?? 0) + by * 0.6)); this.readings = { ...this.readings, "knob.level": v }; this.onSet?.("knob.level", Math.round(v)); }
+    if (g.what === "wheel") g.o.rotation.x -= by * 0.02;
+    if (g.what === "servo") this.bent = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, this.bent - by * 0.015));
+    this.wake(600); this.room.changed();
+  };
+  private readonly lift_ = (e: PointerEvent) => { const g = this.grip; if (!g || e.pointerId !== g.id) return; this.grip = null; this.controls.enabled = true; this.host.style.cursor = ""; if (g.what === "button") this.onSet?.("button.pressed", 0); this.wake(600); };
   private resize() { const w = this.host.clientWidth, h = this.host.clientHeight; if (!w || !h) return; this.seen = this.host.getBoundingClientRect().right > 0; this.room.fit(w, h); this.camera.aspect = w / h; this.offset(); if (this.size) this.aim(this.way()); }
   /** Pixels that panels cover at the left, right, top and bottom, so the build sits in the middle of what's left. */
   keep(l: number, r: number, t: number, b: number) { if ([l, r, t, b].every((v, i) => v === this.kept[i])) return; this.kept = [l, r, t, b]; this.offset(); if (this.size) this.aim(this.way()); }
@@ -125,12 +148,12 @@ export class Stage {
     const now = performance.now(), dt = Math.min(0.1, (now - this.last) / 1000), { outputs: o, spec, camera, controls } = this, ease = 1 - Math.exp(-dt * 9); this.last = now;
     if (this.explodeNow !== this.explode) { const to = this.explodeNow + (this.explode - this.explodeNow) * ease; this.explodeNow = Math.abs(this.explode - to) < 2e-3 ? this.explode : to; this.spread(this.explodeNow); }
     if (this.goal) { camera.position.lerp(this.goal.eye, ease * 0.6); controls.target.lerp(this.goal.at, ease * 0.6); if (camera.position.distanceTo(this.goal.eye) < 5e-4) this.goal = null; }
-    if (this.servo) this.servo.rotation.z += (((90 - (o.servo?.value ?? 0)) * Math.PI) / 180 - this.servo.rotation.z) * ease; if (this.knob) this.knob.rotation.z = ((135 - (this.readings["knob.level"] ?? 0) * 2.7) * Math.PI) / 180; if (this.cap) this.cap.position.z = this.readings["button.pressed"] ? 3.4 : 5;
+    /* Let go, the flag goes back to where the program has it. */ if (this.grip?.what !== "servo") this.bent -= this.bent * ease; if (this.servo) { this.flag += (((90 - (o.servo?.value ?? 0)) * Math.PI) / 180 - this.flag) * ease; this.servo.rotation.z = this.flag + this.bent; } if (this.knob) this.knob.rotation.z = ((135 - (this.readings["knob.level"] ?? 0) * 2.7) * Math.PI) / 180; if (this.cap) this.cap.position.z = this.readings["button.pressed"] ? 3.4 : 5;
     const drive = o.wheels; if (drive) this.wheels.forEach((w, i) => { w.rotation.x -= dt * 0.1 * drive.value * (drive.verb === "back" || (drive.verb === "turn" && i === 1) ? -1 : 1); });
     if (this.lamp) { this.lamp.emissive.set("#ff3a14"); this.lamp.emissiveIntensity = ((o.lamp?.value ?? 0) / 100) * 2.4; } const color = LIGHT[o.lights?.verb ?? "red"], bright = (o.lights?.value ?? 0) / 100; for (const m of this.leds) { m.color.set(bright ? color : "#f4f4ee"); m.emissive.set(color); m.emissiveIntensity = bright * 1.6; }
     this.glow.color.set(this.leds.length ? color : "#ff5a2a"); this.glow.intensity = this.leds.length ? bright * 0.5 : (o.lamp?.value ?? 0) * 0.0014; if (this.screen && spec) this.paint(this.screen, spec);
     // Drawn again only when something has moved or lit up. Otherwise the last picture stands, and it costs the Mac nothing.
-    const state = [this.explodeNow.toFixed(3), this.servo?.rotation.z.toFixed(3), this.knob?.rotation.z, this.cap?.position.z, drive?.value ? now : 0, this.lamp?.emissiveIntensity, color, bright, this.screen?.shown].join(); if (state !== this.drawn) this.room.changed(); if (controls.update() || this.goal || state !== this.drawn) this.wake(); this.drawn = state; if (now < this.until) this.room.show(this.camera); else if (this.seen) this.room.dwell(this.yard, this.camera, dt);
+    const state = [this.explodeNow.toFixed(3), this.servo?.rotation.z.toFixed(3), this.knob?.rotation.z, this.cap?.position.z, ...this.wheels.map((w) => w.rotation.x.toFixed(2)), drive?.value ? now : 0, this.lamp?.emissiveIntensity, color, bright, this.screen?.shown].join(); if (state !== this.drawn) this.room.changed(); if (controls.update() || this.goal || state !== this.drawn) this.wake(); this.drawn = state; if (now < this.until) this.room.show(this.camera); else if (this.seen) this.room.dwell(this.yard, this.camera, dt);
   }
 
   private paint(s: NonNullable<Stage["screen"]>, spec: Spec) {
@@ -146,5 +169,5 @@ export class Stage {
   }
 
   private clear() { this.room.drop(this.yard); this.lid.clear(); this.root.clear(); this.tails.clear(); this.loose = []; this.leds = []; this.wheels = []; this.servo = this.knob = this.cap = this.lamp = this.screen = undefined; }
-  dispose() { cancelAnimationFrame(this.frame); this.watch.disconnect(); this.clear(); this.controls.dispose(); this.room.dispose(); }
+  dispose() { this.host.removeEventListener("pointerdown", this.press, true); removeEventListener("pointermove", this.drag); removeEventListener("pointerup", this.lift_); removeEventListener("pointercancel", this.lift_); cancelAnimationFrame(this.frame); this.watch.disconnect(); this.clear(); this.controls.dispose(); this.room.dispose(); }
 }

@@ -42,6 +42,7 @@ export function GadgetSpace({ id, spec, note: first, change: put, kernel, troubl
   // ---- simulator ----
   const signals = useMemo(() => signalsOf(shown), [shown]), [world, setWorld] = useState<Readings>({}), [outputs, setOutputs] = useState<Outputs>({}), readings = useMemo<Readings>(() => Object.fromEntries(signals.map((s) => [s.id, world[s.id] ?? s.rest])), [signals, world]), mind = useRef(memory());
   useEffect(() => { mind.current = memory(); }, [shown.rules]);
+  useEffect(() => { if (stage.current) stage.current.onSet = (id, v) => setWorld((w) => ({ ...w, [id]: v })); }, []);
   useEffect(() => { const run = () => { const out = decide(shown.rules, readings, mind.current, performance.now()); setOutputs((old) => (JSON.stringify(old) === JSON.stringify(out) ? old : out)); stage.current?.setState(readings, out); }; run(); const t = setInterval(run, 100); return () => clearInterval(t); }, [shown, readings, on]);
 
   const send = async (words: string) => { if (!ready) return setup(); const stop = new AbortController(); setBusy(stop); setNote(""); setPanel(""); try { const r = await refine(client, words, spec, stop.signal, () => {}); if (stop.signal.aborted) return; if (!r.spec) setNote(r.note ?? "Nothing changed."); else setTrial({ ...r, spec: r.spec, ask: words }); } catch (x) { if (!stop.signal.aborted) setNote(x instanceof Error ? x.message : "That didn't work. Try again."); } finally { setBusy(null); } };
