@@ -140,7 +140,7 @@ impl App {
         }; done(t, r)
     }
     /// Quitting takes the tools away from whoever is using them, so it asks first when somebody is.
-    fn quit(&self) { let (busy, clients) = self.busy.get(); if busy + clients == 0 || TEST { return cocoa::quit() } let m = self.main(); cocoa::ask(m.as_ref().map(|m| &m.w), if busy > 0 { "Quit the Bench? An AI app is running one of its tools, and that will stop." } else { "Quit the Bench? An AI app is connected, and will lose its tools. Closing the window leaves them running in the top bar." }, &["Quit", "Cancel"], |i| if i == 0 { cocoa::quit() }) }
+    fn quit(&self) { let (busy, clients) = self.busy.get(); if busy + clients == 0 || TEST { return cocoa::quit() } let m = self.main(); cocoa::front(); cocoa::ask(m.as_ref().map(|m| &m.w), if busy > 0 { "Quit the Bench? An AI app is running one of its tools, and that will stop." } else { "Quit the Bench? An AI app is connected, and will lose its tools. Closing the window leaves them running in the top bar." }, &["Quit", "Cancel"], |i| if i == 0 { cocoa::quit() }) }
 }
 /// The apps here that can be asked to add the Bench by themselves.
 fn able() -> Vec<&'static str> { [("claude-desktop", cocoa::file_opener("mcpb")), ("vs-code", cocoa::opener("vscode:")), ("cursor", cocoa::opener("cursor:")), ("lm-studio", cocoa::opener("lmstudio:"))].into_iter().filter(|c| c.1.as_deref().is_some_and(installed)).map(|c| c.0).collect() }
@@ -171,6 +171,8 @@ impl Ears for App {
     fn leaving(&self) { self.remember(); let _ = fs::remove_file(pipe::path(&self.room.bench)); }
     fn chose(&self, what: &str) { let Some(a) = here() else { return }; let p = self.panel(); match what {
         // A click on the item takes the keyboard from the panel, which closes it. The same click mustn't open it again.
+        "bar" if cocoa::right_click() => { self.put_away(); if let Some(i) = &*self.item.borrow() { i.menu(&[("Open The Bench", "app.open"), ("Quit The Bench", "app.quit")]) } }
+        "app.open" => a.open(None),
         "bar" => match p.and_then(|p| p.gone.get().map(|t| t.elapsed()).or(Some(Duration::MAX))) { Some(Duration::MAX) => self.put_away(), Some(t) if t < Duration::from_millis(250) => {} _ => a.drop_down(false) },
         "panel.hide" => self.put_away(), "panel.connect" => { self.first.set("connect"); a.drop_down(false) } "app.quit" => self.quit(), "app.folder" => { let _ = folder(&self.designs()); if !TEST { cocoa::reveal(&self.designs()) } } "page.reload" => if let Some(m) = self.main() { m.v.reload() }, "zoom.none" => self.grow(0.), "zoom.in" => self.grow(1.1), "zoom.out" => self.grow(1. / 1.1), _ => {}
     } }

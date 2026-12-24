@@ -20,7 +20,7 @@ The whole Bench in one app: a window, a face in the top bar, and the doors that 
 
 If macOS refuses, it came from another Mac. See [On another Mac](#on-another-mac).
 
-- **Closing the window doesn't quit.** The Dock icon goes and the face stays, so AI apps can go on using the Bench. Click the face to open the window again, or to quit.
+- **Closing the window doesn't quit.** The Dock icon goes and the face stays, so AI apps can go on using the Bench. Click the face to open the window again, or to quit. Right-click it (or Control-click) for a short menu: Open and Quit.
 - **Opening it twice** brings up the window that's there. If the second one is another copy, such as a newer one, it asks which you want. Both have the same designs.
 - **At login** it starts only if you ask it to: click the face, then Settings, then Start when I log in. It then waits in the top bar without opening its window.
 

@@ -260,11 +260,19 @@ impl Window {
 pub fn screens() -> Vec<Rect> { let l = get(class("NSScreen"), "screens"); (0..send::<_, usize>(l, "count", ())).map(|i| send(send::<_, P>(l, "objectAtIndex:", (i,)), "visibleFrame", ())).collect() }
 
 /// The item in the top bar.
+/// Whether the click being handled is a right click, or a click with Control held, which means the same.
+pub fn right_click() -> bool { let e = get(app(), "currentEvent"); if e.is_null() { return false } let kind: usize = send(e, "type", ()); kind == 3 || kind == 1 && send::<_, usize>(e, "modifierFlags", ()) & 1 << 18 != 0 }
 pub struct Item(Obj);
 impl Item {
     pub fn new(name: &str, words: &str) -> Item { main_only(); let i: P = send(get(class("NSStatusBar"), "systemStatusBar"), "statusItemWithLength:", (-2f64,)); let b = get(i, "button"); tell(b, "setTarget:", (hand(),)); tell(b, "setAction:", (sel("chose:"),)); tell(b, "setIdentifier:", (ns(name).0,)); tell(b, "setToolTip:", (ns(words).0,)); tell(b, "setAccessibilityLabel:", (ns(words).0,)); let _: isize = send(b, "sendActionOn:", (1usize << 1 | 1 << 3,)); Item(Obj::of(i)) }
     /// One of the pictures in the app's own folder. The system colours it to suit the bar.
     pub fn face(&self, name: &str) { let m: P = send(class("NSImage"), "imageNamed:", (ns(name).0,)); if !m.is_null() { tell(m, "setTemplate:", (true,)); tell(get(self.0 .0, "button"), "setImage:", (m,)) } }
+    /// A short menu under the item, for a right click. Each line is the words and the name `chose` hears.
+    pub fn menu(&self, lines: &[(&str, &str)]) {
+        let m = Obj::new("NSMenu"); for (words, does) in lines { let i = Obj::own(send(get(class("NSMenuItem"), "alloc"), "initWithTitle:action:keyEquivalent:", (ns(words).0, sel("chose:"), ns("").0))); tell(i.0, "setTarget:", (hand(),)); tell(i.0, "setIdentifier:", (ns(does).0,)); tell(m.0, "addItem:", (i.0,)) }
+        // The item shows a menu only while it has one, and a plain click must keep opening the panel.
+        tell(self.0 .0, "setMenu:", (m.0,)); tell(get(self.0 .0, "button"), "performClick:", (null_mut::<c_void>(),)); tell(self.0 .0, "setMenu:", (null_mut::<c_void>(),))
+    }
     pub fn lit(&self, yes: bool) { tell(get(self.0 .0, "button"), "highlight:", (yes,)) } pub fn at(&self) -> Rect { let w = get(get(self.0 .0, "button"), "window"); if w.is_null() { Rect::default() } else { send(w, "frame", ()) } }
 }
 impl Drop for Item { fn drop(&mut self) { tell(get(class("NSStatusBar"), "systemStatusBar"), "removeStatusItem:", (self.0 .0,)) } }
