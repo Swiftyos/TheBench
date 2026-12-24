@@ -8,7 +8,7 @@ import { type Bench, design, type Event } from "../src/bench/studio/studio";
 import { tools } from "./machineKit";
 
 const WROTE = { question: "What will stand on it?", answers: ["for shoes", "for keys and post", "for heavy books"], several: true };
-/** A model that finds this missing, writes this, and is this sure that they've said it already. */
+/** A model that finds this missing, writes this, and is this sure that it isn't worth asking. */
 const mind = (gap: string, wrote: Record<string, unknown> = WROTE, known = 0) => {
   const seen: string[] = [];
   return {
@@ -19,7 +19,7 @@ const mind = (gap: string, wrote: Record<string, unknown> = WROTE, known = 0) =>
       if (q.id === "open") return wrote;
       throw new Error("Nobody to ask");
     },
-    odds: async (q: Pick): Promise<Record<string, number>> => (q.id === "gap" ? { [gap]: 0.8 } : q.id === "said" ? { said: known, open: 1 - known } : {}),
+    odds: async (q: Pick): Promise<Record<string, number>> => (q.id === "gap" ? { [gap]: 0.8 } : q.id === "worth" ? { ask: 1 - known, skip: known } : {}),
   };
 };
 const quiz: Quiz = { id: "open", says: "What will stand on it?", list: ["for shoes", "for keys", "for books"].map((says, i) => ({ id: String(i), says })), own: "Or say it" };
@@ -34,7 +34,7 @@ describe("which questions get asked", () => {
     expect(m.seen).toEqual([]);
     expect(["a shelf", "a lamp", "a kennel for my dog", "something that tells me when the post has come", "Make me a gadget for my bike"].map(details)).toEqual([0, 0, 1, 1, 0]);
   });
-  it("doesn't ask what they've said already", async () => {
+  it("doesn't ask what they've said already, or what isn't worth asking", async () => {
     expect(await quizFor(mind("load", WROTE, 0.9), "a shelf")).toBeNull();
     expect(sound("a shelf for shoes", WROTE)).toBeNull();
   });
