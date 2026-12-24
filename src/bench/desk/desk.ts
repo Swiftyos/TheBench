@@ -22,6 +22,8 @@ export type Desk = {
   /** Puts files in a new folder of their own, never over anything, and gives its path. Names may have folders in them. `folder` is one that `choose` gave. */ save(name: string, files: Files, folder?: string): Promise<string>;
   /** Shows something the app saved, in Finder. */ reveal(path: string): Promise<void>;
   /** Opens the panel in the top bar where it says how to connect an AI app. */ connect(): Promise<void>;
+  /** A newer version of the app. It's fetched and checked by itself; `offer` asks the person whether to put it in now. */
+  update: { /** The version that's waiting, or nothing. */ now(): Promise<string>; offer(): Promise<void>; changed(f: () => void): () => void };
   /** The tools they've ticked, as the page keeps them, in a file beside the designs. The AI tools read the same one. */ tools: { read(): Promise<string>; write(text: string): Promise<void> };
   /** The model on this Mac. src/bench/desk/model.tsx shows all of this, so a page only has to put that somewhere. */
   model: { now(): Promise<Mind>; /** Looks again at what's running and what could be started. */ look(): Promise<Mind>; /** Starts the best one there is, or the one that's named, and answers at once. */ start(id?: string): Promise<Mind>; stop(): Promise<Mind>; /** Shows the folder a file can go in, in Finder. */ folder(): Promise<void>; /** Calls this whenever something about it changes. Gives back a way to stop. */ changed(f: () => void): () => void };
@@ -32,7 +34,7 @@ export type Desk = {
   };
 };
 const said = async (r: Promise<Response>) => (await r).text(), done = async (r: Promise<Response>) => void (await r);
-export const watching = new Set<(ids: string[]) => void>(), minding = new Set<() => void>();
+export const watching = new Set<(ids: string[]) => void>(), minding = new Set<() => void>(), updating = new Set<() => void>();
 const mind = async (verb: string, body = {}): Promise<Mind> => { const r = await (await ask(`panel/mind/${verb}`, {}, JSON.stringify(body))).json(); if (r.error) throw new Error(r.error); return r; };
 /** Reads one file. The tools keep a chip or a radio where a machine's plan goes. */
 export function read(text: string): Design | null { const o = JSON.parse(text); if (o?.plan?.radio) { const radio = sanitizeRadio(o.plan); return radio && { radio }; } const plan = o?.plan?.chip ? null : sanitizePlan(o?.plan), chip = o?.plan?.chip ? sanitizeChip(o.plan) : null; return plan ? { plan } : chip ? { chip } : o?.spec?.v === 1 ? { spec: sanitize(o.spec) } : null; }
@@ -40,6 +42,7 @@ export function read(text: string): Design | null { const o = JSON.parse(text); 
 export function fresh(name: string, taken: (id: string) => boolean): string { const base = name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 30).replace(/-+$/, "") || "design"; let id = base; for (let n = 2; taken(id); n++) id = `${base}-${n}`; return id; }
 const bridge: Desk = {
   about: async () => (await ask("about")).json(), choose: async () => (await said(ask("choose"))) || null, reveal: (path) => done(ask("reveal", { path })), connect: () => done(ask("connect")),
+  update: { now: () => said(ask("update")), offer: () => done(ask("update/offer")), changed: (f) => { updating.add(f); return () => void updating.delete(f); } },
   model: { now: () => mind("now"), look: () => mind("look"), start: (id) => mind("start", { id }), stop: () => mind("stop"), folder: () => done(ask("mind/folder")), changed: (f) => { minding.add(f); return () => void minding.delete(f); } },
   tools: { read: () => said(ask("tools")), write: (text) => done(ask("tools/put", {}, text)) },
   async save(name, files, folder = "") { const to = await said(ask("save/new", { name, in: folder })); for (const [file, d] of Object.entries(files)) await ask("save/file", { in: to, name: file }, d); return to; },

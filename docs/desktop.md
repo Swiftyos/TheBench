@@ -1,8 +1,9 @@
 # The Bench as a Mac app
 
-The whole Bench in one app: a window, a face in the top bar, and the doors that AI apps come in by. It needs no browser, no Node and no network.
+The whole Bench in one app: a window, a face in the top bar, and the doors that AI apps come in by. It needs no browser, no Node and no network. When there is a network, it looks for newer versions of itself.
 
 - [Open it](#open-it)
+- [Updates](#updates)
 - [Give it a model](#give-it-a-model)
 - [Connect an AI app](#connect-an-ai-app)
 - [Designs, kits and the browser](#designs-kits-and-the-browser)
@@ -23,6 +24,14 @@ If macOS refuses, it came from another Mac. See [On another Mac](#on-another-mac
 - **Closing the window doesn't quit.** The Dock icon goes and the face stays, so AI apps can go on using the Bench. Click the face to open the window again, or to quit. Right-click it (or Control-click) for a short menu: Open and Quit.
 - **Opening it twice** brings up the window that's there. If the second one is another copy, such as a newer one, it asks which you want. Both have the same designs.
 - **At login** it starts only if you ask it to: click the face, then Settings, then Start when I log in. It then waits in the top bar without opening its window.
+
+## Updates
+
+A few seconds after it opens, and every six hours, the app asks GitHub for the Bench's [releases](https://github.com/Swiftyos/TheBench/releases). Nothing about you or your designs is sent. GitHub sees your internet address, as it would for any visit.
+
+If there's a newer version, the app downloads it and checks that it's signed by the Bench's maker. Then it asks whether to update. **Update and Restart** puts the new copy where the old one is and opens the Bench again. The old one goes to the Trash once the new one is running. **Later** changes nothing: **Update available** stays beside the version number, and you can press it when you like. The Bench menu has **Check for Updates…** too.
+
+A copy that can't be replaced, such as one still running from the disk image, says so and stays as it is.
 
 ## Give it a model
 
@@ -129,6 +138,7 @@ Everything is in `~/Library/Application Support/Bench`, and only you can read it
 | `Bench.mcpb` | What Claude Desktop is given to install. |
 | `log.txt` | What the app did. It starts again after 1 MB. |
 | `window`, `told` | Where the window was, and that you've been told about the top bar. |
+| `update/` | A newer version that has been downloaded and is waiting for your yes. |
 | `lock`, `door` | Which copy is running, and how `--mcp` finds it. |
 
 Designs you remove go to the Trash. To leave nothing behind, take the Bench out of your AI apps, turn off Start when I log in, quit it, then delete the app and that folder.
@@ -220,6 +230,7 @@ The first checks the Rust, and holds the wind tunnel to the engine's own answers
 
 - Apple silicon only. An Intel Mac passes some things between functions another way, and nobody has tried it.
 - It's built for macOS 14 and later, but has only been run on 26.5.
-- It doesn't update itself.
+- Updating has been tested in parts, not yet from one real release to the next.
+- There's no setting to stop it looking for updates.
 - The one-button ways to connect, and starting at login, haven't been tried with the real apps or a real login. In tests the app recognises a start at login and stays in the top bar.
 - A page on the internet can't be linked from Safari. See [mcp.md](mcp.md#what-browsers-allow).

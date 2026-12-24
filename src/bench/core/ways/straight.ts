@@ -16,7 +16,7 @@ export function circle(d: number, wall = d / 2): Section { const e = Math.max(0,
 export type Gap = { s: number; d: number; off: number; way: 0 | 1 };
 /** `u` runs along it, `v` and `w` across. `mid` is its middle. */
 export type Straight = { u: Vec; v: Vec; w: Vec; mid: Vec; long: number; sec: Section; gaps: readonly Gap[] };
-export type Stuffed = { e: number; g: number; rho: number; /** What it may be worked at for a while and for good, MPa, all margins in, and the share of that it may take in shear. */ ok: number; long: number; shear: number };
+export type Stuffed = { e: number; g: number; rho: number; /** What it may be worked at for a while and for good, MPa, all margins in, and the share of that it may take in shear. */ ok: number; long: number; shear: number; /** How many times as far it ends up sagging when a push stays on for good. */ creeps?: number };
 export type Worked = { /** How much of what it may bear is used, and in which moment. */ share: number; at: number; /** The same for bowing out: 1 is as near as it may come. */ bows: number; bowsAt: number; /** How far each pair moves, mm, and when. */ far: number[]; farAt: number[] };
 
 /** How much harder what's left beside some holes works than the whole section would: pulled, and bent the way the holes cut into. `l`: each hole's middle, from the middle of this width, and how wide it is. */
@@ -44,7 +44,7 @@ export function worked(b: Straight, at: readonly Vec[], cases: readonly Case[], 
     // How it bends: its curve added up twice, and the bit it gives in shear. Then how far one place is from where the others say it should be.
     const step = L / N, bend = Array.from({ length: N + 1 }, (_, j) => cutAt(-h + j * step, true).Q), down = [1, 2].map((w) => { const EI = m.e * 1000 * i[w - 1], GA = m.g * 1000 * a * (round ? 0.9 : 5 / 6), y: number[] = [0]; let slope = 0; for (let j = 1; j <= N; j++) { const p = bend[j - 1][w] / EI, r = bend[j][w] / EI; y.push(y[j - 1] + slope * step + ((2 * p + r) * step * step) / 6); slope += ((p + r) * step) / 2; } return y.map((v, j) => v - bend[j][w] / GA); });
     const where = s.map((x) => { const t = (x + h) / step, j = Math.min(N - 1, Math.floor(t)); return down.map((y) => y[j] + (y[j + 1] - y[j]) * (t - j)); });
-    for (const [j, z] of still.entries()) { const rest = s.flatMap((_, k) => (k === z.a ? [] : [k])), mean = rest.reduce((v, k) => v + s[k], 0) / rest.length, size = rest.reduce((v, k) => v + (s[k] - mean) ** 2, 0), far = Math.hypot(...[0, 1].map((w) => { const my = rest.reduce((v, k) => v + where[k][w], 0) / rest.length, turn = size > 1 ? rest.reduce((v, k) => v + (s[k] - mean) * (where[k][w] - my), 0) / size : 0; return where[z.a][w] - where[z.b][w] - turn * (s[z.a] - s[z.b]); })); if (far > out.far[j]) { out.far[j] = far; out.farAt[j] = n; } }
+    for (const [j, z] of still.entries()) { const rest = s.flatMap((_, k) => (k === z.a ? [] : [k])), mean = rest.reduce((v, k) => v + s[k], 0) / rest.length, size = rest.reduce((v, k) => v + (s[k] - mean) ** 2, 0), far = Math.hypot(...[0, 1].map((w) => { const my = rest.reduce((v, k) => v + where[k][w], 0) / rest.length, turn = size > 1 ? rest.reduce((v, k) => v + (s[k] - mean) * (where[k][w] - my), 0) / size : 0; return where[z.a][w] - where[z.b][w] - turn * (s[z.a] - s[z.b]); })) * (q.long ? (m.creeps ?? 1) : 1); if (far > out.far[j]) { out.far[j] = far; out.farAt[j] = n; } }
   }
   return out;
 }

@@ -290,4 +290,20 @@ describe.skipIf(!there)("the app, opened and closed", () => {
     expect(await probe({ ...v.env, BENCH_ASK: "1", BENCH_NO: "1" }, [], bin).gone).toBe(0); await until(async () => (await main(a)) === "up"); expect(a.p.exitCode).toBeNull();
     const b = probe({ ...v.env, BENCH_ASK: "1" }, [], bin); expect(await a.gone).toBe(0); await until(async () => (await main(b)) === "up"); expect(Number(readFileSync(join(v.bench, "lock"), "utf8"))).toBe(b.p.pid); expect(await b.leave()).toBe(0);
   }, 60000);
+  it("fetches a newer version, says so beside the number, and only puts it in after a yes", async () => {
+    const v = world(), feed = join(v.home, "feed"), app = join(v.home, "Applications/Bench.app"), bin = join(app, "Contents/MacOS/Bench"), image = join(v.home, "image/Bench.app"), old = join(v.home, "Applications/Bench (before update).app"), log = () => (existsSync(join(v.bench, "log.txt")) ? readFileSync(join(v.bench, "log.txt"), "utf8") : "");
+    const run = (cmd: string, ...args: string[]) => { const r = spawnSync(cmd, args, { encoding: "utf8" }); expect(r.status, r.stderr).toBe(0); return r.stdout.trim(); }, version = () => run("/usr/bin/plutil", "-extract", "CFBundleShortVersionString", "raw", "-o", "-", join(app, "Contents/Info.plist"));
+    for (const d of ["feed", "Applications", "image"]) mkdirSync(join(v.home, d));
+    for (const to of [app, image]) run("/usr/bin/ditto", resolve(BIN, "../../.."), to);
+    run("/usr/bin/plutil", "-replace", "CFBundleShortVersionString", "-string", "99.0.0", join(image, "Contents/Info.plist")); run("/usr/bin/codesign", "--force", "--sign", "-", image); run("/usr/bin/hdiutil", "create", "-quiet", "-srcfolder", join(v.home, "image"), join(feed, "new.dmg"));
+    writeFileSync(join(feed, "releases.json"), JSON.stringify([{ tag_name: "v99.0.0", draft: false, assets: [{ name: "new.dmg", browser_download_url: `file://${feed}/new.dmg` }] }]));
+    const had = version(), env = { ...v.env, BENCH_UPDATES: feed }, badge = "return document.querySelector('.u-ver .u-new')?.textContent ?? ''";
+    // Later changes nothing, and the badge stays.
+    const a = probe({ ...env, BENCH_NO: "1" }, [], bin); await until(() => log().includes("is ready to install"), 60000); await until(async () => (await a.js(badge)) === "Update available");
+    await a.say("chose app.update"); await until(() => existsSync(join(v.bench, "offered"))); await nap(500); expect(version()).toBe(had); await a.leave();
+    rmSync(join(v.bench, "log.txt"));
+    const b = probe(env, [], bin); await until(() => log().includes("is ready to install"), 60000); b.p.stdin.write("chose app.update\n"); expect(await b.gone).toBe(0); expect(version()).toBe("99.0.0"); expect(existsSync(old)).toBe(true);
+    // The old copy goes once the new one has opened.
+    const c = probe(v.env, [], bin); await until(() => !existsSync(old)); await c.leave();
+  }, 180000);
 });

@@ -1,5 +1,5 @@
 //! The app a person sees: a window with the page in it, an item in the top bar, and a small panel under that. Closing the window leaves the rest running, and takes the Dock icon with it.
-use crate::{brain::{Brain, Host}, cocoa::{self, after, later, Ask, Awake, Did, Ears, Item, Rect, Reply, Task, View, Way, Window}, desk::{self, arg}, door::Door, lend::{folder, put, quote, Room}, pipe, port, resources, site, tunnel::Shelf};
+use crate::{brain::{Brain, Host}, cocoa::{self, after, later, Ask, Awake, Did, Ears, Item, Rect, Reply, Task, View, Way, Window}, desk::{self, arg}, door::Door, lend::{folder, put, quote, Room}, pipe, port, resources, site, tunnel::Shelf, update};
 use std::{cell::{Cell, RefCell}, collections::HashMap, fs::{self, File, OpenOptions}, io::Write, path::{Path, PathBuf}, rc::Rc, sync::{mpsc::{channel, Sender}, Arc, Mutex}, time::{Duration, Instant}};
 
 /// The copy that tests drive stays out of the person's way: no Dock icon, nothing on the screen, nothing taken to the front, and nothing kept for next time.
@@ -13,7 +13,7 @@ struct Pane { w: Window, v: View, /** Its page has loaded. */ up: Cell<bool>, /*
 /// Work for the wind tunnel's thread, and the number of whoever's waiting.
 enum Sum { Do(u64, String, String, Vec<u8>), Clear }
 
-pub struct App { room: Room, files: site::Files, brain: Brain, item: RefCell<Option<Item>>, main: RefCell<Option<Rc<Pane>>>, panel: RefCell<Option<Rc<Pane>>>, /** Height the panel's page asked for. */ tall: Cell<f64>, /** The panel opened by itself, so a click elsewhere doesn't close it. */ held: Cell<bool>, /** What the panel should start on. */ first: Cell<&'static str>, waiting: RefCell<HashMap<u64, Task>>, last: Cell<u64>, busy: Cell<(usize, usize)>, awake: RefCell<Option<Awake>>, sums: Sender<Sum>, shrunk: Arc<desk::Shrunk>, /** Folders files may go in, because the person chose them or they were made just now. */ mine: RefCell<Vec<PathBuf>>, zoom: Cell<f64>, unfull: Cell<bool>, /** Started for an AI app, in the top bar only. */ quiet: bool, born: Instant, /** It has started, so it can open windows. */ up: Cell<bool>, /** What to open as soon as it can. */ wish: RefCell<Option<String>> }
+pub struct App { wire: Arc<Wire>, room: Room, files: site::Files, brain: Brain, item: RefCell<Option<Item>>, main: RefCell<Option<Rc<Pane>>>, panel: RefCell<Option<Rc<Pane>>>, /** Height the panel's page asked for. */ tall: Cell<f64>, /** The panel opened by itself, so a click elsewhere doesn't close it. */ held: Cell<bool>, /** What the panel should start on. */ first: Cell<&'static str>, waiting: RefCell<HashMap<u64, Task>>, last: Cell<u64>, busy: Cell<(usize, usize)>, awake: RefCell<Option<Awake>>, sums: Sender<Sum>, shrunk: Arc<desk::Shrunk>, /** Folders files may go in, because the person chose them or they were made just now. */ mine: RefCell<Vec<PathBuf>>, zoom: Cell<f64>, unfull: Cell<bool>, /** Started for an AI app, in the top bar only. */ quiet: bool, born: Instant, /** It has started, so it can open windows. */ up: Cell<bool>, /** What to open as soon as it can. */ wish: RefCell<Option<String>>, /** A newer copy, fetched and checked. */ next: RefCell<Option<update::Ready>>, /** It's being looked for. */ seeking: Cell<bool>, /** They've been asked about it already, so it isn't brought up again by itself. */ offered: Cell<bool> }
 thread_local! { static APP: RefCell<Option<Rc<App>>> = const { RefCell::new(None) }; }
 fn here() -> Option<Rc<App>> { APP.with(|a| a.borrow().clone()) }
 /// Does something with the app on its own thread, from any other.
@@ -48,12 +48,12 @@ pub fn run(quiet: bool) -> Result<(), String> {
     // One at a time. The second one asks the first for its window and goes. The file has the number of the one that's running in it.
     let mut lock = OpenOptions::new().create(true).write(true).truncate(false).open(room.bench.join("lock")).map_err(bad)?; if lock.try_lock().is_err() && (quiet || !swap(&room, &lock)) { return Ok(()) } let _ = lock.set_len(0).and_then(|_| write!(lock, "{}", std::process::id()));
     let sock = pipe::open(&room.bench).map_err(bad)?; let files = site::files(&resources().join("page")); let seen = files.clone(); let wire = Arc::new(Wire::new(&room)); let tools = fs::read_to_string(resources().join("tools.json")).map_err(|e| format!("The app isn't whole: {e}"))?;
-    let brain = Brain::start(resources().join("door.js"), room.clone(), wire, None, move |f| Door::open(seen, Some(sock), f)).map_err(bad)?; let me = std::env::current_exe().unwrap_or_default();
+    let log = wire.clone(); let brain = Brain::start(resources().join("door.js"), room.clone(), wire, None, move |f| Door::open(seen, Some(sock), f)).map_err(bad)?; let me = std::env::current_exe().unwrap_or_default();
     let ports = std::env::var("BENCH_MODEL_PORTS").ok().filter(|p| TEST && p.bytes().all(|b| b.is_ascii_digit() || b == b',')).map_or(String::new(), |p| format!(",\"ports\":[{p}]"));
     brain.tell("begin", vec![format!("{{\"port\":{},\"app\":{},\"tools\":{tools},\"models\":{},\"rest\":{}{ports}}}", port(), quote(&me.to_string_lossy()), quote(&room.bench.join("models").to_string_lossy()), std::env::var("BENCH_REST").ok().and_then(|r| r.parse().ok()).unwrap_or(300_000u32)).into()]);
     let (sums, jobs) = channel::<Sum>(); std::thread::Builder::new().name("sums".into()).spawn(move || { let mut shelf = Shelf::default(); for j in jobs { match j { Sum::Clear => shelf = Shelf::default(), Sum::Do(n, what, query, body) => { let r = desk::tunnel(&shelf, &what, &query, body); with(move |a| a.reply(n, r)) } } } }).map_err(bad)?;
     let zoom = fs::read_to_string(room.bench.join("window")).ok().and_then(|t| t.lines().nth(1)?.parse().ok()).filter(|z| (0.5..=3.).contains(z)).unwrap_or(1.);
-    let a = Rc::new(App { room, files, brain, item: RefCell::new(None), main: RefCell::new(None), panel: RefCell::new(None), tall: Cell::new(300.), held: Cell::new(false), first: Cell::new(""), waiting: RefCell::default(), last: Cell::new(0), busy: Cell::new((0, 0)), awake: RefCell::new(None), sums, shrunk: Arc::default(), mine: RefCell::new(vec![]), zoom: Cell::new(zoom), unfull: Cell::new(false), quiet, born: Instant::now(), up: Cell::new(false), wish: RefCell::new(None) });
+    let a = Rc::new(App { wire: log, room, files, brain, item: RefCell::new(None), main: RefCell::new(None), panel: RefCell::new(None), tall: Cell::new(300.), held: Cell::new(false), first: Cell::new(""), waiting: RefCell::default(), last: Cell::new(0), busy: Cell::new((0, 0)), awake: RefCell::new(None), sums, shrunk: Arc::default(), mine: RefCell::new(vec![]), zoom: Cell::new(zoom), unfull: Cell::new(false), quiet, born: Instant::now(), up: Cell::new(false), wish: RefCell::new(None), next: RefCell::new(None), seeking: Cell::new(false), offered: Cell::new(false) });
     APP.with(|x| *x.borrow_mut() = Some(a.clone())); cocoa::run(a); drop(lock); Ok(())
 }
 
@@ -89,6 +89,34 @@ impl App {
     fn hang(&self, p: &Pane, typing: bool) { self.fit(p); if TEST { return } p.w.show(typing); if let Some(i) = &*self.item.borrow() { i.lit(true) } }
     fn put_away(&self) { if let Some(p) = self.panel() { if p.gone.get().is_some() { return } p.w.hide(); p.gone.set(Some(Instant::now())); self.held.set(false); if let Some(i) = &*self.item.borrow() { i.lit(false) } self.let_go(&self.panel, BRIEFLY) } }
 
+    // ---- newer versions ----
+    /// Looks for one and fetches it, on a thread of its own. `asked` means a person is waiting to hear, even that there's nothing.
+    fn seek(&self, asked: bool) {
+        if self.next.borrow().is_some() { if asked { self.offer() } return }
+        let Some(from) = update::Source::new() else { return }; if self.seeking.replace(true) { return } let (dir, now) = (self.room.bench.join("update"), version());
+        std::thread::spawn(move || { let found = update::find(&from, now).and_then(|n| n.map(|n| update::fetch(&from, &dir, n)).transpose()); with(move |a| { a.seeking.set(false); match found {
+            Ok(Some(r)) => { a.wire.log(&format!("version {} is ready to install", r.version)); *a.next.borrow_mut() = Some(r); if let Some(m) = a.main() { m.v.run("globalThis.benchDesk?.update()") } if asked || a.showing() { a.offer() } }
+            Ok(None) => if asked { a.say(&format!("You have the newest version. It's {now}.")) }
+            Err(why) => { a.wire.log(&format!("looking for a newer version: {why}")); if asked { a.say(&format!("Couldn't get a newer version. {why}")) } }
+        } }) });
+    }
+    /// Now, and every six hours after.
+    fn keep_seeking(&self) { self.seek(false); after(6 * 3600 * 1000, || if let Some(a) = here() { a.keep_seeking() }) }
+    fn showing(&self) -> bool { self.main().is_some_and(|m| m.up.get() && m.gone.get().is_none()) }
+    fn say(&self, words: &str) { if TEST { let _ = put(&self.room.bench.join("said"), words.as_bytes()); return } cocoa::front(); let m = self.main(); cocoa::ask(m.as_ref().map(|m| &m.w), words, &["OK"], |_| {}) }
+    /// Asks whether to put the new one in now.
+    fn offer(&self) {
+        let Some(v) = self.next.borrow().as_ref().map(|r| r.version.clone()) else { return }; self.offered.set(true);
+        let (busy, clients) = self.busy.get(); let ai = if busy + clients == 0 { "" } else { " A connected AI app will have to connect again." };
+        let words = format!("Update the Bench to version {v}? It's downloaded and checked. The Bench will close and open again. Your designs stay as they are.{ai}");
+        if TEST { let _ = put(&self.room.bench.join("offered"), words.as_bytes()); if std::env::var_os("BENCH_NO").is_none() { after(50, || if let Some(a) = here() { a.update() }) } return }
+        cocoa::front(); let m = self.main(); cocoa::ask(m.as_ref().map(|m| &m.w), &words, &["Update and Restart", "Later"], |i| if i == 0 { if let Some(a) = here() { a.update() } })
+    }
+    fn update(&self) {
+        let done = std::env::current_exe().and_then(|p| p.canonicalize()).map_err(|e| e.to_string()).and_then(|exe| { let app = update::own(&exe)?.to_path_buf(); let next = self.next.borrow(); let r = next.as_ref().ok_or("There's nothing to install.")?; update::place(r, &app, update::Source::new().is_none_or(|s| s.signed))?; Ok(app) });
+        match done { Ok(app) => { self.wire.log("updated, and starting again"); if !TEST { update::reopen(&app) } cocoa::quit() } Err(why) => { self.wire.log(&format!("the update didn't go in: {why}")); self.say(&format!("The update didn't go in. {why}")) } }
+    }
+
     // ---- what the door says ----
     fn news(&self, busy: usize, clients: usize) {
         let was = self.busy.replace((busy, clients)); let mut held = self.awake.borrow_mut(); if busy > 0 && held.is_none() { *held = Some(Awake::new("An AI app is using the Bench's tools")) } else if busy == 0 { *held = None } if (was.0 > 0) != (busy > 0) { if let Some(i) = &*self.item.borrow() { i.face(if busy > 0 { "busy" } else { "bar" }) } }
@@ -121,7 +149,8 @@ impl App {
     fn verb(self: &Rc<Self>, main: bool, verb: &str, q: &str, body: Vec<u8>, t: Task) {
         let text = |t: String| Ok(t.into_bytes()); let ok = || Ok(vec![]); let r: Result<Vec<u8>, String> = match (verb, main) {
             ("designs", _) => { let (n, dir, most, s) = (self.wait(t), self.designs(), arg(q, "most").parse().unwrap_or(200), self.shrunk.clone()); std::thread::spawn(move || { let l = desk::designs(&dir, most, &s); with(move |a| a.reply(n, Ok(l.into_bytes()))) }); return }
-            ("about", _) => text(format!("{{\"version\":\"{}\",\"folder\":{}}}", option_env!("BENCH_VERSION").unwrap_or("0"), quote(&desk::usual(&self.room).to_string_lossy()))),
+            ("about", _) => text(format!("{{\"version\":\"{}\",\"folder\":{}}}", version(), quote(&desk::usual(&self.room).to_string_lossy()))),
+            /* The version that's waiting, if one is. */ ("update", true) => text(self.next.borrow().as_ref().map_or(String::new(), |r| r.version.clone())), ("update/offer", true) => { self.offer(); ok() }
             ("design/put" | "design/pic" | "design/gone", true) => desk::keep(&self.designs(), if verb == "design/put" && !arg(q, "fresh").is_empty() { "new" } else { &verb[7..] }, &arg(q, "id"), &body).map(|_| vec![]),
             ("tools", true) => Ok(fs::read(self.room.bench.join("workshop.json")).unwrap_or_default()), ("tools/put", true) => desk::tick(&self.room.bench, &body).map(|_| vec![]),
             ("save/new", true) => { let to = arg(q, "in"); let root = if to.is_empty() { Ok(desk::usual(&self.room)) } else if self.mine.borrow().iter().any(|m| m.as_path() == Path::new(&to)) { Ok(PathBuf::from(to)) } else { Err("Nobody chose that folder.".to_string()) }; root.and_then(|r| desk::fresh(&r, &arg(q, "name"))).map(|p| { let s = p.to_string_lossy().into_owned(); self.mine.borrow_mut().push(p); s.into_bytes() }) }
@@ -148,6 +177,8 @@ fn able() -> Vec<&'static str> { [("claude-desktop", cocoa::file_opener("mcpb"))
 fn shared(url: &str) -> Option<&str> { let to = url.strip_prefix("bench-design:")?.trim_start_matches(['/', '#']); let (kind, code) = to.split_once('=')?; (["m", "c", "b"].contains(&kind) && (8..100_000).contains(&code.len()) && code.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')).then_some(to) }
 /// Whether that's an app somebody installed. The system also knows of copies that an updater left in a cache, or that are on a disk image.
 fn installed(app: &Path) -> bool { app.components().any(|c| c.as_os_str() == "Applications") }
+/// This copy's version, from when it was built.
+fn version() -> &'static str { option_env!("BENCH_VERSION").unwrap_or("0") }
 fn done(t: Task, r: Result<Vec<u8>, String>) { let (s, k, d) = match r { Ok(d) => (200, "application/octet-stream", d), Err(e) => (400, "text/plain; charset=utf-8", e.into_bytes()) }; t.answer(s, &[("Content-Type", k), ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff")], &d) }
 /// Where a panel of this size goes: just under the item, and never off the side or the bottom of its screen. Heights are measured from the bottom, the way the system does it.
 fn under(item: Rect, screens: &[Rect], w: f64, h: f64) -> Rect { let mid = item.x + item.w / 2.; let s = screens.iter().find(|s| item.w > 0. && mid >= s.x && mid <= s.x + s.w && item.y >= s.y && item.y <= s.y + s.h + 60.).or(screens.first()).copied().unwrap_or(Rect { x: 0., y: 0., w: 1440., h: 860. }); let mid = if item.w > 0. { mid } else { s.x + s.w }; let top = if item.w > 0. { item.y.min(s.y + s.h) } else { s.y + s.h } - 4.; let h = h.min(top - s.y - 8.); Rect { x: (mid - w / 2.).clamp(s.x + 8., (s.x + s.w - w - 8.).max(s.x + 8.)).round(), y: (top - h).round(), w, h: h.round() } }
@@ -155,7 +186,7 @@ fn under(item: Rect, screens: &[Rect], w: f64, h: f64) -> Rect { let mid = item.
 impl Ears for App {
     fn ready(&self) {
         const GAP: cocoa::Line = ("", "", ""); cocoa::menus(&[
-            ("Bench", &[("About The Bench", "orderFrontStandardAboutPanel:", ""), GAP, ("Connect an AI…", "panel.connect", ""), GAP, ("Hide The Bench", "hide:", "h"), ("Hide Others", "hideOtherApplications:", "~h"), ("Show All", "unhideAllApplications:", ""), GAP, ("Quit The Bench", "app.quit", "q")]),
+            ("Bench", &[("About The Bench", "orderFrontStandardAboutPanel:", ""), ("Check for Updates…", "app.update", ""), GAP, ("Connect an AI…", "panel.connect", ""), GAP, ("Hide The Bench", "hide:", "h"), ("Hide Others", "hideOtherApplications:", "~h"), ("Show All", "unhideAllApplications:", ""), GAP, ("Quit The Bench", "app.quit", "q")]),
             ("File", &[("Show Designs in Finder", "app.folder", ""), GAP, ("Close", "performClose:", "w")]),
             ("Edit", &[("Undo", "undo:", "z"), ("Redo", "redo:", "Z"), GAP, ("Cut", "cut:", "x"), ("Copy", "copy:", "c"), ("Paste", "paste:", "v"), ("Select All", "selectAll:", "a")]),
             ("View", &[("Reload", "page.reload", "r"), GAP, ("Actual Size", "zoom.none", "0"), ("Zoom In", "zoom.in", "+"), (".Zoom In", "zoom.in", "="), ("Zoom Out", "zoom.out", "-"), GAP, ("Enter Full Screen", "toggleFullScreen:", "^f")]),
@@ -163,6 +194,8 @@ impl Ears for App {
         ]); if !TEST { let i = Item::new("bar", "The Bench"); i.face("bar"); *self.item.borrow_mut() = Some(i) }
         // At login it stays in the top bar, the same as when an AI app starts it.
         self.up.set(true); let to = self.wish.take(); if to.is_some() || (!self.quiet && !cocoa::from_login()) { if let Some(a) = here() { a.open(to.as_deref()) } }
+        // A few seconds in, so that opening isn't held up.
+        after(if TEST { 500 } else { 8000 }, || if let Some(a) = here() { if let Ok(exe) = std::env::current_exe().and_then(|p| p.canonicalize()) { if let Ok(app) = update::own(&exe) { update::tidy(app, &a.room.bench.join("update")) } } a.keep_seeking() });
     }
     /// Two AI apps that start the Bench at the same moment come out here as well, because the system then asks the first copy to show itself. Nobody asked for a window, so none opens.
     fn again(&self) { if self.quiet && self.born.elapsed() < Duration::from_secs(5) { return } if let Some(a) = here() { a.open(None) } }
@@ -174,9 +207,9 @@ impl Ears for App {
         "bar" if cocoa::right_click() => { self.put_away(); if let Some(i) = &*self.item.borrow() { i.menu(&[("Open The Bench", "app.open"), ("Quit The Bench", "app.quit")]) } }
         "app.open" => a.open(None),
         "bar" => match p.and_then(|p| p.gone.get().map(|t| t.elapsed()).or(Some(Duration::MAX))) { Some(Duration::MAX) => self.put_away(), Some(t) if t < Duration::from_millis(250) => {} _ => a.drop_down(false) },
-        "panel.hide" => self.put_away(), "panel.connect" => { self.first.set("connect"); a.drop_down(false) } "app.quit" => self.quit(), "app.folder" => { let _ = folder(&self.designs()); if !TEST { cocoa::reveal(&self.designs()) } } "page.reload" => if let Some(m) = self.main() { m.v.reload() }, "zoom.none" => self.grow(0.), "zoom.in" => self.grow(1.1), "zoom.out" => self.grow(1. / 1.1), _ => {}
+        "app.update" => self.seek(true), "panel.hide" => self.put_away(), "panel.connect" => { self.first.set("connect"); a.drop_down(false) } "app.quit" => self.quit(), "app.folder" => { let _ = folder(&self.designs()); if !TEST { cocoa::reveal(&self.designs()) } } "page.reload" => if let Some(m) = self.main() { m.v.reload() }, "zoom.none" => self.grow(0.), "zoom.in" => self.grow(1.1), "zoom.out" => self.grow(1. / 1.1), _ => {}
     } }
-    fn window(&self, w: usize, did: Did) { if self.main().is_some_and(|m| m.w.id() == w) { match did { Did::Close => self.shut(), Did::LeaveFull if self.unfull.take() => self.shut(), Did::Front => self.look(), _ => {} } } else if did == Did::Back && !self.held.get() && self.panel().is_some_and(|p| p.w.id() == w) { self.put_away() } }
+    fn window(&self, w: usize, did: Did) { if self.main().is_some_and(|m| m.w.id() == w) { match did { Did::Close => self.shut(), Did::LeaveFull if self.unfull.take() => self.shut(), Did::Front => { self.look(); /* Found while the window was away. */ if !self.offered.get() { self.offer() } } _ => {} } } else if did == Did::Back && !self.held.get() && self.panel().is_some_and(|p| p.w.id() == w) { self.put_away() } }
     fn asked(&self, a: Ask) {
         #[cfg(feature = "probe")] if std::env::var_os("BENCH_TRACE").is_some() { eprintln!("{} {} from {} mark {:?} {} bytes", a.method, a.url, a.from, a.mark, a.body.len()) }
         let rest = a.url.strip_prefix("app://localhost").unwrap_or("").split('#').next().unwrap_or(""); let (path, q) = rest.split_once('?').unwrap_or((rest, "")); let main = self.main().is_some_and(|m| m.v.id() == a.view); let known = main || self.panel().is_some_and(|p| p.v.id() == a.view);

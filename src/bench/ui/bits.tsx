@@ -7,6 +7,7 @@ import { say, type Entry, type Knob, type Measure } from "../studio/plan";
 import type { Value } from "../machine/family";
 import type { Studio } from "../studio/client";
 import type { Mind, Offer } from "../studio/studio";
+import { desk } from "../desk/desk";
 import { RELEASES, VERSION } from "../version";
 
 export type Mode = "design" | "test" | "analyse" | "make";
@@ -36,7 +37,9 @@ export function Title({ name, rename, words, children }: { name: string; rename?
 /** Which version this is, and what's new in it for whoever asks. */
 export function Version() {
   const [open, set] = useState(false); useEffect(() => { if (!open) return; const shut = (x: Event) => { if (x instanceof KeyboardEvent ? x.key === "Escape" : !(x.target as HTMLElement).closest?.(".u-ver")) set(false); }; addEventListener("pointerdown", shut); addEventListener("keydown", shut); return () => { removeEventListener("pointerdown", shut); removeEventListener("keydown", shut); }; }, [open]);
-  return <span className="u-ver"><button aria-expanded={open} aria-label={`Version ${VERSION}. What's new`} title="What's new" onClick={() => set(!open)}>{VERSION}</button>{open && <div>{RELEASES.slice(0, 4).map((r) => <section key={r.v}><strong>New in {r.v}</strong><ul>{r.news.map((n) => <li key={n}>{n}</li>)}</ul></section>)}</div>}</span>;
+  // Only the Mac app can update itself. In a browser there's nothing to say.
+  const [next, setNext] = useState(""); useEffect(() => { const d = desk(); if (!d) return; const read = () => void d.update.now().then(setNext, () => {}); read(); return d.update.changed(read); }, []);
+  return <span className="u-ver"><button aria-expanded={open} aria-label={`Version ${VERSION}. What's new`} title="What's new" onClick={() => set(!open)}>{VERSION}</button>{next && <button className="u-new" title={`Update to ${next}`} onClick={() => void desk()?.update.offer()}>Update available</button>}{open && <div>{RELEASES.slice(0, 4).map((r) => <section key={r.v}><strong>New in {r.v}</strong><ul>{r.news.map((n) => <li key={n}>{n}</li>)}</ul></section>)}</div>}</span>;
 }
 export function Naming({ name, done }: { name: string; done: (to: string) => void }) { const left = useRef(false); return <input className="u-naming" aria-label="Name" autoFocus defaultValue={name} maxLength={40} onFocus={(e) => e.target.select()} onBlur={(e) => { if (!left.current) done(e.target.value); }} onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Enter" || e.key === "Escape") { left.current = true; done(e.key === "Enter" ? e.currentTarget.value : ""); } }} />; }
 

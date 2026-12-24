@@ -8,13 +8,21 @@ import { design, type Event, type Mind } from "../src/bench/studio/studio";
 import { tools } from "./machineKit";
 
 const WISH = "a robot that waters my plants";
-/** Gives these names, a list for each time it's asked. It finds some of them taken or rude, and it can find the whole wish a sad one. */
-const namer = (rounds: string[][], o: { taken?: string[]; rude?: string[]; grave?: number } = {}): Asked & { asked: string[] } => {
+/** Gives these names, a list for each time it's asked. It finds some of them taken or rude or odd, the first of `fun` makes it smile most, and it can find the whole wish a sad one. */
+const namer = (rounds: string[][], o: { taken?: string[]; rude?: string[]; odd?: string[]; fun?: string[]; grave?: number } = {}): Asked & { asked: string[] } => {
   const asked: string[] = [];
   const odds: Odds = async (q: Pick): Promise<Record<string, number>> => {
     asked.push(q.id);
     const last = String(q.messages.at(-1)!.content);
     if (q.id === "mood") return { light: 1 - (o.grave ?? 0), grave: o.grave ?? 0 };
+    if (q.id === "fit") return (o.odd ?? []).some((n) => last.endsWith(n)) ? { fits: 0.1, odd: 0.9 } : { fits: 0.9, odd: 0.1 };
+    if (q.id === "smile")
+      return Object.fromEntries(
+        last
+          .split("\n")
+          .slice(1)
+          .map((l) => [l[0], o.fun?.includes(l.slice(3)) ? 1 / (1 + o.fun.indexOf(l.slice(3))) : 0.01]),
+      );
     const yes = (q.id === "taken" ? (o.taken ?? []) : q.id === "rude" ? (o.rude ?? []) : []).some((n) => last.includes(n));
     return { yes: yes ? 0.9 : 0.02, no: yes ? 0.1 : 0.98 };
   };
@@ -38,6 +46,12 @@ describe("what the model is asked", () => {
     expect(q.schema).toMatchObject({ properties: { names: { minItems: 6, maxItems: 6 } } });
     expect(q.messages.at(-1)).toEqual({ role: "user", content: WISH });
   });
+  it("starts from the words that belong with the thing every other time", () => {
+    const q = askNames(WISH, 1);
+    expect(q.schema).toMatchObject({ required: ["special", "words", "names"], properties: { words: { minItems: 6 }, names: { minItems: 6 } } });
+    expect(JSON.parse(String(q.messages[2].content))).toMatchObject({ special: expect.any(String), words: expect.any(Array), names: expect.any(Array) });
+    expect(q.warm).toBe(askNames(WISH).warm);
+  });
   it("shows it other examples the next time", () => {
     const shown = (go: number) =>
       askNames(WISH, go)
@@ -45,7 +59,7 @@ describe("what the model is asked", () => {
         .slice(0, -1)
         .map((m) => m.content);
     expect(new Set(shown(0)).size).toBe(4);
-    expect(shown(1)).not.toEqual(shown(0));
+    expect(shown(2)).not.toEqual(shown(0));
   });
 });
 
@@ -65,7 +79,22 @@ describe("which names get through", () => {
   it("asks for more when the first six are used up, and stops when nothing new comes", async () => {
     const m = namer([["Dewey"], ["Dewey", "Sprout Scout"], ["Dewey"]]);
     expect(await all(namesFor(m, WISH))).toEqual(["Dewey", "Sprout Scout"]);
-    expect(m.asked.filter((x) => x === "names").length).toBeLessThan(8);
+    expect(m.asked.filter((x) => x === "names").length).toBeLessThan(10);
+  });
+  it("leaves out what doesn't fit, and puts the one that makes them smile first", async () => {
+    const m = namer([["Bake Buddy", "Dewey", "Sir Drips", "Sprout Scout"]], { odd: ["Bake Buddy"], fun: ["Sprout Scout", "Sir Drips"] });
+    expect(await all(namesFor(m, WISH))).toEqual(["Sprout Scout", "Sir Drips", "Dewey"]);
+  });
+  it("shows every name in every place once, because the model likes some places better than others", async () => {
+    const places = new Map<string, string[]>(),
+      m = namer([["Dewey", "Sir Drips", "Sprout Scout"]]),
+      odds = m.odds!;
+    m.odds = async (q, s) => {
+      if (q.id === "smile") for (const l of String(q.messages.at(-1)!.content).split("\n").slice(1)) places.set(l.slice(3), [...(places.get(l.slice(3)) ?? []), l[0]]);
+      return odds(q, s);
+    };
+    await namesFor(m, WISH).next();
+    expect([...places.values()].map((l) => l.sort().join(""))).toEqual(["ABC", "ABC", "ABC"]);
   });
   it("leaves out the names they've used already", () => expect(unused({ names: ["Dewey", "Sir Drips"] }, ["dewey"])).toEqual({ names: ["Sir Drips"] }));
 });
