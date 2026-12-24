@@ -3,7 +3,8 @@ import { encodeSpec } from "../spec";
 import { encodeChip, encodePlan, encodeRadio } from "../studio/keep";
 import { ask } from "./ask";
 import { desk, minding, watching } from "./desk";
-import { KEY, sync } from "./sync";
+import { SHED } from "../materials/workshop";
+import { KEY, sync, ticked } from "./sync";
 
 /** A line at the top for a few seconds, with something to press if there's something to do about it. */
 function notice(words: string, act?: [string, () => void]) {
@@ -18,7 +19,7 @@ if (d) {
   // The heading face is a black one already, and WebKit makes a poor job of thickening it further.
   document.documentElement.style.setProperty("font-synthesis", "none");
   const box = Storage.prototype, get = box.getItem, set = box.setItem, raw = { getItem: (k: string) => get.call(localStorage, k), setItem: (k: string, v: string) => set.call(localStorage, k, v) };
-  const s = await sync(d.designs, raw, shrink, (words) => notice(words)), ours = (b: Storage, k: string) => k === KEY && b === localStorage; box.getItem = function (k) { return ours(this, k) ? s.getItem() : get.call(this, k); }; box.setItem = function (k, v) { return ours(this, k) ? s.setItem(v) : set.call(this, k, v); };
+  const s = await sync(d.designs, raw, shrink, (words) => notice(words)), tick = await ticked(d.tools, raw, (words) => notice(words)), ours = (b: Storage, k: string) => k === KEY && b === localStorage; box.getItem = function (k) { return ours(this, k) ? s.getItem() : get.call(this, k); }; box.setItem = function (k, v) { return ours(this, k) ? s.setItem(v) : k === SHED && this === localStorage ? tick(v) : set.call(this, k, v); };
   /** Opens a design the way a shared link does, which is something the page knows how to do. */
   const link = (id: string) => { const f = s.files().get(id); return f && (f.plan ? `#m=${encodePlan(f.plan)}` : f.chip ? `#c=${encodeChip(f.chip)}` : f.radio ? `#r=${encodeRadio(f.radio)}` : `#b=${encodeSpec(f.spec)}`); }, open = (): string | null => history.state?.open ?? null;
   const first = new URLSearchParams(location.hash.slice(1)).get("d"); if (first) history.replaceState(null, "", link(first) ?? "#");

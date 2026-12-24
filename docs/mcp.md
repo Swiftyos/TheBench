@@ -50,6 +50,8 @@ Some things are decided by code, whichever model is asking:
 - A design counts as finished only when nothing fails, and that includes a run in the simulator. Machines on legs have to manage it from four different starts.
 - Things that could easily kill whoever builds them, such as a home-made microwave, aren't started.
 
+Something whose job can be measured, such as a trebuchet that throws 5 m, is worked out part by part for the tools the person has. Which those are comes from Materials, Your tools in the Mac app, which keeps the ticks in `~/Library/Application Support/Bench/workshop.json`. If nobody has ticked any, it's hand tools, a drill and a 3D printer. A model can name others for one design with `tools`. The web page keeps its own ticks in the browser, where these tools can't see them.
+
 Designs are kept in `~/Library/Application Support/Bench/designs`, one file each with a picture beside it. Files to build one go in a new folder in `~/Documents/Bench`, or in another normal folder inside your home folder if you name one. Nothing that's there already is written over.
 
 `more` is there as well. When an answer is too long to send whole, it ends with a code, and `more` reads on from there or looks for a word in all of it.

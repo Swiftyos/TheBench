@@ -22,6 +22,7 @@ export type Desk = {
   /** Puts files in a new folder of their own, never over anything, and gives its path. Names may have folders in them. `folder` is one that `choose` gave. */ save(name: string, files: Files, folder?: string): Promise<string>;
   /** Shows something the app saved, in Finder. */ reveal(path: string): Promise<void>;
   /** Opens the panel in the top bar where it says how to connect an AI app. */ connect(): Promise<void>;
+  /** The tools they've ticked, as the page keeps them, in a file beside the designs. The AI tools read the same one. */ tools: { read(): Promise<string>; write(text: string): Promise<void> };
   /** The model on this Mac. src/bench/desk/model.tsx shows all of this, so a page only has to put that somewhere. */
   model: { now(): Promise<Mind>; /** Looks again at what's running and what could be started. */ look(): Promise<Mind>; /** Starts the best one there is, or the one that's named, and answers at once. */ start(id?: string): Promise<Mind>; stop(): Promise<Mind>; /** Shows the folder a file can go in, in Finder. */ folder(): Promise<void>; /** Calls this whenever something about it changes. Gives back a way to stop. */ changed(f: () => void): () => void };
   designs: {
@@ -40,6 +41,7 @@ export function fresh(name: string, taken: (id: string) => boolean): string { co
 const bridge: Desk = {
   about: async () => (await ask("about")).json(), choose: async () => (await said(ask("choose"))) || null, reveal: (path) => done(ask("reveal", { path })), connect: () => done(ask("connect")),
   model: { now: () => mind("now"), look: () => mind("look"), start: (id) => mind("start", { id }), stop: () => mind("stop"), folder: () => done(ask("mind/folder")), changed: (f) => { minding.add(f); return () => void minding.delete(f); } },
+  tools: { read: () => said(ask("tools")), write: (text) => done(ask("tools/put", {}, text)) },
   async save(name, files, folder = "") { const to = await said(ask("save/new", { name, in: folder })); for (const [file, d] of Object.entries(files)) await ask("save/file", { in: to, name: file }, d); return to; },
   designs: {
     list: async (most = 200) => (await said(ask("designs", { most: String(most) }))).split("\x1e").flatMap((r): Filed[] => { const [id, at, pic, text] = r.split("\x1f"); if (!text) return []; try { const d = read(text); return d ? [{ id, at: Number(at), ...d, ...(pic ? { pic: `data:image/jpeg;base64,${pic}` } : {}) }] : []; } catch { return []; } }),

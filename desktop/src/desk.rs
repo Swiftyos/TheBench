@@ -26,6 +26,9 @@ pub fn keep(dir: &Path, what: &str, id: &str, d: &[u8]) -> Result<(), String> {
     if !named(id) { return Err("That can't be a design's name.".into()) } let at = |end: &str| dir.join(format!("{id}.{end}")); let r = match what { "put" | "new" if d.len() <= LONGEST && d.first() == Some(&b'{') => folder(dir).and_then(|_| { if what == "new" && at("json").exists() { fs::rename(at("json"), free(dir, &format!("{id}.old.json")))? } put(&at("json"), d) }), "pic" if d.len() <= 8 << 20 && d.starts_with(b"\x89PNG\r\n\x1a\n") => folder(dir).and_then(|_| put(&at("png"), d)), "gone" => { let away = |p: PathBuf| if !p.exists() || (!cfg!(any(test, feature = "probe")) && trash(&p)) { Ok(()) } else { fs::remove_file(p) }; let _ = away(at("png")); away(at("json")) } _ => return Err("That isn't a design.".into()) }; r.map_err(|e| e.to_string())
 }
 
+/// The tools somebody has ticked, in a file beside the designs, so that the AI tools go by them too. disk.ts reads it. It's a list of names and nothing else.
+pub fn tick(bench: &Path, d: &[u8]) -> Result<(), String> { if d.len() > 8192 || d.first() != Some(&b'[') || d.last() != Some(&b']') || !d.iter().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || b"[]\", ".contains(c)) { return Err("That isn't a list of tools.".into()) } folder(bench).and_then(|_| put(&bench.join("workshop.json"), d)).map_err(|e| e.to_string()) }
+
 // ---- a design's files, in a folder of their own ----
 /// Makes a new folder with this name, never using one that's already there. The same names as `save` in disk.ts makes.
 pub fn fresh(root: &Path, name: &str) -> Result<PathBuf, String> {
@@ -50,6 +53,10 @@ pub fn tunnel(shelf: &Shelf, what: &str, query: &str, body: Vec<u8>) -> Result<V
     #[test] fn keeps_designs_and_lists_them() {
         let d = temp("keep"); let s = Shrunk::default(); assert_eq!(designs(&d.join("none"), 9, &s), ""); keep(&d, "put", "duck", b"{\"plan\":1}").unwrap(); fs::write(d.join("Not one.json"), "{}").unwrap(); fs::write(d.join("odd.json"), "a\u{1e}b").unwrap(); assert!(keep(&d, "put", "../x", b"{}").is_err()); assert!(keep(&d, "put", "x", b"[]").is_err()); assert!(keep(&d, "pic", "duck", b"<svg>").is_err()); assert!(keep(&d, "burn", "duck", b"").is_err());
         let l = designs(&d, 9, &s); let f: Vec<&str> = l.split('\u{1f}').collect(); assert_eq!((f.len(), f[0], f[2], f[3]), (4, "duck", "", "{\"plan\":1}")); keep(&d, "new", "duck", b"{\"plan\":2}").unwrap(); assert_eq!((fs::read(d.join("duck.old.json")).unwrap(), fs::read(d.join("duck.json")).unwrap()), (b"{\"plan\":1}".to_vec(), b"{\"plan\":2}".to_vec())); keep(&d, "gone", "duck", b"").unwrap(); keep(&d, "gone", "duck", b"").unwrap(); assert_eq!(designs(&d, 9, &s), ""); fs::remove_dir_all(d).unwrap();
+    }
+    #[test] fn keeps_a_list_of_tools_and_nothing_else() {
+        let d = temp("tick"); tick(&d.join("new"), br#"["rule","tape","diodelaser"]"#).unwrap(); assert_eq!(fs::read(d.join("new/workshop.json")).unwrap(), br#"["rule","tape","diodelaser"]"#); tick(&d.join("new"), b"[]").unwrap(); assert_eq!(fs::read(d.join("new/workshop.json")).unwrap(), b"[]");
+        for no in [&b""[..], b"{}", b"[{\"a\":1}]", b"[\"../x\"]", b"[\"<b>\"]", b"[1", &[b'['; 9000]] { assert!(tick(&d, no).is_err()) } assert!(!d.join("workshop.json").exists());
     }
     #[test] fn never_writes_over_or_outside() {
         let d = temp("save"); let a = fresh(&d, "Robot: duck!").unwrap(); assert!(a.ends_with("Robot duck")); assert!(fresh(&d, "Robot duck").unwrap().ends_with("Robot duck 2")); assert!(fresh(&d, "../..").unwrap().ends_with("Design")); drop_in(&a, "code/main.py", b"x").unwrap(); assert!(drop_in(&a, "code/main.py", b"y").is_err()); assert_eq!(fs::read(a.join("code/main.py")).unwrap(), b"x");

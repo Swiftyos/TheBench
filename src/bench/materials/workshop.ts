@@ -6,8 +6,10 @@ import type { Way, WayId } from "./types";
 type Store = Pick<Storage, "getItem" | "setItem">;
 /** Where the ticks are kept, beside the projects. */
 export const SHED = "palware.bench.tools";
+/** The list as it was kept: only the tools there are, in the usual order. Undefined if nobody has ticked anything yet, or somebody has edited it into something else. */
+export function readTools(text: string | null | undefined): ToolId[] | undefined { try { const raw = JSON.parse(text || "null"); return Array.isArray(raw) ? TOOL_IDS.filter((t) => raw.includes(t)) : undefined; } catch { return undefined; } }
 /** The tools they own. Hand tools, a drill and a printer until they say otherwise. */
-export function loadTools(store: Pick<Storage, "getItem">): ToolId[] { try { const raw = JSON.parse(store.getItem(SHED) ?? "null"); if (Array.isArray(raw)) return TOOL_IDS.filter((t) => raw.includes(t)); } catch { /* a private window, or a file someone edited */ } return [...START]; }
+export function loadTools(store: Pick<Storage, "getItem">): ToolId[] { try { const l = readTools(store.getItem(SHED)); if (l) return l; } catch { /* a private window */ } return [...START]; }
 /** False if this browser won't keep it. */
 export function storeTools(tools: readonly ToolId[], to: Store): boolean { try { to.setItem(SHED, JSON.stringify(TOOL_IDS.filter((t) => tools.includes(t)))); return true; } catch { return false; } }
 export const flip = (tools: readonly ToolId[], id: ToolId): ToolId[] => (tools.includes(id) ? tools.filter((t) => t !== id) : [...tools, id]);

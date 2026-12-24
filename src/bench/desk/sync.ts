@@ -1,5 +1,6 @@
 // Keeps the page's list and the design files the same. The page keeps its list in the browser's storage and knows nothing about files, so this stands in for that storage: the list comes from the files, and what the page changes goes back to them.
 // Whatever one side didn't know about is never written over or removed by the other. If both changed the same design, both versions are kept.
+import { readTools, SHED } from "../materials/workshop";
 import { sanitize } from "../spec";
 import { fresh, inside, type Desk, type Design, type Filed } from "./desk";
 
@@ -38,4 +39,10 @@ export async function sync(d: Desk["designs"], box: Box, shrink: (pic: string) =
       const changed = [...page].filter(([id, had]) => { const f = next.get(file(id)); return !f || !same(f, had); }).map(([id]) => id), ours = new Set([...page.keys()].map(file)), more = l.some((f) => !ours.has(f.id)); files = next; return changed.length || more ? { changed, more } : null;
     },
   };
+}
+/** The same for the tools they've ticked: the file counts, and the page's own list goes into it the first time. Gives back what to do when the page changes them. */
+export async function ticked(d: Desk["tools"], box: Box, trouble: (words: string) => void): Promise<(text: string) => void> {
+  const put = async (text: string) => { try { await d.write(text); } catch (e) { trouble(`Your tools couldn't be saved. ${(e as Error).message}`); } }, kept = await d.read().catch(() => ""), here = box.getItem(SHED);
+  if (readTools(kept)) { if (kept !== here) box.setItem(SHED, kept); } else if (here && readTools(here)) await put(here);
+  return (text) => { box.setItem(SHED, text); void put(text); };
 }

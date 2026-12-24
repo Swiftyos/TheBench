@@ -7,11 +7,14 @@ import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { strToU8, unzipSync, zipSync } from "fflate";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { WAYS } from "../src/bench/core/ways";
 import { bundle, clients, offers, unsettled } from "../src/bench/desk/clients";
 import { desk, fresh, inside, read as opened, saveKit, showKit, type Desk, type Filed } from "../src/bench/desk/desk";
 import { forApp } from "../src/bench/desk/send";
 import { mind, options, PORTS, pretty, sort, why, type Mac } from "../src/bench/desk/mind";
-import { KEY, sync } from "../src/bench/desk/sync";
+import { KEY, sync, ticked } from "../src/bench/desk/sync";
+import { loadTools, SHED } from "../src/bench/materials/workshop";
+import { shed } from "../src/bench/mcp/disk";
 import { kit } from "../src/bench/mcp/kit";
 import { READY } from "../src/bench/projects";
 import { Tunnel } from "../src/bench/sim/engine";
@@ -47,6 +50,22 @@ describe("what to paste into an AI app", () => {
   });
   it("covers the same apps as docs/mcp.md", () => { const l = clients(plain, 1, "t").slice(0, -2).map((c) => c.name), part = /\n## Connect a client\n([\s\S]*?)\n## /.exec(readFileSync("docs/mcp.md", "utf8"))![1], docs = [...part.matchAll(/^### (.*)$|^\| ([^|]+?) \|/gm)].map((m) => m[1] ?? m[2]).filter((n) => !["Others", "Client", "---"].includes(n)); expect(l.sort()).toEqual(docs.sort()); });
   it("says when the app is somewhere it won't stay", () => { expect(unsettled(plain)).toBe(""); expect(unsettled("/Users/a/Applications/Bench.app/Contents/MacOS/Bench")).toBe(""); expect(unsettled("/Users/a/Downloads/Bench.app/Contents/MacOS/Bench")).toContain("Applications folder"); expect(unsettled("/private/var/folders/x/AppTranslocation/y/d/Bench.app/Contents/MacOS/Bench")).toContain("temporary place"); });
+});
+
+describe("one list of tools for the page and the AI tools", () => {
+  const box = (text?: string) => { const m = new Map(text === undefined ? [] : [[SHED, text]]); return { m, getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) }; }, file = (text = "") => { const o = { text, wrote: 0, full: false, read: async () => o.text, write: async (t: string) => { if (o.full) throw new Error("The disk is full."); o.text = t; o.wrote++; } }; return o; }, quiet = () => { throw new Error("Nothing should be said."); };
+  it("puts what was ticked in a file, and goes by the file from then on", async () => {
+    // Nobody has ticked anything yet, so there's nothing to keep.
+    const b = box(), f = file(), tick = await ticked(f, b, quiet); expect(f.wrote).toBe(0); expect(b.m.size).toBe(0); tick('["rule","diodelaser"]'); await nap(0); expect(f.text).toBe('["rule","diodelaser"]'); expect(loadTools(b)).toEqual(["rule", "diodelaser"]);
+    // Ticked before there was a file: it moves over. Later the file counts, and a page that had something else takes it.
+    const g = file(); await ticked(g, box('["rule","lathe"]'), quiet); expect(g.text).toBe('["rule","lathe"]'); const late = box('["rule"]'); await ticked(g, late, quiet); expect(late.getItem(SHED)).toBe('["rule","lathe"]'); expect(g.wrote).toBe(1);
+    // Having nothing at all is a list too. Rubbish isn't, and never gets into either.
+    const none = box('["rule"]'); await ticked(file("[]"), none, quiet); expect(loadTools(none)).toEqual([]); const odd = file("oh no"); await ticked(odd, box("{}"), quiet); expect(odd.wrote).toBe(0);
+  });
+  it("says when it can't keep them, and the page still knows", async () => { const f = file(), b = box(), said: string[] = [], tick = await ticked(f, b, (w) => said.push(w)); f.full = true; tick('["rule"]'); await nap(0); expect(said).toEqual(["Your tools couldn't be saved. The disk is full."]); expect(loadTools(b)).toEqual(["rule"]); });
+  it("is what the AI tools read, and only tools there are", () => {
+    const d = mkdtempSync(join(tmpdir(), "bench-shed-")); tidy.push(() => rmSync(d, { recursive: true, force: true })); expect(shed(d)).toBeUndefined(); writeFileSync(join(d, "workshop.json"), '["diodelaser","rule","teleporter"]'); expect(shed(d)).toEqual(["rule", "diodelaser"]); writeFileSync(join(d, "workshop.json"), "[]"); expect(shed(d)).toEqual([]); writeFileSync(join(d, "workshop.json"), '{"rule":1}'); expect(shed(d)).toBeUndefined();
+  });
 });
 
 describe("one list of designs for the page and the AI tools", () => {
@@ -174,11 +193,16 @@ describe.skipIf(!there)("the app itself", () => {
     // Somebody else's change to it shows up, and it opens from the panel like the rest.
     writeFileSync(join(at, `${g}.json`), JSON.stringify({ v: 1, id: g, spec: { ...lamp, name: "Lantern" } })); await js("benchDesk.look()"); await until(async () => (await home()).includes("Lantern")); for (const [id, name] of [[g, "Lantern"], ["core", "Heart"], ["zip", "Zap"]]) { await say(`open ${id}`); await until(() => js(`return (document.querySelector('.bench')?.innerText ?? '').includes(${JSON.stringify(name)}) && !document.querySelector('.u-home') && !!history.state?.open`)); expect(await js("return history.state.open")).toBe(id); } await js("document.querySelector('.u-back').click()"); await until(() => js("return !!document.querySelector('.u-home')"));
   }, 60000);
+  it("designs for the tools that are ticked on the page", async () => {
+    const at = join(w.bench, "workshop.json"); expect(existsSync(at)).toBe(false); await js(`localStorage.setItem('${SHED}', '["rule","tape","scissors"]')`); await until(() => existsSync(at)); expect(shed(w.bench)).toEqual(["rule", "tape", "scissors"]); expect(await js(`return localStorage.getItem('${SHED}')`)).toBe('["rule","tape","scissors"]');
+    /* A rule and scissors can't make a trebuchet, and it says so instead of going by what most people have. Nothing is worked out for anybody's tools until there's a way of making parts. */ if (WAYS.length) { const c = client(w.env); await c.hello(); const r = await c.use("start_design", { words: "a trebuchet that throws 5 m" }); await c.leave(); expect(r.content[0].text).toContain("nothing you've ticked can do that"); }
+    /* Nor can anything but a list of names get in there. */ expect(await js("const r = await fetch('/~/tools/put', { method: 'POST', headers: { Bench: '1' }, body: '{\"a\":\"<b>\"}' }); return r.status")).toBe(400); expect(shed(w.bench)).toHaveLength(3);
+  }, 30000);
   it("never interrupts a design that's being made", async () => {
     // The page is given a model that never answers, so the design stays half made while an AI adds one of its own.
     await js("const real = globalThis.fetch; globalThis.fetch = (u, o) => (String(u).includes(':59999') ? new Promise(() => {}) : real(u, o)); history.pushState({ open: null, mode: 'design' }, ''); document.querySelector('.u-home').className = 'gone'; globalThis.mark = 1"); const c = client(w.env); await c.hello(); await c.use("start_design", { words: "a small racing drone", name: "Later" }); await c.leave(); await js("await benchDesk.look()"); await nap(300); expect(await js("return globalThis.mark ?? 0")).toBe(1);
-    // Back on the front page it's safe, and the new one is there.
-    await js("document.querySelector('.gone').className = 'u-home'; history.pushState({ open: null, mode: 'design' }, '')"); await until(() => js("return document.querySelector('.u-home')?.innerText.includes('Later')")); expect(await js("return globalThis.mark ?? 0")).toBe(0);
+    // Back on the front page the new one is there. The page reads its list again by itself, so nothing was lost by loading it again.
+    await js("document.querySelector('.gone').className = 'u-home'; history.pushState({ open: null, mode: 'design' }, '')"); await until(() => js("return document.querySelector('.u-home')?.innerText.includes('Later')")); expect(await js("return globalThis.mark ?? 0")).toBe(1);
   }, 30000);
   it("lets only its own page reach the Mac, and only what that page is for", async () => {
     const post = (path: string, head = "{ Bench: '1' }", which = "main") => js(`const r = await fetch('${path}', { method: 'POST', headers: ${head} }); return r.status + ' ' + (await r.text()).slice(0, 60)`, which); expect(await post("/~/about")).toContain("200 {");
