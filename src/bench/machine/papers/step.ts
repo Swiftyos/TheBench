@@ -15,7 +15,7 @@ type Edge = ["line" | "arc" | "curve" | "loop", number[][]] | ["circle", number[
 /** A round, a bevel or a hollow is made by FreeCAD's own tools, so it can still be changed there. `share` is how much of the solid our own modeller says it takes off or fills in, and `plain` is what that came to, in flat faces, for when FreeCAD can't do it. */
 type Worked = { of: [Node]; share: number; plain?: Node; /** The most our own modeller could fit, if that was less than asked. */ fits?: number };
 type Node = { at?: Vec; turn?: Vec; /** Stretched by this much along x, y and z before it's turned. Less than nought mirrors it. */ by?: Vec } & (({ k: "edge"; how: "round" | "bevel"; r: number; b: number; pick: Which[]; up: Vec } & Worked) | ({ k: "shell"; t: number; open: Vec[] } & Worked) | { k: "slab"; from: number; t: number; rings: Edge[][] } | { k: "rod"; r: number; r2: number; len: number } | { k: "ball"; r: number; squash?: Vec } | { k: "spin"; ring: Edge[] } | { k: "loft"; rings: (Edge[] | number[])[] } | { k: "pill"; a: Vec; b: Vec; ra: number; rb: number } | { k: "faces"; p: number[][]; f: number[][] } | { k: "tube"; pts: Vec[]; /** Radius of the bend at each corner, 0 for a mitre. */ bends: number[]; r: number; wall: number } | { k: "join" | "cut" | "both" | "bodies"; of: Node[]; main?: true });
-const HEAD = `# Makes STEP files of every part made for this machine, and one of the whole machine. Made with Protoran Bench.
+const HEAD = `# Makes STEP files of every part made for this machine, and one of the whole machine. Made with The Bench.
 #
 # 1. Install FreeCAD (free, freecad.org).
 # 2. Open this file in FreeCAD and press the green play button.

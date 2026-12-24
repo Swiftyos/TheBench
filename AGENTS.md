@@ -1,4 +1,4 @@
-# Working on Protoran Bench
+# Working on The Bench
 
 Somebody says what they want to make. The Bench designs it in 3D, tests it, and gives them what they need to build it. It runs on their own machine, with a small local model. `README.md` says how to run it.
 

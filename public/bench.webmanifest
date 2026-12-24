@@ -1,6 +1,6 @@
 {
-  "name": "Protoran Bench",
-  "short_name": "Protoran Bench",
+  "name": "The Bench",
+  "short_name": "The Bench",
   "start_url": "./bench.html",
   "scope": "./",
   "display": "standalone",

@@ -15,7 +15,7 @@ export function firmware(spec: Spec): string {
   const adc = has("light") || has("knob") || has("soil");
   const pwm = ["lamp", "buzzer", "servo", "wheels"].some(has);
 
-  add(`# ${note(spec.name)}`, "# Made with Protoran Bench. Runs on a Raspberry Pi Pico with MicroPython.", "#", "# WIRING");
+  add(`# ${note(spec.name)}`, "# Made with The Bench. Runs on a Raspberry Pi Pico with MicroPython.", "#", "# WIRING");
   for (const w of wiring(spec)) add(`#   ${note(`${w.partName} ${w.pin}  ->  ${w.to} (pin ${w.physical})${w.note ? `, ${w.note}` : ""}`)}`);
   add("", `from machine import ${["Pin", pwm && "PWM", adc && "ADC", i2c && "I2C", has("distance") && "time_pulse_us"].filter(Boolean).join(", ")}`, "import time");
   if (has("screen")) add("import framebuf");

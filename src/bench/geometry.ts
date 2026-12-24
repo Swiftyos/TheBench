@@ -228,7 +228,7 @@ export function toSTL(piece: Piece): Uint8Array {
   const flip = piece.name === "panel" ? -1 : 1;
   const bytes = new Uint8Array(84 + (tri.length / 3) * 50);
   const view = new DataView(bytes.buffer);
-  bytes.set(new TextEncoder().encode("Protoran Bench " + piece.name));
+  bytes.set(new TextEncoder().encode("The Bench " + piece.name));
   view.setUint32(80, tri.length / 3, true);
   let zMin = Infinity;
   for (let i = 2; i < p.length; i += 3) zMin = Math.min(zMin, p[i] * flip);

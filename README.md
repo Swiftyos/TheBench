@@ -1,4 +1,4 @@
-# Protoran Bench
+# The Bench
 
 An engineering toolkit for local AI, so it can design and build anything.
 

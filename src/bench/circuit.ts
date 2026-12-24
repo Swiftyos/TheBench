@@ -102,7 +102,7 @@ export function kicad(spec: Spec, date: string): string {
     }
     x += W * 2 + 16 * P; tallest = Math.max(tallest, H);
   }
-  return `(kicad_sch (version 20231120) (generator "protoran_bench") (generator_version "1") (uuid ${KI(root)}) (paper "A3")
+  return `(kicad_sch (version 20231120) (generator "the_bench") (generator_version "1") (uuid ${KI(root)}) (paper "A3")
 (title_block (title ${KI(spec.name)}) (date ${KI(date)}) (rev "A") (company "") (comment 1 "DRAFT. Not checked by a person"))
 (lib_symbols
 ${symbols.join("\n")})
