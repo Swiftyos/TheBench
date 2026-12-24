@@ -55,9 +55,9 @@ export async function connectProvider(provider: Provider, signal: AbortSignal) {
   return { device: new URL(provider.baseUrl).host, media: false };
 }
 
-export async function streamProvider(provider: Provider, messages: ChatTurn[], maxTokens: number, signal: AbortSignal, onChunk?: (text: string) => void, nativeBrief = false, schema?: object) {
+export async function streamProvider(provider: Provider, messages: ChatTurn[], maxTokens: number, signal: AbortSignal, onChunk?: (text: string) => void, nativeBrief = false, schema?: object, temperature = 0) {
   const response = await request(provider, "/chat/completions", signal, {
-    model: provider.model, messages, stream: true, max_tokens: maxTokens, temperature: 0,
+    model: provider.model, messages, stream: true, max_tokens: maxTokens, temperature,
     // Local servers can hold a small model to a JSON shape. Hosted APIs vary, so they rely on the prompt.
     ...(schema && isLoopback(new URL(provider.baseUrl)) ? { response_format: { type: "json_schema", json_schema: { name: "reply", strict: true, schema } } } : {}),
     ...(nativeBrief && provider.disableThinking !== undefined

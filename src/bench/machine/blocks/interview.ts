@@ -188,7 +188,7 @@ export function nearest(ask: string, thing = "", works = "", live = false): { so
 }
 const lines = (o: Options) => Object.entries(o).map(([k, v]) => `- ${k}: ${v}`).join("\n");
 const reply = (pick: object) => ({ type: "object", additionalProperties: false, required: ["because", "pick"], properties: { because: { type: "string", maxLength: 110 }, pick } });
-export type Question = { id: string; messages: ChatTurn[]; schema: object };
+export type Question = { id: string; messages: ChatTurn[]; schema: object; /** How freely the model may think, where a surprise is wanted. Left out, it gives its likeliest answer, the same every time. */ warm?: number };
 
 const SORT_SYSTEM = `You help people design things to build at home. Decide what sort of thing they want. Reply with JSON.
 

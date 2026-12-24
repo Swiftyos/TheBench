@@ -22,10 +22,15 @@ export function Card({ title, line, tone, children, label, close }: { title: Rea
 }
 export const Fold = ({ title, children, open }: { title: ReactNode; children: ReactNode; open?: boolean }) => <details className="u-fold" open={open}><summary>{title}</summary>{children}</details>;
 
-/** What it's called, top left. Click it to call it something else. */
-export function Title({ name, rename, children }: { name: string; rename?: (to: string) => void; children?: ReactNode }) {
+const DICE = <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="3" width="14" height="14" rx="3.4" /><path d="M7 7h.01M13 13h.01M10 10h.01M13 7h.01M7 13h.01" strokeWidth="2.2" /></svg>;
+/** Gives names for what somebody asked for, one each time it's called. There's none without a model. */
+export const Namer = createContext<((words: string, had: string) => () => Promise<string | null>) | null>(null);
+/** What it's called, top left. Click it to call it something else, or have the model think of another. */
+export function Title({ name, rename, words, children }: { name: string; rename?: (to: string) => void; /** What they asked for. */ words?: string; children?: ReactNode }) {
+  const namer = useContext(Namer), next = useRef<{ words: string; go: () => Promise<string | null> } | null>(null), [busy, setBusy] = useState(false), now = useRef(rename); now.current = rename;
+  const another = async () => { if (!namer || !words) return; if (next.current?.words !== words) next.current = { words, go: namer(words, name) }; setBusy(true); const to = await next.current.go(); setBusy(false); if (to) now.current?.(to); else next.current = null; };
   const [on, setOn] = useState(false), done = (to: string) => { setOn(false); if (to.trim() && to.trim() !== name) rename?.(to); };
-  return <header className="u-title"><h1>{on ? <Naming name={name} done={done} /> : rename ? <button onClick={() => setOn(true)} title="Rename">{name}</button> : name}</h1>{children}</header>;
+  return <header className="u-title"><h1>{on ? <Naming name={name} done={done} /> : rename ? <button onClick={() => setOn(true)} title="Rename">{name}</button> : name}{!on && rename && words && namer && <button className={busy ? "u-dub busy" : "u-dub"} disabled={busy} onClick={() => void another()} aria-label="Another name" title="Another name">{DICE}</button>}</h1>{children}</header>;
 }
 /** A name being typed. Enter or clicking away keeps it, Escape doesn't. */
 /** Which version this is, and what's new in it for whoever asks. */

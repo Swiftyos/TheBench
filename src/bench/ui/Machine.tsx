@@ -270,7 +270,7 @@ export function MachineSpace({ id, ask, plan: start, pic, kernel, e, trouble, st
     <div className="u-tip" ref={tip} aria-hidden="true" />
     {still && <img className={`u-still ${still}`} src={first} alt="" />}
     {wait && (!still || trouble || viewError) && <div className={still ? "u-wait low" : "u-wait"} role="status"><p>{wait}</p>{trouble && <button className="b-alt" onClick={() => location.reload()}>Reload the page</button>}</div>}
-    <Title name={title} rename={plan && !working ? (n) => put(renamed(plan, n)) : undefined}>{mode !== "test" && <p>{line}</p>}{b?.m.only && <p className="u-only">Simulator only. Not for building.</p>}</Title>
+    <Title name={title} rename={plan && !working ? (n) => put(renamed(plan, n)) : undefined} words={plan?.ask}>{mode !== "test" && <p>{line}</p>}{b?.m.only && <p className="u-only">Simulator only. Not for building.</p>}</Title>
     {bar}
     {beds && plan && b && <Suspense fallback={null}><Beds plan={plan} b={b} studio={studio} wide={wide} close={() => setBeds(false)} files={() => { setBeds(false); go("make"); }} /></Suspense>}
     <aside className="u-side">{trouble ? null : mode === "design" || (!b && bad) ? card() : !b ? <Card title="Building it" line={`${SHAPES}…`} label="Where it stands" /> : mode === "make" ? null : never ? <Card tone="bad" title={cap(never.name)} line={never.says} label="Why it can't be made" /> : mode === "test" ? <Drive d={drive} b={b} /> : <Analyse s={study} b={b} studio={studio} put={(x, f) => { if (!plan) return; const [what, ...to] = x.says.split(": "); offered({ ...x.plan, log: [...plan.log, { who: "you", what, pick: to.join(": ") || "changed", because: `For "${low(f.name)}". ${x.gives}` }] }); }} />}</aside>

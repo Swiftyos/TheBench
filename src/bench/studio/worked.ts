@@ -12,6 +12,7 @@ import { askWhat, readWhat } from "../things/ask";
 import { pinned } from "./anything";
 import { amounts } from "./brief";
 import { quick, strong, trial, worst } from "./checks";
+import { funName } from "./names";
 import { mean, oddsOf, pick } from "./odds";
 import { build, type Entry, type Plan } from "./plan";
 import { answer, settleDown, type Bench, type Event } from "./studio";
@@ -86,7 +87,8 @@ export async function* designWorked(b: Bench, ask: string, log: Entry[], put: Pu
   const it = job ?? (await jobIn(b, ask)); if (!it || /* Nothing here makes parts, so there is nothing to work out. */ !(b.ways ?? (await import("../core/ways")).OPEN).length) return undefined; const got = jobsFrom(ask, it.id); if (isNo(got)) { yield { kind: "refused", says: cant(got) }; return null; } const { jobs, said } = got;
   const thing = low(it.named ?? (await answer(b, askWhat(ask), readWhat)).v?.thing ?? (front(ask).replace(/^(?:an?|the|some) /i, "") || "project")), tools = TOOL_IDS.filter((t) => (b.tools ?? START).includes(t)), core: Kept = { thing, jobs, shop: { tools, hour: HOUR }, picks: {} };
   yield put(it.named ? "you" : "model", "What it is", thing, it.named ? "Your own words settle it" : `It has to ${MEASURES[it.id].says}`); for (const j of jobs) yield put(said[j.measure]?.length ? "you" : "bench", "Its job", low(j.says).replace(/\.$/, ""), said[j.measure]?.length ? `You said ${quote(said[j.measure])}` : j.set === "rule" ? "It always goes with that" : "The usual, because you gave no number"); yield put(b.tools ? "you" : "bench", "Made with", toolWords(tools), b.tools ? "The tools you've ticked under Materials. Tick others and it gets made another way" : "What most people have. Tick your own under Materials");
-  return yield* workOut(b, workedPlan(ask, core, { log: [...log], by: b.mind.name }), put, () => [...log]);
+  const { name } = await funName(b, ask); if (name) yield put("model", "Name", name, "Click its name to call it something else");
+  return yield* workOut(b, { ...workedPlan(ask, core, { log: [...log], by: b.mind.name }), ...(name ? { name } : {}) }, put, () => [...log]);
 }
 
 // ---- changing one that's there ----

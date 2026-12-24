@@ -98,15 +98,15 @@ export class LocalModelClient {
     return await this.call<string>({ type: 'route', messages }, { signal }) === 'A';
   }
 
-  stream(type: "chat" | "generate", messages: ChatTurn[], handlers: RequestHandlers & { maxNewTokens?: number; nativeBrief?: boolean; binaryChoice?: boolean; pageContent?: boolean; image?: Blob | null; audio?: Float32Array | null; schema?: object } = {}): Promise<string> {
-    const { maxNewTokens, nativeBrief, pageContent, image, audio, schema, ...rest } = handlers;
+  stream(type: "chat" | "generate", messages: ChatTurn[], handlers: RequestHandlers & { maxNewTokens?: number; nativeBrief?: boolean; binaryChoice?: boolean; pageContent?: boolean; image?: Blob | null; audio?: Float32Array | null; schema?: object; temperature?: number } = {}): Promise<string> {
+    const { maxNewTokens, nativeBrief, pageContent, image, audio, schema, temperature, ...rest } = handlers;
     if (this.provider && this.connection && this.ready) {
       if (image || audio) return Promise.reject(new Error("The API is text-only in Studio."));
       const signal = this.connection.signal;
       return streamProvider(this.provider, messages, maxNewTokens ?? (type === "generate" ? 768 : 96),
-        rest.signal ? AbortSignal.any([signal, rest.signal]) : signal, rest.onChunk, this.nativeBrief && nativeBrief, schema);
+        rest.signal ? AbortSignal.any([signal, rest.signal]) : signal, rest.onChunk, this.nativeBrief && nativeBrief, schema, temperature);
     }
-    const payload: Record<string, unknown> = { type: handlers.binaryChoice ? "route" : type, messages, maxNewTokens, pageContent };
+    const payload: Record<string, unknown> = { type: handlers.binaryChoice ? "route" : type, messages, maxNewTokens, pageContent, temperature };
     if (image) payload.image = image;
     if (audio) payload.audio = audio;
     return this.call<string>(payload, rest);
