@@ -1,0 +1,774 @@
+[
+{
+"name": "vac-x",
+"ask": "a robot",
+"sort": "robot",
+"way": "two wheels",
+"extras": [
+"brush",
+"map",
+"bump",
+"lights",
+"speaker",
+"microphone",
+"ai",
+"screen"
+]
+},
+{
+"name": "vac-mop",
+"ask": "a robot",
+"sort": "robot",
+"way": "two wheels",
+"extras": [
+"mop",
+"brush",
+"bump"
+]
+},
+{
+"name": "vac-s",
+"ask": "a robot",
+"sort": "robot",
+"way": "two wheels",
+"extras": [
+"brush",
+"map",
+"bump"
+],
+"tune": {
+"body.long": 260,
+"body.wide": 260,
+"body.tall": 70,
+"wheels.size": 50
+}
+},
+{
+"name": "vac-b",
+"ask": "a robot",
+"sort": "robot",
+"way": "two wheels",
+"extras": [
+"brush",
+"map",
+"bump"
+],
+"tune": {
+"body.long": 420,
+"body.wide": 420,
+"body.tall": 120,
+"wheels.size": 90
+}
+},
+{
+"name": "vac-box",
+"ask": "a robot",
+"sort": "robot",
+"way": "two wheels",
+"extras": [
+"brush",
+"map",
+"bump"
+],
+"tune": {
+"body.shape": "box"
+}
+},
+{
+"name": "two",
+"ask": "a robot",
+"sort": "robot",
+"way": "two wheels",
+"extras": [
+"bump"
+]
+},
+{
+"name": "two-x",
+"ask": "a robot",
+"sort": "robot",
+"way": "two wheels",
+"extras": [
+"motion",
+"dial",
+"camera",
+"speaker"
+]
+},
+{
+"name": "two-game",
+"ask": "a robot",
+"sort": "robot",
+"way": "two wheels",
+"extras": [
+"gamepad",
+"face",
+"lights"
+]
+},
+{
+"name": "two-pod",
+"ask": "a robot",
+"sort": "robot",
+"way": "two wheels",
+"extras": [
+"camera"
+],
+"tune": {
+"body.shape": "pod"
+}
+},
+{
+"name": "two-tor",
+"ask": "a robot",
+"sort": "robot",
+"way": "two wheels",
+"extras": [
+"camera",
+"screen"
+],
+"tune": {
+"body.shape": "torso"
+}
+},
+{
+"name": "two-ply",
+"ask": "a robot",
+"sort": "robot",
+"way": "two wheels",
+"extras": [
+"camera",
+"screen"
+],
+"tune": {
+"body.of": "ply"
+}
+},
+{
+"name": "two-s",
+"ask": "a robot",
+"sort": "robot",
+"way": "two wheels",
+"extras": [],
+"tune": {
+"body.long": 60,
+"body.wide": 60,
+"body.tall": 40,
+"wheels.size": 30
+}
+},
+{
+"name": "two-tray",
+"ask": "a robot",
+"sort": "robot",
+"way": "two wheels",
+"extras": [
+"tray",
+"map",
+"speaker"
+]
+},
+{
+"name": "line",
+"ask": "a robot",
+"sort": "robot",
+"way": "two wheels",
+"extras": [
+"line"
+]
+},
+{
+"name": "bal-x",
+"ask": "a robot",
+"sort": "robot",
+"way": "balance",
+"extras": [
+"camera",
+"lights",
+"speaker",
+"face"
+]
+},
+{
+"name": "bal-s",
+"ask": "a robot",
+"sort": "robot",
+"way": "balance",
+"extras": [],
+"tune": {
+"body.long": 40,
+"body.wide": 80,
+"body.tall": 90,
+"wheels.size": 50
+}
+},
+{
+"name": "bal-b",
+"ask": "a robot",
+"sort": "robot",
+"way": "balance",
+"extras": [
+"camera"
+],
+"tune": {
+"body.long": 120,
+"body.wide": 260,
+"body.tall": 600,
+"wheels.size": 200
+}
+},
+{
+"name": "bal-pod",
+"ask": "a robot",
+"sort": "robot",
+"way": "balance",
+"extras": [],
+"tune": {
+"body.shape": "pod"
+}
+},
+{
+"name": "rov-x",
+"ask": "a robot",
+"sort": "robot",
+"way": "four wheels",
+"extras": [
+"camera",
+"map",
+"arm",
+"lights",
+"gps",
+"solar"
+]
+},
+{
+"name": "rov-tray",
+"ask": "a robot",
+"sort": "robot",
+"way": "four wheels",
+"extras": [
+"tray",
+"map",
+"camera",
+"speaker"
+]
+},
+{
+"name": "rov-s",
+"ask": "a robot",
+"sort": "robot",
+"way": "four wheels",
+"extras": [
+"camera"
+],
+"tune": {
+"body.long": 120,
+"body.wide": 80,
+"body.tall": 50,
+"wheels.size": 50
+}
+},
+{
+"name": "rov-b",
+"ask": "a robot",
+"sort": "robot",
+"way": "four wheels",
+"extras": [
+"camera"
+],
+"tune": {
+"body.long": 600,
+"body.wide": 400,
+"body.tall": 180,
+"wheels.size": 210
+}
+},
+{
+"name": "rov-pod",
+"ask": "a robot",
+"sort": "robot",
+"way": "four wheels",
+"extras": [
+"camera"
+],
+"tune": {
+"body.shape": "pod"
+}
+},
+{
+"name": "rov-ply",
+"ask": "a robot",
+"sort": "robot",
+"way": "four wheels",
+"extras": [
+"camera",
+"lights"
+],
+"tune": {
+"body.of": "ply"
+}
+},
+{
+"name": "rov-haul",
+"ask": "a robot",
+"sort": "robot",
+"way": "four wheels",
+"extras": [
+"tray",
+"camera"
+],
+"tune": {
+"load": 25
+}
+},
+{
+"name": "mow-x",
+"ask": "a robot",
+"sort": "robot",
+"way": "four wheels",
+"extras": [
+"mower",
+"gps",
+"camera",
+"lights",
+"solar"
+]
+},
+{
+"name": "mow-s",
+"ask": "a robot",
+"sort": "robot",
+"way": "four wheels",
+"extras": [
+"mower",
+"gps"
+],
+"tune": {
+"body.long": 420,
+"body.wide": 300,
+"wheels.size": 120,
+"mower.cut": 20
+}
+},
+{
+"name": "mow-b",
+"ask": "a robot",
+"sort": "robot",
+"way": "four wheels",
+"extras": [
+"mower",
+"gps"
+],
+"tune": {
+"body.long": 700,
+"body.wide": 500,
+"wheels.size": 210,
+"mower.cut": 60
+}
+},
+{
+"name": "tank-x",
+"ask": "a robot",
+"sort": "robot",
+"way": "tracks",
+"extras": [
+"camera",
+"lights",
+"arm",
+"speaker",
+"map"
+]
+},
+{
+"name": "tank-s",
+"ask": "a robot",
+"sort": "robot",
+"way": "tracks",
+"extras": [
+"camera"
+],
+"tune": {
+"body.long": 140,
+"body.wide": 70,
+"body.tall": 50,
+"wheels.size": 40
+}
+},
+{
+"name": "tank-b",
+"ask": "a robot",
+"sort": "robot",
+"way": "tracks",
+"extras": [
+"camera"
+],
+"tune": {
+"body.long": 500,
+"body.wide": 260,
+"body.tall": 140,
+"wheels.size": 130
+}
+},
+{
+"name": "tank-ply",
+"ask": "a robot",
+"sort": "robot",
+"way": "tracks",
+"extras": [
+"camera",
+"lights"
+],
+"tune": {
+"body.of": "ply"
+}
+},
+{
+"name": "hov-x",
+"ask": "a robot",
+"sort": "robot",
+"way": "air cushion",
+"extras": [
+"camera",
+"lights",
+"speaker"
+]
+},
+{
+"name": "hov-s",
+"ask": "a robot",
+"sort": "robot",
+"way": "air cushion",
+"extras": [],
+"tune": {
+"body.long": 200,
+"body.wide": 140
+}
+},
+{
+"name": "hov-b",
+"ask": "a robot",
+"sort": "robot",
+"way": "air cushion",
+"extras": [],
+"tune": {
+"body.long": 420,
+"body.wide": 300,
+"cushion.speed": 4
+}
+},
+{
+"name": "duck-x",
+"ask": "a robot duck",
+"sort": "robot",
+"way": "two legs",
+"extras": [
+"camera",
+"speaker",
+"microphone",
+"ai",
+"lights",
+"tail"
+],
+"like": "duck"
+},
+{
+"name": "duck-b",
+"ask": "a robot duck",
+"sort": "robot",
+"way": "two legs",
+"extras": [
+"camera"
+],
+"tune": {
+"legs.tall": 200,
+"head.size": 120,
+"body.long": 220,
+"body.wide": 170,
+"body.tall": 130
+},
+"like": "duck"
+},
+{
+"name": "duck-hob",
+"ask": "a robot duck",
+"sort": "robot",
+"way": "two legs",
+"extras": [
+"camera"
+],
+"tune": {
+"legs.servo": "hobby"
+},
+"like": "duck"
+},
+{
+"name": "man-x",
+"ask": "a humanoid robot",
+"sort": "robot",
+"way": "two legs",
+"extras": [
+"camera",
+"face",
+"speaker",
+"microphone",
+"ai",
+"lights"
+],
+"like": "person"
+},
+{
+"name": "man-s",
+"ask": "a humanoid robot",
+"sort": "robot",
+"way": "two legs",
+"extras": [
+"camera"
+],
+"tune": {
+"legs.tall": 130,
+"arms.long": 120,
+"head.size": 70,
+"body.long": 70,
+"body.wide": 110,
+"body.tall": 110
+},
+"like": "person"
+},
+{
+"name": "man-b",
+"ask": "a humanoid robot",
+"sort": "robot",
+"way": "two legs",
+"extras": [
+"camera"
+],
+"tune": {
+"legs.tall": 300,
+"arms.long": 300,
+"head.size": 140,
+"body.long": 150,
+"body.wide": 240,
+"body.tall": 240
+},
+"like": "person"
+},
+{
+"name": "man-hob",
+"ask": "a humanoid robot",
+"sort": "robot",
+"way": "two legs",
+"extras": [
+"camera"
+],
+"tune": {
+"legs.servo": "hobby"
+},
+"like": "person"
+},
+{
+"name": "dog-x",
+"ask": "a robot dog",
+"sort": "robot",
+"way": "four legs",
+"extras": [
+"camera",
+"speaker",
+"microphone",
+"ai",
+"tail",
+"lights"
+],
+"like": "dog"
+},
+{
+"name": "dog-tray",
+"ask": "a robot dog",
+"sort": "robot",
+"way": "four legs",
+"extras": [
+"tray",
+"map"
+],
+"like": "dog"
+},
+{
+"name": "dog-arm",
+"ask": "a robot dog",
+"sort": "robot",
+"way": "four legs",
+"extras": [
+"arm",
+"camera"
+],
+"like": "dog"
+},
+{
+"name": "dog-s",
+"ask": "a robot dog",
+"sort": "robot",
+"way": "four legs",
+"extras": [
+"camera"
+],
+"tune": {
+"legs.tall": 95,
+"body.long": 160,
+"body.wide": 80,
+"body.tall": 50,
+"head.size": 70
+},
+"like": "dog"
+},
+{
+"name": "dog-b",
+"ask": "a robot dog",
+"sort": "robot",
+"way": "four legs",
+"extras": [
+"camera"
+],
+"tune": {
+"legs.tall": 300,
+"body.long": 420,
+"body.wide": 200,
+"body.tall": 130,
+"head.size": 160
+},
+"like": "dog"
+},
+{
+"name": "dog-hob",
+"ask": "a robot dog",
+"sort": "robot",
+"way": "four legs",
+"extras": [
+"camera"
+],
+"tune": {
+"legs.servo": "hobby"
+},
+"like": "dog"
+},
+{
+"name": "dog-pod",
+"ask": "a robot dog",
+"sort": "robot",
+"way": "four legs",
+"extras": [
+"camera"
+],
+"tune": {
+"body.shape": "pod"
+},
+"like": "dog"
+},
+{
+"name": "bug-x",
+"ask": "a hexapod",
+"sort": "robot",
+"way": "six legs",
+"extras": [
+"camera",
+"speaker",
+"lights",
+"map"
+]
+},
+{
+"name": "bug-arm",
+"ask": "a hexapod",
+"sort": "robot",
+"way": "six legs",
+"extras": [
+"arm",
+"camera"
+]
+},
+{
+"name": "bug-tray",
+"ask": "a hexapod",
+"sort": "robot",
+"way": "six legs",
+"extras": [
+"tray"
+]
+},
+{
+"name": "bug-s",
+"ask": "a hexapod",
+"sort": "robot",
+"way": "six legs",
+"extras": [
+"camera"
+],
+"tune": {
+"legs.tall": 90,
+"body.long": 150,
+"body.wide": 80,
+"body.tall": 45
+}
+},
+{
+"name": "bug-b",
+"ask": "a hexapod",
+"sort": "robot",
+"way": "six legs",
+"extras": [
+"camera"
+],
+"tune": {
+"legs.tall": 220,
+"body.long": 400,
+"body.wide": 220,
+"body.tall": 110
+}
+},
+{
+"name": "bug-hob",
+"ask": "a hexapod",
+"sort": "robot",
+"way": "six legs",
+"extras": [
+"camera"
+],
+"tune": {
+"legs.servo": "hobby"
+}
+},
+{
+"name": "bug-drum",
+"ask": "a hexapod",
+"sort": "robot",
+"way": "six legs",
+"extras": [
+"camera"
+],
+"tune": {
+"body.shape": "drum"
+}
+},
+{
+"name": "bug-pod",
+"ask": "a hexapod",
+"sort": "robot",
+"way": "six legs",
+"extras": [
+"camera"
+],
+"tune": {
+"body.shape": "pod"
+}
+},
+{
+"name": "bug-tor",
+"ask": "a hexapod",
+"sort": "robot",
+"way": "six legs",
+"extras": [
+"camera"
+],
+"tune": {
+"body.shape": "torso"
+}
+}
+]

@@ -1,0 +1,88 @@
+// How big a chip is and how fast it could run: an estimate, made the way the real tools start. Every sum is taken down to single bits, the bits are covered with 4-input lookup tables, and registers and memories are packed as each FPGA family allows.
+// It leaves out what the real tools do next, placing and wiring, and their cleverer tricks. Only they give the true figure.
+import type { Do, F, Flat } from "./sim";
+
+export type Chip = {
+  /** Depth and width a block memory can take. */ blocks: [number, number][]; /** Small memories can live in lookup tables: 16 words by 4 bits in this many. */ small?: number; /** Widest product one multiplier makes. */ by: number; /** A register and a lookup table can leave the cell separately. */ loose: boolean;
+  /** Nanoseconds: clock to output, one lookup table with a typical wire, one carry bit, getting on or off a carry chain, block memory output, big single-port block output, multiplier, set up. */ ns: { out: number; level: number; carry: number; ride: number; memory: number; big: number; times: number; setup: number };
+};
+export type Size = { cells: number; luts: number; flops: number; carry: number; blocks: number; huge: number; times: number; /** Bits kept in memories. */ bits: number; levels: number; mhz: number; /** What the slowest path ends at. */ slowest: string; /** Cells by part of the chip, in the order found. */ parts: Record<string, number> };
+
+/** Blocks a memory takes: the best shape, and cells to choose between blocks when it's deeper than one. */
+export function blocksFor(c: Chip, depth: number, w: number, lane = w): { blocks: number; pick: number } {
+  let best = { blocks: Infinity, pick: 0 }; for (const [d, bw] of c.blocks) { const deep = Math.ceil(depth / d), n = deep * (lane < w && lane < 8 ? (w / lane) * Math.ceil(lane / bw) : Math.ceil(w / bw)); if (n < best.blocks || (n === best.blocks && deep === 1)) best = { blocks: n, pick: deep > 1 ? Math.ceil((w * (deep - 1)) / 1.5) + deep : 0 }; } return best;
+}
+
+/** What the memories need, which is quick to work out and often settles whether a design fits. */
+export function stores(d: Flat, c: Chip): { blocks: number; huge: number; /** Lookup tables used as memory, or to choose between blocks. */ room: number; pick: number; held: number; bits: number } {
+  const reads = new Array<number>(d.mems.length).fill(0), look = (l: Do[]): void => l.forEach((s) => { if ("load" in s) reads[s.load]++; else if ("when" in s) { look(s.yes); look(s.no); } else if ("on" in s) { s.arms.forEach((a) => look(a.steps)); look(s.other); } }); look(d.steps); const t = { blocks: 0, huge: 0, room: 0, pick: 0, held: 0, bits: 0 };
+  d.mems.forEach((m, i) => { const n = Math.max(1, reads[i]); t.bits += m.w * m.depth; if (m.huge) { t.huge += Math.ceil(m.depth / 16384) * Math.ceil(m.w / 16); return; } if (c.small && m.depth <= 64 && m.w * m.depth <= 1024) { t.room += Math.ceil(m.depth / 16) * Math.ceil(m.w / 4) * c.small * n; t.held += m.w * n; return; } const b = blocksFor(c, m.depth, m.w, m.lane); t.blocks += b.blocks * n; t.pick += b.pick * n; }); return t;
+}
+
+export function measure(d: Flat, c: Chip): Size {
+  // Gates: node 0 is the constant; a positive number is a node, doubled, with 1 added when upside down.
+  const left: number[] = [0], right: number[] = [0], hash = new Map<number, number>(), NO = 0, YES = 1, leaf = () => { left.push(-1); right.push(-1); return (left.length - 1) * 2; }, not = (a: number) => a ^ 1;
+  const and = (a: number, b: number): number => { if (a > b) [a, b] = [b, a]; if (a === NO || a === not(b)) return NO; if (a === YES || a === b) return b; const k = a * 2 ** 26 + b, old = hash.get(k); if (old !== undefined) return old; left.push(a); right.push(b); const n = (left.length - 1) * 2; hash.set(k, n); return n; };
+  const or = (a: number, b: number) => not(and(not(a), not(b))), xor = (a: number, b: number) => (a < 2 ? b ^ a : b < 2 ? a ^ b : or(and(a, not(b)), and(not(a), b))), either = (s: number, a: number, b: number) => or(and(s, a), and(not(s), b)), picks = new Map<number, [number, number, number]>();
+  /** One of two. When both sides are choices by the same bit it is one of four, which two tables can do if the first one's answer is reused as the second one's question. */
+  const mux = (s: number, a: number, b: number): number => { if (a === b) return a; const p = picks.get(a), q = picks.get(b); if (p && q && p[0] === q[0] && s > 1) { const t = either(s, p[0], b); return either(s, either(t, p[1], p[2]), t); } const m = either(s, a, b); if (s > 1 && a > 1 && b > 1) picks.set(m, [s, a, b]); return m; };
+  // Four at a time, as that is what a lookup table takes.
+  const tree = (l: number[], f: (a: number, b: number) => number, none: number): number => { if (!l.length) return none; while (l.length > 1) { const n: number[] = []; for (let i = 0; i < l.length; i += 4) n.push(l.slice(i, i + 4).reduce(f)); l = n; } return l[0]; };
+  type Chain = { ins: number[][]; outs: number[]; name: string }; const chains: Chain[] = [], hard: { ins: number[]; outs: number[]; kind: "times" }[] = [], maker = new Map<number, Chain>();
+  /** A carry chain: sum bits come out of it as if from nowhere. */
+  const chain = (a: number[], b: number[], sum: boolean): number[] => { const ins = a.map((x, i) => [x, b[i]]), outs = sum ? a.map(leaf) : [leaf()], ch = { ins, outs, name: "" }; chains.push(ch); outs.forEach((o) => maker.set(o >> 1, ch)); return outs; };
+  const flops = new Map<number, number[]>(), memo = new Map<F, number[]>(), split = (v: number, w: number) => Array.from({ length: w }, (_, i) => Math.floor(v / 2 ** i) % 2); d.regs.forEach((r, i) => flops.set(i, Array.from({ length: r.w }, leaf))); let times = 0;
+  const bits = (f: F): number[] => {
+    const old = memo.get(f); if (old) return old; const w = f.w, go = (): number[] => {
+      if (f.op === "num") return split(f.v, w); if (f.op === "reg") return flops.get(f.v)!; const a = bits(f.a[0]);
+      switch (f.op) {
+        case "not": return a.map(not); case "part": return a.slice(f.v, f.v + w); case "sx": return Array.from({ length: w }, (_, i) => a[Math.min(i, a.length - 1)]); case "cat": return [...f.a].reverse().flatMap(bits);
+        case "any": return [not(tree(a.map(not), and, YES))]; case "all": return [tree([...a], and, YES)]; case "odd": return [tree([...a], xor, NO)]; case "mux": { const y = bits(f.a[1]), n = bits(f.a[2]); return y.map((x, i) => mux(a[0], x, n[i])); }
+        case "shl": case "shr": case "sar": { const n = f.a[1], fill = f.op === "sar" ? a[w - 1] : NO, by = (l: number[], k: number) => l.map((_, i) => (f.op === "shl" ? (i >= k ? l[i - k] : NO) : (l[i + k] ?? fill))); return n.op === "num" ? by(a, n.v) : bits(n).reduce((l, s, i) => { const m = by(l, 2 ** i); return l.map((x, j) => mux(s, m[j], x)); }, a); }
+      }
+      const b = bits(f.a[1]);
+      switch (f.op) {
+        case "and": return a.map((x, i) => and(x, b[i])); case "or": return a.map((x, i) => or(x, b[i])); case "xor": return a.map((x, i) => xor(x, b[i]));
+        case "eq": case "ne": { const l: number[] = []; for (let i = 0; i < a.length; i += 2) l.push(i + 1 < a.length ? and(not(xor(a[i], b[i])), not(xor(a[i + 1], b[i + 1]))) : not(xor(a[i], b[i]))); const e = tree(l, and, YES); return [f.op === "eq" ? e : not(e)]; }
+        case "add": case "sub": { let k = 0; while (k < w && b[k] === NO) k++; if (k === w) return a; if (w - k === 1) return [...a.slice(0, k), xor(a[k], b[k])]; return [...a.slice(0, k), ...chain(a.slice(k), b.slice(k), true)]; }
+        case "lt": case "lts": if (a.length === 1) return [f.op === "lt" ? and(not(a[0]), b[0]) : and(a[0], not(b[0]))]; return chain(a, b, false);
+        case "mul": case "muls": { times += Math.ceil(f.a[0].w / c.by) * Math.ceil(f.a[1].w / c.by); const outs = Array.from({ length: w }, leaf); hard.push({ ins: [...a, ...b], outs, kind: "times" }); return outs; }
+        default: throw new Error("no gates for " + f.op);
+      }
+    }, r = go(); memo.set(f, r); return r;
+  };
+  // What each register takes in, and when. A choice between a fixed number and a sum uses the register's own reset pin, and keeping its value uses its enable pin.
+  type Bit = { /** Go to the fixed value k. */ r: number; k: number; /** Otherwise this; -1 if it never is anything else. */ v: number }; type Next = { on: number; b: Bit[] };
+  const flat = (x: Bit) => (x.v < 0 ? x.k : x.r === NO ? x.v : mux(x.r, x.k, x.v)), some = (v: number): Bit => (v < 2 ? { r: YES, k: v, v: -1 } : { r: NO, k: NO, v }), pick = (c: number, x: Bit, y: Bit): Bit => { if (x.v >= 0 && y.v >= 0) return some(mux(c, flat(x), flat(y))); if (x.v < 0 && y.v < 0) return x.k === y.k ? x : some(x.k ? c : not(c)); const [f, o, on] = x.v < 0 ? [x, y, c] : [y, x, not(c)], v = o.r !== NO && o.k !== f.k ? { r: NO, v: flat(o) } : o; return { r: or(on, v.r), k: f.k, v: v.v }; };
+  const ports: { m: number; ins: number[]; read: boolean; to?: number }[] = [], hits = (s: Extract<Do, { on: F }>) => { const v = bits(s.on), h = s.arms.map((a) => tree(split(a.at, v.length).map((b, i) => (b ? v[i] : not(v[i]))), and, YES)); return [...h, s.other.length ? tree(h.map(not), and, YES) : NO]; };
+  const next = (list: Do[]): Map<number, Next> => { const cur = new Map<number, Next>(), over = (r: number, n: Next) => { const o = cur.get(r); cur.set(r, !o || n.on === YES ? n : { on: or(o.on, n.on), b: n.b.map((x, i) => pick(n.on, x, o.b[i])) }); }; for (const s of list) {
+    if ("set" in s) over(s.set, { on: YES, b: bits(s.v).map(some) }); else if ("when" in s) { const c = bits(s.when)[0], y = next(s.yes), n = next(s.no); for (const r of new Set([...y.keys(), ...n.keys()])) { const p = y.get(r), q = n.get(r); over(r, p && q ? { on: mux(c, p.on, q.on), b: p.b.map((x, i) => pick(c, x, q.b[i])) } : p ? { on: and(c, p.on), b: p.b } : { on: and(not(c), q!.on), b: q!.b }); } }
+    else if ("on" in s) { const h = hits(s), arms = [...s.arms.map((a) => a.steps), s.other].map(next); for (const r of new Set(arms.flatMap((a) => [...a.keys()]))) { const l = arms.flatMap((a, i) => (a.has(r) ? [{ h: h[i], n: a.get(r)! }] : [])); over(r, { on: tree(l.map((x) => and(x.h, x.n.on)), or, NO), b: l.length === 1 ? l[0].n.b : l[0].n.b.map((_, i) => (l.every((x) => x.n.b[i].v < 0 && x.n.b[i].k === l[0].n.b[i].k) ? l[0].n.b[i] : some(tree(l.map((x) => and(x.h, flat(x.n.b[i]))), or, NO)))) }); } }
+  } return cur; }, walk = (list: Do[], on: number) => { for (const s of list) if ("when" in s) { const w = bits(s.when)[0]; walk(s.yes, and(on, w)); walk(s.no, and(on, not(w))); } else if ("on" in s) { const h = hits(s); s.arms.forEach((a, i) => walk(a.steps, and(on, h[i]))); walk(s.other, and(on, h.at(-1)!)); } else if ("store" in s) ports.push({ m: s.store, ins: [on, ...bits(s.at), ...bits(s.v), ...(s.lanes ? bits(s.lanes) : [])], read: false }); else if ("load" in s) ports.push({ m: s.load, ins: [on, ...bits(s.at)], read: true, to: s.to }); }; walk(d.steps, YES);
+  const roots: { lit: number; name: string; flop?: boolean }[] = [], loaded = new Set(ports.flatMap((p) => (p.read ? [p.to!] : []))), arms = next(d.steps); let held = 0;
+  for (const [r, n] of arms) { if (loaded.has(r)) continue; const name = d.regs[r].name; held += d.regs[r].w; if (n.on > 1) roots.push({ lit: n.on, name }); for (const x of n.b) { if (x.r > 1 && x.v >= 0) roots.push({ lit: x.r, name }); if (x.v > 1) roots.push({ lit: x.v, name, flop: true }); } }
+  for (const p of ports) for (const i of p.ins) if (i > 1) roots.push({ lit: i, name: p.read ? d.regs[p.to!].name : d.mems[p.m].name }); for (const h of hard) for (const i of h.ins) if (i > 1) roots.push({ lit: i, name: "a product" }); for (const f of d.outs) for (const b of bits(f)) if (b > 1) roots.push({ lit: b, name: "a pin" });
+  // Chains only count if something wants them, so follow the roots back through them.
+  const N = left.length, wanted = new Uint8Array(N), used = new Set<Chain>(), stack: { n: number; name: string }[] = roots.map((r) => ({ n: r.lit >> 1, name: r.name })), extra: { lit: number; name: string }[] = [];
+  while (stack.length) { const { n, name } = stack.pop()!; if (wanted[n]) continue; wanted[n] = 1; if (left[n] >= 0) { if (n) stack.push({ n: left[n] >> 1, name }, { n: right[n] >> 1, name }); continue; } const ch = maker.get(n); if (ch && !used.has(ch)) { used.add(ch); ch.name = name; for (const p of ch.ins) for (const i of p) if (i > 1) { extra.push({ lit: i, name }); stack.push({ n: i >> 1, name }); } } }
+  // Cover with 4-input tables: keep the few cheapest ways to make each node, then take what the outputs need. A second and third go know better what is shared.
+  const cuts: number[][][] = new Array(N), share = new Float64Array(N), flow = new Float64Array(N), best: (number[] | undefined)[] = new Array(N), ends = [...roots.map((r) => r.lit >> 1), ...extra.map((r) => r.lit >> 1)]; for (let i = 1; i < N; i++) if (left[i] >= 0) { share[left[i] >> 1]++; share[right[i] >> 1]++; } for (const e of ends) share[e]++;
+  const join = (a: number[], b: number[]): number[] | null => { const o: number[] = []; let i = 0, j = 0; while (i < a.length || j < b.length) { const x = j >= b.length || (i < a.length && a[i] <= b[j]) ? a[i] : b[j]; if (i < a.length && a[i] === x) i++; if (j < b.length && b[j] === x) j++; if (o.length === 4) return null; o.push(x); } return o; };
+  let luts = 0; const taken = new Uint32Array(N);
+  for (let round = 0; round < 4; round++) {
+    for (let i = 1; i < N; i++) { if (!wanted[i]) continue; if (left[i] < 0) { cuts[i] = [[i]]; flow[i] = 0; continue; } const l = left[i] >> 1, r = right[i] >> 1, seen = new Set<string>(), all: { c: number[]; f: number }[] = []; for (const a of cuts[l]) for (const b of cuts[r]) { const k = join(a, b); if (!k) continue; const key = k.join(); if (seen.has(key)) continue; seen.add(key); let f = 1; for (const x of k) f += flow[x]; all.push({ c: k, f }); } all.sort((x, y) => x.f - y.f || x.c.length - y.c.length); const keep = all.slice(0, 10); best[i] = keep[0].c; flow[i] = keep[0].f / Math.max(1, share[i]); cuts[i] = [...keep.map((x) => x.c), [i]]; }
+    taken.fill(0); luts = 0; const todo: number[] = []; for (const e of ends) { if (left[e] >= 0 && e && !taken[e]) todo.push(e); taken[e]++; } while (todo.length) { const n = todo.pop()!; luts++; for (const x of best[n]!) { if (left[x] >= 0 && x && !taken[x]) todo.push(x); taken[x]++; } } for (let i = 1; i < N; i++) share[i] = (share[i] + 2 * Math.max(taken[i], 0.5)) / 3;
+  }
+  // Carry chains take a cell a bit; a comparison needs one more to get its answer off the chain.
+  let carry = 0; for (const ch of used) carry += ch.ins.length + (ch.outs.length < ch.ins.length ? 1 : 0);
+  // A register shares a cell with the table feeding it, if that table feeds nothing else.
+  let packed = 0; const once = new Set<number>(); for (const r of roots) if (r.flop) { const n = r.lit >> 1; if (once.has(n)) continue; once.add(n); if ((left[n] >= 0 && (c.loose || taken[n] === 1)) || (maker.has(n) && (c.loose || share[n] <= 1.5))) packed++; }
+  const { blocks, huge, room, pick: chooser, held: small, bits: mem } = stores(d, c); luts += chooser; held += small;
+  // Slowest path: tables in a row, plus carry bits along the way.
+  const at = new Float64Array(N), deep = new Uint16Array(N), done = new Uint8Array(N), T = c.ns, ram = new Map<number, number>(); for (const p of ports) if (p.read) for (const b of flops.get(p.to!)!) ram.set(b >> 1, Math.max(ram.get(b >> 1) ?? 0, d.mems[p.m].huge ? T.big : T.memory)); const slow = new Map<number, number[]>(); for (const h of hard) for (const o of h.outs) slow.set(o >> 1, h.ins);
+  const when = (start: number): void => { const st = [start]; while (st.length) { const n = st[st.length - 1]; if (done[n]) { st.pop(); continue; } const need: number[] = left[n] >= 0 && n ? best[n]! : maker.has(n) ? maker.get(n)!.ins.flat().map((l) => l >> 1) : (slow.get(n)?.map((l) => l >> 1) ?? []), wait = need.filter((x) => !done[x]); if (wait.length) { st.push(...wait); continue; } st.pop(); done[n] = 1; if (left[n] >= 0 && n) { for (const x of need) { at[n] = Math.max(at[n], at[x] + T.level); deep[n] = Math.max(deep[n], deep[x] + 1); } continue; } const ch = maker.get(n); if (ch) { const k = ch.outs.indexOf(n * 2), upto = ch.outs.length < ch.ins.length ? ch.ins.length - 1 : k; for (let j = 0; j <= upto; j++) for (const l of ch.ins[j]) { const v = at[l >> 1] + T.ride + T.carry * (upto - j); if (v > at[n]) at[n] = v; deep[n] = Math.max(deep[n], deep[l >> 1] + 1); } continue; } at[n] = slow.has(n) ? Math.max(...need.map((x) => at[x])) + T.times : n === 0 ? 0 : (ram.get(n) ?? T.out); } };
+  let worst = 0, levels = 0, slowest = ""; for (const r of roots) { const n = r.lit >> 1; when(n); if (at[n] > worst) { worst = at[n]; slowest = r.name; levels = deep[n]; } }
+  // Who the cells belong to: the first part that asks for them.
+  const parts: Record<string, number> = {}, owner = new Uint8Array(N), group = (name: string) => name.split(".").slice(0, -1).join(".") || "top", give = (name: string, n: number) => { parts[group(name)] = (parts[group(name)] ?? 0) + n; }; for (const r of [...roots, ...extra]) { const st = [r.lit >> 1]; let n = 0; while (st.length) { const x = st.pop()!; if (!x || left[x] < 0 || owner[x]) continue; owner[x] = 1; n++; st.push(...best[x]!); } if (n) give(r.name, n); } for (const ch of used) give(ch.name, ch.ins.length); for (const [r] of arms) if (!loaded.has(r)) give(d.regs[r].name, 0);
+  const all = luts + carry + room, alone = held - packed; return { cells: c.loose ? Math.max(all, held) : all + Math.max(0, alone), luts, flops: held, carry, blocks, huge, times, bits: mem, levels, mhz: 1000 / (worst + T.setup), slowest, parts };
+}

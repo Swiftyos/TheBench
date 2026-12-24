@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>CFBundleName</key><string>The Bench</string>
+  <key>CFBundleDisplayName</key><string>The Bench</string>
+  <!-- The page's own storage is kept under this name, so changing it later leaves people's settings behind. Pick the real one before anybody installs this. -->
+  <key>CFBundleIdentifier</key><string>local.bench.desktop</string>
+  <key>CFBundleExecutable</key><string>Bench</string>
+  <key>CFBundleIconFile</key><string>Bench</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+  <key>CFBundleShortVersionString</key><string>0.1.0</string>
+  <key>CFBundleVersion</key><string>1</string>
+  <key>CFBundleDevelopmentRegion</key><string>en</string>
+  <key>LSMinimumSystemVersion</key><string>14.0</string>
+  <key>LSApplicationCategoryType</key><string>public.app-category.graphics-design</string>
+  <!-- It starts in the top bar only. The Dock icon comes and goes with the window. -->
+  <key>LSUIElement</key><true/>
+  <!-- The page in a browser hands a design to the app with an address of this kind. The design is inside it. -->
+  <key>CFBundleURLTypes</key><array><dict><key>CFBundleURLName</key><string>A design for the Bench</string><key>CFBundleTypeRole</key><string>Editor</string><key>CFBundleURLSchemes</key><array><string>bench-design</string></array></dict></array>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>NSSupportsAutomaticTermination</key><false/>
+  <key>NSSupportsSuddenTermination</key><false/>
+  <!-- A model running on this machine is reached over plain http. Everything else has to be https. -->
+  <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
+</dict></plist>

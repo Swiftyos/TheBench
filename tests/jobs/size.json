@@ -1,0 +1,283 @@
+[
+{
+"name": "printer-x",
+"ask": "a 3D printer",
+"sort": "bedmachine",
+"way": "printer",
+"extras": [
+"screen",
+"camera",
+"enclosure"
+]
+},
+{
+"name": "printer-s",
+"ask": "a 3D printer",
+"sort": "bedmachine",
+"way": "printer",
+"extras": [],
+"tune": {
+"body.bed": 120,
+"body.high": 100,
+"body.speed": 30,
+"body.layer": 0.08
+}
+},
+{
+"name": "printer-b",
+"ask": "a 3D printer",
+"sort": "bedmachine",
+"way": "printer",
+"extras": [],
+"tune": {
+"body.bed": 400,
+"body.high": 450,
+"body.speed": 300,
+"body.layer": 0.32
+}
+},
+{
+"name": "mill-x",
+"ask": "a CNC mill for aluminium",
+"sort": "bedmachine",
+"way": "mill",
+"extras": [
+"screen",
+"enclosure"
+]
+},
+{
+"name": "mill-s",
+"ask": "a CNC mill for aluminium",
+"sort": "bedmachine",
+"way": "mill",
+"extras": [],
+"tune": {
+"body.long": 150,
+"body.wide": 150,
+"body.deep": 40,
+"body.feed": 100,
+"body.cuts": "wood"
+}
+},
+{
+"name": "mill-b",
+"ask": "a CNC mill for aluminium",
+"sort": "bedmachine",
+"way": "mill",
+"extras": [],
+"tune": {
+"body.long": 1000,
+"body.wide": 800,
+"body.deep": 120
+}
+},
+{
+"name": "plotter-x",
+"ask": "a pen plotter",
+"sort": "bedmachine",
+"way": "plotter",
+"extras": [
+"screen",
+"lights"
+]
+},
+{
+"name": "plotter-s",
+"ask": "a pen plotter",
+"sort": "bedmachine",
+"way": "plotter",
+"extras": [],
+"tune": {
+"plotter.paper": "A5"
+}
+},
+{
+"name": "plotter-b",
+"ask": "a pen plotter",
+"sort": "bedmachine",
+"way": "plotter",
+"extras": [],
+"tune": {
+"plotter.paper": "A3"
+}
+},
+{
+"name": "belt-x",
+"ask": "a conveyor belt that sorts by colour",
+"sort": "handler",
+"way": "belt",
+"extras": [
+"camera",
+"screen"
+]
+},
+{
+"name": "belt-s",
+"ask": "a conveyor belt that sorts by colour",
+"sort": "handler",
+"way": "belt",
+"extras": [],
+"tune": {
+"body.long": 300,
+"body.wide": 60,
+"body.speed": 0.05,
+"body.size": 15,
+"body.kinds": 2
+}
+},
+{
+"name": "belt-b",
+"ask": "a conveyor belt that sorts by colour",
+"sort": "handler",
+"way": "belt",
+"extras": [],
+"tune": {
+"body.long": 2000,
+"body.wide": 300,
+"body.speed": 0.5
+}
+},
+{
+"name": "feeder-x",
+"ask": "a feeder for my cat",
+"sort": "handler",
+"way": "dropper",
+"extras": [
+"screen",
+"speaker",
+"camera"
+]
+},
+{
+"name": "feeder-s",
+"ask": "a feeder for my cat",
+"sort": "handler",
+"way": "dropper",
+"extras": [],
+"tune": {
+"feeder.portion": 10,
+"feeder.meals": 1,
+"feeder.days": 1
+}
+},
+{
+"name": "feeder-b",
+"ask": "a feeder for my cat",
+"sort": "handler",
+"way": "dropper",
+"extras": [],
+"tune": {
+"feeder.portion": 400,
+"feeder.meals": 6,
+"feeder.days": 21
+}
+},
+{
+"name": "pills-x",
+"ask": "a pill dispenser for my grandmother",
+"sort": "handler",
+"way": "dropper",
+"extras": [
+"screen",
+"speaker"
+]
+},
+{
+"name": "pills-s",
+"ask": "a pill dispenser for my grandmother",
+"sort": "handler",
+"way": "dropper",
+"extras": [],
+"tune": {
+"pillbox.pills": 1,
+"pillbox.doses": 1
+}
+},
+{
+"name": "pills-b",
+"ask": "a pill dispenser for my grandmother",
+"sort": "handler",
+"way": "dropper",
+"extras": [],
+"tune": {
+"pillbox.pills": 8,
+"pillbox.doses": 4,
+"pillbox.days": 28
+}
+},
+{
+"name": "launcher-x",
+"ask": "a tennis ball launcher",
+"sort": "handler",
+"way": "launcher",
+"extras": [
+"motion",
+"speaker"
+]
+},
+{
+"name": "launcher-s",
+"ask": "a tennis ball launcher",
+"sort": "handler",
+"way": "launcher",
+"extras": [],
+"tune": {
+"launcher.far": 2,
+"launcher.balls": 1,
+"launcher.ball": "pong"
+}
+},
+{
+"name": "launcher-b",
+"ask": "a tennis ball launcher",
+"sort": "handler",
+"way": "launcher",
+"extras": [],
+"tune": {
+"launcher.far": 12,
+"launcher.balls": 5
+}
+},
+{
+"name": "folder-x",
+"ask": "a t-shirt folder",
+"sort": "handler",
+"way": "flaps",
+"extras": [
+"screen",
+"speaker"
+]
+},
+{
+"name": "folder-s",
+"ask": "a t-shirt folder",
+"sort": "handler",
+"way": "flaps",
+"extras": [],
+"tune": {
+"folder.wide": 150,
+"folder.long": 200,
+"folder.pace": 0.8
+}
+},
+{
+"name": "folder-b",
+"ask": "a t-shirt folder",
+"sort": "handler",
+"way": "flaps",
+"extras": [],
+"tune": {
+"folder.wide": 300,
+"folder.long": 350,
+"folder.pace": 0.8
+}
+},
+{
+"name": "mill-al",
+"ask": "a CNC mill for aluminium",
+"sort": "bedmachine",
+"way": "mill",
+"extras": []
+}
+]

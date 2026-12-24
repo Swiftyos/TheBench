@@ -1,0 +1,595 @@
+[
+ {
+  "name": "kart",
+  "ask": "a go-kart",
+  "sort": "ride",
+  "way": "kart",
+  "extras": []
+ },
+ {
+  "name": "kart-x",
+  "ask": "a go-kart",
+  "sort": "ride",
+  "way": "kart",
+  "extras": [
+   "lights",
+   "screen",
+   "speaker",
+   "tray",
+   "gps",
+   "solar"
+  ]
+ },
+ {
+  "name": "kart-s",
+  "ask": "a go-kart",
+  "sort": "ride",
+  "way": "kart",
+  "extras": [],
+  "tune": {
+   "body.tall": 1050,
+   "body.rider": 20,
+   "body.speed": 8
+  }
+ },
+ {
+  "name": "kart-b",
+  "ask": "a go-kart",
+  "sort": "ride",
+  "way": "kart",
+  "extras": [],
+  "tune": {
+   "body.tall": 2000,
+   "body.rider": 130,
+   "body.speed": 65
+  }
+ },
+ {
+  "name": "bicycle",
+  "ask": "make my bike electric",
+  "sort": "ride",
+  "way": "bicycle",
+  "extras": []
+ },
+ {
+  "name": "bicycle-x",
+  "ask": "make my bike electric",
+  "sort": "ride",
+  "way": "bicycle",
+  "extras": [
+   "lights",
+   "screen",
+   "speaker",
+   "tray",
+   "gps",
+   "solar"
+  ]
+ },
+ {
+  "name": "bicycle-s",
+  "ask": "make my bike electric",
+  "sort": "ride",
+  "way": "bicycle",
+  "extras": [],
+  "tune": {
+   "body.tall": 1350,
+   "body.rider": 35,
+   "body.wheel": 20,
+   "body.bike": 8,
+   "body.range": 10,
+   "body.speed": 15
+  }
+ },
+ {
+  "name": "bicycle-b",
+  "ask": "make my bike electric",
+  "sort": "ride",
+  "way": "bicycle",
+  "extras": [],
+  "tune": {
+   "body.tall": 2000,
+   "body.rider": 130,
+   "body.wheel": 29,
+   "body.bike": 28,
+   "body.range": 100,
+   "body.watts": 750,
+   "body.speed": 45
+  }
+ },
+ {
+  "name": "scooter",
+  "ask": "an electric scooter",
+  "sort": "ride",
+  "way": "scooter",
+  "extras": []
+ },
+ {
+  "name": "scooter-x",
+  "ask": "an electric scooter",
+  "sort": "ride",
+  "way": "scooter",
+  "extras": [
+   "lights",
+   "screen",
+   "speaker",
+   "tray",
+   "gps",
+   "solar"
+  ]
+ },
+ {
+  "name": "scooter-s",
+  "ask": "an electric scooter",
+  "sort": "ride",
+  "way": "scooter",
+  "extras": [],
+  "tune": {
+   "body.tall": 1200,
+   "body.rider": 30,
+   "body.speed": 8,
+   "body.range": 5,
+   "body.wheel": 8
+  }
+ },
+ {
+  "name": "scooter-b",
+  "ask": "an electric scooter",
+  "sort": "ride",
+  "way": "scooter",
+  "extras": [],
+  "tune": {
+   "body.tall": 2000,
+   "body.rider": 125,
+   "body.speed": 40,
+   "body.range": 60,
+   "body.wheel": 14
+  }
+ },
+ {
+  "name": "skateboard",
+  "ask": "an electric skateboard",
+  "sort": "ride",
+  "way": "skateboard",
+  "extras": []
+ },
+ {
+  "name": "skateboard-x",
+  "ask": "an electric skateboard",
+  "sort": "ride",
+  "way": "skateboard",
+  "extras": [
+   "lights",
+   "screen",
+   "speaker",
+   "tray",
+   "gps",
+   "solar"
+  ]
+ },
+ {
+  "name": "skateboard-s",
+  "ask": "an electric skateboard",
+  "sort": "ride",
+  "way": "skateboard",
+  "extras": [],
+  "tune": {
+   "body.tall": 1100,
+   "body.rider": 25,
+   "body.speed": 8,
+   "body.range": 3,
+   "body.long": 750,
+   "body.wheel": 97
+  }
+ },
+ {
+  "name": "skateboard-b",
+  "ask": "an electric skateboard",
+  "sort": "ride",
+  "way": "skateboard",
+  "extras": [],
+  "tune": {
+   "body.tall": 2000,
+   "body.rider": 120,
+   "body.speed": 40,
+   "body.range": 18,
+   "body.long": 1200,
+   "body.wheel": 150
+  }
+ },
+ {
+  "name": "boat",
+  "ask": "a radio controlled boat",
+  "sort": "boat",
+  "way": "boat",
+  "extras": []
+ },
+ {
+  "name": "boat-x",
+  "ask": "a radio controlled boat",
+  "sort": "boat",
+  "way": "boat",
+  "extras": [
+   "camera",
+   "winch",
+   "gps",
+   "lights",
+   "remote",
+   "solar",
+   "tray"
+  ]
+ },
+ {
+  "name": "boat-s",
+  "ask": "a radio controlled boat",
+  "sort": "boat",
+  "way": "boat",
+  "extras": [],
+  "tune": {
+   "body.long": 400,
+   "body.speed": 2
+  }
+ },
+ {
+  "name": "boat-b",
+  "ask": "a radio controlled boat",
+  "sort": "boat",
+  "way": "boat",
+  "extras": [],
+  "tune": {
+   "body.long": 2000,
+   "body.speed": 10
+  }
+ },
+ {
+  "name": "two-hulls",
+  "ask": "a catamaran that carries a camera",
+  "sort": "boat",
+  "way": "two hulls",
+  "extras": []
+ },
+ {
+  "name": "two-hulls-x",
+  "ask": "a catamaran that carries a camera",
+  "sort": "boat",
+  "way": "two hulls",
+  "extras": [
+   "camera",
+   "winch",
+   "gps",
+   "lights",
+   "remote",
+   "solar",
+   "tray"
+  ]
+ },
+ {
+  "name": "two-hulls-s",
+  "ask": "a catamaran that carries a camera",
+  "sort": "boat",
+  "way": "two hulls",
+  "extras": [],
+  "tune": {
+   "body.long": 600,
+   "body.speed": 2
+  }
+ },
+ {
+  "name": "two-hulls-b",
+  "ask": "a catamaran that carries a camera",
+  "sort": "boat",
+  "way": "two hulls",
+  "extras": [],
+  "tune": {
+   "body.long": 2400,
+   "body.speed": 14
+  }
+ },
+ {
+  "name": "submarine",
+  "ask": "a little submarine",
+  "sort": "boat",
+  "way": "submarine",
+  "extras": []
+ },
+ {
+  "name": "submarine-x",
+  "ask": "a little submarine",
+  "sort": "boat",
+  "way": "submarine",
+  "extras": [
+   "camera",
+   "winch",
+   "gps",
+   "lights",
+   "remote",
+   "solar",
+   "tray"
+  ]
+ },
+ {
+  "name": "submarine-s",
+  "ask": "a little submarine",
+  "sort": "boat",
+  "way": "submarine",
+  "extras": [],
+  "tune": {
+   "body.deep": 1,
+   "body.speed": 1
+  }
+ },
+ {
+  "name": "submarine-b",
+  "ask": "a little submarine",
+  "sort": "boat",
+  "way": "submarine",
+  "extras": [],
+  "tune": {
+   "body.deep": 40,
+   "body.speed": 5.5
+  }
+ },
+ {
+  "name": "sensors",
+  "ask": "a weather station with wind and rain",
+  "sort": "station",
+  "way": "sensors",
+  "extras": []
+ },
+ {
+  "name": "sensors-x",
+  "ask": "a weather station with wind and rain",
+  "sort": "station",
+  "way": "sensors",
+  "extras": [
+   "wind",
+   "rain",
+   "weather",
+   "screen",
+   "solar",
+   "lights",
+   "camera"
+  ]
+ },
+ {
+  "name": "sensors-s",
+  "ask": "a weather station with wind and rain",
+  "sort": "station",
+  "way": "sensors",
+  "extras": [],
+  "tune": {
+   "body.tall": 1200
+  }
+ },
+ {
+  "name": "sensors-b",
+  "ask": "a weather station with wind and rain",
+  "sort": "station",
+  "way": "sensors",
+  "extras": [],
+  "tune": {
+   "body.tall": 9000
+  }
+ },
+ {
+  "name": "wind-turbine",
+  "ask": "a small wind turbine",
+  "sort": "station",
+  "way": "wind turbine",
+  "extras": []
+ },
+ {
+  "name": "wind-turbine-x",
+  "ask": "a small wind turbine",
+  "sort": "station",
+  "way": "wind turbine",
+  "extras": [
+   "wind",
+   "rain",
+   "weather",
+   "screen",
+   "solar",
+   "lights",
+   "camera"
+  ]
+ },
+ {
+  "name": "wind-turbine-s",
+  "ask": "a small wind turbine",
+  "sort": "station",
+  "way": "wind turbine",
+  "extras": [],
+  "tune": {
+   "body.tall": 1200,
+   "wind-rotor.span": 500,
+   "wind-rotor.site": 3
+  }
+ },
+ {
+  "name": "wind-turbine-b",
+  "ask": "a small wind turbine",
+  "sort": "station",
+  "way": "wind turbine",
+  "extras": [],
+  "tune": {
+   "body.tall": 9000,
+   "wind-rotor.span": 2500,
+   "wind-rotor.site": 8
+  }
+ },
+ {
+  "name": "solar-tracker",
+  "ask": "a solar panel that follows the sun",
+  "sort": "station",
+  "way": "solar tracker",
+  "extras": []
+ },
+ {
+  "name": "solar-tracker-x",
+  "ask": "a solar panel that follows the sun",
+  "sort": "station",
+  "way": "solar tracker",
+  "extras": [
+   "wind",
+   "rain",
+   "weather",
+   "screen",
+   "solar",
+   "lights",
+   "camera"
+  ]
+ },
+ {
+  "name": "solar-tracker-s",
+  "ask": "a solar panel that follows the sun",
+  "sort": "station",
+  "way": "solar tracker",
+  "extras": [],
+  "tune": {
+   "sun-tracker.watts": 10,
+   "sun-tracker.axes": "one",
+   "sun-tracker.lat": 0
+  }
+ },
+ {
+  "name": "solar-tracker-b",
+  "ask": "a solar panel that follows the sun",
+  "sort": "station",
+  "way": "solar tracker",
+  "extras": [],
+  "tune": {
+   "sun-tracker.watts": 300,
+   "sun-tracker.axes": "two",
+   "sun-tracker.lat": 66
+  }
+ },
+ {
+  "name": "elbow",
+  "ask": "something that helps my arm lift",
+  "sort": "worn",
+  "way": "arm",
+  "extras": []
+ },
+ {
+  "name": "elbow-x",
+  "ask": "something that helps my arm lift",
+  "sort": "worn",
+  "way": "arm",
+  "extras": [
+   "buttons",
+   "lights",
+   "screen"
+  ]
+ },
+ {
+  "name": "elbow-s",
+  "ask": "something that helps my arm lift",
+  "sort": "worn",
+  "way": "arm",
+  "extras": [],
+  "tune": {
+   "body.tall": 1200,
+   "body.rider": 25,
+   "body.load": 1,
+   "body.help": 30
+  }
+ },
+ {
+  "name": "elbow-b",
+  "ask": "something that helps my arm lift",
+  "sort": "worn",
+  "way": "arm",
+  "extras": [],
+  "tune": {
+   "body.tall": 2000,
+   "body.rider": 130,
+   "body.load": 15,
+   "body.help": 60
+  }
+ },
+ {
+  "name": "knees",
+  "ask": "something that helps me up the stairs",
+  "sort": "worn",
+  "way": "leg",
+  "extras": []
+ },
+ {
+  "name": "knees-x",
+  "ask": "something that helps me up the stairs",
+  "sort": "worn",
+  "way": "leg",
+  "extras": [
+   "buttons",
+   "lights",
+   "screen"
+  ]
+ },
+ {
+  "name": "knees-s",
+  "ask": "something that helps me up the stairs",
+  "sort": "worn",
+  "way": "leg",
+  "extras": [],
+  "tune": {
+   "body.tall": 1200,
+   "body.rider": 25,
+   "body.help": 40
+  }
+ },
+ {
+  "name": "knees-b",
+  "ask": "something that helps me up the stairs",
+  "sort": "worn",
+  "way": "leg",
+  "extras": [],
+  "tune": {
+   "body.tall": 2000,
+   "body.rider": 130,
+   "body.help": 40
+  }
+ },
+ {
+  "name": "back",
+  "ask": "a frame that helps my back when I lift",
+  "sort": "worn",
+  "way": "back",
+  "extras": []
+ },
+ {
+  "name": "back-x",
+  "ask": "a frame that helps my back when I lift",
+  "sort": "worn",
+  "way": "back",
+  "extras": [
+   "buttons",
+   "lights",
+   "screen"
+  ]
+ },
+ {
+  "name": "back-s",
+  "ask": "a frame that helps my back when I lift",
+  "sort": "worn",
+  "way": "back",
+  "extras": [],
+  "tune": {
+   "body.tall": 1200,
+   "body.rider": 25,
+   "body.load": 3,
+   "body.help": 25
+  }
+ },
+ {
+  "name": "back-b",
+  "ask": "a frame that helps my back when I lift",
+  "sort": "worn",
+  "way": "back",
+  "extras": [],
+  "tune": {
+   "body.tall": 2000,
+   "body.rider": 130,
+   "body.load": 30,
+   "body.help": 40
+  }
+ }
+]

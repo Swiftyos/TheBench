@@ -1,0 +1,26 @@
+// What a case does to the sound that gets to a microphone in it. First the hole. Air in a hole has weight, and the air shut in a case gives like a spring. So a microphone just behind a hole hears low notes as they are, one note too loud, and high ones too quietly, because the sound slips past it into the case. A ring of felt round the microphone stops that.
+// Each of these is much smaller than the sound's waves, so they add up like weights, springs and rubbing in a row. The sums are the usual ones for small openings: L. Beranek, Acoustics, chapter 5.
+// Then the side that the hole is in. Sound that comes straight at a flat side bounces off it, and there's up to twice as much of it there. Sound that skims in over the edge hardly notices the side. So what it reads depends on how somebody holds it.
+import { share as heard } from "./weight";
+
+/** All in mm. `open` is mm² and `inside` mm³. */
+export type Hole = { /** How much of the hole is open. */ open: number; /** From the outside to the microphone's face, and how much of that is the wall. */ deep: number; wall: number; /** The microphone's own radius. */ r: number; /** The air shut in the case. */ inside: number; /** The gap round the microphone, between it and the wall: felt this thick, or bare. */ felt?: number; /** How much the felt weighs as it sits there, kg/m³. */ dense?: number; /** How big the side is that the hole is in: the square root of its area. Without it only the hole counts. */ side?: number };
+const AIR = 1.2, C = 343, THICK = 1.8e-5;
+/** How hard it is to push air through felt, Pa·s/m²: 3.18e-9 × density^1.53 / (fibre's thickness)². Bies and Hansen's sum for fibres that lie any way, with wool taken as 22 thousandths of a millimetre thick. */
+export const felty = (dense: number): number => (3.18e-9 * dense ** 1.53) / 22e-6 ** 2;
+type Z = [number, number]; const plus = (a: Z, b: Z): Z => [a[0] + b[0], a[1] + b[1]], over = (a: Z, b: Z): Z => { const d = b[0] ** 2 + b[1] ** 2; return [(a[0] * b[0] + a[1] * b[1]) / d, (a[1] * b[0] - a[0] * b[1]) / d]; }, both = (a: Z, b: Z): Z => over([a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]], plus(a, b));
+/** How much of a note's pressure gets to the microphone: 1 is all of it. */
+export function reaches(h: Hole, hz: number): number {
+  if (!(h.open > 0)) return 0; const w = 2 * Math.PI * hz, m = 1e-3, A = h.open * m * m, r = Math.sqrt(A / Math.PI), front = Math.max(0.05, h.deep - h.wall) * m, face = Math.PI * (h.r * m) ** 2, round = 2 * Math.PI * h.r * m * front;
+  // The hole: its own air, and as much again outside as moves with it. Then the little room in front of the microphone, the way out of that, and the case.
+  const hole: Z = [(8 * THICK * (h.wall * m)) / (A * r * r), w * AIR * ((h.wall * m + 0.85 * r) / A + front / 2 / face)], room: Z = [0, -(AIR * C * C) / (w * face * front)], shut: Z = [0, -(AIR * C * C) / (w * h.inside * m ** 3)];
+  const past: Z = h.felt ? [(felty(h.dense ?? 280) * h.felt * m) / (round * (1 + h.felt / 2 / h.r)), (w * AIR * h.felt * m) / round] : [(12 * THICK * (front + 5e-4)) / (round * front * front), (w * AIR * (2 * front + 5e-4)) / round], load = both(room, plus(past, shut)), g = over(load, plus(load, hole)); return Math.hypot(g[0], g[1]);
+}
+/** Where the sound comes from: in over the edges of the side with the hole, straight at that side, or from all round, as in a small room. */ export type From = "edge" | "front" | "round";
+/** What a flat side adds to the sound at a hole in it, dB, against how many waves fit across it. Looked up, not worked out here: this is what boundary elements gave once for eighteen hard boxes, 60 to 200 mm across, standing free, with the hole in the middle or near a corner, on average. The same sum came within 0.1 dB of the exact answer for a ball. For one box it can be 1.6 dB out for a lone note over the edge, 0.3 for hiss, and more from the front. Microphones in the side of a cube that faced the sound read 6 dB more or over, too: https://doi.org/10.1121/1.3655000 */
+const SIDE: Record<From | "waves", number[]> = { waves: [0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.5, 0.6, 0.8, 1, 1.3, 1.6, 2, 2.6], edge: [0, 0, -0.1, -0.2, -0.2, -0.1, 0, 0.2, 0.5, 1, 1.3, 1.2, 1.1, 0.9, 0.6, 0.3, -0.2], front: [0, 0, 0.2, 0.7, 1.6, 2.7, 3.9, 5.1, 6, 7.3, 7.8, 8.1, 8, 7.5, 5.9, 5.7, 6.1], round: [0, 0, 0, 0.1, 0.3, 0.6, 1.1, 1.6, 2, 2.7, 2.9, 3, 3, 2.9, 2.9, 2.9, 2.7] };
+export function bounces(side: number, hz: number, from: From): number { const x = (hz * side * 1e-3) / C, w = SIDE.waves, y = SIDE[from], i = w.findIndex((v) => v > x); return i < 0 ? y.at(-1)! : y[i - 1] + ((y[i] - y[i - 1]) * (x - w[i - 1])) / (w[i] - w[i - 1]); }
+/** What the hole, and the side it's in, add to the number for a note, dB. */
+export const note = (h: Hole, hz: number, from: From = "edge"): number => 20 * Math.log10(Math.max(1e-6, reaches(h, hz))) + (h.side ? bounces(h.side, hz, from) : 0);
+/** The same for steady hiss, which is as strong in every octave, weighed as ears do. */
+export function hiss(h: Hole, from: From = "edge"): number { let a = 0, b = 0; for (let f = 31.5; f <= 8500; f *= 2 ** (1 / 12)) { const q = heard(f) ** 2; a += q; b += q * 10 ** (note(h, f, from) / 10); } return 10 * Math.log10(Math.max(1e-12, b / a)); }

@@ -1,0 +1,29 @@
+[package]
+name = "bench-desktop"
+version = "0.1.0"
+edition = "2021"
+description = "The Bench as a Mac app: a window, an item in the top bar, and the doors that AI apps come in by. No outside libraries."
+publish = false
+
+[[bin]]
+name = "Bench"
+path = "src/main.rs"
+
+[dependencies]
+bench-engine = { path = "../engine" }
+
+[features]
+# Lets a test drive the app without a person: pictures of its views, windows kept off the screen, and the door by itself. Never in the copy people get.
+probe = []
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
+
+[profile.test]
+opt-level = 3
+debug = false
+
+[workspace]

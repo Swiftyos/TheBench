@@ -1,0 +1,10 @@
+[{"name":"arm","ask":"a robot arm for my desk","sort":"arm","way":"jointed arm","extras":[]},
+{"name":"arm-x","ask":"a robot arm with a camera, a screen and buttons","sort":"arm","way":"jointed arm","extras":["camera","screen","buttons"]},
+{"name":"pan","ask":"a pan and tilt head for my camera","sort":"arm","way":"pan and tilt","extras":[]},
+{"name":"pan-x","ask":"a pan and tilt head with a screen and a remote","sort":"arm","way":"pan and tilt","extras":["screen","remote"]},
+{"name":"turn","ask":"a photo turntable","sort":"arm","way":"turntable","extras":[]},
+{"name":"turn-x","ask":"a photo turntable with buttons and lights","sort":"arm","way":"turntable","extras":["buttons","lights"]},
+{"name":"beat","ask":"a machine that plays a xylophone","sort":"arm","way":"beaters","extras":[]},
+{"name":"beat-x","ask":"a xylophone player with a screen and buttons","sort":"arm","way":"beaters","extras":["screen","buttons"]},
+{"name":"work","ask":"a full-size robot arm that lifts 5 kg","sort":"arm","way":"work arm","extras":[]},
+{"name":"work-x","ask":"a full-size robot arm that finds things with a camera and picks them up","sort":"arm","way":"work arm","extras":["camera","ai"]}]

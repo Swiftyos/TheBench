@@ -1,0 +1,21 @@
+{
+  "name": "PALWARE — Local AI Club",
+  "short_name": "PALWARE",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f3efde",
+  "theme_color": "#141411",
+  "icons": [
+    {
+      "src": "assets/pal-192.png",
+      "type": "image/png",
+      "sizes": "192x192"
+    },
+    {
+      "src": "assets/pal-512.png",
+      "type": "image/png",
+      "sizes": "512x512"
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+node_modules/
+dist/
+.DS_Store
+__pycache__/
+workbench/build/
+dist-mcp/
+dist-desktop/
+target/
+*.pyc
+*.tsbuildinfo
+.vite/
+coverage/
+.claude/worktrees/
+
+# Secrets and local settings
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+
+# Logs
+*.log
+
+# Working files, kept on this machine only
+.n8n-loop/
+makezine-projects/
+product-primers/
+video/
+tests/scratch*
+tests/*.scratch.test.ts
+
+# pnpm-lock.yaml is the one that counts
+package-lock.json

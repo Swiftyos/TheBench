@@ -1,0 +1,21 @@
+{
+  "name": "The Bench",
+  "short_name": "The Bench",
+  "start_url": "./bench.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#141411",
+  "theme_color": "#141411",
+  "icons": [
+    {
+      "src": "assets/pal-192.png",
+      "type": "image/png",
+      "sizes": "192x192"
+    },
+    {
+      "src": "assets/pal-512.png",
+      "type": "image/png",
+      "sizes": "512x512"
+    }
+  ]
+}

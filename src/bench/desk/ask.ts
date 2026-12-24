@@ -1,0 +1,2 @@
+/** One request from a page of the app's to the app itself. The header tells it that a script asked, and not a picture or a link. */
+export async function ask(verb: string, q: Record<string, string> = {}, body?: Uint8Array | string): Promise<Response> { const r = await fetch(`/~/${verb}?${new URLSearchParams(q)}`, { method: "POST", headers: { Bench: "1" }, body: body as BodyInit | undefined }); if (!r.ok) throw new Error((await r.text()) || "The app didn't answer."); return r; }
