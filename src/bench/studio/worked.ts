@@ -15,7 +15,8 @@ import { quick, strong, trial, worst } from "./checks";
 import { funName } from "./names";
 import { mean, oddsOf, pick } from "./odds";
 import { build, type Entry, type Plan } from "./plan";
-import { answer, settleDown, type Bench, type Event } from "./studio";
+import type { Quiz } from "./quiz";
+import { answer, asks, settleDown, type Bench, type Event } from "./studio";
 
 type Put = (who: Entry["who"], what: string, pick: string, because: string) => Event;
 const list = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`), cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1), low = (t: string) => (/^.[A-Z0-9]/.test(t) ? t : t.charAt(0).toLowerCase() + t.slice(1)), pause = () => new Promise<void>((go) => setTimeout(go, 0)), quote = (l: string[]) => list([...new Set(l)].map((x) => `"${x}"`));
@@ -83,8 +84,8 @@ export async function* workOut(b: Bench, start: Plan & { core: Kept }, put: Put,
 }
 
 /** A design for what they asked, if the core has a job like that. Nothing when it hasn't, and the designer that draws gets it. */
-export async function* designWorked(b: Bench, ask: string, log: Entry[], put: Put, /** Which job it's for, if somebody has worked that out already. */ job?: { id: string; named?: string }): AsyncGenerator<Event, Plan | null | undefined> {
-  const it = job ?? (await jobIn(b, ask)); if (!it || /* Nothing here makes parts, so there is nothing to work out. */ !(b.ways ?? (await import("../core/ways")).OPEN).length) return undefined; const got = jobsFrom(ask, it.id); if (isNo(got)) { yield { kind: "refused", says: cant(got) }; return null; } const { jobs, said } = got;
+export async function* designWorked(b: Bench, ask: string, log: Entry[], put: Put, /** Which job it's for, if somebody has worked that out already. */ job?: { id: string; named?: string }, /** The question worth asking, if there turns out to be one. */ quiz: Promise<Quiz | null> | null = null): AsyncGenerator<Event, Plan | null | undefined> {
+  const it = job ?? (await jobIn(b, ask)); if (!it || /* Nothing here makes parts, so there is nothing to work out. */ !(b.ways ?? (await import("../core/ways")).OPEN).length) return undefined; const again = yield* asks(b, ask, quiz); if (again !== undefined) return again; const got = jobsFrom(ask, it.id); if (isNo(got)) { yield { kind: "refused", says: cant(got) }; return null; } const { jobs, said } = got;
   const thing = low(it.named ?? (await answer(b, askWhat(ask), readWhat)).v?.thing ?? (front(ask).replace(/^(?:an?|the|some) /i, "") || "project")), tools = TOOL_IDS.filter((t) => (b.tools ?? START).includes(t)), core: Kept = { thing, jobs, shop: { tools, hour: HOUR }, picks: {} };
   yield put(it.named ? "you" : "model", "What it is", thing, it.named ? "Your own words settle it" : `It has to ${MEASURES[it.id].says}`); for (const j of jobs) yield put(said[j.measure]?.length ? "you" : "bench", "Its job", low(j.says).replace(/\.$/, ""), said[j.measure]?.length ? `You said ${quote(said[j.measure])}` : j.set === "rule" ? "It always goes with that" : "The usual, because you gave no number"); yield put(b.tools ? "you" : "bench", "Made with", toolWords(tools), b.tools ? "The tools you've ticked under Materials. Tick others and it gets made another way" : "What most people have. Tick your own under Materials");
   const { name } = await funName(b, ask); if (name) yield put("model", "Name", name, "Click its name to call it something else");

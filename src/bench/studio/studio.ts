@@ -33,6 +33,7 @@ import { bared, build, familyOf, FLIES, fromScratch, hasPart, knobs, measures, p
 import { cobotGoal, partsOf, promised, sized, spare } from "../machine/families/cobot-goal";
 import { droneGoal, heldTo, jobbed, kindOf, leftOver } from "../machine/families/goal";
 import { funName, labelled } from "./names";
+import { joined, quizFor, said as saidTo, type Person, type Quiz, type Told } from "./quiz";
 import { askBest, askChoices, askFix, askLook, askSize, choices, counted, letter, named, plainLine, resized, SIZES, sizeWord, truthsOf, untrue, type SizeWord } from "./talk";
 
 /** Anything that can answer a small typed question: the model on this Mac, or another. */
@@ -43,7 +44,7 @@ export type Offer = { model: string; says: string };
 export type Event =
   | { kind: "busy"; says: string; share?: number } | { kind: "settled"; entry: Entry } | { kind: "draft"; plan: Plan; made: Made; checks: Check[] }
   | { kind: "options"; title: string; list: Option[]; picked: number; because: string } | { kind: "refused"; says: string; offer?: Offer } | { kind: "ideas"; list: { id: Extra; says: string }[] } | { kind: "done"; plan: Plan; made: Made; checks: Check[]; state: State; offer?: Offer };
-export type Bench = { kernel: Kernel; e: Engine; mind: Mind; signal?: AbortSignal; /** Once a design works, builds a hundred or so versions round it and offers the best. `false` leaves that out. */ improve?: false; /** `false` leaves out every ready-made kind, machines too, so everything is drawn. For measuring. */ recipes?: false; /** The tools they have. What most people have, if nobody says. */ tools?: ToolId[]; /** The ways a part may be made. All there are, if nobody says. */ ways?: Way[]; /** Whoever is at it sets every number themselves: a design is checked, and nothing is changed to make it pass. */ only?: true; /** A bigger model that could draw, but would have to be loaded first. */ could?: { model: string; name: string } } & Help;
+export type Bench = { kernel: Kernel; e: Engine; mind: Mind; signal?: AbortSignal; /** Somebody who can be asked something along the way. Left out, nobody is. */ person?: Person; /** Once a design works, builds a hundred or so versions round it and offers the best. `false` leaves that out. */ improve?: false; /** `false` leaves out every ready-made kind, machines too, so everything is drawn. For measuring. */ recipes?: false; /** The tools they have. What most people have, if nobody says. */ tools?: ToolId[]; /** The ways a part may be made. All there are, if nobody says. */ ways?: Way[]; /** Whoever is at it sets every number themselves: a design is checked, and nothing is changed to make it pass. */ only?: true; /** A bigger model that could draw, but would have to be loaded first. */ could?: { model: string; name: string } } & Help;
 const LIKE = /\b(droid|duck|dog|cat|dinosaur|t-?rex|person|human(?:oid)?|puppy|kitten|robot dog)\b/i, SMALL = "small(?:er)?|little|mini|miniature|tiny|compact", /** A small humanoid is a robot of its own, with a friendly face, and not the tall one shrunk. */ SPROUT = new RegExp(`\\b(?:${SMALL}|child|kid|toddler|friendly|cute)\\b[^.,;]{0,24}\\bhumanoids?\\b`, "i");
 /** What it's to look like, if they said. */
 export const likeOf = (t: string) => { if (SPROUT.test(t)) return "sprout"; const w = t.match(LIKE)?.[1].toLowerCase(); return !w ? undefined : /duck/.test(w) ? "duck" : /droid/.test(w) ? "droid" : /dog|puppy/.test(w) ? "dog" : /cat|kitten/.test(w) ? "cat" : /dino|rex/.test(w) ? "dinosaur" : "person"; };
@@ -135,15 +136,28 @@ export async function* place(b: Bench, ask: string, put: Put): AsyncGenerator<Ev
   }
   const d = yield* drawn(); return d ?? { no: tries.length ? `The Bench can't design ${an(thing)} yet. The nearest it can make is ${nearestTo}. Ask for that if it would do.` : "The Bench couldn't work out what that is. Say what it's for, or what it looks like." };
 }
+<<<<<<< ours
 /** What the Bench won't design for anybody, with the reason. */
 export const refuses = (ask: string): string | undefined => danger(ask) ?? (said(ask).sort === "aircraft" || FLIER.test(ask.toLowerCase()) ? wont(ask) : undefined);
 export async function* design(b: Bench, ask: string): AsyncGenerator<Event, Plan | null> {
   const no = refuses(ask); if (no) { yield { kind: "refused", says: no }; return null; }
+||||||| base
+export async function* design(b: Bench, ask: string): AsyncGenerator<Event, Plan | null> {
+  const no = danger(ask); if (no) { yield { kind: "refused", says: no }; return null; }
+=======
+/** Puts the one question worth asking to whoever's there, and starts again with their answer as part of the wish, so that every check on a wish sees it too. Undefined when there's nothing to ask, or they left it to the Bench. */
+export async function* asks(b: Bench, ask: string, quiz: Promise<Quiz | null> | null): AsyncGenerator<Event, Plan | null | undefined> {
+  const q = await quiz; if (!q || !b.person) return undefined; yield { kind: "busy", says: "One question first" }; const a = saidTo(q, await b.person(q)); return a ? yield* design(b, joined(ask, a), [{ asked: q.says, said: a }]) : undefined;
+}
+export async function* design(b: Bench, ask: string, /** What they were asked, and what they said. */ told: readonly Told[] = []): AsyncGenerator<Event, Plan | null> {
+  const no = danger(ask); if (no) { yield { kind: "refused", says: no }; return null; }
+>>>>>>> theirs
   const log: Entry[] = [], put: Put = (who, what, pick, because) => { const entry = { who, what, pick, because }; log.push(entry); return { kind: "settled", entry }; };
   /** Somebody with a bigger model at hand hears that it would do better. It isn't loaded by itself: that takes a minute and puts the other one out of memory. */ const offer = b.could && !b.pen ? { offer: { model: b.could.model, says: `${b.could.name} can draw this better. It takes about a minute to load.` } } : {};
+  for (const t of told) yield put("you", t.asked, t.said, "You were asked"); /* Written while the rest is being worked out, and asked only once it's known that it can be made at all. */ const quiz = b.person && !told.length ? quizFor(b.mind, ask, b.signal) : null;
   yield { kind: "busy", says: "Working out what it is" };
-  /* What the Bench can work out from its job comes first: every part of that is sized for its pushes and the whole of it is proved. Nothing here means it's for no such job. */ if (b.recipes !== false) { const w = yield* (await import("./worked")).designWorked(b, ask, log, put); if (w !== undefined) return w; }
-  const r = yield* place(b, ask, put); if ("no" in r) { yield { kind: "refused", says: r.no, ...(r.no.startsWith("The Bench can't design") ? offer : {}) }; return null; }
+  /* What the Bench can work out from its job comes first: every part of that is sized for its pushes and the whole of it is proved. Nothing here means it's for no such job. */ if (b.recipes !== false) { const w = yield* (await import("./worked")).designWorked(b, ask, log, put, undefined, quiz); if (w !== undefined) return w; }
+  const r = yield* place(b, ask, put); if ("no" in r) { yield { kind: "refused", says: r.no, ...(r.no.startsWith("The Bench can't design") ? offer : {}) }; return null; } const again = yield* asks(b, ask, quiz); if (again !== undefined) return again;
   if (r.is.mix) return yield* finishMixed(b, ask, r.is.works, r.is.mix, log, put); if (!r.is.made) return yield* (r.is.sort === "aircraft" && r.is.way === "aircraft" ? (await import("./crafting")).designCraft(b, ask, r.is, log, put) : finish(b, ask, r.is, log, put)); const run = finishDrawn(b, ask, r.is.made, log, put); for (;;) { const x = await run.next(); if (x.done) return x.value; yield x.value.kind === "done" ? { ...x.value, ...offer } : x.value; }
 }
 /** A name for something drawn or mixed, which came with its own colours and is called what it is until now. */
