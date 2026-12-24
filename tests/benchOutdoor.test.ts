@@ -70,7 +70,7 @@ describe("second choices heard from the words", () => {
 describe("every kind", () => {
   it.each(Object.keys(MEANS).flatMap((id) => { const t = OUTDOOR.find((x) => x.id === id)!, q = t.slots.find((x) => x.id === "kind")!; return "pick" in q ? Object.keys(q.pick).map((v): [string, string] => [id, v]) : []; }))("%s, %s: its checks have a real number behind them, and what's set in the ground can't fall over", (id, kind) => {
     const b = make(OUTDOOR.find((x) => x.id === id) as never, { kind }), all = b.m.finds?.(b, e) ?? []; expect(all.length).toBeGreaterThan(1); for (const f of all) { expect(Number.isFinite(f.margin) && f.margin > 0, f.name).toBe(true); expect(f.ok, f.says).toBe(true); } if (points(b).reduce((z, p) => Math.min(z, p[2]), 0) < -25) expect(b.m.hung).toBe(true);
-  });
+  }, 60_000); /* A greenhouse takes 12 s when the Mac is busy. */
 });
 describe("what these aren't", () => {
   const offered = (ask: string, thing: string, how: How = "rigid") => weigh(ask, { thing, how, works: "" }).recipes.map((x) => x.way);
