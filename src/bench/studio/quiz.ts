@@ -16,9 +16,29 @@ const tidy = (t: unknown, most: number) =>
     .replace(/[\p{Cc}\s]+/gu, " ")
     .trim()
     .slice(0, most);
+const COUNTS = "one two three four five six seven eight nine ten eleven twelve".split(" "),
+  UNIT = 'mm|cm|m|km|kg|g|ml|l|litres?|liters?|metres?|meters?|centimetres?|centimeters?|millimetres?|millimeters?|inch(?:es)?|in|ft|foot|feet|kilos?|grams?|years?(?: old)?|"',
+  NUMBER = new RegExp(`(\\d+(?:\\.\\d+)?)(?:\\s?(${UNIT}))?(?![\\w.])`, "i"),
+  /** A number with nothing after it that says of what: "seven", "about 7 cm", "7, and one is a top hat". */ ALONE = new RegExp(
+    `^((?:about|around|roughly|maybe|probably|just|only|at least|at most|up to|for|say|say about) )*(\\d+(?:\\.\\d+)?|${COUNTS.join("|")}|a dozen)(?:\\s?(${UNIT}))?(?=$|[,;.!?]|\\s+(?:and|but|or so|ish|please|i think|because|if|though)\\b)`,
+    "i",
+  );
+/** "Seven" says nothing on the end of a wish. So a number on its own gets the question's words back round it: "to hold 7 hats". */
+export function whole(q: Pick<Quiz, "list" | "own">, own: string): string {
+  const m = ALONE.exec(own);
+  if (!m) return own;
+  /* The answer in the middle is the pattern, or the hint when the answers aren't all about a number: "a double mattress, 135 cm wide" isn't. What it's like, "like a pencil", goes. */ const all = q.list.every((x) => /^[^,]*$/.test(x.says.slice(0, x.says.search(NUMBER))) && NUMBER.test(x.says)),
+    from = (all ? q.list[Math.floor(q.list.length / 2)].says : q.own.replace(/^.*?\blike: /, "")).replace(/, like .*$/, ""),
+    was = NUMBER.exec(from);
+  if (!was) return own;
+  const n = /^\d/.test(m[2]) ? m[2] : m[2].toLowerCase() === "a dozen" ? "12" : String(COUNTS.indexOf(m[2].toLowerCase()) + 1),
+    unit = m[3] ?? was[2] ?? "",
+    gap = was[0].includes(" ") ? " " : "";
+  return `${from.slice(0, was.index)}${n}${unit ? gap + unit : ""}${from.slice(was.index + was[0].length)}${own.slice(m[0].length)}`;
+}
 /** Their answer in words, or nothing when they left it to the Bench. Only what was on the list counts as tapped. */
 export function said(q: Quiz, r: Reply): string {
-  const own = tidy(r?.own, 300).replace(/[.!]+$/, ""),
+  const own = whole(q, tidy(r?.own, 300).replace(/[.!]+$/, "")),
     picks = q.list.filter((x) => r?.picks.includes(x.id)).map((x) => x.says);
   return list([...(q.many ? picks : own ? [] : picks.slice(0, 1)), ...(own ? [own] : [])]);
 }

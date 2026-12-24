@@ -5,7 +5,7 @@ import { change } from "../src/bench/studio/change";
 import { babyToo } from "../src/bench/studio/notyet";
 import type { Pick } from "../src/bench/studio/odds";
 import type { Plan } from "../src/bench/studio/plan";
-import { ASKS, joined, type Kind, nouns, type Person, type Quiz, quizFor, said } from "../src/bench/studio/quiz";
+import { ASKS, joined, type Kind, nouns, type Person, type Quiz, quizFor, said, whole } from "../src/bench/studio/quiz";
 import { type Bench, design, type Event } from "../src/bench/studio/studio";
 import { longSaid } from "../src/bench/studio/ways";
 import { tools } from "./machineKit";
@@ -149,6 +149,28 @@ describe("the answer", () => {
   it("goes on the end of the wish", () => {
     expect(joined("a shelf for my hallway.", "for shoes")).toBe("a shelf for my hallway, for shoes");
   });
+});
+
+describe("a number typed on its own", () => {
+  const ask = (says: string[], like: string) => ({ list: says.map((x, i) => ({ id: String(i), says: x })), own: `Or type your own, like: ${like}` }),
+    hats = ask(["to hold 4 hats", "to hold 8 hats", "to hold 12 hats"], "to hold 10 hats"),
+    gap = ask(["for a gap 2 mm high, like a coin", "for a gap 7 mm high, like a pencil", "for a gap 15 mm high, like a finger"], "for a gap 3 mm high"),
+    who = ask(["for a child about 6 years old", "for a teenager about 13 years old", "for an adult"], "for a 9 year old");
+  it("gets the question's words back round it", () => {
+    expect(whole(hats, "seven, and one is a top hat")).toBe("to hold 7 hats, and one is a top hat");
+    expect(whole(hats, "about 20")).toBe("to hold 20 hats");
+    expect(whole(hats, "a dozen")).toBe("to hold 12 hats");
+    expect(whole(gap, "9")).toBe("for a gap 9 mm high");
+    expect(whole(gap, "1.5 cm")).toBe("for a gap 1.5 cm high");
+    expect(whole(gap, "4mm I think")).toBe("for a gap 4 mm high I think");
+    expect(whole(who, "11")).toBe("for a 11 year old");
+    expect(whole(ask([...ASKS.mattress.list], ASKS.mattress.like), "100 cm")).toBe("for a mattress 100 cm wide");
+    /* Whichever question it is, the number they typed is in the answer. */ for (const q of Object.values(ASKS)) if (/\d/.test(q.like)) expect(whole(ask([...q.list], q.like), "17"), q.says).toMatch(/^(?!17$).*\b17\b/);
+  });
+  it("leaves every other answer as it is", () => {
+    for (const t of ["7 hats and a scarf", "my nan, she's 81", "for heavy books", "one of those big ones", "whatever fits", "the 7 I have now", "10 by 20 cm"]) expect(whole(hats, t)).toBe(t);
+  });
+  it("is read as an amount of that thing", () => expect(amounts(joined("a hat rack", whole(hats, "seven")))[0]).toMatchObject({ value: 7, dim: "count", noun: "hats" }));
 });
 
 describe("a design with somebody to ask", () => {

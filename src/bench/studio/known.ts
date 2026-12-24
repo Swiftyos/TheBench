@@ -329,12 +329,28 @@ const NUMBERS: [ask: string, from: string, sizes: string[], said: string, answer
   ["a birdhouse with a 32 mm way in", "bird box", ["how wide it is: 160 mm", "how high it is: 320 mm", "how big the entrance is: 28 mm", "how thick the wood is: 15 mm"], "32 mm", 2],
   ["a rug 2 metres across, 1 cm thick, that weighs 4 kilos", "round rug", ["how big it is across: 1500 mm", "how thick it is: 8 mm"], "4 kilos", 2],
 ];
+/** Which of these a number of theirs is for, and how sure the model is of it. `null` when it's for none of them. */
+export async function numberFor(ask: string, from: string, sizes: string[], said: string, model: Asked, signal?: AbortSignal, shots = NUMBERS): Promise<{ i: number; p: number } | null> {
+  const says = (a: string, f: string, list: string[], raw: string) => `Someone wants to make: "${a}"\nWe start from: ${f}. Its sizes:\n${[...list, "none of these"].map((s, i) => `${letter(i)}. ${s}`).join("\n")}\nThey said "${raw}". Which size is that?`, marks = [...sizes, ""].map((_, i) => letter(i));
+  const got = await oddsOf(model)({ id: "which", marks, messages: [{ role: "system", content: "Somebody wants to make a thing, and we start from a drawing of one. Each of its sizes has a letter. Say which size their number is for, or that it's for none of them.\nAnswer with one letter only." }, ...shots.flatMap(([a, f, list, raw, n]): ChatTurn[] => [{ role: "user", content: says(a, f, list, raw) }, { role: "assistant", content: letter(n) }]), { role: "user", content: says(ask.replace(/\s+/g, " ").trim().slice(0, 240), from, sizes, said) }] }, signal), all = marks.reduce((s, m) => s + (got[m] ?? 0), 0) || 1, i = marks.map((m) => got[m] ?? 0).reduce((b, v, j, a) => (v > a[b] ? j : b), 0); return i < sizes.length ? { i, p: (got[letter(i)] ?? 0) / all } : null;
+}
 /** The size a number of theirs is for, when the words round it don't say. `null` when it's for none of them. */
 export async function sizeFor(ask: string, k: KnownThing, l: Loose, model: Asked, signal?: AbortSignal): Promise<{ size: Size; p: number } | null> {
   const count = Number.isInteger(l.value) && !/\d\s*(?:mm|cm|m|in|inch|inches|ft|feet|foot|")/.test(l.raw), can = sizesOf(k).filter((s) => (count ? s.kind === "count" : s.kind === "length" || s.kind === "thick")).slice(0, 9); if (!can.length) return null;
-  const says = (a: string, from: string, sizes: string[], said: string) => `Someone wants to make: "${a}"\nWe start from: ${from}. Its sizes:\n${[...sizes, "none of these"].map((s, i) => `${letter(i)}. ${s}`).join("\n")}\nThey said "${said}". Which size is that?`, marks = [...can, 0].map((_, i) => letter(i));
-  const got = await oddsOf(model)({ id: "which", marks, messages: [{ role: "system", content: "Somebody wants to make a thing, and we start from a drawing of one. Each of its sizes has a letter. Say which size their number is for, or that it's for none of them.\nAnswer with one letter only." }, ...NUMBERS.flatMap(([a, from, sizes, said, n]): ChatTurn[] => [{ role: "user", content: says(a, from, sizes, said) }, { role: "assistant", content: letter(n) }]), { role: "user", content: says(ask.replace(/\s+/g, " ").trim().slice(0, 240), k.name, can.map((s) => `${s.says || s.name.replace(/_/g, " ")}: ${s.value}${s.kind === "count" ? "" : " mm"}`), l.raw) }] }, signal), all = marks.reduce((s, m) => s + (got[m] ?? 0), 0) || 1, i = marks.map((m) => got[m] ?? 0).reduce((b, v, j, a) => (v > a[b] ? j : b), 0); return i < can.length ? { size: can[i], p: (got[letter(i)] ?? 0) / all } : null;
+  const r = await numberFor(ask, k.name, can.map((s) => `${s.says || s.name.replace(/_/g, " ")}: ${s.value}${s.kind === "count" ? "" : " mm"}`), l.raw, model, signal); return r ? { size: can[r.i], p: r.p } : null;
 }
+/** The same for things that come with settings, where most numbers are how many of something: how many it holds, or how many somebody has. */
+export const COUNTS: typeof NUMBERS = [
+  ["a rack for eight mugs", "rack or shelf", ["how many pegs, slots, holders or bottles it has, or how many books or jars go on it: 5"], "eight mugs", 0],
+  ["a toy box for my 2 boys", "box", ["how many drawers it has, or spaces it's split into: 1"], "2 boys", 1],
+  ["a chest with 5 drawers for the hall", "cupboard", ["how many shelves: 2", "how many drawers: 0", "how many doors: 2"], "5 drawers", 1],
+  ["a shoe rack that takes 12 pairs of trainers", "slot-together furniture", ["how many shelves: 3"], "12 pairs", 1],
+  ["a tray to grow 24 seedlings in", "tray", ["how many compartments or holes it has: 6"], "24 seedlings", 0],
+  ["a birthday cake for 20 children", "cake", ["how many slices, squares, cupcakes, cookies or biscuits you want: 12"], "20 children", 0],
+  ["a table for 6 people, with 3 legs", "table", ["how many legs: 4"], "6 people", 1],
+  ["a coat hook board, we are a family of 5", "hooks", ["how many hooks, clips or keys: 4"], "5", 0],
+  ["a quilt with 30 squares, for a flat on floor 12", "quilt", ["how many squares: 20", "how many colours: 3"], "floor 12", 2],
+];
 
 // ---- all of it ----
 export type Start = { /** Theirs, made from a known thing. None when nothing near is known. */ theirs?: Theirs; /** What it could have started from, nearest first. */ near: KnownThing[]; /** How sure the model was of the one it picked, and how much of it theirs has too, both up to 1. */ p: number; fit: number; /** How many times the model was asked. */ asked: number };
