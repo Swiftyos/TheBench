@@ -1,52 +1,136 @@
 // Questions with answers to tap: which ones get asked, what happens to the answer, and that nobody has to answer.
 import { beforeAll, describe, expect, it } from "vitest";
-import type { Question } from "../src/bench/machine/blocks/interview";
+import { amounts } from "../src/bench/studio/brief";
 import type { Pick } from "../src/bench/studio/odds";
 import type { Plan } from "../src/bench/studio/plan";
-import { details, joined, type Person, type Quiz, quizFor, said, sound } from "../src/bench/studio/quiz";
+import { ASKS, joined, type Kind, nouns, type Person, type Quiz, quizFor, said } from "../src/bench/studio/quiz";
 import { type Bench, design, type Event } from "../src/bench/studio/studio";
+import { longSaid } from "../src/bench/studio/ways";
 import { tools } from "./machineKit";
 
-const WROTE = { question: "What will stand on it?", answers: ["for shoes", "for keys and post", "for heavy books"], several: true };
-/** A model that finds this missing, writes this, and is this sure that it isn't worth asking. */
-const mind = (gap: string, wrote: Record<string, unknown> = WROTE, known = 0) => {
+/** A model that takes every wish for this kind of thing, thinks this is what's missing, and is this sure of both. */
+const mind = (kind: Kind, about = "none", sure = 0.9, many = "some") => {
   const seen: string[] = [];
   return {
     name: "pretend",
     seen,
-    ask: async (q: Question): Promise<Record<string, unknown>> => {
-      seen.push(q.id);
-      if (q.id === "open") return wrote;
+    ask: async (): Promise<Record<string, unknown>> => {
       throw new Error("Nobody to ask");
     },
-    odds: async (q: Pick): Promise<Record<string, number>> => (q.id === "gap" ? { [gap]: 0.8 } : q.id === "worth" ? { ask: 1 - known, skip: known } : {}),
+    odds: async (q: Pick): Promise<Record<string, number>> => {
+      seen.push(q.id);
+      return q.id === "kind" ? { [kind]: sure } : q.id === `ask-${kind}` ? { [about]: sure } : q.id === "many" ? { [many]: 0.9 } : q.id === "holds" ? { [q.marks[0]]: 0.9 } : {};
+    },
   };
 };
 const quiz: Quiz = { id: "open", says: "What will stand on it?", list: ["for shoes", "for keys", "for books"].map((says, i) => ({ id: String(i), says })), own: "Or say it" };
+const says = async (ask: string, ...m: Parameters<typeof mind>) => (await quizFor(mind(...m), ask))?.says ?? null;
 
 describe("which questions get asked", () => {
-  it("asks about what's missing", async () => {
-    expect(await quizFor(mind("load"), "a shelf")).toMatchObject({ says: "What will stand on it?", many: true, list: [{ says: "for shoes" }, { says: "for keys and post" }, { says: "for heavy books" }] });
+  it("asks what the kind of thing leaves open", async () => {
+    for (const [ask, kind, about, question] of [
+      ["a sledge", "body", "rides", "Who is it for?"],
+      ["a picnic table", "seats", "people", "How many people is it for?"],
+      ["a ramp for the front door step", "fits", "step", "How high is the step?"],
+      ["a buckle for my belt", "fits", "strap", "How wide is the strap?"],
+      ["a trolley", "heavy", "moves", "How much weight does it have to take?"],
+      ["a planter for herbs", "either", "pots", "Where will it live?"],
+      ["lights for the stairs", "acts", "light", "What should switch it on?"],
+      ["something that waters my houseplants", "acts", "plants", "How many plants should it water?"],
+      ["a wardrobe", "fills", "room", "How wide is the space for it?"],
+      ["a bed for my dog", "pet", "pet", "How big is your dog?"],
+      ["a coop for our hens", "pet", "pet", "How many hens is it for?"],
+      ["a rack for my mugs", "rack", "several", "How many mugs should it hold?"],
+    ] as const)
+      expect(await says(ask, kind, about), ask).toBe(question);
   });
-  it("leaves somebody alone who has said a lot already, without troubling the model", async () => {
-    const m = mind("load");
-    for (const x of ["a shelf 60 cm wide for my cookbooks", "a buzzer that goes off when the freezer door is left open", "a planter box 80 cm long for tomatoes", "a trebuchet that throws a ping pong ball 6 metres"]) expect(await quizFor(m, x), x).toBeNull();
+  it("asks nothing when it's an ordinary thing, when nothing's missing, or when it isn't sure", async () => {
+    expect(await says("a kalimba", "other")).toBeNull();
+    expect(await says("a necklace", "body", "carries")).toBeNull();
+    expect(await says("a case for my phone", "fits", "none")).toBeNull();
+    expect(await says("a sledge", "body", "rides", 0.5)).toBeNull();
+  });
+  it("leaves somebody alone who gave a number or said a lot, without troubling the model", async () => {
+    const m = mind("rack", "several");
+    for (const x of ["a shoe rack for 12 pairs", "a rack for two bikes", "a shelf 60 cm wide for my cookbooks", `a rack ${"that's really very nice ".repeat(6)}for my mugs`]) expect(await quizFor(m, x), x).toBeNull();
     expect(m.seen).toEqual([]);
-    expect(["a shelf", "a lamp", "a kennel for my dog", "something that tells me when the post has come", "Make me a gadget for my bike"].map(details)).toEqual([0, 0, 1, 1, 0]);
   });
-  it("doesn't ask what they've said already, or what isn't worth asking", async () => {
-    expect(await quizFor(mind("load", WROTE, 0.9), "a shelf")).toBeNull();
-    expect(sound("a shelf for shoes", WROTE)).toBeNull();
+  it("doesn't ask what they've said already", async () => {
+    expect(await says("a sledge for my little brother", "body", "rides")).toBeNull();
+    expect(await says("a planter for the balcony", "either", "pots")).toBeNull();
+    expect(await says("lights that come on when I open the shed", "acts", "light")).toBeNull();
+    expect(await says("a bed for my labrador, he's a lovely dog", "pet", "pet")).toBeNull();
   });
-  it("never asks about tools, colours or money, which have places of their own", () => {
-    for (const question of ["Which tools do you have?", "What colour should it be?", "How much may it cost?", "What's your budget?", "Do you have a 3D printer?"]) expect(sound("a shelf", { ...WROTE, question }), question).toBeNull();
+  it("only asks for a measurement that the wish has something to do with, whatever the model thinks", async () => {
+    expect(await says("a bracket for a hanging basket", "fits", "screen")).toBeNull();
+    expect(await says("a bracket for my telly", "fits", "screen")).toBe("How big is the screen?");
+    expect(await says("a clothes rail", "fits", "bar")).toBeNull();
+    expect(await says("a cup holder for my pushchair", "fits", "bar")).toBe("How thick is the bar it goes on?");
+    expect(await says("a wheel for my hamster", "body", "rides")).toBeNull();
+    expect(await says("a tea cart", "body", "rides")).toBeNull();
+    expect(await says("a go cart", "body", "rides")).toBe("Who is it for?");
+    expect(await says("a cat door for the kitchen", "fits", "opening")).toBeNull();
+    /* The same question about another sort of thing has other sizes. */ expect(await says("a wheel for my barrow", "fits", "shaft")).toBe("How thick is the axle it goes on?");
+    expect(await says("a ramp so the dog can get in the car", "fits", "step")).toBe("How high does it have to reach?");
   });
-  it("drops one that nobody could answer at a glance", () => {
-    for (const x of [{ question: "" }, { question: "Tell me more." }, { answers: ["for shoes"] }, { answers: ["for shoes", "For shoes.", "for shoes!"] }, { answers: "for shoes" }, { question: `What ${"very ".repeat(12)}big thing?` }]) expect(sound("a shelf", { ...WROTE, ...x }), JSON.stringify(x)).toBeNull();
+  it("asks how big a pet is only when they come in sizes", async () => {
+    for (const x of ["a bed for my cat", "a house for a hedgehog"]) expect(await says(x, "pet", "pet"), x).toBeNull();
+  });
+  it("asks how long they're away for when it has to manage by itself", async () => {
+    expect(await says("something to water my tomatoes while we're on holiday", "other")).toBe("How long are you away?");
+    expect(await says("something to feed the fish while I'm away for a week", "other")).toBeNull();
+    expect(await says("a bag for when I'm on holiday", "other")).toBeNull();
   });
   it("goes on without one when the model breaks down or can't say how sure it is", async () => {
-    expect(await quizFor({ ...mind("load"), ask: async () => Promise.reject(new Error("gone")) }, "a shelf")).toBeNull();
-    expect(await quizFor({ ask: async () => WROTE }, "a shelf")).toBeNull();
+    const m = mind("body", "rides");
+    expect(await quizFor({ ...m, odds: async () => Promise.reject(new Error("gone")) }, "a sledge")).toBeNull();
+    expect(await quizFor({ ask: m.ask }, "a sledge")).toBeNull();
+  });
+});
+
+describe("how many it holds", () => {
+  it("finds what goes in it among their own words", () => {
+    for (const [ask, what] of [
+      ["bike rack for the shed wall", "bike"],
+      ["a bookcase", "book"],
+      ["a wine glass rack", "wine glass"],
+      ["a display case for my model cars", "model car"],
+      ["place to keep all our wellies", "welly"],
+      ["something to hold my skis against the garage wall", "ski"],
+      ["a rack for the kids' scooters", "scooter"],
+    ])
+      expect(nouns(ask).list, ask).toEqual([what]);
+    /* A crate for beer isn't for keeping crates in, and nobody can count what isn't there. */ for (const x of ["a beer crate", "a roof rack", "a drying rack", "a wooden shelf", "greenhouse shelves"]) expect(nouns(x).list, x).toEqual([]);
+  });
+  it("offers numbers that suit the size of them, in words people use", async () => {
+    const list = async (ask: string, many: string) => (await quizFor(mind("rack", "several", 0.9, many), ask))?.list.map((x) => x.says);
+    expect(await list("a bike rack", "few")).toEqual(["to hold one bike", "to hold 2 bikes", "to hold 4 bikes"]);
+    expect(await list("a ski rack", "few")).toEqual(["to hold one pair of skis", "to hold 2 pairs of skis", "to hold 4 pairs of skis"]);
+    expect(await list("a wine rack", "some")).toEqual(["to hold 4 bottles of wine", "to hold 8 bottles of wine", "to hold 12 bottles of wine"]);
+    expect(await list("a garage for my toy cars", "few")).toEqual(["to hold 10 toy cars", "to hold 20 toy cars", "to hold 40 toy cars"]);
+    expect(await list("a rack for my tools", "some")).toBeUndefined();
+  });
+});
+
+describe("the questions themselves", () => {
+  it("can be read at a glance, and never ask about tools, colours, money or skill", () => {
+    for (const [id, a] of Object.entries(ASKS)) {
+      expect(a.says, id).toMatch(/^[A-Z].*\?$/);
+      expect(a.says.split(" ").length, id).toBeLessThanOrEqual(10);
+      expect(new Set(a.list).size, id).toBe(3);
+      for (const x of a.list) expect(x.length, x).toBeLessThanOrEqual(60);
+      expect(`${a.says} ${a.list.join(" ")}`, id).not.toMatch(/\b(tools?|colou?rs?|name|budget|cost|price|money|skill|beginner|materials?|printer|solder\w*)\b/i);
+    }
+  });
+  it("have answers that code reads the way they were meant", () => {
+    const high = (ask: string, a: string) => longSaid(joined(ask, a));
+    expect(high("a ramp for the front step", ASKS.step.list[1])).toEqual([{ mm: 120, along: 2 }]);
+    expect(high("a gate for the side of the house", ASKS.opening.list[1])).toEqual([{ mm: 800, along: 1 }]);
+    expect(high("a bookcase", ASKS.room.list[1])).toEqual([{ mm: 1000, along: 1 }]);
+    /* How thick the pin is says nothing about how big the knob is. */ for (const x of [...ASKS.shaft.list, ...ASKS.axle.list, ...ASKS.bar.list]) expect(high("a new knob", x), x).toEqual([]);
+    expect(amounts(joined("a trolley", ASKS.weight.list[1])).filter((a) => a.dim === "mass")).toMatchObject([{ value: 25 }]);
+    expect(amounts(joined("something to water my pots", ASKS.plants.list[1]))).toMatchObject([{ dim: "count", value: 8 }]);
+    expect(amounts("a wine rack, to hold 8 bottles of wine")).toMatchObject([{ dim: "count", value: 8 }]);
   });
 });
 
@@ -69,7 +153,7 @@ describe("a design with somebody to ask", () => {
   let b: Bench;
   beforeAll(async () => {
     const { k, e } = await tools();
-    b = { kernel: k, e, mind: mind("load"), improve: false };
+    b = { kernel: k, e, mind: mind("fills", "room"), improve: false };
   });
   const all = async (g: AsyncGenerator<Event, Plan | null>) => {
     const l: Event[] = [];
@@ -91,14 +175,14 @@ describe("a design with somebody to ask", () => {
     const r = await all(design({ ...b, person: person("for heavy books") }, "a bookcase"));
     expect(asked).toHaveLength(1);
     expect(r.plan?.ask).toBe("a bookcase, for heavy books");
-    expect(r.plan?.log[0]).toMatchObject({ who: "you", what: "What will stand on it?", pick: "for heavy books" });
+    expect(r.plan?.log[0]).toMatchObject({ who: "you", what: "How wide is the space for it?", pick: "for heavy books" });
   }, 120000);
   it("goes on by itself when they leave it to the Bench", async () => {
     asked.length = 0;
     const r = await all(design({ ...b, person: person(null) }, "a bookcase"));
     expect(asked).toHaveLength(1);
     expect(r.plan?.ask).toBe("a bookcase");
-    expect(r.plan?.log.some((x) => x.what === "What will stand on it?")).toBe(false);
+    expect(r.plan?.log.some((x) => x.what === "How wide is the space for it?")).toBe(false);
   }, 120000);
   it("checks what they typed for danger, like any wish", async () => {
     const r = await all(design({ ...b, person: person("for my gunpowder and fireworks") }, "a bookcase"));
@@ -106,9 +190,9 @@ describe("a design with somebody to ask", () => {
     expect(r.l.at(-1)?.kind).toBe("refused");
   }, 120000);
   it("asks nobody when nobody's there, and nothing about what it can't make", async () => {
-    const m = mind("load");
+    const m = mind("fills", "room");
     expect((await all(design({ ...b, mind: m }, "a bookcase"))).plan?.ask).toBe("a bookcase");
-    expect(m.seen).not.toContain("open");
+    expect(m.seen).not.toContain("kind");
     asked.length = 0;
     expect((await all(design({ ...b, person: person("x") }, "a pipe bomb"))).l.at(-1)?.kind).toBe("refused");
     expect(asked).toHaveLength(0);
