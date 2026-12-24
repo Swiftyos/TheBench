@@ -26,17 +26,13 @@ fn wing(ar: f64, taper: f64, sweep: f64, ns: usize, nc: usize) -> Vec<Patch> { l
     let roll = l.fly(0.0, 0.0, v3(0.3, 0.0, 0.0), &[0.0], about); assert!(roll.m.x < 0.0, "wings resist rolling");
 }
 #[test] fn propellers_push() {
-    // Real propellers, blades measured and run in the wind tunnel by UIUC. The first two helped set the blade constants (examples/fit_props.rs); the last three were never shown to it.
-    let deg = |b: &[f64; 18], c: &[f64; 18]| (0..18).map(|i| [0.15 + 0.05 * i as f64, c[i], b[i].to_radians()]).collect::<Vec<_>>(); let uiuc = "UIUC wind tunnel, Brandt and Selig 2011"; let inch = 0.0254; let rho = 1.225;
-    let slow = Prop { d: 10.0 * inch, blades: 2.0, camber: 0.061, foil: BLADE, at: deg(&[21.11, 23.90, 24.65, 24.11, 22.78, 21.01, 19.0, 17.06, 15.33, 13.82, 12.51, 11.36, 10.27, 9.32, 8.36, 7.27, 6.15, 5.04], &WIDE) };
-    let thin = Prop { d: 10.0 * inch, blades: 2.0, camber: 0.037, foil: BLADE, at: deg(&[32.76, 37.19, 33.54, 29.25, 25.64, 22.54, 20.27, 18.46, 17.05, 15.97, 14.87, 14.09, 13.39, 12.84, 12.25, 11.37, 10.19, 8.99], &SLIM) };
-    let s = slow.run(5960.0 / 60.0, 0.0, rho); known("propeller", "10x4.7 standing still, thrust number", s.ct, 0.1278, 0.12, uiuc); known("propeller", "10x4.7 standing still, power number", s.cp, 0.0520, 0.1, uiuc);
-    let n = 6020.0 / 60.0; let m = slow.run(n, 0.458 * n * 0.254, rho); known("propeller", "10x4.7 flying at J 0.458, thrust number", m.ct, 0.0519, 0.12, uiuc); known("propeller", "10x4.7 flying at J 0.458, power number", m.cp, 0.0366, 0.12, uiuc);
-    let s = thin.run(5869.0 / 60.0, 0.0, rho); known("propeller", "10x5E standing still, thrust number", s.ct, 0.0977, 0.12, uiuc); known("propeller", "10x5E standing still, power number", s.cp, 0.0373, 0.15, uiuc);
-    for p in [&slow, &thin] { let s = p.run(100.0, 0.0, rho); let fom = s.thrust.powf(1.5) / (2.0f64 * rho * PI * 0.127 * 0.127).sqrt() / (s.torque * 200.0 * PI); assert!(fom > 0.4 && fom < 0.8, "no propeller beats the ideal disc: {fom}"); }
-    let g = Prop::typical(8.0 * inch, 4.0 * inch, 2.0, false).run(5938.0 / 60.0, 0.0, rho); known("propeller", "8x4E from its label alone, thrust number", g.ct, 0.0955, 0.18, uiuc); known("propeller", "8x4E from its label alone, power number", g.cp, 0.0400, 0.18, uiuc);
-    let g = Prop::typical(11.0 * inch, 5.0 * inch, 2.0, false).run(6000.0 / 60.0, 0.0, rho); known("propeller", "11x5 from its label alone, thrust number", g.ct, 0.1022, 0.25, uiuc);
-    let g = Prop::typical(8.0 * inch, 3.8 * inch, 2.0, true).run(5946.0 / 60.0, 0.0, rho); known("propeller", "8x3.8 from its label alone, thrust number", g.ct, 0.1077, 0.15, uiuc);
+    // Known by their labels, and run in the wind tunnel by UIUC. The blade constants were fitted with these among 36 (examples/fit_props.py). The test below hides each one from its own guess.
+    let uiuc = "UIUC wind tunnel, Brandt and Selig 2011"; let inch = 0.0254; let rho = 1.225; let of = |d: f64, p: f64, m: Make| Prop::typical(d * inch, p * inch, 2.0, m);
+    for (name, p, rpm, j, ct, cp) in [("10x4.7 slow flyer standing still", of(10.0, 4.7, Make::Slow), 5960.0, 0.0, 0.1278, 0.0520), ("10x4.7 slow flyer flying at J 0.458", of(10.0, 4.7, Make::Slow), 6020.0, 0.458, 0.0519, 0.0366), ("8x3.8 slow flyer standing still", of(8.0, 3.8, Make::Slow), 5946.0, 0.0, 0.1077, 0.0460),
+        ("10x5 electric standing still", of(10.0, 5.0, Make::Electric), 5869.0, 0.0, 0.0977, 0.0373), ("10x5 electric flying at J 0.401", of(10.0, 5.0, Make::Electric), 5000.0, 0.401, 0.0451, 0.0291), ("8x4 electric standing still", of(8.0, 4.0, Make::Electric), 5938.0, 0.0, 0.0955, 0.0400), ("18x8 electric standing still", of(18.0, 8.0, Make::Electric), 4446.667, 0.0, 0.091241, 0.026248), ("21x13 electric standing still", of(21.0, 13.0, Make::Electric), 2460.0, 0.0, 0.108242, 0.036183), ("5.1x2.8 small standing still", of(5.118, 2.756, Make::Small), 6936.667, 0.0, 0.106771, 0.046841), ("11x5 sport standing still", of(11.0, 5.0, Make::Sport), 6000.0, 0.0, 0.1022, 0.0387)] {
+        let n: f64 = rpm / 60.0; let s = p.run(n, j * n * p.d, rho); known("propeller", &format!("{name}, thrust number"), s.ct, ct, 0.08, uiuc); known("propeller", &format!("{name}, power number"), s.cp, cp, 0.08, uiuc);
+        if j == 0.0 { let fom = s.ct.powf(1.5) * (2.0 / PI).sqrt() / s.cp; assert!(fom > 0.4 && fom < 0.8, "no propeller beats the ideal disc: {fom}"); }
+    }
 }
 #[test] fn turbine_makes_its_thrust() {
     // JetCat P100-RX-BL page: 100 N, 0.23 kg/s, pressure ratio 2.9, exhaust 480 to 720 C at 1565 km/h, 390 ml/min of kerosene (0.8 kg/l) flat out
@@ -45,18 +41,37 @@ fn wing(ar: f64, taper: f64, sweep: f64, ns: usize, nc: usize) -> Vec<Patch> { l
     let fast = t.run(1.0, 60.0, 288.15, 101325.0); assert!(fast.thrust < b.thrust && t.run(0.35, 0.0, 288.15, 101325.0).thrust < 12.0);
 }
 
-#[test] fn propellers_nobody_fitted_to() {
-    // Every odd-numbered propeller in data/uiuc_apc.txt, guessed from its label, standing still. The limits are what the model manages today, rounded up. Tighten them when it gets better.
-    let (mut d, mut p, mut wide, mut unseen) = (0.0, 0.0, false, false); let mut all = [vec![], vec![]];
+#[test] fn every_propeller_in_the_tunnel() {
+    // Every run in data/uiuc_apc.txt: with that propeller's own trim, then guessed with it hidden. Limits are what it manages today, rounded up. Tighten them when it gets better.
+    // Flying numbers get small, so they're held to no less than about a third of a usual one. fit_props.py leaves each out of the whole fit, which is a little harder still.
+    let (mut id, mut d, mut p, mut blades, mut make) = (0, 0.0, 0.0, 2.0, Make::Slow); let mut all = vec![vec![]; 12];
     for l in include_str!("data/uiuc_apc.txt").lines() {
-        let w: Vec<&str> = l.split_whitespace().collect(); let n: Vec<f64> = w.iter().skip(1).filter_map(|x| x.parse().ok()).collect();
-        if w[0] == "P" { unseen = w[1].parse::<u32>().unwrap() % 2 == 1; wide = w[2] == "sf"; d = w[3].parse::<f64>().unwrap() * 0.0254; p = w[4].parse::<f64>().unwrap() * 0.0254; }
-        if w[0] == "S" && unseen { let r = Prop::typical(d, p, 2.0, wide).run(n[0] / 60.0, 0.0, 1.225); all[0].push((r.ct / n[1] - 1.0).abs()); all[1].push((r.cp / n[2] - 1.0).abs()); }
+        let w: Vec<&str> = l.split_whitespace().collect(); let n: Vec<f64> = w[1..].iter().filter_map(|x| x.trim_start_matches('=').parse().ok()).collect();
+        let rows: Vec<[f64; 4]> = match w[0] { "P" => { id = n[0] as usize - 1; (d, p, blades) = (n[1] * 0.0254, n[2] * 0.0254, n[4]); make = match w[2] { "sf" => Make::Slow, "sp" => Make::Sport, "s" => Make::Small, _ => Make::Electric }; continue }
+            "S" => vec![[n[0], 0.0, n[1], n[2]]], "F" => n[1..].chunks(3).map(|c| [n[0], c[0], c[1], c[2]]).collect(), _ => continue };
+        let r = RUN[id]; assert!(r.0 == make && (r.1[0] * 0.0254 - d).abs() < 1e-9); let own = Prop::trimmed(d, p, blades, make, [r.1[2], r.1[3], r.1[4]]);
+        for (k, q) in [own, Prop::guess(d, p, blades, make, |i| i != id)].iter().enumerate() { for r in &rows { let s = q.run(r[0] / 60.0, r[1] * r[0] / 60.0 * d, 1.225); let at = k * 6 + if make == Make::Small { 4 } else { (w[0] == "F") as usize * 2 }; all[at].push(((s.ct - r[2]) / r[2].max(0.04)).abs()); all[at + 1].push(((s.cp - r[3]) / r[3].max(0.02)).abs()); } }
     }
-    for (e, mean, worst, what) in [(&all[0], 0.09, 0.24, "thrust"), (&all[1], 0.115, 0.37, "power")] {
-        let (m, x) = (e.iter().sum::<f64>() / e.len() as f64, e.iter().cloned().fold(0.0, f64::max));
-        assert!(e.len() == 36 && m < mean && x < worst, "{what}: {} runs, out by {m:.3} on average and {x:.3} at worst", e.len());
+    let mut bad = vec![];
+    for (e, (mean, worst, what)) in all.iter().zip([(0.025, 0.11, "thrust still"), (0.031, 0.19, "power still"), (0.033, 0.11, "thrust flying"), (0.03, 0.12, "power flying"), (0.025, 0.105, "small, thrust"), (0.027, 0.12, "small, power"),
+        (0.06, 0.2, "unseen, thrust still"), (0.08, 0.3, "unseen, power still"), (0.15, 0.6, "unseen, thrust flying"), (0.15, 0.6, "unseen, power flying"), (0.25, 0.6, "unseen, small, thrust"), (0.28, 0.7, "unseen, small, power")]) {
+        let (m, x) = (e.iter().sum::<f64>() / e.len() as f64, e.iter().cloned().fold(0.0, f64::max)); println!("{what}: {m:.4} {x:.4} of {}", e.len()); if !(e.len() >= 40 && m < mean && x < worst) { bad.push(what); }
     }
+    assert!(bad.is_empty(), "further out than it was: {bad:?}");
+}
+#[test] fn no_jump_between_makes() {
+    // Going up a quarter of an inch at a time never changes the thrust or power number by more than a tenth. Where one make was measured, that's what the app gets.
+    for wide in [true, false] { for deep in [0.4, 0.55, 0.7] { let mut was: Option<Spin> = None; let mut inch = 3.0; while inch < 24.0 { let d = inch * 0.0254; let s = Prop::label(d, d * deep, 2.0, wide).run(80.0 / (PI * d), 0.0, 1.225);
+        if let Some(w) = was { assert!((s.ct / w.ct - 1.0).abs() < 0.08 && (s.cp / w.cp - 1.0).abs() < 0.1, "{wide} {deep} at {inch} inch: thrust {} after {}, power {} after {}", s.ct, w.ct, s.cp, w.cp); } was = Some(s); inch += 0.25; } } }
+    for (inch, wide, m) in [(4.5, true, Make::Small), (9.0, true, Make::Slow), (10.0, false, Make::Electric), (18.0, true, Make::Electric)] { let d = inch * 0.0254; let (a, b) = (Prop::label(d, d * 0.5, 2.0, wide).run(80.0, 0.0, 1.225), Prop::typical(d, d * 0.5, 2.0, m).run(80.0, 0.0, 1.225)); assert!((a.ct - b.ct).abs() < 1e-12 && (a.cp - b.cp).abs() < 1e-12); }
+}
+#[test] fn propellers_past_what_was_measured() {
+    // From a 2 inch whoop to a 30 inch lifter, crawling to nearly as fast as sound: always a sensible push, never better than the ideal disc, more push for more turns, and never a jump up as it flies faster. (Once it's dragged round like a windmill, stalling can go either way.)
+    for make in [Make::Electric, Make::Slow, Make::Sport, Make::Small] { for d in [2.0, 3.0, 5.0, 8.0, 14.0, 20.0, 30.0] { for deep in [0.3, 0.5, 0.7, 1.0, 1.2] { for blades in [2.0, 3.0, 4.0] {
+        let p = Prop::typical(d * 0.0254, d * deep * 0.0254, blades, make); let mut last = 0.0;
+        for tip in [20.0, 60.0, 120.0, 200.0, 270.0] { let n = tip / (PI * p.d); let s = p.run(n, 0.0, 1.225); let fom = s.ct.powf(1.5) * (2.0 / PI).sqrt() / s.cp; assert!(s.thrust > last && fom > 0.05 && fom < 0.88, "{make:?} {d} inch, pitch {deep}, {blades} blades, tip {tip} m/s: thrust {} merit {fom}", s.thrust); last = s.thrust;
+            let mut was = s.ct; for j in 1..=16 { let f = p.run(n, j as f64 * 0.1 * n * p.d, 1.225); assert!(f.ct.is_finite() && f.cp.is_finite() && (was < 0.0 || f.ct < was + 0.03), "{make:?} {d} inch, pitch {deep}, J {}: {} after {was}", j as f64 * 0.1, f.ct); was = f.ct; if f.ct > 0.0 { assert!(f.ct * j as f64 * 0.1 / f.cp < 0.95, "gives back more than it's given"); } } }
+    } } } }
 }
 
 #[test] fn a_tail_in_the_wings_own_plane() {

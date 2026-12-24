@@ -5,6 +5,8 @@ import type { Brushless } from "./shelf";
 export const G = 9.80665, RHO = 1.225, inch = (v: number) => v * 0.0254;
 const keOf = (kv: number) => 60 / (2 * Math.PI * kv);
 export type Spinup = { n: number; thrust: number; torque: number; amps: number; volts: number; watts: number };
+/** How far out the power of a propeller known only by its label typically is, as a share: engine/examples/fit_props.py leaves each measured one out in turn and guesses it. Small ones differ most. A battery is picked to last even so. */
+export const unsure = (d: number) => { const k = Math.min(1, Math.max(0, Math.log(d / inch(5)) / Math.log(8 / 5))); return 0.25 + (0.07 - 0.25) * k; };
 /** What it takes to make this much thrust, standing still or moving at `v`. */
 export function pull(e: Engine, p: Prop, m: Pick<Brushless, "kv" | "ohm" | "i0">, thrust: number, v = 0): Spinup {
 // Standing still, thrust goes with the square of the speed, near enough that a few steps of putting that right land on it.

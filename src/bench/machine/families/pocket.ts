@@ -3,7 +3,7 @@ import { clamp, type Engine, type Vec } from "../../sim/engine";
 import { AIR, CALM, CHEMS, eyeBack, eyeDrop, eyePart, EYES, foldProp, packPart, packs, type Pack } from "../airparts";
 import type { Set } from "../family";
 import { Maker, type Machine } from "../model";
-import { flatOut, G, inch, pull, spinOf } from "../power";
+import { flatOut, G, inch, pull, spinOf, unsure } from "../power";
 import { bit, board, type Bought, LOCK, M3, metal, part, sizeOf } from "../shelf";
 import { both, box, cone, cut, hull, join, oval, plate, pod, put, rect, rod, spin, stack, tube, type Solid, type V2 } from "../solid";
 import { STUFF } from "../stuff";
@@ -58,9 +58,10 @@ export function pocket(set: Set, look: Look, e: Engine): Machine {
   const laid = (p: Pack, motor: ReturnType<typeof motorFor>, guess?: number) => { let l = lay(p, motor, guess); if (one) return l; for (const skin of [1.2, 1.6, 2]) for (let w = Math.ceil(motor.d * 0.44); w <= 26; w += 1.5) { const n = lay(p, motor, guess, w, skin); if (n.soft ? l.soft && n.w > l.w : l.soft || n.kg < l.kg * 0.998) l = n; } return l; };
   // The lightest battery that lasts long enough, can feed the motors, and keeps the whole thing under its weight.
   const push = set.style === "race" || eyeId === "cam-wide" ? 2.8 : 1.8; type Lay = ReturnType<typeof lay> & { mins: number; lift: number }; let best: Lay | undefined;
+  /* Minutes to aim for, in case the propeller takes more power than its label says. */ const aim = want * (1 + unsure(d));
   for (const p of packs(one ? 2 : inches === 6 ? 2 : 4, ["pouch"]).concat(one ? packs(4, ["pouch"]) : [])) {
     let l = laid(p, one ? CALM[p.cells === 2 ? 0 : 1] : motorFor(inches, 1)); l = laid(p, l.motor, l.kg); if (one && p.cells === 2 && l.kg > 0.21) continue; const h = pull(e, prop, l.motor, (l.kg * G) / 4), mins = (p.wh * 0.8 * 60) / (h.watts * 4 + idle), lift = (4 * flatOut(e, prop, { ...l.motor, imax: Math.min(l.motor.imax, p.burst / 4) }, p.cells * 3.7).thrust) / (l.kg * G), now = { ...l, mins, lift };
-    const fits = !limit || l.kg * 1000 <= limit * 1.0, had = best && (!limit || best.kg * 1000 <= limit); if (lift < push) { if (!best || (best.lift < push && lift > best.lift && (!limit || now.kg * 1000 <= limit))) best = now; continue; } if (!best || best.lift < push || (fits && !had) || (fits && best.mins < want && mins > best.mins * 1.02)) best = now; if (fits && mins >= want) break;
+    const fits = !limit || l.kg * 1000 <= limit * 1.0, had = best && (!limit || best.kg * 1000 <= limit); if (lift < push) { if (!best || (best.lift < push && lift > best.lift && (!limit || now.kg * 1000 <= limit))) best = now; continue; } if (!best || best.lift < push || (fits && !had) || (fits && best.mins < aim && mins > best.mins * 1.02)) best = now; if (fits && mins >= aim) break;
   }
   const l = best!, { p, motor, rm, W, wide, hoodH, tubH, L, back, front, X, Y, w, rk, t } = l, battery = packPart(p, "#2f3236"), size = sizeOf(battery), amps = Math.min(motor.imax, p.burst / 4), full = flatOut(e, prop, { ...motor, imax: amps }, p.cells * 3.8);
   // From the ground up: legs, floor, walls, hood. The camera hangs level with the top of the walls, and the legs are long enough for it.
