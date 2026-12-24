@@ -2,7 +2,7 @@
 import { encodeSpec } from "../spec";
 import { encodeChip, encodePlan, encodeRadio } from "../studio/keep";
 import { ask } from "./ask";
-import { desk, minding, watching } from "./desk";
+import { desk, minding, updating, watching } from "./desk";
 import { SHED } from "../materials/workshop";
 import { KEY, sync, ticked } from "./sync";
 
@@ -30,5 +30,5 @@ if (d) {
   const jump = (to: string) => { const on = () => { if (location.hash === to) location.reload(); else location.hash = to; }; if (making()) notice("The Bench is still working on this one.", ["Stop, and open the other", on]); else on(); };
   const show = async (id: string) => { await s.settled(); if (!s.files().has(id)) await s.look(); const to = link(id); if (!to) return notice("That design isn't there any more."); if (open() && s.file(open()!) === id && !stale) return; jump(to); };
   let looking = false; const look = async () => { if (looking) return; looking = true; try { const x = await s.look(); if (!x) return; if (watching.size) return watching.forEach((f) => f(x.changed)); stale = true; const now = open(); if (now && x.changed.includes(now)) notice("A connected AI changed this design.", ["Show it", () => void show(s.file(now))]); else again(); } catch { /* It looks again the next time. */ } finally { looking = false; } };
-  (globalThis as any).benchDesk = { look, /** Opens a design by its file's name, or one that came in an address. */ go: (to: string) => (to.startsWith("d=") ? void show(to.slice(2)) : jump(`#${to}`)), mind: () => minding.forEach((f) => f()), saved: (path: string | null) => (path ? notice(`Saved ${path.split("/").pop()} in Downloads.`, ["Show it", () => void ask("reveal", { path })]) : notice("That download didn't work.")) };
+  (globalThis as any).benchDesk = { look, /** Opens a design by its file's name, or one that came in an address. */ go: (to: string) => (to.startsWith("d=") ? void show(to.slice(2)) : jump(`#${to}`)), mind: () => minding.forEach((f) => f()), update: () => updating.forEach((f) => f()), saved: (path: string | null) => (path ? notice(`Saved ${path.split("/").pop()} in Downloads.`, ["Show it", () => void ask("reveal", { path })]) : notice("That download didn't work.")) };
 }
