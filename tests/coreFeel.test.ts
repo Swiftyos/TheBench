@@ -5,6 +5,7 @@ import type { Case } from "../src/bench/core/types";
 import { box, cut, disc, join, plate, rect, rod, shapeOf, type Solid, type V2 } from "../src/bench/machine/solid";
 import type { Engine, Vec } from "../src/bench/sim/engine";
 import { feel, type FeelAsk, type FeelHold } from "../src/bench/sim/feel";
+import { grow } from "../src/bench/sim/grow";
 import { tools } from "./machineKit";
 
 let k: Kernel, e: Engine; beforeAll(async () => { ({ k, e } = await tools()); });
@@ -76,5 +77,39 @@ describe("feel: what a finished part feels", () => {
   it("answers a thousand moments in well under a second", () => {
     const l: V2[] = [[0, 0], [50, 0], [50, 8], [8, 8], [8, 40], [0, 40]], s = cut(plate(l, 20, [], [0, 0, -10]), rod(2, 30, "x", [4, 32, 0]), rod(2, 30, "y", [40, 4, 0])), h: FeelHold[] = [{ at: [0, 32, 0], out: [-1, 0, 0], up: [0, 1, 0], line: disc(6), deep: 5 }, { at: [40, 0, 0], out: [0, -1, 0], up: [1, 0, 0], line: disc(6), deep: 5 }], t0 = performance.now(), f = part(s, h, { cell: 1.5 }), n = (i: number, j: number) => Math.sin((i * 7 + j * 5) * 1.3), v = (i: number, j: number, by: number): Vec => [n(i, j) * by, n(i, j + 1) * by, n(i, j + 2) * by], cases = Array.from({ length: 1000 }, (_, i) => moment([press(0, v(i, 0, 30), v(i, 3, 0.4)), press(1, v(i, 6, 30), v(i, 9, 0.4))], { spin: v(i, 12, 100) }));
     f.one(cases[0]); const t1 = performance.now(), w = f.worst(cases), t2 = performance.now(); console.log(`${f.cubes} cubes: ready in ${(t1 - t0).toFixed(0)} ms, then 1000 moments in ${(t2 - t1).toFixed(0)} ms`); expect(w).toHaveLength(1000); expect(t2 - t1).toBeLessThan(4000); f.free();
+  });
+});
+
+describe("feel: wood, which is far softer across its grain than along it", () => {
+  /** Softwood as EN 338 has it: about 10 GPa along its grain, a thirtieth of that across it, and a sixteenth for sliding along itself. */
+  const grained = (way: Vec, more: Partial<FeelAsk> = {}): Partial<FeelAsk> => ({ stuff: { e: 10, nu: 0.35, rho: 420, ok: 16, grain: { way, soft: 1 / 30 } }, ...more }), X: Vec = [1, 0, 0], Z: Vec = [0, 0, 1];
+  it("stretches thirty times as far when it's pulled across its grain, whichever way that runs in the drawing", () => {
+    const pull = moment([press(0, [-100, 0, 0]), press(1, [100, 0, 0])]); for (const [way, mm] of [[X, 0.01], [[0, 1, 0], 0.3], [[0, 0, -2], 0.3]] as [Vec, number][]) { const f = part(bar(100, 10, 10), ends(100, 10, 10), grained(way)); near(f.kg, 0.0042, 1e-3); near(f.one(pull).mpa, 1, 0.01); near(f.far(pull, 0, 1).mm, mm, 0.01); f.free(); } // F / A, and F L / E A
+  });
+  it("counts how much a short stick slides along itself when it bends", () => {
+    const f = part(bar(50, 10, 10), ends(50, 10, 10), grained(X)), c = moment([press(0, [0, 0, -20], [0, 1, 0]), press(1, [0, 0, 20])]); near(f.far(c, 0, 1).by[2], 0.1 + 0.0192, 0.02); f.free(); // Timoshenko: F L³ / 3 E I is 0.1 mm, and 1.2 F L / G A is a fifth of that again
+  });
+  it("gives a wooden test piece back the figure it was measured at, a big piece half of that, and a small one nothing extra", () => {
+    // EN 1193 pulls a piece 45 x 180 x 70 mm across its grain. Wood gives way at its weakest spot, and the fifth powers are added up, so one with 32 times as much wood stands half the pull. The code gives sawn wood nothing extra for being small when all of it is pulled alike (Eurocode 5, 6.4.3), so one with a 32nd as much stands no more.
+    const f = part(bar(180, 45, 70), ends(180, 45, 70), grained(Z, { cell: 7.5 })), c = moment([press(0, [-1260, 0, 0]), press(1, [1260, 0, 0])]), mm3 = 45 * 180 * 70; for (const [much, mpa] of [[mm3, 0.4], [mm3 / 32, 0.8], [mm3 * 32, 0.4]]) { const [w] = f.gives([c], { across: much, along: 1e6, slid: 0.13, pulled: 0.5 }); near(w.splits.mpa, mpa, 0.02); expect(w.breaks.mpa, "nothing pulls it along its grain").toBeLessThan(0.02); expect(w.case).toBe(c); } f.free();
+  });
+  it("saws a stick through wherever it's weakest, and counts a pull along its grain double if pulled wood stands half as much", () => {
+    // 28 × 18 mm with an 8 mm hole through it. 1,000 N on the 360 mm² beside the hole is 2.78 MPa, and that counts double. 5 N·m on its (28³ - 8³) × 18 / 12 / 14 = 2,297 mm³ is 2.18 MPa. Both together are both added up, at the hole and at its pulled edge.
+    const f = part(plate(rect(120, 28), 18, [disc(4, 48)], [0, 0, 0]), [{ at: [-60, 0, 9], out: [-1, 0, 0], up: [0, 0, 1], line: rect(28, 18), deep: 1 }, { at: [60, 0, 9], out: [1, 0, 0], up: [0, 0, 1], line: rect(28, 18), deep: 1 }], grained(X, { cell: 2 })), t = { across: 45 * 180 * 70, along: (2 / 3) * 28 * 18 * 18, slid: 0.13, pulled: 0.5 };
+    const c = ([[1000, 0], [0, 5], [1000, 5], [-1000, 0]] as const).map(([p, b]) => moment([press(0, [-p, 0, 0], [0, 0, -b]), press(1, [p, 0, 0], [0, 0, b])])), [pull, bend, both, push] = f.gives(c, t).map((w) => w.breaks); near(pull.mpa, 5.556, 0.01); near(bend.mpa, 2.177, 0.01); near(both.mpa, 5.556 + 2.177, 0.01); expect(push.mpa, "pushed together, nothing pulls it apart").toBeLessThan(0.3);
+    expect(Math.abs(both.at[0])).toBeLessThan(2); expect(both.at[1]).toBeCloseTo(-14, 0); expect(() => f.gives(c, { ...t, pulled: 0 })).toThrow("The test pieces need a size."); f.free();
+  });
+  it("sees that a narrow hole splits a stick even on bricks as wide as the hole, once it's told where the hole is", () => {
+    // A 4 mm pin pushes across a stick 28 × 18 mm, into the wood in front of it. How hard it works to split it, on bricks a tenth as wide as the hole and on ones as wide as all of it.
+    const front = Array.from({ length: 25 }, (_, i): V2 => [4 * Math.cos((i / 24) * Math.PI), 4 * Math.sin((i / 24) * Math.PI)]), s = plate(rect(120, 28), 18, [disc(2, 48)], [0, 0, 0]), holds: FeelHold[] = [{ at: [0, 0, 18], out: [0, 0, 1], up: [0, 1, 0], line: front, deep: 18 }, { at: [-60, 0, 9], out: [-1, 0, 0], up: [0, 0, 1], line: rect(28, 18), deep: 1 }], c = moment([press(0, [0, 100, 0], [0.9, 0, 0]), press(1, [0, -100, 0], [0, 0, -6])]), t = { across: 45 * 180 * 70, along: (2 / 3) * 28 * 18 * 18, slid: 0.13, pulled: 0.5 };
+    const hole = { at: [0, 0, 0] as Vec, way: [0, 0, 2] as Vec, deep: 18, wide: 4 }, [fine, rough, told] = ([[0.4], [4], [4, [hole]]] as const).map(([cell, bored]) => { const f = part(s, holds, grained(X, { cell, ...(bored ? { bored } : {}) })), [w] = f.gives([c], t); f.free(); return w; });
+    expect(rough.splits.mpa).toBeLessThan(0.7 * fine.splits.mpa); expect(told.splits.mpa).toBeGreaterThan(0.75 * fine.splits.mpa); expect(told.splits.mpa).toBeLessThan(1.34 * fine.splits.mpa); expect(told.breaks).toEqual(rough.breaks);
+    for (const odd of [{ wide: 0 }, { deep: -1 }, { wide: NaN }, { at: [NaN, 0, 0] as Vec }, { way: [0, 0, 0] as Vec }]) expect(() => part(s, holds, grained(X, { cell: 4, bored: [{ ...hole, ...odd }] }))).toThrow("One of its holes has no place, no direction or no size.");
+  });
+  it("says no when the grain runs at a slant, or when there isn't any to split along", () => {
+    const is = (way: Vec, soft: number, slide?: number) => () => part(bar(100, 10, 10), ends(100, 10, 10), { stuff: { ...grained(X).stuff!, grain: { way, soft, slide } } }).free(); expect(is(O, 1 / 30)).toThrow("Nobody has said which way its grain runs."); for (const [soft, slide] of [[0], [-1], [NaN], [1e-9], [30], [1 / 30, 0], [1 / 30, NaN], [1 / 30, Infinity], [1 / 30, 1e4]]) expect(is(X, soft, slide), `${soft} and ${slide}`).toThrow("Nothing with a grain can be as stiff and as soft as that."); for (const [soft, slide] of [[1], [1.5], [0.9], [1e-3], [1 / 30, 10]]) expect(is(X, soft, slide), `${soft} and ${slide}`).not.toThrow();
+    expect(() => part(bar(100, 10, 10), ends(100, 10, 10), grained([1, 0.3, 0]))).toThrow("Its grain runs at a slant to its flat faces."); expect(() => part(bar(100, 10, 10), ends(100, 10, 10), grained(X, { fill: { wall: 2, share: 0.2 } }))).toThrow("can't be hollow inside");
+    const f = part(bar(100, 10, 10), ends(100, 10, 10)); expect(() => f.gives([moment([])], { across: 1, along: 1, slid: 1, pulled: 1 })).toThrow("Only something with a grain splits along it."); f.free();
+    const s = solid(bar(100, 10, 10)); expect(() => grow(e, { room: s, must: s, cell: 2, stuff: grained(X).stuff!, holds: ends(100, 10, 10), cases: [], lean: 45 })).toThrow("Only something without a grain can be grown.");
   });
 });

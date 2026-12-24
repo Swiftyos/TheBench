@@ -9,7 +9,7 @@ import { proveSticks, type SoldStick, type StickAsk, type StickBuy, type StickFi
 import { TOOLS, type ToolId } from "../../materials/tools";
 import { fixes, type Fixed } from "../joins";
 import { carry, faceAt, gripOf, worst, type Held } from "../pads";
-import { bears, called, cost, cuts, sized, stock } from "../shop";
+import { bears, called, cost, cuts, family, sized, stock } from "../shop";
 import { facing } from "../shop/fixings";
 import { isNo, type Ask, type Cut, type Gear, type Join, type Made, type No, type Piece, type PortKinds, type Pose, type Stock, type Workshop } from "../types";
 import { around, bare, big, Crowd, list, low, named, no, r1, r2, says, stood, sum, thingOf } from "./flat";
@@ -21,10 +21,12 @@ export const KNOTS = 0.6;
 const SLIDES = 1 / 6, wooden = (s: MaterialId) => MAINS[s].in === "timber";
 /** Hours in fifty years: how long the timber codes load wood for when they say how much further it ends up sagging. */
 const FOR_GOOD = 438_300;
+/** How stiff wood is across its grain next to along it. Then what the weakest grade of it stands, MPa: pulled across its grain next to sliding along it, and pulled along its grain next to bent. C14 and D18 in EN 338, and D30 for the last one. */
+export const WOODS: Partial<Record<ReturnType<typeof family>&string, { soft: number; slid: number; pulled: number }>> = { softwood: { soft: 1 / 30, slid: 0.4 / 3, pulled: 7.2 / 14 }, hardwood: { soft: 1 / 15, slid: 0.6 / 3.4, pulled: 18 / 30 } };
 /** What it may be worked at, all in. Shear stiffness of wood is a sixteenth of the other, as EN 338 has it. */
-export function stuffOf(a: Ask, stuff: MaterialId): StickStuff { const o = { warm: a.warm, wet: a.wet }, b = bears(stuff, o), x = bears(stuff, { ...o, across: true }), wood = wooden(stuff); return { e: b.e, g: wood ? b.e / 16 : b.e / (2 * (1 + b.nu)), soft: x.e, rho: b.rho, ok: b.ok, long: bears(stuff, { ...o, long: true }).ok, shear: wood ? SLIDES : 1 / Math.sqrt(3), knots: wood ? KNOTS : 1, creeps: growth(stuff as Parameters<typeof growth>[0], FOR_GOOD, 0, a.warm, a.wet ? "outside" : "indoors") }; }
+export function stuffOf(a: Ask, stuff: MaterialId): StickStuff { const o = { warm: a.warm, wet: a.wet }, b = bears(stuff, o), x = bears(stuff, { ...o, across: true }), wood = wooden(stuff); return { e: b.e, g: wood ? b.e / 16 : b.e / (2 * (1 + b.nu)), soft: x.e, rho: b.rho, ok: b.ok, long: bears(stuff, { ...o, long: true }).ok, shear: wood ? SLIDES : 1 / Math.sqrt(3), pulled: wood ? (WOODS[family(stuff) ?? "any"]?.pulled ?? WOODS.softwood!.pulled) : 1, knots: wood ? KNOTS : 1, creeps: growth(stuff as Parameters<typeof growth>[0], FOR_GOOD, 0, a.warm, a.wet ? "outside" : "indoors") }; }
 /** The same for the sums on paper. */
-export const stuffed = (a: Ask, stuff: MaterialId): Stuffed => { const s = stuffOf(a, stuff); return { e: s.e, g: s.g, rho: s.rho, ok: s.ok * s.knots, long: s.long * s.knots, shear: s.shear, creeps: s.creeps }; };
+export const stuffed = (a: Ask, stuff: MaterialId): Stuffed => { const s = stuffOf(a, stuff); return { e: s.e, g: s.g, rho: s.rho, ok: s.ok * s.knots, long: s.long * s.knots, shear: s.shear, pulled: s.pulled, creeps: s.creeps }; };
 /** Why not, and how far it got: the reason that got furthest is the one worth reading. */
 export type Why = { rank: number; no: No }; export const further = (a: Why | null, b: Why): Why => (a && a.rank >= b.rank ? a : b);
 /** Why something straight that reaches everything still won't do, in words. */

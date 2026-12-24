@@ -15,6 +15,7 @@ type Calls = { grow_new(p: number, n: number, v: number, nv: number, t: number, 
 
 /** Gets ready to grow. Throws, in plain words, if it can't: there's no way through from one hold to another, or no room at all. Call `free` when you've done with it. */
 export function grow(e: Engine, q: GrowAsk): Growing {
+  if (q.stuff.grain) throw new Error("Only something without a grain can be grown.");
   const x = e.x as unknown as Calls, write = asCase(q.holds), still = q.still ?? [], m = q.mirror, t = Float64Array.from([q.cell, q.lean, 2, 10, m ? 1 : 0, ...(m ? [...m.at, ...m.out] : [0, 0, 0, 0, 0, 0]), ...asStuff(q.stuff), q.holds.length, ...q.holds.flatMap(asPad), q.cases.length, ...q.cases.flatMap(write), still.length, ...still.flatMap((s) => [s.a, s.b, ...s.at, s.mm])]);
   let g = e.lend([t, Float64Array.from(q.room.at), Uint32Array.from(q.room.tri), Float64Array.from(q.must.at), Uint32Array.from(q.must.tri)], (p, v, i, mv, mi) => x.grow_new(p, t.length, v, q.room.at.length / 3, i, q.room.tri.length / 3, mv, q.must.at.length / 3, mi, q.must.tri.length / 3)); if (!g) throw new Error(e.why());
   const mine = () => { if (!g) throw new Error("This has been put away already."); return g; };

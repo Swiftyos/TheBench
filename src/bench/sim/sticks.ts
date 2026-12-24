@@ -2,8 +2,8 @@
 // mm, N, N·m, MPa and GPa, kg/m³ and dollars, as in the core's contract. Every place and way is in the design's own directions, z up.
 import type { Engine, Vec } from "./engine";
 
-/** What the sticks are made of. `soft` is how much it gives squeezed across the grain, `long` the most it may be worked at by a push that stays on for days, `shear` the share of all that it may take in layers sliding past each other, `knots` how much of its limits it may use at all, and `creeps` how many times as far it has sagged after years under a push that stays on as it did at first. */
-export type StickStuff = { e: number; g: number; soft: number; rho: number; ok: number; long: number; shear: number; knots: number; creeps: number };
+/** What the sticks are made of. `soft` is how much it gives squeezed across the grain, `long` the most it may be worked at by a push that stays on for days, `shear` the share of all that it may take in layers sliding past each other, `pulled` the same for being pulled from end to end, `knots` how much of its limits it may use at all, and `creeps` how many times as far it has sagged after years under a push that stays on as it did at first. */
+export type StickStuff = { e: number; g: number; soft: number; rho: number; ok: number; long: number; shear: number; pulled: number; knots: number; creeps: number };
 /** What a shop sells: wide, thick and long, $ for one, and $ of work for one cut through it. `wall`: half its width for a round rod, less for a tube. Only `proveSticks` takes round ones. */
 export type SoldStick = { w: number; t: number; long: number; price: number; cut: number; wall?: number };
 /** One screw through one stick into another, as joins.ts has it: N each may carry, N/m it gives, mm from an end, a side and the next one, and $ for one with its holes drilled. `lasts`: how much of that it may carry when the push stays on for days. `head` and `nut`: how wide what stands out of the first stick is from its middle, and how far it stands out, mm, and the same for the second. Left out, nothing does. `reach`: how much more room there has to be past each of those while it's put in, for what turns the head and what holds the nut. */
@@ -41,7 +41,7 @@ type Calls = { sticks_best(p: number, n: number): number; sticks_prove(p: number
 const m = (v: number) => v / 1000, pt = (p: Vec) => [p[0] / 1000, p[1] / 1000, p[2] / 1000], SITS = { face: 0, behind: 1, middle: 2 } as const;
 /** The question as one long list, in the engine's own order, and every screw by its number. */
 function asked<F extends StickFix>(q: StickAsk<F>): { list: number[]; fixes: F[] } {
-  const thick = [...new Set(q.sold.flatMap((s) => [s.w, s.t]))].sort((a, b) => a - b), kind = new Map(thick.map((t, i) => [t, i])), fixes: F[] = [], s = q.stuff, o: number[] = [s.e * 1e9, s.g * 1e9, s.soft * 1e9, s.rho, s.ok * 1e6, s.long * 1e6, s.shear, s.knots, s.creeps, thick.length, q.sold.length];
+  const thick = [...new Set(q.sold.flatMap((s) => [s.w, s.t]))].sort((a, b) => a - b), kind = new Map(thick.map((t, i) => [t, i])), fixes: F[] = [], s = q.stuff, o: number[] = [s.e * 1e9, s.g * 1e9, s.soft * 1e9, s.rho, s.ok * 1e6, s.long * 1e6, s.shear, s.pulled, s.knots, s.creeps, thick.length, q.sold.length];
   for (const x of q.sold) o.push(m(x.w), m(x.t), m(x.long), x.price, x.cut, kind.get(x.w)!, kind.get(x.t)!, m(x.wall ?? 0));
   for (const a of thick) for (const b of thick) { const l = q.fix(a, b); o.push(l.length); for (const f of l) { o.push(f.shear, f.pull, f.stiff.shear, f.stiff.pull, m(f.room[0]), m(f.room[1]), m(f.room[2]), f.cost, f.lasts, ...(f.head ?? [0, 0]).map(m), ...(f.nut ?? [0, 0]).map(m), ...(f.reach ?? [0, 0]).map(m), fixes.length); fixes.push(f); } }
   o.push(q.holds.length); for (const h of q.holds) { o.push(...pt(h.at));

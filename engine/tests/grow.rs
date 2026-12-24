@@ -1,7 +1,7 @@
 mod common;
 use common::known;
 use engine::{field::{feel::*, grow::*, Field}, math::*, mesh::{block, Mesh}};
-fn petg() -> Stuff { Stuff { e: 1.81e9, nu: 0.38, rho: 1270.0, ok: 14e6, long: 3.4e6, across: 0.5, up: V3::Z } }
+fn petg() -> Stuff { Stuff { e: 1.81e9, nu: 0.38, rho: 1270.0, ok: 14e6, long: 3.4e6, across: 0.5, up: V3::Z, grain: None } }
 fn square(a: f64, b: f64) -> Vec<[f64; 2]> { vec![[-a, -b], [a, -b], [a, b], [-a, b]] }
 fn both(a: Mesh, b: Mesh) -> Mesh { let n = a.v.len() as u32; Mesh { v: a.v.into_iter().chain(b.v).collect(), t: a.t.into_iter().chain(b.t.into_iter().map(|t| t.map(|i| i + n))).collect() } }
 /// How the limits go with every number is worked out by one more solve for each push. Trying it, a little up and a little down, must say the same: with stress, layers, movement, overhangs, spin, its own weight and ties all in it.
@@ -19,7 +19,7 @@ fn both(a: Mesh, b: Mesh) -> Mesh { let n = a.v.len() as u32; Mesh { v: a.v.into
 #[test] fn beam() {
     let room = block(V3::ZERO, v3(120.0, 1.0, 20.0)); let must = both(both(block(V3::ZERO, v3(1.0, 1.0, 1.0)), block(v3(119.0, 0.0, 0.0), v3(120.0, 1.0, 1.0))), block(v3(59.0, 0.0, 19.0), v3(61.0, 1.0, 20.0)));
     let pad = |x: f64, z: f64, up: f64, w: f64| Pad { at: v3(x, 0.5, z), out: V3::Z * up, up: V3::Y, line: square(w, 0.5), deep: 0.5, foot: None, firm: false }; let pads = [pad(0.5, 0.0, -1.0, 0.5), pad(119.5, 0.0, -1.0, 0.5), pad(60.0, 20.0, 1.0, 0.5)]; let cases = [Case { on: vec![(0, V3::Z, V3::ZERO), (1, V3::Z, V3::ZERO), (2, V3::Z * -2.0, V3::ZERO)], ..Default::default() }];
-    let still = [Still { a: 2, b: 0, at: pads[0].at, most: 233.71 }, Still { a: 2, b: 1, at: pads[1].at, most: 233.71 }]; let stuff = Stuff { e: 1.0, nu: 0.3, rho: 1e-3, ok: 1e9, long: 1e9, across: 1.0, up: V3::Z };
+    let still = [Still { a: 2, b: 0, at: pads[0].at, most: 233.71 }, Still { a: 2, b: 1, at: pads[1].at, most: 233.71 }]; let stuff = Stuff { e: 1.0, nu: 0.3, rho: 1e-3, ok: 1e9, long: 1e9, across: 1.0, up: V3::Z, grain: None };
     let mut g = Grow::new(&Want { room: &room, must: &must, pads: &pads, cases: &cases, still: &still, stuff, cell: 1.0, lean: 90.0, mirror: Some((v3(60.0, 0.0, 0.0), V3::X)), blur: 2.4, sharp: 0.0, near: None }).unwrap(); let o = g.go(100, |i, s, m| if i % 10 == 0 { println!("round {i}: {:.4} full, {m:.4} of what it may give", s); }).unwrap(); println!("{:?} cubes of {}, {o:?}", g.n, g.h); assert!((o.most - 1.0).abs() < 0.01, "it isn't right at its limit"); known("grow", "how full the published beam is", o.share, 0.5, 0.05, "Andreassen et al. 2011, figure 3");
 }
 /// Every edge of a closed skin belongs to two triangles that run along it opposite ways.

@@ -10,8 +10,10 @@ until mkdir target/.building 2>/dev/null; do was=$(cat target/.building/pid 2>/d
 echo $$ >target/.building/pid; trap 'rm -f target/.building/pid; rmdir target/.building 2>/dev/null' EXIT; trap 'exit 1' INT TERM
 if [ "$1" = check ]; then
   rm -f target/proof.jsonl; cargo test --release --no-run -q
-  for t in tests/*.rs; do t=$(basename "$t" .rs); BENCH_PROOF="$PWD/target/proof.jsonl" cargo test --release -q --test "$t" >"target/$t.log" 2>&1 & pids="$pids $!"; done
-  for p in $pids; do wait "$p" || { grep -hE "panicked|FAILED|got" target/*.log | tail -20; exit 1; }; done
+  # A few at a time, or the ones with a stopwatch run out of time. The one with the tightest goes last, by itself. All of them finish, whatever fails, so nothing is left running.
+  busy=$(uptime | sed 's/.*averages*: *//; s/[^0-9].*//'); at=$(($(getconf _NPROCESSORS_ONLN) - ${busy:-0})); [ "$at" -ge 3 ] || at=3
+  export BENCH_PROOF="$PWD/target/proof.jsonl"; one='cargo test --release -q --test "$1" >"target/$1.log" 2>&1 || { echo "FAILED $1"; grep -hE "panicked|FAILED|got" "target/$1.log" | tail -5; exit 1; }'
+  ls tests/*.rs | sed 's|tests/||; s|\.rs$||' | grep -v '^apart$' | xargs -P "$at" -n 1 sh -c "$one" sh; sh -c "$one" sh apart
   [ "$OUT" != "$HERE/src/bench/sim/engine.wasm" ] || sort target/proof.jsonl | uniq | awk 'BEGIN{print "["} {printf "%s%s", (NR>1?",\n":""), $0} END{print "\n]"}' >"$HERE/src/bench/sim/proof.json"
 fi
 # The file is public, and Rust writes the folders it was built in into its error texts. Whoever builds it, it says the same.

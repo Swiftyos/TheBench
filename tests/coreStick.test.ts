@@ -8,7 +8,7 @@ import { isNo, type Ask, type Case, type Gear, type Hold, type Made, type No, ty
 import { best, rod, roundIn, type Round } from "../src/bench/core/ways/rod";
 import { one, stick } from "../src/bench/core/ways/stick";
 import { several } from "../src/bench/core/ways/sticks";
-import { lapsFor } from "../src/bench/core/ways/sawn";
+import { lapsFor, stuffed } from "../src/bench/core/ways/sawn";
 import { circle, oblong, worked, type Straight } from "../src/bench/core/ways/straight";
 import { eulerOf } from "../src/bench/machine/limbs";
 import { box, put, rod as round, solidOf, type Solid } from "../src/bench/machine/solid";
@@ -90,6 +90,15 @@ describe("sums on paper", () => {
     expect(worked(line(L, sec), [O], [push("x", [], { own: { ...still, spin: [0, 0, 100] } })], W).share * 18 * 18).toBeCloseTo((460 * 18 * 18 * L * 1e-9 * 1e4 * 0.48) / 8, 6);
     // An 8 mm hole through the middle of 44 × 18: what's left above and below it carries everything.
     expect(worked(line(600, oblong(44, 18), [{ s: 0, d: 8, off: 0, way: 1 }]), [[-300, 0, 0], [300, 0, 0], O], [push("x", [[0, [0, 20, 0]], [1, [0, 20, 0]], [2, [0, -40, 0]]], { own: still })], { ...W, ok: 3.444 }).share).toBeCloseTo((40 * 600) / 4 / ((18 * (44 ** 3 - 8 ** 3)) / (6 * 44)) / 3.444, 6);
+  });
+  it("hold wood that's pulled to what it stands pulled", () => {
+    // 300 N along 44 × 18. C14 stands 7.2 MPa pulled and 14 bent (EN 338), so a pull uses nearly twice as much of it as the same squeeze.
+    const st = stuffed(arm(0), "pine"), pine = { ...st, shear: 1e9 }, along = (way: number, down = 0) => worked(line(600, oblong(44, 18)), [[-300, 0, 0], [300, 0, 0], O], [push("x", [[0, [-300 * way, down / 2, 0]], [1, [300 * way, down / 2, 0]], [2, [0, -down, 0]]], { own: still })], pine).share, plain = 300 / (44 * 18) / st.ok, bent = (40 * 600) / 4 / ((18 * 44 ** 2) / 6) / st.ok;
+    expect(st.pulled).toBeCloseTo(7.2 / 14, 9); expect(along(1)).toBeCloseTo(plain / (7.2 / 14), 6); expect(along(-1)).toBeCloseTo(plain, 6);
+    // Pulled and bent at once, the two add up: Eurocode 5, 6.2.3.
+    expect(along(1, 40)).toBeCloseTo(plain / (7.2 / 14) + bent, 6);
+    // Oak: 18 of 30. Metal takes as much either way.
+    expect(stuffed(arm(0), "oak").pulled).toBeCloseTo(18 / 30, 9); expect(stuffed(arm(0), "steel").pulled).toBe(1);
   });
 });
 
