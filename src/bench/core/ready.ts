@@ -82,7 +82,7 @@ export function undone(g: Gear, d: Draft, l = piecesOf(d)): { took: Apart; tied:
 export type Tell = (says: string) => void;
 /** Proves a design, or says what's still in the way. Nothing here changes it. */
 export function prove(w: Worked, g: Gear, o: { tell?: Tell } = {}): Status {
-  const { now, dt, seen, design } = w, open: string[] = [], jobs: Finding[] = [], draft = (n: Now = now, step = dt) => lay(design.wish, n.uses, { made: n.made, dt: step }), d = draft();
+  const { now, dt, seen, design } = w, open: string[] = [...(w.open ?? [])], jobs: Finding[] = [], draft = (n: Now = now, step = dt) => lay(design.wish, n.uses, { made: n.made, dt: step }), d = draft();
   for (const job of design.jobs) {
     const l = seen.filter((s) => s.job.id === job.id), drawn = l.find((s) => s.off === AS_DRAWN || s.off.says === AS_DRAWN.says), worst = l.reduce((a: Seen | undefined, s) => (!a || s.spare < a.spare ? s : a), undefined); if (!drawn || !worst) { open.push(`Nobody has tried yet whether it ${job.measure}.`); continue; }
     const more = job.least !== undefined, limit = (job.least ?? job.most)!, n = (v: number) => (Number.isFinite(v) ? `${Math.abs(v) >= 100 ? Math.round(v) : Number(v.toPrecision(3))} ${job.unit}` : "nowhere"), half = run(g, draft(now, dt / 2), job), fine = isNo(half) ? lost(job) : half.got, off = Math.abs(fine - drawn.got) / Math.max(1e-9, Math.abs(limit));
