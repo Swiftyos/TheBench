@@ -1,7 +1,7 @@
 // Turns a design that was worked out back into something to look at, try, check and build. This is the big half: `kept.ts` fetches it when there's such a design to show.
 // Nothing gets worked out here. What a part looks like, what it's for and whether the design is proved were all written down when it was, and this only reads it.
 import type { Finding } from "../lab/finding";
-import type { Machine, Stock } from "../machine/model";
+import type { Asked, Machine, Stock } from "../machine/model";
 import type { Family } from "../machine/family";
 import { MATERIALS } from "../materials";
 import { MEASURES } from "./measures";
@@ -38,17 +38,18 @@ function dress(m: Machine, d: Draft, k: Kept, done?: Done): Machine {
   // Which piece is cut from what, how prints are printed, and what it would be like without each bought thing.
   const stock: Record<string, Stock> = {}, prints: NonNullable<Machine["prints"]> = {}, does: Record<string, string> = {};
   for (const x of d.members) for (const p of d.made[x.id]?.pieces ?? []) { const s = stockOf(p, d.made[x.id]!); if (s) stock[p.id] = s; if (p.blank?.way === "print") prints[p.id] = [p.blank.walls, p.blank.fill]; } if (Object.keys(stock).length) m.stock = stock; if (Object.keys(prints).length) m.prints = prints;
-  for (const c of proof?.cuts ?? []) { const t = things.find((x) => x.name === c.piece); if (t && c.fails) for (const p of t.pieces.slice(0, 1)) does[p.id] = `Without it: ${low(c.fails)}`; }
+  for (const c of proof?.cuts ?? []) { const t = things.find((x) => x.name === c.piece); if (t && c.fails) for (const p of t.pieces.slice(0, 1)) does[p.id] = `Without it, ${low(c.fails).replace(/\.$/, "")}`; }
   m.use = { works: k.jobs.map((j) => j.says).join(" "), does, where: d.place === "floor" ? "floor" : "desk" };
   m.play.hint = (d.acts ?? []).map((a) => a.says).filter(Boolean).join(" ");
   // What can hurt somebody or break something, and whatever nobody has settled.
-  const said = new Set<string>(); for (const t of things) for (const x of t.dangers ?? []) if (!said.has(x)) { said.add(x); m.notes.push({ level: "warn", title: t.name, detail: x, care: true }); }
+  const said = new Set<string>(); for (const t of things) for (const x of t.dangers ?? []) { const all = typeof x === "string" ? x : `${x.what} ${x.so}`; if (said.has(all)) continue; said.add(all); m.notes.push({ level: "warn", ...(typeof x === "string" ? { title: t.name, detail: x, care: true as const } : { title: x.what, detail: x.so, care: x.harm }) }); }
   // What to buy to use it with isn't a part of it, so it goes on the list by itself.
   for (const { get } of things) if (get && !m.extras.some((x) => x.name === get.name)) m.extras.push({ ...get, qty: 1 });
   if (!proof) m.notes.unshift({ level: "stop", title: "Not worked out yet", detail: "This is only a stick figure of it. Its parts still have to be worked out and tried." }); else for (const [i, x] of proof.open.entries()) m.notes.unshift({ level: "stop", title: proof.open.length > 1 ? `Not settled yet (${i + 1})` : "Not settled yet", detail: x });
   // The proof was made in the simulator, with this very design. Checks that guess how a drawing might be used have nothing to add to it.
   const seen = new Set<string>(), own: Finding[] = [...things.flatMap((t) => t.checks ?? []), ...(d.checks ?? [])], parts = Object.entries(done?.made ?? {}).flatMap(([id, x]) => x.proof.map((f): Finding => ({ ...f, id: `${id}-${f.id}`, name: `${d.members.find((q) => q.id === id)?.name ?? id}: ${low(f.name)}` }))), finds = [...(proof?.jobs ?? []), ...own, ...parts].filter((f) => !seen.has(f.id) && !!seen.add(f.id)); m.finds = () => finds;
-  m.proof = { ready: !!proof?.ready, works: !!proof && proof.jobs.length > 0 && proof.jobs.every((f) => f.ok || f.advice), runs: proof?.runs ?? 0, says: proof ? k.jobs.flatMap((j) => { const w = went(j.id); if (j.set === "rule" && proof.jobs.every((f) => f.ok || f.advice || !f.id.endsWith(`-${j.id}`))) return []; return w ? [`${j.says} ${Number.isFinite(w.got) ? `It did ${Number(w.got.toPrecision(3))} ${j.unit}, and ${Number.isFinite(w.worst) ? `${Number(w.worst.toPrecision(3))} ${j.unit}` : "nothing"} at worst, when ${w.when}.` : "It never did."}`] : []; }) : [] };
+  const asks = k.jobs.flatMap((j): Asked[] => { const w = went(j.id), q = MEASURES[j.measure], limit = j.least ?? j.most; return w && q && limit !== undefined && Number.isFinite(w.got) && Number.isFinite(w.worst) ? [{ id: j.measure, says: j.says, limit, unit: j.unit, better: q.better, got: w.got, worst: w.worst, test: q.tries?.(j, w) ?? "Try it, and measure it", by: j.set === "said" ? "you" : "bench" }] : []; });
+  m.proof = { asks, ready: !!proof?.ready, works: !!proof && proof.jobs.length > 0 && proof.jobs.every((f) => f.ok || f.advice), runs: proof?.runs ?? 0, says: proof ? k.jobs.flatMap((j) => { const w = went(j.id); if (j.set === "rule" && proof.jobs.every((f) => f.ok || f.advice || !f.id.endsWith(`-${j.id}`))) return []; return w ? [`${j.says} ${Number.isFinite(w.got) ? `It did ${Number(w.got.toPrecision(3))} ${j.unit}, and ${Number.isFinite(w.worst) ? `${Number(w.worst.toPrecision(3))} ${j.unit}` : "nothing"} at worst, when ${w.when}.` : "It never did."}`] : []; }) : [] };
   return m;
 }
 

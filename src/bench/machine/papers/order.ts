@@ -76,7 +76,15 @@ export function standing(s: Scene, q: Stage): Standing {
 }
 const staged = new WeakMap<Scene, Stage[]>();
 export function stages(s: Scene): Stage[] { let l = staged.get(s); if (!l) staged.set(s, (l = shared(s))); return l; }
+/** One after the other, each with what was there already. */
+const inARow = (l: { step: Step; adds: number[] }[]): Stage[] => { let before: number[] = [], prior: Stage | undefined; return l.map(({ step, adds }, i) => { const out: Stage = { step, no: i + 1, adds: [...adds].sort((a, b) => a - b), before, prior }; before = [...before, ...adds]; if (adds.length) prior = out; return out; }); };
+/** For steps that say exactly which pieces go on. What none of them has goes on with the last lot, so that nothing is ever left off the drawings. */
+function exactly(s: Scene): Stage[] {
+  const { m } = s.b, at = new Map(m.items.map((x, i) => [x.key, i])), had = new Set<number>(), l = m.steps.map((x, n) => ({ step: { ...x, text: wording(s).own[n] }, adds: (x.adds ?? []).flatMap((k) => { const i = at.get(k); if (i === undefined || m.items[i].own || had.has(i)) return []; had.add(i); return [i]; }) }));
+  const rest = [...m.items.keys()].filter((i) => !m.items[i].own && !had.has(i)), last = l.findLast((q) => q.adds.length); if (last) last.adds.push(...rest); return inARow(l);
+}
 function shared(s: Scene): Stage[] {
+  if (s.b.m.steps.some((x) => x.adds?.length)) return exactly(s);
   const { m } = s.b, bench = m.steps.findIndex((x) => x.title === SPARE), plan = m.steps.map((x, n) => ({ ...x, text: wording(s).own[n] })).filter((_, n) => n !== bench), pin = pins(s), title = plan.map((x) => x.title), left = new Set(m.items.map((_, i) => i).filter((i) => !m.items[i].own && !pin.has(i))), adds = plan.map(() => [] as number[]), where = new Map<number, number>(), types = m.items.map((i) => i.type), put = (n: number, i: number) => { adds[n].push(i); where.set(i, n); left.delete(i); }, lift = (i: number) => { const n = where.get(i)!; adds[n] = adds[n].filter((j) => j !== i); where.delete(i); left.add(i); };
   // Propellers go on last of all, whatever else a step says about them.
   const spun = new Set(m.rotors.map((r) => r.link)), fly = title.findLastIndex((x) => /\b(first|fly|flight)\b/i.test(x)); if (fly >= 0) for (const i of [...left]) if (/^prop/.test(types[i]) && spun.has(m.items[i].link)) put(fly, i);
@@ -133,8 +141,7 @@ function shared(s: Scene): Stage[] {
   if (last >= 0 && bench < 0) for (const i of [...left]) if (span[i] === most && near(i).length) put(start, i); else if (near(i).some((j) => where.has(j)) && near(i).every((j) => !where.has(j) || (crafts(at(j)) && !cutting(at(j))))) put(Math.max(...near(i).filter((j) => where.has(j)).map(at)), i); else if ([...where.keys()].some((j) => meets(i, j))) put(last, i);
   // The rest goes on before anyone balances, tests or drives it.
   const steps = plan.map((step, n) => ({ step, adds: adds[n] })), rest = [...left]; if (rest.length) { const names = [...new Set(rest.map((i) => lower(m.items[i].name).split(",")[0]))]; let k = bench < 0 ? steps.length : bench; while (k > 1 && (TRIAL.test(steps[k - 1].step.title) || /\b(settings|calibrate)\b/i.test(steps[k - 1].step.title))) k--; steps.splice(k, 0, { step: { title: bench < 0 ? "Fit the rest" : SPARE, text: `${names.length > 6 ? `${names.slice(0, 5).join(", ")} and ${names.length - 5} more` : names.join(", ").replace(/, ([^,]*)$/, " and $1")}.`.replace(/^./, (c) => c.toUpperCase()) }, adds: rest }); }
-  fixings(s, steps, said); for (const q of steps) q.adds.sort((a, b) => a - b);
-  let before: number[] = [], prior: Stage | undefined; return steps.map(({ step, adds }, i) => { const out: Stage = { step, no: i + 1, adds, before, prior }; before = [...before, ...adds]; if (adds.length) prior = out; return out; });
+  fixings(s, steps, said); return inARow(steps);
 }
 /** Screws have the same name wherever they go, so a list of names says little about them. Each goes in where the last of what it joins goes on. */
 function fixings(s: Scene, steps: { step: Step; adds: number[] }[], named: Set<number>) {

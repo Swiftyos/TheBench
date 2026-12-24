@@ -6,6 +6,7 @@ import { MEASURES } from "../src/bench/core/measures";
 import { WORDS } from "../src/bench/core/measures/words";
 import { pack, unpack } from "../src/bench/core/pack";
 import { isNo, type Made, type Way } from "../src/bench/core/types";
+import { papersOf } from "../src/bench/machine/papers";
 import { Sim } from "../src/bench/machine/play";
 import { START, TOOL_IDS } from "../src/bench/materials/tools";
 import { quick, strong, trial, worst } from "../src/bench/studio/checks";
@@ -15,6 +16,8 @@ import { decodePlan, encodePlan, sameBuild, samePlan, sanitizePlan } from "../sr
 import { build, familyOf, known, measures, type Plan } from "../src/bench/studio/plan";
 import { design, settleDown, type Bench, type Event } from "../src/bench/studio/studio";
 import { front, heardChange, jobIn, jobsFrom, toolsIn, toolWords } from "../src/bench/studio/worked";
+import { listed, shopping } from "../src/bench/ui/shop";
+import "../src/bench/studio/pay";
 import { bars } from "./coreKit";
 import { tools } from "./machineKit";
 
@@ -65,7 +68,7 @@ describe("a design that was worked out", () => {
 
   it("ends in a plan with everything that was worked out in it", () => {
     expect(plan).toMatchObject({ sort: "thing", way: WORKED, name: "Trebuchet" }); expect(known(plan)).toBe(true); expect(stale(plan.core)).toBe(false); const last = seen.at(-1)!; expect(last.kind).toBe("done"); if (last.kind !== "done") return; expect(last.checks.filter((c) => c.state === "stop"), JSON.stringify(last.checks.filter((c) => c.state === "stop").map((c) => c.says))).toEqual([]); expect(last.state).not.toBe("stop");
-    /* It showed the design as it went, and said what each decision was. */ expect(seen.filter((x) => x.kind === "draft").length).toBeGreaterThan(1); expect(plan.log.map((x) => x.what)).toEqual(expect.arrayContaining(["What it is", "It has to", "Made with", "Tried out"])); expect(plan.log.find((x) => x.what === "It has to")).toMatchObject({ who: "you", because: 'You said "5 m"' });
+    /* It showed the design as it went, and said what each decision was. */ expect(seen.filter((x) => x.kind === "draft").length).toBeGreaterThan(1); expect(plan.log.map((x) => x.what)).toEqual(expect.arrayContaining(["What it is", "Its job", "Made with", "Tried out"])); expect(plan.log.find((x) => x.what === "Its job")).toMatchObject({ who: "you", because: 'You said "5 m"' });
   });
   it("builds a machine that says how it's made and how it did", () => {
     const m = build(b.kernel, b.e, plan), ms = Object.fromEntries(measures(m).map((x) => [x.id, x.value])); expect(m.m.steps.length).toBeGreaterThan(5); expect(m.m.steps.every((s) => (s.items ?? []).every((i) => m.m.items.some((x) => x.key === i)))).toBe(true); expect(ms.throws).toBeGreaterThanOrEqual(5); expect(ms.price).toBeGreaterThan(5); expect(ms.price).toBeLessThan(80); expect(m.m.proof).toMatchObject({ ready: true, works: true }); expect(m.m.proof!.runs).toBeGreaterThan(20);
@@ -73,10 +76,16 @@ describe("a design that was worked out", () => {
     const t = trial(b.e, m); expect(t.check.state).toBe("ok"); expect(t.check.says).toMatch(/Throws a foam ball \(42 mm, 4\.5 g\).*It did [\d.]+ m.*at worst/); expect(worst([...quick(plan, m), ...strong(b.e, m)])).not.toBe("stop");
   });
   it("says what to buy to use it, what's dangerous about it, and how hard it hits", () => {
-    const { m } = build(b.kernel, b.e, plan), m1 = build(b.kernel, b.e, plan), care = m.notes.filter((n) => n.care).map((n) => n.detail).join(" "), hits = m.finds!(m1, b.e).find((f) => f.id === "hits")!;
+    const { m } = build(b.kernel, b.e, plan), m1 = build(b.kernel, b.e, plan), care = m.notes.filter((n) => n.care).map((n) => `${n.title} ${n.detail}`).join(" "), hits = m.finds!(m1, b.e).find((f) => f.id === "hits")!;
     /* The ball is no part of the machine, but nobody can use it without one. */ expect(m.extras).toEqual([expect.objectContaining({ name: "Foam practice golf balls, 42 mm, a few", qty: 1, price: 5 })]); expect(m.items.find((i) => /^Foam ball/.test(i.name))?.own).toBe(true);
     expect(care).toMatch(/Never point it at people/); expect(care).toMatch(/nail on its end/); expect(m.steps[0].title).toBe("Weigh the ball"); expect(m.steps[0].text).toMatch(/worked out for 4\.5 g.*from 3\.5 to 6 g/);
     /* Worked out apart from the simulator, step by step through air with a drag of 0.47: let go 0.6 m up at 36°, 9 m/s lands 5.9 m away and 10 m/s 6.7 m. That's how far this one throws with everything a bit out. */ const fast = Number(hits.says.match(/([\d.]+) m\/s/)![1]); expect(hits.ok).toBe(true); expect(fast).toBeGreaterThan(8.5); expect(fast).toBeLessThan(10.5); expect(hits.value).toBeLessThan(1000);
+  });
+  it("asks a shop for whole lengths, and says what to cut from each", () => {
+    const made = build(b.kernel, b.e, plan), papers = papersOf(made, { kernel: b.kernel, engine: b.e }), { registers: t } = papers.docs(), guide = papers.guide().md, parts = t["parts.csv"], l = shopping(parts, t["materials.csv"] ?? []), rod = l.buy.filter((x) => /threaded rod/.test(x.what)), cord = l.buy.filter((x) => /cord/.test(x.what));
+    /* Nobody sells 145 mm of rod: the axle and the weight's rod come from one metre, and it's a metre that gets paid for. */ expect(rod).toHaveLength(1); expect(rod[0]).toMatchObject({ n: "1", what: "M8 threaded rod, 1 m" }); expect(rod[0].price).toBeCloseTo(3.7, 1); expect(rod[0].notes[1]).toMatch(/^Cut the axle \(\d+ mm\) and the rod through the weight \(\d+ mm\) from it$/);
+    /* Cord comes off a reel, by the metre: both halves of the sling and the string. */ expect(cord).toHaveLength(1); expect(cord[0].n).toBe("3 m"); expect(cord[0].notes[1]).toMatch(/\(4\d\d mm\).*\(4\d\d mm\).*\(2000 mm\)/); expect(listed(l)).toContain("3 m of 2 mm braided polyester cord");
+    /* The guide has the same lines, and every price still adds up to the one on the card. */ expect(guide.match(/\| M8 threaded rod, 1 m \| 1 \| \$3\.70 \|/g)).toHaveLength(1); expect(guide).toMatch(/\| 2 mm braided polyester cord \| 3 m \|/); const card = measures(made).find((x) => x.id === "price")!.value; expect(Math.abs(l.sum - card)).toBeLessThan(0.006 * parts.length + 0.01);
   });
   it("says how far it threw to whoever tries it on screen, and it's what the proof found", () => {
     const m = build(b.kernel, b.e, plan), s = new Sim(b.e, m), hud = () => Object.fromEntries(s.brain.hud?.() ?? []), saw = new Set<string>(); try {
@@ -100,7 +109,11 @@ describe("a design that was worked out", () => {
     const fewer = HAVE.filter((t) => t !== "hammer"), r = await all(settleDown({ ...b, tools: fewer }, plan)); expect(r.l.at(-1)!.kind).toBe("done"); expect(r.plan!.core!.shop.tools).toEqual(fewer); expect(stale(r.plan!.core!)).toBe(false); expect(doneOf(r.plan!.core!)!.proof!.ready).toBe(true);
     /* It's the same decision, made again, so it's in there once. */ expect(made(plan)).toHaveLength(1); expect(made(r.plan)).toHaveLength(1); expect(made(r.plan)[0]).toMatchObject({ who: "you", because: expect.stringMatching(/ticked under Materials/) });
   }, 120000);
-  it("stays as it was when their tools can't make it", async () => { const r = await all(settleDown({ ...b, ways: [], tools: ["rule"] }, plan)), end = r.l.at(-1)!; expect(end.kind).toBe("refused"); expect(end.kind === "refused" && end.says).toMatch(/^The tools you've ticked can't make the /); expect(r.plan).toBe(plan); }, 60000);
+  it("stays as it was when their tools can't make it", async () => { const r = await all(settleDown({ ...b, ways: [], tools: ["rule", "scissors", "hacksaw", "files", "spanners", "pliers"] }, plan)), end = r.l.at(-1)!; expect(end.kind).toBe("refused"); expect(end.kind === "refused" && end.says).toMatch(/^The tools you've ticked can't make the /); expect(r.plan).toBe(plan); }, 60000);
+  it("asks for the tools that the small jobs take too, not only for those that make its parts", async () => {
+    const bare = await all(settleDown({ ...b, tools: ["rule", "drill", "handsaw"] }, plan)), end = bare.l.at(-1)!; expect(end.kind === "refused" && end.says).toMatch(/^You'd have to saw the M8 threaded rod, .* and nothing you've ticked can do that\. (?:A |Spanners|Pliers).*hacksaw.* would do it, about \$\d+\.$/);
+    /* What it takes is on its list, with the sizes. */ expect(doneOf(plan.core)!.tools).toEqual(expect.arrayContaining(["Hacksaw", "Set of files", "Fabric shears", "Pliers", "Tape measure", "Panel saw", "Spanners: 13 mm"]));
+  });
   it("knows which of its tools they haven't got", () => {
     const m = build(b.kernel, b.e, plan).m, all_ = lacking(m.tools, []); expect(all_).toContain("handsaw"); expect(all_).toContain("spanners"); expect(lacking(m.tools, HAVE)).toEqual([]); expect(lacking(m.tools, HAVE.filter((t) => t !== "handsaw"))).toEqual(["handsaw"]); expect(lacking(undefined, [])).toEqual([]);
     expect(others(plan.core, [...HAVE].reverse())).toBe(false); expect(others(plan.core, [...HAVE, "diodelaser"])).toBe(true); expect(others(plan.core, HAVE.slice(1))).toBe(true);

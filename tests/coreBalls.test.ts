@@ -12,7 +12,7 @@ describe("what gets thrown", () => {
   });
   it("lets soft balls through and calls a hard one no toy, without blaming the machine for it", () => {
     const soft = hurts(ballOf({}), 8.5), stone = hurts(ballOf({ what: "golf", d: 42.7, g: 45.9 }), 8.5); expect(soft.ok).toBe(true); expect(soft.advice).toBeUndefined(); expect(soft.says).toMatch(/foam ball leaves at 8\.5 m\/s with 0\.16 J/); expect(stone.ok).toBe(false); expect(stone.advice).toBe(true); expect(stone.says).toMatch(/9,600 J.*no toy/);
-    /* The rule leaves out whatever carries less than 0.08 J. */ expect(hurts(ballOf({}), 5.9).says).toMatch(/Toys may shoot anything with that little/); expect(beware(ballOf({}))[0]).toMatch(/^Never point it at people/); expect(beware(ballOf({ what: "golf", d: 42.7, g: 45.9 }))[0]).toMatch(/no toy/);
+    /* The rule leaves out whatever carries less than 0.08 J. */ expect(hurts(ballOf({}), 5.9).says).toMatch(/Toys may shoot anything with that little/); expect(beware(ballOf({}))[0].so).toMatch(/^Never point it at people/); expect(beware(ballOf({ what: "golf", d: 42.7, g: 45.9 }))[0].what).toMatch(/no toy/);
   });
   it("takes one with no name for foam only when it's as light as foam", () => {
     expect(foamy(42)).toBe(4.5); expect(ballOf({ d: 30, g: 1.6 }).name).toBe("Foam ball"); const heavy = ballOf({ d: 30, g: 20 }); expect(heavy.name).toBe("Ball"); expect(hurts(heavy, 8).ok).toBe(false); expect(heavy.pack).toBe("Balls, 30 mm and 20 g each");

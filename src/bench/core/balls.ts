@@ -1,6 +1,6 @@
 // What people throw. The balls for a game are what its rules say. Each has what it takes to buy one, and how stiff it is, because that decides whether it stings or breaks something.
 import { finding, type Finding } from "../lab/finding";
-import type { Sizes } from "./types";
+import type { Danger, Sizes } from "./types";
 
 export type Ball = { name: string; /** What people call it. */ says: RegExp; /** How far across, mm, and how heavy, g. */ d: number; g: number; /** How hard it pushes back for each millimetre it's squeezed, N. */ stiff: number; /** What a shop calls a few of them, and about what they cost, $. */ pack: string; price: number; colour: string };
 /** Anything this stiff or more hits like a stone. */ const HARD = 150;
@@ -42,4 +42,6 @@ export function hurts(b: Ball, v: number): Finding {
     how: "The fastest it went in any run, and how flat a ball this stiff gets as it stops.", source: "EN 71-1, the safety standard for toys", limits: "For this ball only. A stone, a dart or anything sharp is another matter." });
 }
 /** What whoever uses it has to be told. */
-export const beware = (b: Ball): string[] => (hard(b) ? [`This is no toy with a ${b.name.toLowerCase()} in it. Nobody may stand in front of it, not even far away, and children only with a grown-up beside them. Wear safety glasses.`, "Fire it outdoors, where there are no windows for a long way in front of it."] : ["Never point it at people or animals, and let nobody stand in front of it. A soft ball hardly hurts, but it can hurt an eye, so wear glasses.", `Load it only with a ${b.name.toLowerCase()} like this one. A stone, a marble or a dart from it could hurt somebody badly.`]);
+export const beware = (b: Ball): Danger[] => { const it = b.name.toLowerCase(); return hard(b)
+  ? [{ what: `The ${it} it throws hits somebody. With that in it, this is no toy.`, so: "Nobody may stand in front of it, not even far away, and children only with a grown-up beside them. Wear safety glasses.", harm: "a broken bone or a lost eye" }, { what: "It breaks a window.", so: "Fire it outdoors, where there are no windows for a long way in front of it.", harm: "cuts from the glass" }]
+  : [{ what: `The ${it} it throws hits somebody in the eye. Anywhere else it hardly hurts.`, so: "Never point it at people or animals, let nobody stand in front of it, and wear glasses.", harm: "a hurt eye" }, { what: "Somebody loads it with something harder: a stone, a marble or a dart.", so: `Load it only with a ${it} like this one.`, harm: "a bad wound or a lost eye" }]; };

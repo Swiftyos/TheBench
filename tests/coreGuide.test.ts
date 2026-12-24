@@ -9,6 +9,8 @@ import { HOME, rig, type Draft } from "../src/bench/core/rig";
 import { run } from "../src/bench/core/runs";
 import { isNo, type Made, type Piece } from "../src/bench/core/types";
 import { assemble } from "../src/bench/machine/model";
+import { stages } from "../src/bench/machine/papers/order";
+import { sceneOf } from "../src/bench/machine/papers/scene";
 import { box, cut, join, rod, type Solid } from "../src/bench/machine/solid";
 import type { Vec } from "../src/bench/sim/engine";
 
@@ -23,11 +25,21 @@ describe("a whole design", () => {
     expect(want.filter((k) => !got.has(k))).toEqual([]); const keys = new Set(b.m.items.map((i) => i.key)); expect([...got].filter((k) => !keys.has(k))).toEqual([]);
   });
   it("reads like something a person wrote", () => { expect(all).not.toMatch(/undefined|NaN|\bthe the\b|\ba a\b|\ba [aeio]|\ban? an?\b|\bthrow\.|\blatch\.|\bbase\b|  |\.\./); for (const s of steps) { expect(s.text).toMatch(/^[A-Z].*[.!?]$/); expect(s.title).toMatch(/^[A-Z]/); } });
-  it("threads the axle in the order things stand on it, left to right", () => { expect(steps[at(/^Fit the axle/)].text).toContain("one side of the stand, an M8 washer, an M8 nut, an M8 nyloc nut, an M8 washer, the throwing arm, an M8 washer, an M8 nyloc nut, an M8 nut, an M8 washer and the other side of the stand"); });
+  it("threads the axle in the order things stand on it, left to right", () => { expect(steps[at(/^Slide in the axle/)].text).toContain("one side of the stand, an M8 washer, an M8 nut, an M8 nyloc nut, an M8 washer, the throwing arm, an M8 washer, an M8 nyloc nut, an M8 nut, an M8 washer and the other side of the stand"); });
   it("puts the plates on before the washer and the nut that keep them there, and only says it once for both ends", () => { const l = steps.filter((s) => /plate washer/.test(s.text)); expect(l).toHaveLength(1); expect(l[0].text).toMatch(/both ends of the rod.* plate washers?, an M8 wide washer and an M8 nyloc nut\./); });
   it("names the tool and its size, and says to hold the other nut", () => { for (const s of steps.filter((x) => /Do up/.test(x.text))) { expect(s.text).toMatch(/with a 13 mm spanner/); expect(s.text).toMatch(/second spanner/); } });
-  it("cuts and makes first, puts together next, and tries it last", () => { /* A ball that weighs something else wants another arm, so that's found out before anything is cut. */ expect(at(/^Weigh the ball/)).toBe(0); expect(at(/^Cut to length/)).toBe(1); expect(steps[1].text).toMatch(/M8 threaded rod: \d+ mm for the axle and \d+ mm for/); expect(at(/^Make the finger/)).toBeLessThan(at(/^Join/)); expect(at(/^Join/)).toBeLessThan(at(/^Fit the axle/)); expect(at(/^Try it/)).toBeGreaterThan(at(/^Load it/)); });
-  it("puts what comes out by hand each time in last", () => { expect(took.moves[0].parts.join() + took.moves[1].parts.join()).toMatch(/ball/i); expect(took.moves.slice(0, 2).flatMap((m) => m.parts).join()).toMatch(/nail/i); expect(at(/^Fit the pin/)).toBeGreaterThan(at(/^Fit the falling weight/)); });
+  it("cuts and makes first, puts together next, and tries it last", () => { /* A ball that weighs something else wants another arm, so that's found out before anything is cut. */ expect(at(/^Weigh the ball/)).toBe(0); expect(at(/^Cut to length/)).toBe(1); expect(steps[1].text).toMatch(/M8 threaded rod: \d+ mm for the axle and \d+ mm for/); expect(at(/^Make the finger/)).toBeLessThan(at(/^Join/)); expect(at(/^Join/)).toBeLessThan(at(/^Slide in the axle/)); expect(at(/^Try it/)).toBeGreaterThan(at(/^Load it/)); });
+  it("says exactly which pieces go on in each step, each of them once", () => {
+    const adds = steps.flatMap((s) => s.adds ?? []), lent = new Set(d.things.filter((t) => t.thing.from === "given").map((t) => t.thing.id)), want = piecesOf(d).flatMap((x, i) => (lent.has(x.thing!) ? [] : [b.m.items[i].key]));
+    expect({ twice: adds.filter((k, i) => adds.indexOf(k) !== i), never: want.filter((k) => !adds.includes(k)), extra: adds.filter((k) => !want.includes(k)) }).toEqual({ twice: [], never: [], extra: [] }); const on = (title: RegExp, name: RegExp) => steps[at(title)].adds!.filter((k) => name.test(b.m.items.find((i) => i.key === k)!.name)).length;
+    /* The axle takes its washers and nuts with it as it goes through. The last of each go on its ends. */ expect([on(/^Slide in the axle/, /nyloc/), on(/^Slide in the axle/, /M8 washer/), on(/^Fit both ends of the axle/, /nyloc/), on(/^Fit both ends of the axle/, /M8 washer/)]).toEqual([2, 4, 2, 2]);
+    /* Nothing goes on while it's still being cut or bent. */ for (const s of steps) if (/^(Weigh|Cut|Saw|Make|Bend|Let|Load|Try)/.test(s.title)) expect(s.adds).toBeUndefined();
+  });
+  it("has the same pieces in its drawings, step by step", () => {
+    const l = stages(sceneOf(g.k, { ...b, m: { ...b.m, steps } })), key = (i: number) => b.m.items[i].key; expect(l.length).toBe(steps.length); for (const [n, q] of l.entries()) expect([q.step.title, ...q.adds.map(key).sort()].join()).toBe([steps[n].title, ...[...(steps[n].adds ?? [])].sort()].join());
+  });
+  it("gives every step a title of its own", () => { expect(new Set(steps.map((x) => x.title)).size).toBe(steps.length); });
+  it("puts what comes out by hand each time in last", () => { expect(took.moves[0].parts.join() + took.moves[1].parts.join()).toMatch(/ball/i); expect(took.moves.slice(0, 2).flatMap((m) => m.parts).join()).toMatch(/nail/i); expect(at(/^Slide in the pin/)).toBeGreaterThan(at(/^Slide in the rod through the weight/)); });
   it("is true about the finger: the more it's bent, the lower the ball goes", () => {
     const up = [20, 28, 36].map((bend) => { let angle = NaN; run(g, lay("t", w.now.uses.map((u) => ("bend" in u.sizes ? { ...u, sizes: { ...u.sizes, bend } } : u)), { made: w.now.made }), w.design.jobs[0], { watch: (s, q) => { const ball = q.got<Shot>(s, "throw.ball"), sling = q.got<{ open(): boolean }>(s, "throw.sling"); return () => { if (Number.isNaN(angle) && sling.open()) { const v = ball.v(); angle = (Math.atan2(v[2], v[0]) * 180) / Math.PI; } }; } }); return angle; });
     expect(up[0]).toBeGreaterThan(up[1] + 3); expect(up[1]).toBeGreaterThan(up[2] + 3); expect(all).toMatch(/too high, bend it a little more/);

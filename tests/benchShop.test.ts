@@ -2,7 +2,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import type { Row } from "../src/bench/docs";
 import type { Kernel } from "../src/bench/geometry";
-import { cost } from "../src/bench/machine/model";
+import { cost, wholes } from "../src/bench/machine/model";
 import { papersOf } from "../src/bench/machine/papers";
 import type { Engine } from "../src/bench/sim/engine";
 import "../src/bench/studio/pay";
@@ -23,6 +23,9 @@ describe("one price everywhere", () => {
     // Every line is rounded to a cent.
     expect(Math.abs(l.sum - card)).toBeLessThan(0.006 * (l.buy.length + l.stuff.length) + 0.01); if (!fromStock(b)) expect(card).toBeCloseTo(cost(b), 6);
   }, 60000);
+  it("counts how many whole lengths it takes, with 3 mm for every cut of the saw", () => {
+    expect(wholes([145, 63], 1000)).toBe(1); expect(wholes([600, 600], 1000)).toBe(2); expect(wholes([400, 700, 290, 590], 1000)).toBe(2); /* 500 and 500 leave nothing for the saw. */ expect(wholes([500, 500], 1000)).toBe(2); expect(wholes([497, 500], 1000)).toBe(1); expect(wholes([1000], 1000)).toBe(1);
+  });
   it("counts whole boards, and keeps the difference while it tries many versions", () => {
     const p = plan("furniture", "cabinet", ["shelves"]), { b, card } = price(p), trim = trimOf(k, e, p, b)!; expect(card).toBeGreaterThan(cost(b) + 20); expect(trim.price).toBeCloseTo(card - cost(b), 6);
     const rough = measures(build(k, e, p, trim)).find((m) => m.id === "price")!.value; expect(rough).toBeCloseTo(card, 6);

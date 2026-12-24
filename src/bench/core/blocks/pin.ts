@@ -4,6 +4,7 @@ import { join, rod } from "../../machine/solid";
 import { add, mul, sub, turned, type Vec } from "../../sim/engine";
 import type { Answer, Block, Handle, No, Sizes, Stand, Thing } from "../types";
 import { back, buy, facing, metal, num, O, port, X, Y, Z } from "./bits";
+import { SMOOTHS } from "../takes";
 
 /** What a pin hands back: pull its string, and has it let go yet. */
 export type Latch = Handle & { pull(): void; out(): boolean };
@@ -19,7 +20,7 @@ export const pin: Block = {
     const n = (k: string) => num(s, k), id = (x: string) => `${as}.${x}`, r = n("d") / 2, wide = on.hook.wide ?? n("wide"), wall = n("up"), /** Any thicker, and the nail's too short. */ most = NAIL / 2 - 10 - wide, out = turned(on.hook.at.turn, Z), at = add(on.hook.at.at, mul(out, r)), point = -(wide + wall + 3), head = point + n("long"), mid = (y: number): Vec => [0, y, 0];
     const nail: Thing = { id: id("nail"), name: "Pin", from: "bought", bodies: [{ id: "nail" }], ports: [port("left", "pin", { d: 2 * r, long: wall, most }, mid(wide + wall / 2), Y, X), port("right", "pin", { d: 2 * r, long: wall, most }, mid(-wide - wall / 2), back(Y), X), port("mid", "face", { line: [[-r, -8], [r, -8], [r, 8], [-r, 8]], mu: 0.3 }, mul(out, -r), back(out), Y), port("string", "eye", { d: 2 }, mid(head - HEAD - 2), Y, X)],
       pieces: [buy("nail-150", [metal(join(rod(r, n("long") - HEAD, "y", mid(point + (n("long") - HEAD) / 2)), rod(6.5, HEAD, "y", mid(head - HEAD / 2))))], { as: id("nail"), name: "Pin: a 150 mm nail" }), buy("cord-2", [{ s: rod(1, 60, "y", mid(head + 30)), c: "#e7e2d4", shine: "cloth" }], { much: 2000, as: id("string"), name: "String to pull, 2 m", soft: true, hangs: true, body: "nail" })], keeps: [id("nail")], joins: [{ id: id("string-knot"), how: "knot", holds: [id("nail"), id("string")], parts: [], at: [], undo: "never" }],
-      says: [{ title: "Make the pin", first: true, text: "File the nail's point round, so it can't scratch. Tie the string just under its head." }, { title: "Where to stand", text: "Always stand to one side when you pull the string, never in front or behind. Pull in one go, until the pin is right out of the gap: the weight swings back past that spot. Before you load it, look that nobody else is there either." }],
+      says: [{ title: "Make the pin", first: true, takes: [SMOOTHS], text: "File the nail's point round, so it can't scratch. Tie the string just under its head." }, { title: "Where to stand", text: "Always stand to one side when you pull the string, never in front or behind. Pull in one go, until the pin is right out of the gap: the weight swings back past that spot. Before you load it, look that nobody else is there either." }],
       moves: (w, m): Latch => {
         const [arm] = m.to("mid"), axis = m.port("left"), centre: Vec = sub(axis[1], mul(mid(wide + wall / 2 - (point + head) / 2), 1e-3)), string = m.port("string"); if (arm) w.touch({ on: [arm.on[0], add(arm.on[1], mul(arm.out, -0.003))], r: 0.003, mu: n("rub"), k: 2e4, c: 10 }, { on: [axis[0], centre], rod: [r / 1000, n("long") / 2000], turn: facing(Y, Z), mu: n("rub") });
         // Somebody pulls until its point is right out of the gap, even if a light stand comes along a bit. Left half-way, it would be in the way of whatever swings back.

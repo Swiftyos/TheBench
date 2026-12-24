@@ -10,7 +10,7 @@ function follow(t: Pick<Trial, "s" | "rig" | "get">) {
 }
 
 export const throws: Measure = {
-  id: "throws", says: "throw or launch something a set distance", hears: /\b(?:throw|throws|throwing|launch|launches|fling|flings|hurl|hurls|catapult|trebuchet|lob|lobs|shoot|shoots)\b/i, unit: "m", better: "more", fact: "Throws", usual: { want: 5, with: { d: ballOf({}).d, g: ballOf({}).g, what: USUAL } }, also: ["waits"],
+  id: "throws", says: "throw or launch something a set distance", hears: /\b(?:throw|throws|throwing|launch|launches|fling|flings|hurl|hurls|catapult|trebuchet|lob|lobs|shoot|shoots)\b/i, unit: "m", better: "more", fact: "Throws", sees: "how far it throws", fails: (j) => `it doesn't throw ${j.least} m`, usual: { want: 5, with: { d: ballOf({}).d, g: ballOf({}).g, what: USUAL } }, also: ["waits"],
   needs: (j) => [{ does: "throws", with: { far: j.least ?? 5, ...j.with }, as: "throw" }, { does: "holds back", with: {}, on: "hook", as: "latch" }, { does: "stands", with: {}, as: "feet" }],
   tries: (j, { got, worst }) => `Stand it on a level floor with ${Math.ceil(got * 1.5)} m clear in front of it, and nobody there. Load it, stand to one side and let it go. The ball should come down about ${got.toFixed(1)} m in front of it. Everything in it can be a little out, and then it may be ${worst.toFixed(1)} m. You asked for ${j.least} m. Try it five times: the third best is what it really does.`,
   line: (j) => `Throws a ${ballOf(j.with).name.toLowerCase()} (${j.with.d} mm, ${j.with.g} g) at least ${j.least} m.`,

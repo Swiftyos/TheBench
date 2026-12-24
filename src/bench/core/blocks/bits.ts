@@ -18,8 +18,8 @@ export const metal = (s: Solid, c = STEEL): Bit => ({ s, c, shine: "metal" });
 export const sold = (l: readonly number[], least: number): number | undefined => l.find((v) => v >= least - 1e-9);
 
 /** What's bought for these blocks and what it weighs, until the shelf of bought parts has it. mm, kg, $. A price is about what a shop asks. */
-export const SHOP: Record<string, { name: string; kg: Num; price: Num; size: string; search: string }> = {
-  "rod-m8": { name: "M8 threaded rod", kg: { v: 0.000319, from: "https://fasten.it/norms/norm/din_976", sure: "maker" }, price: { v: 0.0037, from: "https://toolstation.com/p69124", sure: "usual" }, size: "a millimetre", search: "M8 threaded rod 1 m" },
+export const SHOP: Record<string, { name: string; kg: Num; price: Num; size: string; search: string; /** How long a whole one is, mm. */ whole?: number }> = {
+  "rod-m8": { name: "M8 threaded rod", kg: { v: 0.000319, from: "https://fasten.it/norms/norm/din_976", sure: "maker" }, price: { v: 0.0037, from: "https://toolstation.com/p69124", sure: "usual" }, size: "a millimetre", search: "M8 threaded rod 1 m", whole: 1000 },
   "nyloc-m8": { name: "M8 nyloc nut", kg: { v: 0.0051, from: "https://www.aspenfasteners.com/content/pdf/Metric_DIN_985_spec.pdf", sure: "maker" }, price: { v: 0.06, from: "https://toolstation.com/screws-fixings/nuts-washers/c77", sure: "usual" }, size: "M8", search: "M8 nyloc nuts" },
   "nut-m8": { name: "M8 nut", kg: { v: 0.0052, from: "https://www.aspenfasteners.com/content/pdf/Metric_DIN_934_spec.pdf", sure: "maker" }, price: { v: 0.06, from: "https://toolstation.com/screws-fixings/nuts-washers/c77", sure: "usual" }, size: "M8", search: "M8 nuts" },
   "washer-m8": { name: "M8 washer", kg: { v: 0.00183, from: "https://www.aspenfasteners.com/content/pdf/Metric_DIN_125_spec.pdf", sure: "maker" }, price: { v: 0.04, from: "https://toolstation.com/screws-fixings/nuts-washers/c77", sure: "usual" }, size: "M8", search: "M8 washers" },
@@ -33,5 +33,5 @@ export const SHOP: Record<string, { name: string; kg: Num; price: Num; size: str
 /** Something bought, standing on its thing. `much` is how many millimetres of it, or how much, when it's sold that way. */
 export function buy(id: string, bits: Bit[], o: { much?: number; pose?: Pose; body?: string; name?: string; count?: number; as?: string } & Partial<Piece> = {}): Piece {
   const x = SHOP[id]; if (!x) throw new Error(`nothing called ${id} is sold here`); const { much = 1, pose = HERE, as, ...rest } = o;
-  return { id: as ?? id, name: x.name, bits, pose, kg: x.kg.v * much, price: x.price.v * much, how: "buy", size: much === 1 ? x.size : `${Math.round(much)} mm`, search: x.search, ...(x.size === "a millimetre" && much > 1 ? { cut: Math.round(much) } : {}), ...rest };
+  return { id: as ?? id, name: x.name, bits, pose, kg: x.kg.v * much, price: x.price.v * much, how: "buy", size: much === 1 ? x.size : `${Math.round(much)} mm`, search: x.search, ...(x.size === "a millimetre" && much > 1 ? { cut: Math.round(much), ...(x.whole ? { whole: x.whole } : {}) } : {}), ...rest };
 }

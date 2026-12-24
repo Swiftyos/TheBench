@@ -14,6 +14,7 @@ import { handled, resting } from "./life";
 import { MEASURES } from "./measures";
 import { memberNode, rig, spotOf, type Draft, type Rig } from "./rig";
 import { run } from "./runs";
+import { lacks } from "./takes";
 import { isNo, type Case, type Design, type Gear, type Go, type Job, type Made, type Member, type No, type Solved, type Use, type Way, type Workshop, type Would } from "./types";
 
 /** One way a finished thing may differ from its drawing: one of its numbers a bit out, or parts that weigh more or less. */
@@ -29,9 +30,9 @@ export type Seen = { job: Job; off: Off; got: number; spare: number; broke?: str
 /** A design's numbers, and how each part has turned out so far. */
 export type Now = { uses: Use[]; made: Record<string, Made | undefined> };
 
-/** A job and the jobs that always come with it. */
+/** A job and the jobs that always come with it. One that was asked for by itself as well keeps the number it was asked with. */
 export function jobsOf(list: { measure: string; want?: number; with?: Job["with"] }[]): Job[] | No {
-  const out: Job[] = [], put = (measure: string, want: number | undefined, w: Job["with"] | undefined, set: Job["set"]): No | undefined => { const m = MEASURES[measure]; if (!m) return { no: `I can't test yet whether something ${measure}.` }; if (out.some((j) => j.measure === measure)) return; const v = want ?? m.usual.want, j: Job = { id: `j${out.length + 1}`, says: "", measure, ...(m.better === "more" ? { least: v } : { most: v }), unit: m.unit, with: { ...m.usual.with, ...w }, set }; j.says = m.line(j); out.push(j); for (const a of m.also ?? []) { const no = put(a, undefined, undefined, "rule"); if (no) return no; } return; };
+  const out: Job[] = [], put = (measure: string, want: number | undefined, w: Job["with"] | undefined, set: Job["set"]): No | undefined => { const m = MEASURES[measure]; if (!m) return { no: `I can't test yet whether something ${measure}.` }; if (out.some((j) => j.measure === measure)) return; const v = want ?? m.usual.want, j: Job = { id: `j${out.length + 1}`, says: "", measure, ...(m.better === "more" ? { least: v } : { most: v }), unit: m.unit, with: { ...m.usual.with, ...w }, set }; j.says = m.line(j); out.push(j); for (const a of (m.also ?? []).filter((a) => !list.some((x) => x.measure === a))) { const no = put(a, undefined, undefined, "rule"); if (no) return no; } return; };
   for (const x of list) { const no = put(x.measure, x.want, x.with, x.want === undefined ? "usual" : "said"); if (no) return no; } return out;
 }
 /** What it all costs to buy, $: the bought things, and what goes into the parts. */
@@ -53,7 +54,7 @@ export type Word = { says: string; round: number; now?: Now };
 export function solve(wish: string, jobs: Job[], shop: Workshop, g: Gear, o: Solving): Worked | No { const run = solving(wish, jobs, shop, g, o); for (;;) { const r = run.next(); if (r.done) return r.value; o.tell?.(r.value.says, r.value.round); } }
 /** The same a step at a time, so that somebody can watch it, or stop it. */
 export function* solving(wish: string, jobs: Job[], shop: Workshop, g: Gear, o: Solving): Generator<Word, Worked | No> {
-  const first = plan(jobs, shop, g, { picks: o.picks }); if (isNo(first)) return first; let now: Now = { uses: first, made: {} }, dt = 1e-3, turn = 0;
+  const first = plan(jobs, shop, g, { picks: o.picks }); if (isNo(first)) return first; const short = lacks(lay(wish, first), shop); if (short) return short; let now: Now = { uses: first, made: {} }, dt = 1e-3, turn = 0;
   const draft = (n: Now, off?: Off, step = dt): Draft => lay(wish, n.uses, { made: n.made, dt: step, ...(off?.slip ? { off: off.slip } : {}) });
   // The same go always comes out the same, so none is ever run twice.
   const ids = new WeakMap<Made, number>(), done = new Map<string, Seen>(); let next = 1; const idOf = (m?: Made) => { if (!m) return 0; let i = ids.get(m); if (!i) ids.set(m, (i = next++)); return i; }, state = (n: Now) => JSON.stringify([n.uses.map((u) => u.sizes), Object.entries(n.made).map(([k, m]) => [k, idOf(m)])]);
