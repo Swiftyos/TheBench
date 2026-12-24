@@ -10,13 +10,14 @@ export type { Case, Issue, Mender, Remedy } from "./menders/kinds";
 /** Who gets asked, in this order. */
 export const MENDERS: Mender[] = [holes];
 /** What was done, what couldn't be, and for those what would work if they gave something up. */
-export type Mended = { plan: Plan; made: Made; did: { issue: Issue; fix: Remedy }[]; left: { issue: Issue; near: Remedy[] /** Why each thing tried was no good. */; why: string[] }[]; tried: number };
+export type Mended = { plan: Plan; made: Made; did: { issue: Issue; fix: Remedy }[]; left: { issue: Issue; near: Remedy[] /** Why each thing tried was no good. */; why: string[] }[]; tried: number /** How many issues there were, and how many are gone. */; had: number; gone: number };
 
 /** Studies the page runs by itself. The slow ones only when somebody opens them. */
 const QUICK = 6;
 const wrong = (c: Check) => !c.open && (c.state === "stop" || (c.state === "warn" && c.over > 0));
 /** An issue's number goes up and down with how many others there are, so it's known by its name. */
-const keyOf = (on: string, id: string, name: string) => (id.startsWith("fit-") ? `fit|${name}` : /^(same|bits|slack|idle|loose|bare|heat|safe|hold|stand|drawn)-/.test(id) ? id : `${on}|${id}`);
+/** The name an issue goes by, whichever version of the design it's in. */
+export const keyOf = (on: string, id: string, name: string) => (id.startsWith("fit-") ? `fit|${name}` : /^(same|bits|slack|idle|loose|bare|heat|safe|hold|stand|drawn)-/.test(id) ? id : `${on}|${id}`);
 /** Everything the page would show as wrong, once each. `run` also puts it through its job in the simulator. */
 export function issuesOf(c: Case, o: { run?: boolean; also?: string[] } = {}): Issue[] {
   const { k, e, plan, made } = c,
@@ -46,15 +47,17 @@ function still(c: Case, i: Issue): boolean {
 export const noWorse = (was: Issue[], now: Issue[]) => now.every((n) => was.some((w) => w.key === n.key && n.bad <= w.bad * 1.02 + 0.01));
 
 /** Puts right what it can, worst first, and carries on until there's nothing left that anybody knows a cure for. */
-export async function autofix(start: Case, o: { /** Only these, by key. */ only?: string[]; tell?: (share: number, says: string) => void; stop?: () => boolean; wall?: number; menders?: Mender[] } = {}): Promise<Mended> {
+export async function autofix(start: Case, o: { /** Only these, by key. */ only?: string[]; tell?: (share: number, says: string) => void; stop?: () => boolean; wall?: number; menders?: Mender[] /** Slower studies somebody has opened. */; also?: string[]; build?: (p: Plan) => Made } = {}): Promise<Mended> {
   const t0 = Date.now(),
+    make = o.build ?? ((p: Plan) => build(start.k, start.e, p)),
     menders = o.menders ?? MENDERS,
     did: Mended["did"] = [],
     left: Mended["left"] = [],
     given = new Set<string>(),
     breath = () => new Promise<void>((go) => setTimeout(go));
   let c = start,
-    now = issuesOf(c),
+    now = issuesOf(c, { also: o.also }),
+    first = now,
     tried = 0;
   for (;;) {
     const i = now.find((x) => !given.has(x.key) && (!o.only || o.only.includes(x.key)));
@@ -72,12 +75,12 @@ export async function autofix(start: Case, o: { /** Only these, by key. */ only?
       await breath();
       tried++;
       try {
-        const next: Case = { ...c, plan: r.plan, made: build(c.k, c.e, r.plan) };
+        const next: Case = { ...c, plan: r.plan, made: make(r.plan) };
         if (still(next, i)) {
           why.push(`${r.says}: it's still there`);
           continue;
         }
-        const then = issuesOf(next, { also: [i.on] });
+        const then = issuesOf(next, { also: [...(o.also ?? []), i.on] });
         const worse = then.find((x) => x.key === i.key || !noWorse(now, [x]));
         if (worse) {
           why.push(`${r.says}: then ${worse.name}: ${worse.says}`);
@@ -97,5 +100,6 @@ export async function autofix(start: Case, o: { /** Only these, by key. */ only?
     }
     if (!cured) left.push({ issue: i, near, why });
   }
-  return { plan: c.plan, made: c.made, did, left, tried };
+  const asked = first.filter((x) => !o.only || o.only.includes(x.key));
+  return { plan: c.plan, made: c.made, did, left, tried, had: asked.length, gone: asked.filter((x) => !now.some((y) => y.key === x.key)).length };
 }

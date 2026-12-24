@@ -39,7 +39,7 @@ class Hand { private w = new Worker(new URL("./worker.ts", import.meta.url), { t
   quit() { this.w.terminate(); }
 }
 /** Work that's soon over, so nobody has to throw a worker away to be rid of it. */
-const SHORT = new Set<Work["do"]>(["check", "fixes", "cure", "checkchip", "papers", "beds", "picture", "reins", "tried", "hear", "things", "thing", "part"]);
+const SHORT = new Set<Work["do"]>(["check", "fixes", "cure", "fix", "checkchip", "papers", "beds", "picture", "reins", "tried", "hear", "things", "thing", "part"]);
 /** Somebody has just pressed something and is looking at the space where the answer goes, so these don't wait behind the studies. */
 const SOON = new Set<Work["do"]>(["part", "hear", "picture", "change", "settle", "check"]);
 export class Studio {
