@@ -21,11 +21,13 @@ export type Check = { v: number; lim: number; unit: string; better?: "less" | "m
 export type Try = { /** The input to change, and what to change it to, smallest step first. */ key: string; to: (number | string)[]; says: (v: never) => string; /** Other inputs that have to move with it. */ also?: (v: never) => Record<string, number | string> };
 type Told = Omit<Finding, "value" | "limit" | "unit" | "better" | "ok" | "margin" | "says" | "fixes"> & { checks: Check[]; n: Record<string, number> };
 let mending = false;
+/** A change that the sum itself turns down is no cure, but it's no reason to stop looking either. */
+const tried = <I extends object>(run: (i: I) => Finding, i: I): number | null => { try { return run(i).margin; } catch { return null; } };
 /** Runs the same sum again with one thing changed. Keeps the smallest change that passes, or the best there is if none does. */
 function mend<I extends object>(run: (i: I) => Finding, i: I, now: number, tries: Try[]): Finding["fixes"] {
   if (mending || now >= 1) return undefined; mending = true;
   try {
-    return tries.flatMap((t) => { let best: NonNullable<Finding["fixes"]>[number] | undefined; for (const v of t.to) { const change = { [t.key]: v, ...t.also?.(v as never) }, m = run({ ...i, ...change }).margin; if (!best || m > best.margin) best = { says: t.says(v as never), change, margin: m }; if (m >= 1) break; } return best && best.margin > now * 1.03 ? [best] : []; })
+    return tries.flatMap((t) => { let best: NonNullable<Finding["fixes"]>[number] | undefined; for (const v of t.to) { const change = { [t.key]: v, ...t.also?.(v as never) }, m = tried(run, { ...i, ...change }); if (m === null) continue; if (!best || m > best.margin) best = { says: t.says(v as never), change, margin: m }; if (m >= 1) break; } return best && best.margin > now + 0.03 * Math.abs(now) ? [best] : []; })
       .sort((a, b) => Number(b.margin >= 1) - Number(a.margin >= 1) || (a.margin >= 1 ? 0 : b.margin - a.margin)).slice(0, 3);
   } finally { mending = false; }
 }
@@ -38,8 +40,8 @@ export function answer<I extends object>({ checks, n, ...f }: Told, again?: { ru
   return { ...out, says: calm(out.says), ...(out.sums ? { sums: out.sums.map(([k, v]): [string, string] => [calm(k), calm(v)]) } : {}), ...(out.limits ? { limits: calm(out.limits) } : {}), ...(fixes?.length ? { fixes: fixes.map((x) => ({ ...x, says: calm(x.says) })) } : {}), n };
 }
 /** The next sizes up, or down, in steps a maker would choose. */
-export const up = (v: number, most = 3): number[] => { const out: number[] = []; for (let x = v * 1.06; x <= v * most; x *= 1.08) { const r = x < 3 ? Math.ceil(x * 10) / 10 : x < 12 ? Math.ceil(x * 2) / 2 : Math.ceil(x); if (r > v && r !== out[out.length - 1]) out.push(r); } return out; };
-export const down = (v: number, least = 0.3): number[] => { const out: number[] = []; for (let x = v * 0.94; x >= v * least; x *= 0.93) { const r = x > 100 ? Math.floor(x / 5) * 5 : x > 12 ? Math.floor(x) : x > 3 ? Math.floor(x * 2) / 2 : Math.floor(x * 10) / 10; if (r > 0 && r < v && r !== out[out.length - 1]) out.push(r); } return out; };
+export const up = (v: number, most = 3): number[] => { const out: number[] = []; if (!(v > 0 && v < Infinity)) return out; for (let x = v * 1.06; x <= v * most; x *= 1.08) { const r = x < 3 ? Math.ceil(x * 10) / 10 : x < 12 ? Math.ceil(x * 2) / 2 : Math.ceil(x); if (r > v && r !== out[out.length - 1]) out.push(r); } return out; };
+export const down = (v: number, least = 0.3): number[] => { const out: number[] = []; if (!(v > 0 && v < Infinity)) return out; for (let x = v * 0.94; x >= v * least; x *= 0.93) { const r = x > 100 ? Math.floor(x / 5) * 5 : x > 12 ? Math.floor(x) : x > 3 ? Math.floor(x * 2) / 2 : Math.floor(x * 10) / 10; if (r > 0 && r < v && r !== out[out.length - 1]) out.push(r); } return out; };
 /** The same, for things that come in any size: shares of what it is now, to two figures. */
 export const by = (v: number, ...ks: number[]) => ks.map((k) => Number((v * k).toPrecision(2)));
 /** "a 6 mm", "an 8 mm". */

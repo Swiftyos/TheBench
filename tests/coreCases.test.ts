@@ -5,7 +5,7 @@ import { caseOf, few, listen, middleOf, share, type Moment } from "../src/bench/
 import { lay, plan } from "../src/bench/core/lay";
 import { HOME, rig, type Draft, type Rig } from "../src/bench/core/rig";
 import { run } from "../src/bench/core/runs";
-import { isNo, type Job, type Made, type Member, type Piece, type Port, type Thing } from "../src/bench/core/types";
+import { isNo, type Job, type Made, type Member, type Piece, type Port, type Six, type Thing } from "../src/bench/core/types";
 import { assemble, type Built } from "../src/bench/machine/model";
 import { Sim } from "../src/bench/machine/play";
 import { box, rod, type Solid } from "../src/bench/machine/solid";
@@ -42,6 +42,13 @@ describe("two bearings", () => {
   const kg = 10 / G, shaft = thing("shaft", rod(4, 120, "y", [0, 50, 0]), 0.0001, [pin("l", [0, 0, 0], [0, -1, 0], [0, 0, 1]), pin("r", [0, 100, 0], [0, 1, 0], [0, 0, 1]), pin("load", [0, 25, 0], [0, 1, 0], [0, 0, 1])]), load = thing("load", rod(20, 10, "y"), kg, [{ id: "in", kind: "bore", is: { d: 8, long: 10, grip: "press" }, at: [0, 0, 0], out: [0, 1, 0], up: [0, 0, 1] }]);
   const d: Draft = { name: "t", things: [{ thing: shaft, pose: HOME }, { thing: load, pose: { at: [0, 25, 0], turn: HOME.turn } }], mates: [{ a: ["shaft", "load"], b: ["load", "in"], join: null }], held: true, made: {}, members: [{ id: "base", name: "Base", holds: [{ port: ["shaft", "l"], joint: { how: "turns" } }, { port: ["shaft", "r"], joint: { how: "turns" } }] }] };
   it("a load near one of them leans on that one more: 7.5 N and 2.5 N", () => { const { ear } = hear(d, 0.05), m = ear.moments.base.at(-1)!; expect(push(m, 0)[2]).toBeCloseTo(-7.5, 1); expect(push(m, 1)[2]).toBeCloseTo(-2.5, 1); expect(len(twist(m, 0))).toBeLessThan(0.01); });
+  it("a push along the line of the holes only rubs in them, wherever that line is", () => {
+    /* Two holes 50 mm apart along y, 100 mm to one side and 300 mm up. */ const c: Vec = [0.1, 0.02, 0.3], places = [-0.025, 0.025].map((y) => ({ at: add(c, [0, y, 0]), far: 0.002 })), on = (f: Vec, m: Vec = [0, 0, 0]): Six => [...f, ...add(cross(c, f), m)] as Six, near = (got: Six[], want: number[][]) => got.forEach((g, i) => g.forEach((v, k) => expect(v, `${i} ${k}`).toBeCloseTo(want[i][k], 3)));
+    near(share(on([0, 30, 0]), places, [0, 1, 0], { slides: true, turns: true }), [[0, 15, 0, 0, 0, 0], [0, 15, 0, 0, 0, 0]]);
+    /* A push across it at the same time is shared the way it is without. */ near(share(on([20, 30, 0]), places, [0, 1, 0], { slides: true, turns: true }), [[10, 15, 0, 0, 0, 0], [10, 15, 0, 0, 0, 0]]);
+    /* Turned about the line, it only rubs too: half of it each. */ near(share(on([0, 0, 0], [0, 0.4, 0]), places, [0, 1, 0], { slides: true, turns: true }), [[0, 0, 0, 0, 0.2, 0], [0, 0, 0, 0, 0.2, 0]]);
+    /* And pushed along a line 40 mm above its own, it does pull on the holes: 1.2 N·m over 50 mm is 24 N up on one and down on the other. They hold a little of it by twisting, 4 mm² against 625. */ const off = share(on([0, 30, 0], [-1.2, 0, 0]), places, [0, 1, 0], { slides: true, turns: true }); expect(off[0][2]).toBeCloseTo(24 * (625 / 629), 2); expect(off[1][2]).toBeCloseTo(-24 * (625 / 629), 2); expect(off[0][1]).toBeCloseTo(15, 6);
+  });
   it("shares a push the way a beam on two supports does, and what neither can hold goes on as rubbing", () => { const got = share([3, 0, 10, 0, 0, 0], [{ at: [0, -0.025, 0], far: 0.002 }, { at: [0, 0.075, 0], far: 0.002 }], [0, 1, 0], { turns: true }); expect(got[0][2]).toBeCloseTo(7.5, 1); expect(got[1][2]).toBeCloseTo(2.5, 1); expect(got[0][0] + got[1][0]).toBeCloseTo(3, 9); const slip = share([0, 4, 0, 0, 0.1, 0], [{ at: [0, -0.025, 0], far: 0.002 }, { at: [0, 0.075, 0], far: 0.002 }], [0, 1, 0], { turns: true, slides: true }); expect(slip[0][1]).toBeCloseTo(2, 9); expect(slip[1][1]).toBeCloseTo(2, 9); expect(slip[0][4] + slip[1][4]).toBeCloseTo(0.1, 9); });
 });
 

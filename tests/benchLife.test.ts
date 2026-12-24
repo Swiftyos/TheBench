@@ -1,8 +1,9 @@
 // Fatigue, creep, cracks, drops and the everyday hand sums, each held to a worked example somebody else published. Set LIFE_TABLE to a path to have the comparison written out.
 import { writeFileSync } from "node:fs";
 import { afterAll, expect, it } from "vitest";
-import { crack, creep, drop, fatigue, feel, growth, holdsFor, ktCorner, ktHole, ktStep, life, okOf, plaBreaks, rainflow, rowOf, safeties, span, standIn, steadyOf, tally, tiredness, warm, WEAR } from "../src/bench/lab/life";
+import { answer, crack, creep, down, drop, fatigue, feel, growth, holdsFor, ktCorner, ktHole, ktStep, life, okOf, plaBreaks, rainflow, rowOf, safeties, span, standIn, steadyOf, tally, tiredness, up, warm, WEAR } from "../src/bench/lab/life";
 import { BALL, beam, bearing, belt, bent, bolt, boltGroup, clampStiff, column, gear, hertz, key, lapPeak, leadScrew, METHODS, pipe, pressFit, section, shaft, snapFit, spring, squeeze, thread, twistSpring, vessel, weld, whip, work } from "../src/bench/lab/hand";
+import type { Answer } from "../src/bench/lab/life";
 import { STUFF, type Mat } from "../src/bench/machine/stuff";
 const IN = 25.4, LBF = 4.4482216, KPSI = 6.894757, LBIN = 0.1129848, KG = 0.45359237, PSI = KPSI / 1000;
 const SH = "Shigley, solutions to the 10th edition, problem ", HU = "Hashemite University notes on Shigley, chapter ", E1049 = "ASTM E1049's example, as run by FFPACK";
@@ -230,4 +231,15 @@ it("never trusts a stand-in further than the row it stands in for", () => {
   // Every material that has a row is asked as if it hadn't. What it may carry day to day, and for ten thousand, a million and a hundred million loads, may not come out higher.
   const kinder: string[] = []; let n = 0; for (const mat of Object.keys(WEAR) as Mat[]) { const had = WEAR[mat]!, ask = () => { const t = tiredness({ mat }); return [steadyOf(mat), t.stress(1e4), t.stress(1e6), t.stress(1e8)]; }, real = ask(); let guess: number[]; if (!standIn(mat)) continue; try { delete WEAR[mat]; guess = ask(); } finally { WEAR[mat] = had; } n++; guess.forEach((v, i) => { if (v > real[i] * 1.02) kinder.push(`${mat}, ${["every day", "10⁴", "10⁶", "10⁸"][i]}: ${v.toFixed(2)} MPa where its own row gives ${real[i].toFixed(2)}`); }); }
   expect(n).toBeGreaterThan(30); expect(kinder).toEqual([]);
+});
+
+// ---- numbers that make no sense ----
+it("always comes back, and says in words what's wrong, whatever number it's given", () => {
+  /* Nought used to send the search for a bigger or smaller size round for ever. */ for (const f of [up, down]) for (const v of [0, -3, NaN, Infinity]) expect(f(v), String(v)).toEqual([]); expect(up(10)[0]).toBeGreaterThan(10); expect(down(10)[0]).toBeLessThan(10);
+  /* One change that's turned down doesn't sink the question, and something that makes it worse is never offered. */ const sum = (i: { a: number }): Answer => { if (i.a === 2) throw new Error("no such size"); return answer({ id: "x", name: "x", how: "", n: {}, checks: [{ v: { 1: -1, 3: -2, 4: 5, 5: 20 }[i.a] ?? 0, lim: 10, unit: "", better: "more", says: "" }] }, { run: sum, i, tries: [{ key: "a", to: i.a === 1 ? [2, 3] : [2, 5], says: (v) => `Make it ${v}.` }] }); };
+  expect(sum({ a: 1 }).margin).toBeLessThan(0); expect(sum({ a: 1 }).fixes).toBeUndefined(); expect(sum({ a: 4 }).fixes).toEqual([{ says: "Make it 5.", change: { a: 5 }, margin: 2 }]);
+  /* A slip in a name is said, and something that does count is not. */ const ok = METHODS.find((m) => m.id === "beam")!.usual; expect(work("beam", { ...ok, tal: 40 }).limits).toMatch(/^It has no use for "tal", so that changed nothing\./); expect(work("beam", ok).limits ?? "").not.toMatch(/no use for/);
+  const odd: string[] = []; for (const m of METHODS) for (const [k, was] of Object.entries(m.usual)) if (typeof was === "number") for (const v of [0, -1, 1e-9, 1e12, Infinity, NaN]) { const t0 = performance.now(), put = (what: string) => odd.push(`${m.id} ${k} ${v}: ${what}`); try { const said = JSON.stringify(work(m.id, { ...m.usual, [k]: v })); if (/NaN|Infinity|undefined/.test(said)) put(said); if (!Number.isFinite(v)) put("took it"); } catch (e) { const said = (e as Error).message; if (e instanceof TypeError || e instanceof RangeError || /NaN|Infinity|undefined/.test(said)) put(said); } if (performance.now() - t0 > 2000) put(`took ${Math.round(performance.now() - t0)} ms`); }
+  expect(() => work("boltgroup", { ...METHODS.find((m) => m.id === "boltgroup")!.usual, count: 0 })).toThrow("count can't be 0. It's how many bolts"); expect(() => work("gear", { ...METHODS.find((m) => m.id === "gear")!.usual, teeth: 0 })).toThrow(/teeth can't be 0/);
+  expect(odd).toEqual([]);
 });
