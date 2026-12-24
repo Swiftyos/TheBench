@@ -47,7 +47,7 @@ function still(c: Case, i: Issue): boolean {
 export const noWorse = (was: Issue[], now: Issue[]) => now.every((n) => was.some((w) => w.key === n.key && n.bad <= w.bad * 1.02 + 0.01));
 
 /** Puts right what it can, worst first, and carries on until there's nothing left that anybody knows a cure for. */
-export async function autofix(start: Case, o: { /** Only these, by key. */ only?: string[]; tell?: (share: number, says: string) => void; stop?: () => boolean; wall?: number; menders?: Mender[] /** Slower studies somebody has opened. */; also?: string[]; build?: (p: Plan) => Made } = {}): Promise<Mended> {
+export async function autofix(start: Case, o: { /** Only these, by key. */ only?: string[]; tell?: (share: number, says: string) => void; stop?: () => boolean; wall?: number; menders?: Mender[] /** Slower studies somebody has opened. */; also?: string[]; build?: (p: Plan) => Made; /** It has to go on looking the same. */ same?: true } = {}): Promise<Mended> {
   const t0 = Date.now(),
     make = o.build ?? ((p: Plan) => build(start.k, start.e, p)),
     menders = o.menders ?? MENDERS,
@@ -68,7 +68,7 @@ export async function autofix(start: Case, o: { /** Only these, by key. */ only?
     let cured = false;
     // What keeps both its looks and what was asked for comes first. What gives something up is only ever offered.
     const all: Remedy[][] = [[], [], []];
-    for (const m of menders) if (m.knows(i, c)) for (const r of m.tries(i, c)) all[r.less ? 2 : r.looks ? 1 : 0].push(r);
+    for (const m of menders) if (m.knows(i, c)) for (const r of m.tries(i, c)) if (!(o.same && r.looks)) all[r.less ? 2 : r.looks ? 1 : 0].push(r);
     for (const r of all.flat()) {
       if (o.stop?.() || (cured && !r.less) || (r.less && (cured || near.length >= 3)) || spent(t0, o.wall ?? 60000, tried, 14)) break;
       o.tell?.(0, r.says);

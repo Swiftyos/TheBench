@@ -1,4 +1,5 @@
 // From a sentence to a checked design. The model answers small questions; code builds, measures, tests and works out what would fix it; the model picks. Every choice is written down with who made it and why.
+import { autofix } from "./autofix";
 import { danger } from "../design";
 import type { Kernel } from "../geometry";
 import { askExtras, askNotice, askSort, askTell, askWay, called, EXTRAS, flown, headOf, heard, needed, openWays, ruledOut, said, SORTS, type Extra, type Question, type Sort, type SortId } from "../machine/blocks/interview";
@@ -269,6 +270,11 @@ export async function* settleDown(b: Bench, start: Plan, first?: Made, o: { roun
       yield { kind: "options", title: "Best versions found", list, picked: i, because: r.because }; if (v) { const next = { ...v.plan, log: plan.log }, m2 = build(b.kernel, b.e, next), full = made.m.legs ? trial(b.e, m2).check : undefined; if (full?.state !== "stop") { plan = next; made = m2; checks = full ? [...v.checks.filter((c) => c.group !== "works"), full] : v.checks; yield put(r.v === null ? "bench" : "model", "Version", v.name, r.because || v.says); } }
     }
     if (found.tried) yield put("bench", "Searched", `${found.tried} versions built, ${found.worked} worked`, found.list.length ? found.matters.length ? `What matters most is ${list(found.matters.slice(0, 2).map((m) => m.name.charAt(0).toLowerCase() + m.name.slice(1)))}` : "These came out best" : "None is clearly better than this one"); yield { kind: "draft", plan, made, checks };
+  }
+  // What the closer look would find gets put right before anybody sees it. The fix button does the same for what turns up later.
+  if (worst(checks) !== "stop" && !plan.mix) {
+    yield { kind: "busy", says: "Putting the last things right" }; await pause(); const r = await autofix({ k: b.kernel, e: b.e, plan, made }, { wall: 15000, stop: () => !!b.signal?.aborted, ...(o.fresh ? {} : { same: true as const }) }); b.signal?.throwIfAborted();
+    if (r.did.length) { plan = { ...r.plan, log: plan.log }; made = r.made; checks = [...look(plan, made), ran(made)]; for (const d of r.did) yield put("bench", "Fixed", d.fix.says, d.issue.name); yield { kind: "draft", plan, made, checks }; }
   }
   // The line under its name has to be true of the design as it ended up. Whatever the model promised that isn't is swapped for the plain facts.
   plan = { ...plan, blurb: trueLine(plan, made) };
