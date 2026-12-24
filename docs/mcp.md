@@ -31,7 +31,7 @@ Contents:
 | `run_in_simulator` | Gives it jobs to do in a simulated place, and says second by second what happened, with pictures. |
 | `improve_design` | Builds a hundred or so versions of a design that already works, and gives back the best few with what they gain and cost. |
 | `study_design` | Stress, shaking, heat, air drag, wear, circuits, tolerances and printing, whichever suit it. |
-| `work_out` | The standard sums for one part, such as a beam, bolt, gear, spring or glued joint. |
+| `work_out` | About 120 sums from an engineer's data book: parts, drives, pipes and pumps, heat, pressure, rust, welding, testing and planning. |
 | `look_at_design` | A picture from any side, close up on one part, or pulled apart to see inside. |
 | `make_files` | Writes everything needed to build a finished design into a folder: a guide, the shopping list, drawings, what to print and cut, the circuit and the code. It runs every check first, and makes nothing for a design that fails one. |
 | `make_xplane` | Turns a drone, plane, jet, VTOL or helicopter into a folder X-Plane 11 can fly, with a cockpit that has working dials. |

@@ -21,4 +21,6 @@ pub mod touch;
 pub mod settle;
 pub mod struts;
 pub mod apart;
+pub mod shake;
+pub mod pipes;
 pub mod abi;

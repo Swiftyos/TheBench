@@ -14,6 +14,7 @@ if [ "$1" = check ]; then
   for p in $pids; do wait "$p" || { grep -hE "panicked|FAILED|got" target/*.log | tail -20; exit 1; }; done
   [ "$OUT" != "$HERE/src/bench/sim/engine.wasm" ] || sort target/proof.jsonl | uniq | awk 'BEGIN{print "["} {printf "%s%s", (NR>1?",\n":""), $0} END{print "\n]"}' >"$HERE/src/bench/sim/proof.json"
 fi
-RUSTFLAGS="-C target-feature=+simd128,+bulk-memory" cargo build --release -q --target wasm32-unknown-unknown
+# The file is public, and Rust writes the folders it was built in into its error texts. Whoever builds it, it says the same.
+RUSTFLAGS="-C target-feature=+simd128,+bulk-memory --remap-path-prefix=$HOME=~" cargo build --release -q --target wasm32-unknown-unknown
 cp target/wasm32-unknown-unknown/release/engine.wasm "$OUT.new" && mv "$OUT.new" "$OUT"
 ls -l "$OUT" | awk '{print "engine.wasm " $5 " bytes"}'

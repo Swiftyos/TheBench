@@ -2,7 +2,7 @@
 import { danger } from "../design";
 import { changed } from "../draw/check";
 import type { Kernel } from "../geometry";
-import { METHODS, work } from "../lab/hand";
+import { sum as work, SUMS as METHODS } from "../lab/book";
 import { craftOf } from "../machine/xplane";
 import { grounded } from "../machine/xplane/can";
 import { EXTRAS, flown, heard as heardIn, ruledOut, said, SORTS, type Extra, type Question, type Sort, type SortId } from "../machine/blocks/interview";
@@ -275,7 +275,7 @@ export function toolbox(from: () => Promise<Shop>): Tool[] {
         const slow = one ? [] : all.filter((x) => x.takes > 5); return { say: `${one ? one.says : `${p.name}: ${text.length} answers, ${failed ? `${failed} below what's needed` : "nothing gives way"}${todo ? `, and ${todo} ${todo > 1 ? "things" : "thing"} to do before using it` : ""}.`}\n\n${text.join("\n") || "This has nothing to analyse yet."}${slow.length ? `\n\nSlower ones, run by name: ${slow.map((x) => `${x.id} (${low(x.name)}, about ${Math.round(x.takes)} s)`).join(", ")}.` : ""}`, data: { findings: out, slower: slow.map((x) => x.id) }, pieces };
       } },
 
-    { name: "work_out", title: "Work out a part by hand", reads: true, description: "Does the standard sums for one part: beams, shafts, bolts, screws, welds, gears, bearings, springs, belts, press fits, glue, snap hooks, legs, pressure, wearing out, sagging over years, cracks and drops. Leave out the inputs to see what a sum needs.",
+    { name: "work_out", title: "Work something out by hand", reads: true, description: "Does the sums from an engineer's data book. Parts: beams, shafts, bolts, screws, welds, gears, bearings, springs, press fits, glue, snap hooks, legs, wearing out, sagging over years, cracks and drops. Moving: belts, chains, ropes, clutches, brakes, cams, couplings, balancing, shaking and noise. Water and air: pipes, pumps, jets, fans, drag, wind and wings. Heat and pressure: tanks, seals, insulation, heat pumps, boiling and engines. Making and lasting: rust, paint, welding, finding faults, test loads, order of work, batches, spares and units. Leave out the inputs to see what a sum needs.",
       input: input({ sum: { type: "string", enum: METHODS.map((m) => m.id) }, inputs: { type: "object", additionalProperties: { type: ["number", "string", "boolean"] }, description: "What the sum needs, by name, such as {\"mat\": \"petg\", \"wide\": 20}." } }, ["sum"]),
       run({ sum, inputs }) {
         const m = METHODS.find((x) => x.id === sum)!, lines = (o: Record<string, string>) => Object.entries(o).map(([k, v]) => `- ${k}: ${v}`).join("\n"), needs = `${m.name}: ${low(m.tells)}.\nIt needs:\n${lines(m.needs)}\nIt can also take:\n${lines(m.may) || "- nothing else"}\nNot counted: ${low(m.cannot)}.\nFor example: ${JSON.stringify(m.usual)}`; if (!inputs || !Object.keys(inputs as object).length) return { say: needs, data: { needs: m.needs, may: m.may, example: m.usual } };
