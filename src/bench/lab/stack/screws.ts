@@ -58,6 +58,8 @@ export function screwHoles(c: Walk): void {
     for (const h of holes) { if (Math.abs(dot(h.axis, line.axis)) < 0.999 || apart(line, h.at) > 0.6 || h.r < s.r * 0.75 || h.r > s.r * 1.3) continue; const [p, q] = [dot(add(h.at, mul(h.axis, h.from)), line.axis), dot(add(h.at, mul(h.axis, h.to)), line.axis)]; if (Math.min(ends[1], Math.max(p, q)) - Math.max(ends[0], Math.min(p, q)) < 1) continue;
       put("Shaft in its bore", a, h.item, { name: "Shaft", sizes: [bore(h), { name: `the ${plain(it)}'s shaft`, mm: s.r * 2, way: -1, off: -0.01, plus: 0.01, fixed: true }], least: 0, most: 0.3 }, { sand: 0.4, todo: (v, st) => (v === "goes in by hand" ? undefined : v === "rattles" ? "A loose hub works itself looser. Use a clamping hub" : `Ream it to ${(s.r * 2).toFixed(1)} mm, or ${st.fixes[0]?.says.replace(/^M/, "m") ?? "draw it bigger"}`) }); }
   });
+  // One that was proved doing its jobs has had every part followed already, and only as far as it really goes.
+  if (b.m.proof) return;
   // Things that spin, and whatever stands nearest to them.
   type Spin = { link: number; at: Vec; axis: Vec; list: number[]; own: number[]; least: number; kind: "wheel" | "blade" | "drum" | "roller" | "prop" };
  const spins: Spin[] = [], hangs = (l: number, top: number): boolean => l === top || (b.m.links[l]?.parent >= 0 && hangs(b.m.links[l].parent, top)), GEAR = /^(gear|sprocket|pulley|main-gear|pinion|chain-wheel)/;

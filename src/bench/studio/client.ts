@@ -12,6 +12,7 @@ import { oddsOf } from "./odds";
 import type { Plan } from "./plan";
 import type { Provider } from "../../lib/openAICompatible";
 import { drawsFor, type Draws } from "./drawers";
+import { needCore } from "../core/kept";
 import { needMix } from "../things/any/mix-idea";
 import type { Answer, Bare, ChipWork, Early, Paper, PaperWork, RadioWork, Tried, Work } from "./work";
 
@@ -24,7 +25,7 @@ class Hand { private w = new Worker(new URL("./worker.ts", import.meta.url), { t
   /** `lost` is for one that broke down or never came up, so nothing more is given to it. */
   constructor(private free: () => void, lost: (h: Hand) => void) { this.w.onmessage = (m: MessageEvent<FromWorker>) => this.hear(m.data); this.w.onerror = (x) => { lost(this); this.quit(); /* Without a word it's the file that's missing, which is what happens to a page that's older than its server. */ if (!x.message) void renew(); this.end(gone(x.message || "The background worker couldn't load.")); }; }
   private async hear(d: FromWorker) {
-    /* A mixture can't be shown without what it's worked out from, so that comes first. */ const p = "event" in d ? (d.event as { plan?: Plan }).plan : "done" in d ? (d.done as { plan?: Plan | null }).plan : null; if (p?.mix) try { await needMix(); } catch { return this.end(gone("What mixtures are worked out from couldn't load.")); }
+    /* Neither a mixture nor a design that was worked out can be shown without the part that knows how, so that comes first. */ const p = "event" in d ? (d.event as { plan?: Plan }).plan : "done" in d ? (d.done as { plan?: Plan | null }).plan : null; if (p?.mix) try { await needMix(); } catch { return this.end(gone("What mixtures are worked out from couldn't load.")); } if (p?.core) try { await needCore(); } catch { return this.end(gone("The part that shows what was worked out couldn't load.")); }
     if (d.cut) { learn(d.cut); for (const [k] of d.cut) this.has.add(k); }
     const j = this.job; if (!j || d.id !== j.id) return; if ("done" in d) { this.job = null; j.ok(d.done); this.free(); } else if ("failed" in d) this.end(new Error(d.failed)); else if (j.signal?.aborted && !("n" in d)) return; else if ("event" in d) j.on?.(d.event); else if ("tell" in d) j.tell?.(...d.tell);
     else { const say = (x: Partial<{ answer: Record<string, unknown>; error: string }>) => this.w.postMessage({ id: d.id, n: d.n, ...x } as ToWorker); try { if (!j.mind) throw new Error("No model is connected."); say({ answer: "odds" in d ? await oddsOf(j.mind)(d.odds, j.signal) : await j.mind.ask(d.question, j.signal) }); } catch (x) { say({ error: x instanceof Error ? x.message : String(x) }); } }

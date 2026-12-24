@@ -44,15 +44,17 @@ const harmless = (b: Made): Check[] => (sound(b).filter((f) => !f.advice).map((f
 /** Is it a fault in how it's put together, cooled or meant to be used? Those take no stress study to look at again. */
 export const misfit = (c: Check) => /^(same|bits|slack|idle|loose|bare|heat|safe|hold|stand)-/.test(c.id);
 /** Everything that takes sums: what holds, how it goes together, how hot it gets, and what the wiring can take. `solid` false leaves out the slow ones, and "fit" only the stress studies, which are the slowest by far. */
-export const strong = (e: Engine, b: Made, solid: boolean | "fit" = true): Check[] => [...(b.m.finds?.(b, e) ?? []).map((f) => from(f, "strength")), ...strength(e, b, solid === true).map((f) => from(f, "strength")), ...harmless(b), ...(solid ? [...together(b), ...warm(e, b), ...wired(b)] : [])];
+export const strong = (e: Engine, b: Made, solid: boolean | "fit" = true): Check[] => [...(b.m.finds?.(b, e) ?? []).map((f) => from(f, "strength")), /* One that was worked out from its jobs has been proved with the pushes it really gets, so nothing here has to guess at them. */ ...(b.m.proof ? (solid ? wired(b) : []) : [...strength(e, b, solid === true).map((f) => from(f, "strength")), ...harmless(b), ...(solid ? [...together(b), ...warm(e, b), ...wired(b)] : [])])];
 
 export type Trial = { check: Check; went: number; seconds: number; end: string };
 /** Runs it for real in the simulator, doing its own job, and says how that went. */
 export function trial(e: Engine, b: Made, o: { tasks?: Task[]; place?: string; seconds?: number; wall?: number; /** How many times to try, each from a different start. Machines on legs get four: one lucky run proves nothing. */ starts?: number } = {}): Trial {
+  /* This one has done its real jobs in the simulator already, with every part missing in turn and everything a bit out. Watching it stand there for twenty seconds adds nothing to that. */ if (b.m.proof && !o.tasks) return proved(b.m.proof);
   const starts = o.starts ?? (b.m.legs ? 4 : 1), wall = (o.wall ?? 9000) / starts, one = run(e, b, { ...o, wall }, 0); if (starts < 2 || one.check.state === "stop") return one; let done = 1;
   for (let i = 1; i < starts; i++) { const r = run(e, b, { ...o, wall }, i); done++; if (r.check.state === "stop") return { ...r, check: { ...r.check, says: `It was fine in ${done - 1} of ${done} tries. In the other, ${r.check.says.charAt(0).toLowerCase()}${r.check.says.slice(1)}` } }; }
   return { ...one, check: { ...one.check, says: `${one.check.says} Then ${done - 1} more from different starts, with no falls.` } };
 }
+const proved = (p: NonNullable<Made["m"]["proof"]>): Trial => ({ went: 0, seconds: 0, end: "", check: { id: "works", group: "works", name: "Doing its job in the simulator", state: p.works ? "ok" : "stop", over: p.works ? 0 : 0.5, says: p.runs ? `${p.says.join(" ")} It was run ${p.runs} times.` : "It hasn't been tried yet. Its parts still have to be worked out." } });
 /** Seconds of a run it takes to tell whether something moves. */ const SHOWS = 8;
 const soon = (t: number) => (t < 1 ? "in the first second" : t < 1.5 ? "after a second" : `after ${t.toFixed(0)} seconds`);
 function run(e: Engine, b: Made, o: { tasks?: Task[]; place?: string; seconds?: number; wall?: number }, start0: number): Trial {

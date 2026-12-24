@@ -6,6 +6,9 @@ import { dressOf } from "../machine/blocks/dress";
 import type { Value } from "../machine/family";
 import { nameOf } from "../machine/paint";
 import type { Engine } from "../sim/engine";
+import { isWorked, others, stale, type Kept } from "../core/kept";
+import type { Way } from "../core/types";
+import { TOOL_IDS, type ToolId } from "../materials/tools";
 import { thingOf, type Recipe } from "../things";
 import { askWhat, askWhich, readWhat, NONE, type What } from "../things/ask";
 import { SCRATCH } from "../things/any/family";
@@ -35,7 +38,7 @@ export type Offer = { model: string; says: string };
 export type Event =
   | { kind: "busy"; says: string; share?: number } | { kind: "settled"; entry: Entry } | { kind: "draft"; plan: Plan; made: Made; checks: Check[] }
   | { kind: "options"; title: string; list: Option[]; picked: number; because: string } | { kind: "refused"; says: string; offer?: Offer } | { kind: "ideas"; list: { id: Extra; says: string }[] } | { kind: "done"; plan: Plan; made: Made; checks: Check[]; state: State; offer?: Offer };
-export type Bench = { kernel: Kernel; e: Engine; mind: Mind; signal?: AbortSignal; /** Once a design works, builds a hundred or so versions round it and offers the best. `false` leaves that out. */ improve?: false; /** `false` leaves out every ready-made kind, machines too, so everything is drawn. For measuring. */ recipes?: false; /** A bigger model that could draw, but would have to be loaded first. */ could?: { model: string; name: string } } & Help;
+export type Bench = { kernel: Kernel; e: Engine; mind: Mind; signal?: AbortSignal; /** Once a design works, builds a hundred or so versions round it and offers the best. `false` leaves that out. */ improve?: false; /** `false` leaves out every ready-made kind, machines too, so everything is drawn. For measuring. */ recipes?: false; /** The tools they have. What most people have, if nobody says. */ tools?: ToolId[]; /** The ways a part may be made. All there are, if nobody says. */ ways?: Way[]; /** A bigger model that could draw, but would have to be loaded first. */ could?: { model: string; name: string } } & Help;
 const LIKE = /\b(droid|duck|dog|cat|dinosaur|t-?rex|person|human(?:oid)?|puppy|kitten|robot dog)\b/i, SMALL = "small(?:er)?|little|mini|miniature|tiny|compact", /** A small humanoid is a robot of its own, with a friendly face, and not the tall one shrunk. */ SPROUT = new RegExp(`\\b(?:${SMALL}|child|kid|toddler|friendly|cute)\\b[^.,;]{0,24}\\bhumanoids?\\b`, "i");
 /** What it's to look like, if they said. */
 export const likeOf = (t: string) => { if (SPROUT.test(t)) return "sprout"; const w = t.match(LIKE)?.[1].toLowerCase(); return !w ? undefined : /duck/.test(w) ? "duck" : /droid/.test(w) ? "droid" : /dog|puppy/.test(w) ? "dog" : /cat|kitten/.test(w) ? "cat" : /dino|rex/.test(w) ? "dinosaur" : "person"; };
@@ -129,7 +132,9 @@ export async function* design(b: Bench, ask: string): AsyncGenerator<Event, Plan
   const no = danger(ask); if (no) { yield { kind: "refused", says: no }; return null; }
   const log: Entry[] = [], put: Put = (who, what, pick, because) => { const entry = { who, what, pick, because }; log.push(entry); return { kind: "settled", entry }; };
   /** Somebody with a bigger model at hand hears that it would do better. It isn't loaded by itself: that takes a minute and puts the other one out of memory. */ const offer = b.could && !b.pen ? { offer: { model: b.could.model, says: `${b.could.name} can draw this better. It takes about a minute to load.` } } : {};
-  yield { kind: "busy", says: "Working out what it is" }; const r = yield* place(b, ask, put); if ("no" in r) { yield { kind: "refused", says: r.no, ...(r.no.startsWith("The Bench can't design") ? offer : {}) }; return null; }
+  yield { kind: "busy", says: "Working out what it is" };
+  /* What the Bench can work out from its job comes first: every part of that is sized for its pushes and the whole of it is proved. Nothing here means it's for no such job. */ if (b.recipes !== false) { const w = yield* (await import("./worked")).designWorked(b, ask, log, put); if (w !== undefined) return w; }
+  const r = yield* place(b, ask, put); if ("no" in r) { yield { kind: "refused", says: r.no, ...(r.no.startsWith("The Bench can't design") ? offer : {}) }; return null; }
   if (r.is.mix) return yield* finishMixed(b, ask, r.is.works, r.is.mix, log, put); if (!r.is.made) return yield* finish(b, ask, r.is, log, put); const run = finishDrawn(b, ask, r.is.made, log, put); for (;;) { const x = await run.next(); if (x.done) return x.value; yield x.value.kind === "done" ? { ...x.value, ...offer } : x.value; }
 }
 /** From what goes in to a mixture that passes its checks. How much, how sweet and what's in it have been read from their words already, so only what it costs and how long it takes are left to hold it to. */
@@ -210,6 +215,7 @@ export async function* numbers(b: Bench, start: Plan, ms: Measure[], words: stri
 }
 /** Checks a design and puts right what fails, a round at a time. Used after a first design and after every change. */
 export async function* settleDown(b: Bench, start: Plan, first?: Made, o: { rounds?: number; /** Nobody has seen it yet. Once somebody has, putting a fault right never changes how it looks. */ fresh?: boolean } = {}): AsyncGenerator<Event, Plan> {
+  /* One that was worked out has no settings to try. If it came in without its parts, or something it stands on has moved since, it gets worked out here. */ if (isWorked(start)) return yield* settleWorked(b, start);
   const rounds = o.rounds ?? 5;
   const look = (p: Plan, m: Made): Check[] => [...quick(p, m), ...strong(b.e, m), ...unfinished(b.kernel, p)], ran = (m: Made) => trial(b.e, m, fromScratch(start) ? { seconds: watch(m) } : {}).check;
   let plan = start, made = first ?? build(b.kernel, b.e, plan), checks = look(plan, made); const tried = new Set<string>(); let best = { off: Infinity, plan, made, checks }; yield { kind: "draft", plan, made, checks };
@@ -239,6 +245,11 @@ export async function* settleDown(b: Bench, start: Plan, first?: Made, o: { roun
   // The line under its name has to be true of the design as it ended up. Whatever the model promised that isn't is swapped for the plain facts.
   plan = { ...plan, blurb: trueLine(plan, made) };
   yield { kind: "done", plan, made, checks, state: worst(checks) }; return plan;
+}
+async function* settleWorked(b: Bench, was: Plan & { core: Kept }): AsyncGenerator<Event, Plan> {
+  /* Made for somebody else's tools, and now for these. */ const other = !!b.tools && others(was.core, b.tools), start = other ? { ...was, core: { ...was.core, shop: { ...was.core.shop, tools: TOOL_IDS.filter((t) => b.tools!.includes(t)) }, out: undefined } } : was;
+  if (other || stale(start.core)) { const w = await import("./worked"), log = [...start.log], put: Put = (who, what, pick, because) => { const entry = { who, what, pick, because }; /* The same decision again takes the place of the old one. */ const i = log.findIndex((x) => x.what === what); if (i < 0) log.push(entry); else log[i] = entry; return { kind: "settled", entry }; }; if (other) yield put("you", "Made with", w.toolWords(start.core.shop.tools), "The tools you've ticked under Materials. Tick others and it gets made another way"); const p = yield* w.workOut(b, start, put, () => [...log]); return p ?? was; }
+  const made = build(b.kernel, b.e, start), checks = [...quick(start, made), ...strong(b.e, made), trial(b.e, made).check]; yield { kind: "done", plan: start, made, checks, state: worst(checks) }; return start;
 }
 /** Its own line if that's still true of what got built, or else the plain facts. A design kept from last month may come out a little different today. */
 export const trueLine = (p: Plan, made: Made) => (p.blurb && !untrue(p.blurb, p, truths(p, made)) && !cannot({ ...p, ask: p.blurb }).length ? p.blurb : plainLine(p, measures(made)));

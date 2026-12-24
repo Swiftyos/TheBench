@@ -1,0 +1,62 @@
+// Turns a design that was worked out back into something to look at, try, check and build. This is the big half: `kept.ts` fetches it when there's such a design to show.
+// Nothing gets worked out here. What a part looks like, what it's for and whether the design is proved were all written down when it was, and this only reads it.
+import type { Finding } from "../lab/finding";
+import type { Machine, Stock } from "../machine/model";
+import type { Family } from "../machine/family";
+import { MATERIALS } from "../materials";
+import { MEASURES } from "./measures";
+import { bringCore, keyOf, WORKED, type Done, type Kept } from "./kept";
+import { lay, plan } from "./lay";
+import { unpack } from "./pack";
+import { rig, type Draft } from "./rig";
+import { spotsOf } from "./spots";
+import { isNo, type Made, type Piece } from "./types";
+
+const round = (v: number) => Math.round(v * 10) / 10, cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1), low = (t: string) => (/^[A-Z][a-z]/.test(t) || /^A /.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t);
+/** What was worked out, if it was worked out from just these jobs and tools and still fits the blocks as they are now. */
+const had = new WeakMap<Kept, { out?: string; done?: Done }>();
+export function doneOf(k: Kept): Done | undefined {
+  const h = had.get(k); if (h && h.out === k.out) return h.done; let done: Done | undefined;
+  try { const d = k.out ? unpack(k.out) : undefined; if (d && d.key === keyOf(k)) { const now = spotsOf(lay("", d.uses, { made: d.made })); if (Object.keys(now).every((id) => d.spots[id]?.length === now[id].length && now[id].every((p, i) => p.every((v, j) => Math.abs(v - d.spots[id][i][j]) <= 0.015)))) done = d; } } catch { /* a block that isn't there any more: then it's worked out again */ }
+  had.set(k, { out: k.out, done }); return done;
+}
+
+/** What one piece is cut from, for the shopping list and the drawings. Prints are bought by weight, and what's bought is bought as it is. */
+export function stockOf(p: Piece, made: Made): Stock | undefined {
+  const b = p.blank, id = p.stuff; if (!b || !id || b.way === "print") return undefined; const m = MATERIALS[id], why = made.set[0]?.says ?? "", base = { id, name: m.name, why, kg: p.kg, cost: p.price, mind: [] as string[] };
+  if (b.way === "stick") return { ...base, thick: b.t, cut: `${round(b.w)} × ${round(b.t)} mm, ${round(b.long)} mm long`, want: { sticks: [{ mat: id, section: `${round(b.w)} × ${round(b.t)}`, cuts: [{ long: b.long }] }] } };
+  if (b.way === "rod") return { ...base, thick: b.d, cut: `${round(b.d)} mm${b.thread ? ` ${b.thread} threaded` : ""} rod, ${round(b.long)} mm long`, want: { sticks: [{ mat: id, section: `⌀${round(b.d)}`, cuts: [{ long: b.long }] }] } };
+  const xs = b.line.map((q) => q[0]), ys = b.line.map((q) => q[1]), s = [Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)].sort((x, y) => y - x); return { ...base, thick: b.t, cut: `${round(s[0])} × ${round(s[1])} mm, ${round(b.t)} mm thick`, want: { boards: [{ mat: id, t: b.t, L: s[0], W: s[1] }] } };
+}
+
+/** Writes on the machine whatever isn't shape: the guide, the tools, what each piece is for, what to look out for, and how sure anybody can be. */
+function dress(m: Machine, d: Draft, k: Kept, done?: Done): Machine {
+  const things = d.things.map((t) => t.thing), proof = done?.proof, went = (id: string) => proof?.went.find((w) => w.job === id);
+  m.family = WORKED; m.steps = done?.steps ?? []; if (done?.tools.length) m.tools = done.tools; for (const f of d.files ?? []) m.code[f.name] = f.text;
+  // A job that always comes along, like holding still until it's told to go, is only worth a word when it fails.
+  m.facts = k.jobs.flatMap((j) => { if (j.set === "rule") return []; const w = went(j.id), q = MEASURES[j.measure]; return w && q && Number.isFinite(w.got) ? [{ id: j.measure, label: q.fact ?? cap(j.measure), value: w.got, unit: j.unit, better: q.better }] : []; });
+  // Which piece is cut from what, how prints are printed, and what it would be like without each bought thing.
+  const stock: Record<string, Stock> = {}, prints: NonNullable<Machine["prints"]> = {}, does: Record<string, string> = {};
+  for (const x of d.members) for (const p of d.made[x.id]?.pieces ?? []) { const s = stockOf(p, d.made[x.id]!); if (s) stock[p.id] = s; if (p.blank?.way === "print") prints[p.id] = [p.blank.walls, p.blank.fill]; } if (Object.keys(stock).length) m.stock = stock; if (Object.keys(prints).length) m.prints = prints;
+  for (const c of proof?.cuts ?? []) { const t = things.find((x) => x.name === c.piece); if (t && c.fails) for (const p of t.pieces.slice(0, 1)) does[p.id] = `Without it: ${low(c.fails)}`; }
+  m.use = { works: k.jobs.map((j) => j.says).join(" "), does, where: d.place === "floor" ? "floor" : "desk" };
+  m.play.hint = (d.acts ?? []).map((a) => a.says).filter(Boolean).join(" ");
+  // What can hurt somebody or break something, and whatever nobody has settled.
+  const said = new Set<string>(); for (const t of things) for (const x of t.dangers ?? []) if (!said.has(x)) { said.add(x); m.notes.push({ level: "warn", title: t.name, detail: x }); }
+  if (!proof) m.notes.unshift({ level: "stop", title: "Not worked out yet", detail: "This is only a stick figure of it. Its parts still have to be worked out and tried." }); else for (const [i, x] of proof.open.entries()) m.notes.unshift({ level: "stop", title: proof.open.length > 1 ? `Not settled yet (${i + 1})` : "Not settled yet", detail: x });
+  // The proof was made in the simulator, with this very design. Checks that guess how a drawing might be used have nothing to add to it.
+  const seen = new Set<string>(), own: Finding[] = [...things.flatMap((t) => t.checks ?? []), ...(d.checks ?? [])], parts = Object.entries(done?.made ?? {}).flatMap(([id, x]) => x.proof.map((f): Finding => ({ ...f, id: `${id}-${f.id}`, name: `${d.members.find((q) => q.id === id)?.name ?? id}: ${low(f.name)}` }))), finds = [...(proof?.jobs ?? []), ...own, ...parts].filter((f) => !seen.has(f.id) && !!seen.add(f.id)); m.finds = () => finds;
+  m.proof = { ready: !!proof?.ready, works: !!proof && proof.jobs.length > 0 && proof.jobs.every((f) => f.ok), runs: proof?.runs ?? 0, says: proof ? k.jobs.flatMap((j) => { const w = went(j.id); if (j.set === "rule" && proof.jobs.every((f) => f.ok || !f.id.endsWith(`-${j.id}`))) return []; return w ? [`${j.says} ${Number.isFinite(w.got) ? `It did ${Number(w.got.toPrecision(3))} ${j.unit}, and ${Number.isFinite(w.worst) ? `${Number(w.worst.toPrecision(3))} ${j.unit}` : "nothing"} at worst, when ${w.when}.` : "It never did."}`] : []; }) : [] };
+  return m;
+}
+
+const known = new WeakMap<Kept, Family>();
+export function family(k: Kept): Family {
+  const was = known.get(k); if (was) return was;
+  const f: Family = { id: WORKED, name: cap(k.thing), what: k.thing, slots: [], ready: [], build(_, look, e, kernel) {
+    const done = doneOf(k), o = { look: { color: look.color, accent: look.accent } }; let d: Draft;
+    if (done) d = lay(cap(k.thing), done.uses, { ...o, made: done.made, dt: done.dt }); else { if (!kernel) throw new Error("The solid modeller isn't loaded yet."); const uses = plan(k.jobs, k.shop, { k: kernel, e }, { picks: k.picks }); if (isNo(uses)) throw new Error(uses.no); d = lay(cap(k.thing), uses, o); }
+    const r = rig(d); if (isNo(r)) throw new Error(r.no); return dress(r.m, d, k, done);
+  } }; known.set(k, f); return f;
+}
+bringCore({ family, fresh: (k) => !!doneOf(k)?.proof });

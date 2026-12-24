@@ -32,6 +32,7 @@ import { oddsFrom, oddsOf, type Odds } from "./studio/odds";
 import { plainly, route } from "./studio/route";
 import { callIt } from "./studio/drawers";
 import type { Mind, Offer } from "./studio/studio";
+import { hasCore, needCore, type Kept } from "./core/kept";
 import { mixture, needMix, type MixIdea } from "./things/any/mix-idea";
 import { cap, low, MODES, UndoSpot, Version, type Mode, type Note } from "./ui/bits";
 import { GadgetSpace } from "./ui/Gadget";
@@ -40,8 +41,8 @@ import { Tools } from "./ui/Tools";
 
 const Library = lazy(() => import("./ui/Materials").then((m) => ({ default: m.Materials })));
 const Things = lazy(() => import("./ui/Things").then((m) => ({ default: m.Things })));
-/** What a mixture is worked out from is big, so it only comes when there's one to show. */
-let mixer: Promise<void> | undefined; const Mixer = ({ mix, children }: { mix?: MixIdea; children: ReactNode }) => { if (mix && !mixture(mix).slots.length) use((mixer ??= needMix())); return <>{children}</>; };
+/** What a mixture is worked out from is big, and so is what works a design out from its jobs. Each only comes when there's one to show. */
+let mixer: Promise<void> | undefined, worker: Promise<void> | undefined; const Fetched = ({ mix, core, children }: { mix?: MixIdea; core?: Kept; children: ReactNode }) => { if (mix && !mixture(mix).slots.length) use((mixer ??= needMix())); if (core && !hasCore()) use((worker ??= needCore())); return <>{children}</>; };
 /** One from the library, open but not changed yet, so it isn't in anybody's list. */
 const THING = "ready:thing-";
 const ChipSpace = lazy(() => import("./ui/Chip").then((m) => ({ default: m.ChipSpace })));
@@ -182,7 +183,7 @@ export function Bench() {
     {walled && stuff === undefined && <Safe key="wall"><Suspense fallback={warming}><Things studio={studio} open={async (id) => { await thing(id); go({ id: THING + id }); }} make={(w) => { things(false); void make(w); }} /></Suspense></Safe>}
     <div className="u-page" hidden={stuff !== undefined || walled}><Safe key={open?.n ?? "home"}>{coming ? warming : !showing ? <Home projects={projects} stuff={materials} things={() => things(true)} ready={made.filter((r) => !r.id.startsWith(THING))} pics={pics} note={note} say={setNote} busy={reading} words={words} open={(id) => go({ id })} make={(w) => void make(w)} drawing={(text, file) => void drawing(text, file)} create={add} remove={remove} rename={(id, to) => put(all.current.map((p) => (p.id === id ? rename(p, to) : p)))} copy={(id) => { const l = all.current, i = l.findIndex((p) => p.id === id); if (i >= 0) put([...l.slice(0, i), copy(l[i], l), ...l.slice(i)]); }} />
       : spec ? <GadgetSpace key={open!.n} id={openId} spec={spec} change={change} kernel={kernel} trouble={trouble} ready={ready} mode={mode} go={look} keepPic={(pic) => { const id = at.current.openId; if (id && isReady(id)) setPics((m) => ({ ...m, [id]: pic })); else if (all.current.some((p) => p.id === id && p.pic !== pic)) put(all.current.map((p) => (p.id === id ? { ...p, pic } : p))); }} setup={ask} link={linkFor} />
-        : <Suspense fallback={warming}>{air || open!.radio ? <RadioSpace key={open!.n} {...same4} ask={open!.ask} plan={air ?? null} keep={keepRadio} link={linkFor} /> : silicon || open!.chip ? <ChipSpace key={open!.n} {...same4} ask={open!.ask} plan={silicon} keep={keepChip} link={linkFor} /> : <Mixer key={open!.n} mix={plan?.mix}><MachineSpace {...same4} ask={open!.ask} plan={plan} pic={now?.pic ?? (openId ? pics[openId] ?? made.find((r) => r.id === openId)?.pic : undefined)} kernel={kernel} e={e} trouble={trouble} keep={keep} link={linkFor} /></Mixer>}</Suspense>}</Safe></div>
+        : <Suspense fallback={warming}>{air || open!.radio ? <RadioSpace key={open!.n} {...same4} ask={open!.ask} plan={air ?? null} keep={keepRadio} link={linkFor} /> : silicon || open!.chip ? <ChipSpace key={open!.n} {...same4} ask={open!.ask} plan={silicon} keep={keepChip} link={linkFor} /> : <Fetched key={open!.n} mix={plan?.mix} core={plan?.core}><MachineSpace {...same4} ask={open!.ask} plan={plan} pic={now?.pic ?? (openId ? pics[openId] ?? made.find((r) => r.id === openId)?.pic : undefined)} kernel={kernel} e={e} trouble={trouble} keep={keep} link={linkFor} /></Fetched>}</Suspense>}</Safe></div>
     {late && <p className="u-note fine u-update" role="status"><span>{late.v ? `Version ${late.v}` : "A newer Bench"} is ready. Your designs stay as they are.</span><button className="u-act" onClick={() => reload()}>Reload</button><button onClick={() => setLate(null)} aria-label="Not now">×</button></p>}
     <dialog ref={setup} tabIndex={-1} className="u-dialog" aria-label="Model" onClose={shut}><button className="u-x" onClick={() => setup.current?.close()} aria-label="Close">×</button>
       {ready ? <><h2>{shortName(client.modelName)}</h2><p>Connected on {model.device}. It reads your words and makes the choices. Code does the sums.</p><button className="u-quiet" onClick={() => { auto("0"); model.cancel(); void find(); }}>Disconnect</button></> : <>

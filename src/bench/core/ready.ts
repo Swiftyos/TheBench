@@ -1,16 +1,17 @@
-// Is it ready? Only when it does every job, with anything on it a bit wrong. When every thing in it turns out to be needed. When nothing can fall off by itself. And when it comes apart with the tools there are: backwards, that's how it's built.
+// Is it ready? Only when it does every job, with anything on it a bit wrong. When every thing in it turns out to be needed. When nothing runs into anything, and nothing can fall off by itself. And when it comes apart with the tools there are: backwards, that's how it's built.
 import { finding, type Finding } from "../lab/finding";
 import { ball, join, shapeOf } from "../machine/solid";
 import type { ToolId } from "../materials/tools";
-import { add, EYE, turned } from "../sim/engine";
+import { add, EYE, turned, type Vec } from "../sim/engine";
 import { apart, type Apart, type Move, type Part, type Tie, type Tool } from "../sim/apart";
 import { gaps, treeOf, type Placed, type Tree } from "../sim/touch";
 import { holdsOf } from "./asks";
+import { clear } from "./clear";
 import { lay } from "./lay";
-import { under, without, type Draft } from "./rig";
+import { spotOf, under, without, type Draft } from "./rig";
 import { lost, run } from "./runs";
-import { AS_DRAWN, spare, type Now, type Seen, type Worked } from "./solve";
-import { isNo, type Gear, type Join, type Piece, type Pose, type Status } from "./types";
+import { AS_DRAWN, offs, spare, type Now, type Seen, type Worked } from "./solve";
+import { isNo, type Gear, type Join, type Piece, type Pose, type Status, type Thing } from "./types";
 
 // ---- everything there is, one piece at a time ----
 /** One piece where it stands. `id` is its own in the whole design, `name` is for people and only this one has it. */
@@ -47,14 +48,17 @@ export function tiesOf(g: Gear, d: Draft, l = piecesOf(d), way = 0): { parts: Pa
     // Something bought that says nothing about how its pieces hang together comes in one lump.
     if (t.from === "bought" && !t.joins) { const [first, ...rest] = t.pieces.filter((p) => !p.soft); for (const p of rest) ties.push({ id: `${t.name}, as it comes`, holds: [name(`${t.id}/${first.id}`, t.name), name(`${t.id}/${p.id}`, t.name)], fixings: [], undo: "never", spots: [] }); }
   }
-  const dot = treeOf(shapeOf(g.k, ball(0.5)));
+  const dot = treeOf(shapeOf(g.k, ball(0.5))), /** The piece of a thing that's at one of its ports: the nearest one on the same body. */ pieceAt = (t: Thing, port: string, spot: Vec): Stood | undefined => { const body = t.ports.find((p) => p.id === port)!.body ?? t.bodies?.[0]?.id, of = l.filter((x) => x.thing === t.id && (x.piece.body ?? t.bodies?.[0]?.id) === body), far = gaps([{ trees: [dot], R: EYE, t: spot }, ...of.map(at)], of.map((_, i) => [0, 1 + i, 1e4])); return of[far.indexOf(Math.min(...far))]; };
+  // Two things that hold on to each other by themselves: a plug in its socket, a ring that's pressed on.
+  for (const { a, b, join: j } of d.mates) { if (!j) continue; const [p, q] = [a, b].map((r) => { const s = spotOf(d, r); return pieceAt(s.thing, r[1], s.at); }); if (p && q) tie(j.says ? j.says.replace(/\.$/, "") : `${p.name}'s ${j.how}`, { ...j, holds: [], at: [] }, [p.name, q.name], j.parts.map((x) => name(`${a[0]}/${x}`, p.name))); }
   for (const m of d.members) {
     const made = d.made[m.id]; if (!made) continue; const mine = l.filter((x) => x.member === m.id), hard = mine.filter((x) => x.piece.how !== "buy" && !x.piece.soft), own = (id: string) => name(`${m.id}/${id}`, m.name);
     for (const j of made.joins) tie(nameOf(j, m.name), j, j.holds.map(own), j.parts.map(own));
     holdsOf(d, m).forEach((h, n) => {
-      const grip = made.grips[n]; if (!h.thing || h.loose || !grip) return; const t = d.things.find((x) => x.thing.id === h.thing)!.thing, body = t.ports.find((p) => p.id === h.port)!.body ?? t.bodies?.[0]?.id, of = l.filter((x) => x.thing === t.id && (x.piece.body ?? t.bodies?.[0]?.id) === body); if (!of.length) return;
-      // The piece of the thing that's at this port, and whatever was made that lies against it.
-      const spots: Placed[] = [{ trees: [dot], R: EYE, t: h.at }, ...of.map(at), ...hard.map(at)], near = gaps(spots, of.map((_, i) => [0, 1 + i, 1e4])), it = of[near.indexOf(Math.min(...near))], away = hard.length ? gaps(spots, hard.map((_, i) => [1 + of.indexOf(it), 1 + of.length + i, 50])) : [], close = hard.filter((_, i) => away[i] <= 0.7), least = Math.min(Infinity, ...away);
+      const grip = made.grips[n]; if (!h.thing || h.loose || !grip) return; const it = pieceAt(d.things.find((x) => x.thing.id === h.thing)!.thing, h.port, h.at); if (!it) return;
+      // Whatever was made that lies against the piece at this port. Where the maker says which piece holds it, that one: spacers or sticky squares of its own may stand in between.
+      const to = hard.filter((x) => grip.holds.some((q) => x.id === `${m.id}/${q}`)), mids = to.length ? mine.filter((x) => !hard.includes(x) && [...grip.parts, ...grip.holds].some((q) => x.id === `${m.id}/${q}`)) : [], among = to.length ? to : hard, spots = [it, ...mids, ...among].map(at), past = 1 + mids.length, pairs = spots.slice(0, past).flatMap((_, i) => spots.slice(i + 1).map((_, k): [number, number, number] => [i, i + 1 + k, 50])), far = gaps(spots, pairs), air = (i: number, k: number) => far[pairs.findIndex(([p, q]) => p === Math.min(i, k) && q === Math.max(i, k))], met = new Set([0]); for (const i of met) if (i < past) spots.forEach((_, k) => { if (k !== i && air(i, k) <= 0.7) met.add(k); });
+      const close = among.filter((_, i) => met.has(past + i)), least = Math.min(Infinity, ...among.map((_, i) => air(0, past + i)));
       if (!close.length && !it.piece.soft) adrift.push(`The ${it.name.toLowerCase()} should be held by the ${m.name.toLowerCase()}, and there's ${Number.isFinite(least) ? `${least.toFixed(1)} mm of air` : "nothing"} between them.`);
       if (BARE.has(grip.how) && !grip.parts.length) return; tie(`${it.name}'s ${grip.how === "screw" ? "screws" : grip.how}`, grip, [it.name, ...(close.length ? close : hard.slice(0, 1)).map((x) => x.name)], grip.parts.map(own));
     });
@@ -80,19 +84,24 @@ export function undone(g: Gear, d: Draft, l = piecesOf(d)): { took: Apart; tied:
 
 // ---- the whole proof ----
 export type Tell = (says: string) => void;
+/** What came of it, with the way it comes apart for whoever writes the guide, and how often it did its jobs. */
+export type Proof = Status & { undone: ReturnType<typeof undone>; runs: number };
 /** Proves a design, or says what's still in the way. Nothing here changes it. */
-export function prove(w: Worked, g: Gear, o: { tell?: Tell } = {}): Status {
-  const { now, dt, seen, design } = w, open: string[] = [...(w.open ?? [])], jobs: Finding[] = [], draft = (n: Now = now, step = dt) => lay(design.wish, n.uses, { made: n.made, dt: step }), d = draft();
+export function prove(w: Worked, g: Gear, o: { tell?: Tell } = {}): Proof { const run = proving(w, g); for (;;) { const r = run.next(); if (r.done) return r.value; o.tell?.(r.value); } }
+/** The same a step at a time, so that somebody can watch it, or stop it. It says what it's busy with. */
+export function* proving(w: Worked, g: Gear): Generator<string, Proof> {
+  let runs = 0; const { now, dt, seen, design } = w, open: string[] = [...(w.open ?? [])], jobs: Finding[] = [], draft = (n: Now = now, step = dt) => lay(design.wish, n.uses, { made: n.made, dt: step }), d = draft();
   for (const job of design.jobs) {
-    const l = seen.filter((s) => s.job.id === job.id), drawn = l.find((s) => s.off === AS_DRAWN || s.off.says === AS_DRAWN.says), worst = l.reduce((a: Seen | undefined, s) => (!a || s.spare < a.spare ? s : a), undefined); if (!drawn || !worst) { open.push(`Nobody has tried yet whether it ${job.measure}.`); continue; }
-    const more = job.least !== undefined, limit = (job.least ?? job.most)!, n = (v: number) => (Number.isFinite(v) ? `${Math.abs(v) >= 100 ? Math.round(v) : Number(v.toPrecision(3))} ${job.unit}` : "nowhere"), half = run(g, draft(now, dt / 2), job), fine = isNo(half) ? lost(job) : half.got, off = Math.abs(fine - drawn.got) / Math.max(1e-9, Math.abs(limit));
+    yield "Checking the sums twice as finely"; const l = seen.filter((s) => s.job.id === job.id), drawn = l.find((s) => s.off === AS_DRAWN || s.off.says === AS_DRAWN.says), worst = l.reduce((a: Seen | undefined, s) => (!a || s.spare < a.spare ? s : a), undefined); if (!drawn || !worst) { open.push(`Nobody has tried yet whether it ${job.measure}.`); continue; }
+    const more = job.least !== undefined, limit = (job.least ?? job.most)!, n = (v: number) => (Number.isFinite(v) ? `${Math.abs(v) >= 100 ? Math.round(v) : Number(v.toPrecision(3))} ${job.unit}` : "nowhere"), half = (runs += l.length + 1, run(g, draft(now, dt / 2), job)), fine = isNo(half) ? lost(job) : half.got, off = Math.abs(fine - drawn.got) / Math.max(1e-9, Math.abs(limit));
     jobs.push(finding({ id: `job-${job.id}`, name: job.says, value: Number.isFinite(worst.got) ? worst.got : more ? 0 : 1e9, limit, unit: job.unit, better: more ? "more" : "less", says: `${n(drawn.got)} as drawn, and ${n(worst.got)} at worst, when ${worst.off.says}.`, how: `Done ${l.length} times in the simulator, each time with one thing a bit wrong.` }));
     jobs.push(finding({ id: `sure-${job.id}`, name: `${job.says} Is the sum settled?`, value: off * 100, limit: 2, unit: "%", better: "less", says: `Worked out twice as finely it comes to ${n(fine)}.`, how: "The same run with steps half as long." }));
     if (spare(job, worst.got) < 0) open.push(`${job.says} It doesn't when ${worst.off.says}.`);
   }
-  for (const s of design.solved) for (const f of s.made.proof) if (!f.ok && !f.advice) open.push(f.says);
-  o.tell?.("Taking each thing away"); const cuts: Status["cuts"] = [];
-  for (const { thing: t } of d.things) { if (t.from === "given") continue; const less = without(d, t.id); let fails: string | null = null; for (const job of design.jobs) { let r; try { r = run(g, less, job); } catch (e) { fails = `It can't even start: ${e instanceof Error ? e.message : e}`; break; } if (isNo(r)) { fails = `It falls apart. ${r.no}`; break; } if (spare(job, r.got) < 0) { fails = job.says; break; } } cuts.push({ piece: t.name, fails }); if (fails === null) open.push(`Without the ${t.name.toLowerCase()} it still does everything, so either it isn't needed or nothing tests what it's for.`); }
-  o.tell?.("Taking it apart"); const l = piecesOf(d), { took, tied } = undone(g, d, l); open.push(...tied.adrift); if (took.stuck) open.push(took.stuck.says); for (const x of looseIn(d, l, tied.parts, tied.ties)) open.push(`The ${x[0].toLowerCase()}${x.length > 1 ? ` and ${x.length - 1} more with it` : ""} can come off with nothing undone.`);
-  return { ready: !open.length && jobs.every((f) => f.ok), jobs, cuts, apart: { order: took.moves.map((m) => ({ pieces: m.parts, way: m.way, undo: m.undo.map((u) => u.tie) })), ...(took.stuck ? { stuck: took.stuck.says } : {}) }, open };
+  for (const f of [...design.solved.flatMap((s) => s.made.proof), ...d.things.flatMap((t) => t.thing.checks ?? []), ...(d.checks ?? [])]) if (!f.ok && !f.advice) open.push(f.says);
+  const cuts: Status["cuts"] = [];
+  for (const { thing: t } of d.things) { if (t.from === "given") continue; yield `Trying it without the ${t.name.toLowerCase()}`; const less = without(d, t.id); let fails: string | null = null; for (const job of design.jobs) { let r; runs++; try { r = run(g, less, job); } catch (e) { fails = `It can't even start: ${e instanceof Error ? e.message : e}`; break; } if (isNo(r)) { fails = `It falls apart. ${r.no}`; break; } if (spare(job, r.got) < 0) { fails = job.says; break; } } cuts.push({ piece: t.name, fails }); if (fails === null) open.push(`Without the ${t.name.toLowerCase()} it still does everything, so either it isn't needed or nothing tests what it's for.`); }
+  yield "Taking it apart"; const l = piecesOf(d), un = undone(g, d, l), { took, tied } = un; open.push(...tied.adrift); if (took.stuck) open.push(took.stuck.says); for (const x of looseIn(d, l, tied.parts, tied.ties)) open.push(`The ${x[0].toLowerCase()}${x.length > 1 ? ` and ${x.length - 1} more with it` : ""} can come off with nothing undone.`);
+  const way = yield* clear(g, (o) => lay(design.wish, now.uses, { made: now.made, dt, ...(o.slip ? { off: o.slip } : {}) }), design.jobs, offs(now.uses), l, tied.how.values()); jobs.push(way.finding); open.push(...way.bad); runs += way.runs;
+  return { ready: !open.length && jobs.every((f) => f.ok), jobs, cuts, apart: { order: took.moves.map((m) => ({ pieces: m.parts, way: m.way, undo: m.undo.map((u) => u.tie) })), ...(took.stuck ? { stuck: took.stuck.says } : {}) }, open, undone: un, runs };
 }

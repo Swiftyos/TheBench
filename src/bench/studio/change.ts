@@ -7,6 +7,7 @@ import type { Value } from "../machine/family";
 import type { Job, Play, Task } from "../machine/play";
 import type { Place } from "../machine/place";
 import { mustSays, wishes } from "./brief";
+import { isWorked } from "../core/kept";
 import { quick, strong } from "./checks";
 import { nudges, type Fix } from "./fixes";
 import { dyes, tinted } from "./dye";
@@ -44,6 +45,7 @@ export async function* change(b: Bench, was: Plan, words: string, /** The number
   const name = words.match(/\b(?:call|name|rename) (?:it|this)(?: to)? ["“']?([^"”'.,]{2,24})/i)?.[1]?.trim(); if (name) { plan = { ...plan, name: name.charAt(0).toUpperCase() + name.slice(1), look: { ...plan.look, label: name.toUpperCase().slice(0, 14) } }; yield put("you", "Name", plan.name); }
   const tint = tinted(t) ? dyes(build(b.kernel, b.e, was, { kg: 0, price: 0 }), plan, words) : null; if (tint) { plan = { ...plan, look: tint.look }; yield put("you", "Colours", tint.pick); }
   if (was.made) { /* Made from scratch, so it's the pieces that change and not settings. */ const { remake } = await import("./remake"), left = tint?.only ? "" : (name ? words.replace(/\b(?:call|name|rename) (?:it|this)(?: to)? ["“']?[^"”'.,]{2,24}["”']?/i, "") : words).split(tint ? /\s*(?:[,;]|\.(?=\s|$)|\band\b)\s*/ : /$^/).filter((c) => !tint || !tinted(c)).join(" and ").replace(/^[\s,.;]*(?:and\b)?[\s,.;]*/i, ""); return yield* remake(b, plan, left, { ...(piece ? { about: piece } : {}), heard: heard > 0 }); }
+  /* Worked out from its jobs, so it's those that change, and the tools it's made with. */ if (isWorked(plan)) return yield* (await import("./worked")).changeWorked(b, plan, words, put, () => plan.log, heard > 0);
   // ---- parts on and off, and another way of doing it ----
   const way = NO.test(t) ? undefined : wayIn(t, was.sort); if (way && way !== was.way && !(was.way === "work arm" && way === "jointed arm" && !/hobby|servos/.test(t)) /* a full-size one is a robot arm too */) { plan = { ...plan, way, tune: {}, locked: [], prints: undefined }; yield put("you", S.ask.replace(/\?$/, ""), wayWords(plan)); }
   const can = partsFor(plan), cant: Extra[] = [], barred: { name: string; why: string }[] = [];

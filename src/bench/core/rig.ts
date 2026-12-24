@@ -1,5 +1,6 @@
 // Puts a design in the simulator, and so in the app. Every bought thing and every made part is a body of its own. Whatever is bolted together moves as one, and joints sit between.
 // Every body stands square to the design's own directions when nothing has moved yet, so a place on it is only ever a shift away.
+import type { Finding } from "../lab/finding";
 import { eulerOf } from "../machine/limbs";
 import { Maker, type Item, type Machine } from "../machine/model";
 import type { Sim } from "../machine/play";
@@ -9,7 +10,7 @@ import type { Act, Answer, Brain, Go, Handle, Joint, Made, Mate, Me, Member, Mot
 
 export type Placed = { thing: Thing; pose: Pose; free?: true };
 /** A design while it's still being worked out. */
-export type Draft = { name: string; things: Placed[]; mates: Mate[]; members: Member[]; /** How each member turned out. Without it, it's a stick figure of about the right weight. */ made: Record<string, Made | undefined>; brains?: Brain[]; acts?: Act[]; files?: Answer["files"]; /** Held in place rather than stood on the ground. */ held?: boolean; /** How well its feet grip what they stand on. */ floor?: number; place?: string; /** Seconds a step, and how many between two looks from its program. */ dt?: number; every?: number; look?: { color: string; accent: string } };
+export type Draft = { name: string; things: Placed[]; mates: Mate[]; members: Member[]; /** How each member turned out. Without it, it's a stick figure of about the right weight. */ made: Record<string, Made | undefined>; brains?: Brain[]; acts?: Act[]; files?: Answer["files"]; /** Sums the blocks did about themselves, and what they have to say. */ checks?: Finding[]; says?: string[]; /** Held in place rather than stood on the ground. */ held?: boolean; /** How well its feet grip what they stand on. */ floor?: number; place?: string; /** Seconds a step, and how many between two looks from its program. */ dt?: number; every?: number; look?: { color: string; accent: string } };
 /** Something with ports, as it stands in the design. mm. */
 export type Spot = { thing: Thing; port: Port; at: Vec; out: Vec; up: Vec };
 export const HOME: Pose = { at: [0, 0, 0], turn: EYE };
@@ -23,8 +24,8 @@ export function without(d: Draft, id: string): Draft { const off = (r: [string, 
 /** Several blocks' answers as one design. Members with the same id are the same part. */
 export function compose(name: string, answers: Answer[], o: Omit<Partial<Draft>, "name" | "things" | "mates" | "members"> = {}): Draft {
   const members = new Map<string, Member>(); for (const m of answers.flatMap((a) => a.members)) { const h = members.get(m.id); members.set(m.id, h ? { ...h, ...m, name: h.name, holds: [...h.holds, ...m.holds], own: [...(h.own ?? []), ...(m.own ?? [])], keep: [...(h.keep ?? []), ...(m.keep ?? [])], still: [...(h.still ?? []), ...(m.still ?? []).map((x) => ({ ...x, a: x.a + h.holds.length, b: x.b + h.holds.length }))], cover: h.cover ?? m.cover, within: h.within ?? m.within } : m); }
-  const puts: Record<string, Pose> = Object.assign({}, ...answers.map((a) => a.puts ?? {})), things = answers.flatMap((a) => a.things).map((t) => (t.free && puts[t.thing.id] ? { ...t, pose: puts[t.thing.id] } : t)), files = answers.flatMap((a) => a.files ?? []);
-  return { made: {}, ...o, name, ...(files.length ? { files } : {}), things, mates: answers.flatMap((a) => a.mates), members: [...members.values()], brains: [...(o.brains ?? []), ...answers.flatMap((a) => (a.brain ? [a.brain] : []))], acts: [...(o.acts ?? []), ...answers.flatMap((a) => a.acts ?? [])] };
+  const puts: Record<string, Pose> = Object.assign({}, ...answers.map((a) => a.puts ?? {})), things = answers.flatMap((a) => a.things).map((t) => (t.free && puts[t.thing.id] ? { ...t, pose: puts[t.thing.id] } : t)), files = answers.flatMap((a) => a.files ?? []), checks = answers.flatMap((a) => a.checks ?? []), says = answers.flatMap((a) => a.says ?? []);
+  return { made: {}, ...o, name, ...(files.length ? { files } : {}), ...(checks.length ? { checks } : {}), ...(says.length ? { says } : {}), things, mates: answers.flatMap((a) => a.mates), members: [...members.values()], brains: [...(o.brains ?? []), ...answers.flatMap((a) => (a.brain ? [a.brain] : []))], acts: [...(o.acts ?? []), ...answers.flatMap((a) => a.acts ?? [])] };
 }
 
 // ---- what moves as one ----
@@ -87,7 +88,7 @@ export function rig(d: Draft, go?: Go): Rig | No {
   }
   const bone = (n: string) => { const b = byNode.get(n); if (!b) throw new Error(`nothing here is called ${n}`); return b; }, pulls: Rig["pulls"] = [], count: Record<string, number> = {};
   // What each thing and member is made of.
-  const own = (node: string) => heft * (go?.of?.[node.slice(1)] ?? 1), item = (node: string, p: Piece, pose: Pose) => { const b = bone(node), n = (count[p.id] = (count[p.id] ?? 0) + 1), turn = eulerOf(pose.turn), at = sub(pose.at, b.at); m.items.push({ key: `${p.id}-${n}`, type: p.id, name: p.name, piece: p.id, link: b.link, at, turn, bits: p.bits, ...(p.how === "buy" ? { how: "buy" as const } : { how: HOW[p.how], mat: p.look ?? LOOK[p.how] }), price: p.price, kg: p.kg * (node[0] === "#" ? own(node) : 1), ...(p.search ? { search: p.search } : {}), ...(p.size ? { size: p.size } : {}), ...(p.hangs ? { hangs: unturned(pose.turn, sub(b.at, pose.at)) } : {}), ...(p.own ? { own: true } : {}), ...(p.count ? { count: p.count } : {}) }); };
+  const own = (node: string) => heft * (go?.of?.[node.slice(1)] ?? 1), item = (node: string, p: Piece, pose: Pose) => { const b = bone(node), n = (count[p.id] = (count[p.id] ?? 0) + 1), turn = eulerOf(pose.turn), at = sub(pose.at, b.at); m.items.push({ key: `${p.id}-${n}`, type: p.id, name: p.name, piece: p.id, link: b.link, at, turn, bits: p.bits, ...(p.how === "buy" ? { how: "buy" as const } : { how: HOW[p.how], mat: p.look ?? LOOK[p.how] }), price: p.price, kg: p.kg * (node[0] === "#" ? own(node) : 1), ...(p.search ? { search: p.search } : {}), ...(p.size ? { size: p.size } : {}), ...(p.hangs ? { hangs: unturned(pose.turn, sub(b.at, pose.at)) } : {}), ...(p.own ? { own: true } : {}), ...(p.soft ? { soft: true } : {}), ...(p.count ? { count: p.count } : {}) }); };
   for (const { thing: t, pose } of d.things) for (const p of t.pieces) item(nodeOf(t, p.body), p, under(pose, p.pose));
   for (const x of d.members) { const made = d.made[x.id], b = bone(memberNode(x.id)); if (made) for (const p of made.pieces) item(b.node, p, p.pose); else { const s = guess(d, x); m.items.push({ key: `${x.id}-1`, type: x.id, name: x.name, piece: x.id, link: b.link, at: sub(s.at, b.at), turn: [0, 0, 0], bits: s.bits, how: "print", mat: "pla", kg: s.kg * own(b.node) }); } for (const f of made?.feet ?? (x.own ?? []).filter((o) => o.kind === "foot").map((o) => o.at)) mk.foot(b.link, sub(add(f, [0, 0, 3]), b.at), 3, (d.floor ?? 0.4) * rub); }
   // The things say what else they do: once to write it down, and once more each time it runs.

@@ -16,7 +16,7 @@ export function firmer(p: Plan, f: Finding): Fix | null {
 }
 /** Every printed part that isn't strong enough, printed so that it is. Null when there's none, or when plastic alone won't do it. */
 export function firmed(e: Engine, p: Plan, b: Made): { plan: Plan; did: { what: string; pick: string; because: string }[]; margin: number } | null {
-  let plan = p, margin = 1e9; const did: { what: string; pick: string; because: string }[] = [];
+  /* Worked out from its jobs, walls and all, so it isn't for this to change. */ if (p.core) return null; let plan = p, margin = 1e9; const did: { what: string; pick: string; because: string }[] = [];
   for (const g of tested(e, b)) { if (g.margin >= 1) continue; const s = sturdier(e, g.item, g.shape, g.ways, g.margin); if (!s) continue; const { walls, fill } = s; margin = Math.min(margin, s.margin); plan = printed(plan, g.kind, walls, fill); did.push({ what: `${first(g.item.name)} print`, pick: how(walls, fill), because: `With ${madeWith(insideOf(g.item))} it could carry only ${Math.max(1, Math.round(g.margin * 100))}% of what it has to. This adds ${s.grams} g to each` }); }
   return did.length ? { plan, did, margin } : null;
 }

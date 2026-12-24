@@ -101,8 +101,9 @@ function fromMachine(b: Built, i: number): Pick<Load, "cases" | "back" | "list">
   // As far as a fortieth of its reach, about what a hobby servo's own gears give.
   const on = held.map((s) => round(s)), sag = Math.max(0.8, Math.hypot(...sub(tip, root)) * 0.025), at = (f: Vec[]): Case => ({ held: on, push: push.map(({ at: _, ...g }, k) => ({ ...g, force: f[k] })), sag }); return { cases: cases.map(at), back: back.map(at), list: words };
 }
-/** One of each kind of part whose loads are known, the heaviest lot first. */
+/** One of each kind of part whose loads are known, the heaviest lot first. None where every part was shaped for its real loads already. */
 export function growable(b: Built): { i: number; kind: string; name: string; n: number; /** All of them, as they print today. */ kg: number }[] {
+  if (b.m.proof) return [];
   const out = new Map<string, { i: number; kind: string; name: string; n: number; kg: number }>(); b.m.items.forEach((x, i) => { if (x.how !== "print") return; const kind = kindOf(x.type), had = out.get(x.type); if (had) { had.n++; had.kg += b.bulk[i].kg; } else out.set(x.type, { i, kind, name: x.name, n: 1, kg: b.bulk[i].kg }); });
   return [...out.values()].filter((g) => b.bulk[g.i].kg > 0.004 && loadOf(b, g.i)).sort((p, q) => q.kg - p.kg);
 }

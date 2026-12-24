@@ -96,7 +96,7 @@ export function caseOf(m: Moment, holds: number, about: Vec, o: Pick<Case, "says
 
 /** The few moments that matter. Whatever a shape feels is a sum of what each push does to it, so a moment that's a mixture of others can never hurt it more than they do. Keeps enough of them that, whichever way you look, nothing left out goes further than they do by more than `out` of the most there is that way. */
 export function few(all: Moment[], holds: number, o: { kg: number; size: number; out?: number; most?: number; looks?: number }): Moment[] {
-  if (all.length <= 3) return all; const n = holds * 6 + 12, { out = 0.05, most = 24, looks = 400 } = o, far = Math.max(0.01, o.size / 4000);
+  if (all.length <= 3) return all; const n = holds * 6 + 12, { out = 0.02, most = 24, looks = 400 } = o, far = Math.max(0.01, o.size / 4000);
   // Everything in newtons: a twist as a push a quarter of its size away, and weight and swing as what they do to the whole of it.
   const list = all.map((m) => { const x = new Float64Array(n), at = holds * 6; for (let h = 0; h < holds; h++) for (let c = 0; c < 3; c++) { x[h * 6 + c] = m.v[h * 6 + c]; x[h * 6 + 3 + c] = m.v[h * 6 + 3 + c] / far; } for (let c = 0; c < 3; c++) { x[at + c] = m.v[at + c] * o.kg; x[at + 3 + c] = m.v[at + 6 + c] * o.kg * far; } const s = [0, 1, 2].map((c) => m.v[at + 3 + c]); [[0, 0], [1, 1], [2, 2], [0, 1], [0, 2], [1, 2]].forEach(([a, b], k) => (x[at + 6 + k] = s[a] * s[b] * o.kg * far)); return x; });
   let seed = 12345; const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647, ways: Float64Array[] = []; for (let c = 0; c < holds * 6; c++) for (const s of [1, -1]) { const w = new Float64Array(n); w[c] = s; ways.push(w); }

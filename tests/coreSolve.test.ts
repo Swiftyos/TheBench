@@ -7,7 +7,7 @@ import { jobsOf, price, solve, spare, thickAt, type Worked } from "../src/bench/
 import { lay } from "../src/bench/core/lay";
 import { prove } from "../src/bench/core/ready";
 import { run } from "../src/bench/core/runs";
-import { isNo } from "../src/bench/core/types";
+import { isNo, type Way } from "../src/bench/core/types";
 
 const { k, e } = await tools(), g = { k, e };
 describe("a trebuchet, worked out", () => {
@@ -21,4 +21,9 @@ describe("a trebuchet, worked out", () => {
   it("says what every part cost and what else was tried", () => { for (const s of w.design.solved) expect(s.tried.length).toBeGreaterThan(0); expect(price(lay("t", w.now.uses, { made: w.now.made }))).toBeGreaterThan(3); });
   it("gets through the gate: needed, held, and it comes apart", () => { const s = prove(w, g); expect(s.open).toEqual([]); expect(s.cuts.every((c) => c.fails)).toBe(true); expect(s.ready).toBe(true); });
   if (process.env.SHOW && process.env.OUT) writeFileSync(process.env.OUT, JSON.stringify({ now: w.now, dt: w.dt, jobs })); if (process.env.SHOW) console.log(told.join("\n"), JSON.stringify(w.design?.rounds, null, 1), w.now?.uses.map((u) => JSON.stringify(u.sizes)).join("\n"), w.seen?.map((s) => `${s.job.measure} ${s.got.toFixed(3)} ${s.off.says}`).join("\n"));
+});
+describe("when nothing can make a part", () => {
+  const jobs = jobsOf([{ measure: "throws", want: 5 }]); if (isNo(jobs)) throw new Error(jobs.no); const saw = (id: "copingsaw" | "jigsaw", says: string): Way["can"] => (s) => s.tools.includes(id) || { no: "None of the tools you've ticked cuts curves.", would: [{ do: "tool", tool: id, says }] };
+  it("names the tool that would really do it, what it costs and what would come of it", () => { const r = solve("trebuchet", jobs, shop, g, { ways: [{ ...bars, can: saw("copingsaw", "A coping saw would do it.") }] }); if (!isNo(r)) throw new Error("It made one"); expect(r.no).toMatch(/^The tools you've ticked can't make the (throwing arm|stand)\.$/); expect(r.buy).toBe("copingsaw"); expect(r.would![0].says).toMatch(/^With a coping saw, about \$\d+, it could be made: bars \d+ mm thick\.$/); });
+  it("tries a tool first, and doesn't send anybody shopping for one that doesn't help", () => { const long = { no: "It would be 491 mm long, and the bed takes 246.", would: [{ do: "split" as const, says: "In two pieces it would fit." }] }, r = solve("trebuchet", jobs, shop, g, { ways: [{ ...bars, can: saw("jigsaw", "A jigsaw would do it."), bid: () => long }, { ...bars, id: "print", bid: () => long }] }); if (!isNo(r)) throw new Error("It made one"); expect(r.buy).toBeUndefined(); expect(r.no).toMatch(/can't make the .*\. It would be 491 mm long/); });
 });

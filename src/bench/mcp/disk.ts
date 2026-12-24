@@ -7,10 +7,10 @@ import { sanitizeChip, sanitizePlan, sanitizeRadio } from "../studio/keep";
 import type { Store } from "../studio/tools";
 import { home } from "./links";
 
-const NAME = /^[a-z0-9][a-z0-9-]{0,40}$/;
+const NAME = /^[a-z0-9][a-z0-9-]{0,40}$/, /** The longest a design's file may be, the same as in desktop/src/desk.rs. One that was worked out from its jobs carries every printed part's shape with it. */ LONGEST = 3 << 20;
 export function disk(dir = join(home(), "designs")): Store {
   const at = (id: string, end = "json") => join(dir, `${id}.${end}`), put = (path: string, d: string | Uint8Array) => { const part = `${path}.${randomBytes(4).toString("hex")}`; writeFileSync(part, d, { mode: 0o600, flag: "wx" }); renameSync(part, path); };
-  const read = (id: string) => { if (!NAME.test(id)) return null; try { const raw = readFileSync(at(id), "utf8"); if (raw.length > 400000) return null; const { plan } = JSON.parse(raw) as { plan?: { chip?: unknown; radio?: unknown } }; return plan?.radio ? sanitizeRadio(plan) : plan?.chip ? sanitizeChip(plan) : sanitizePlan(plan); } catch { return null; } };
+  const read = (id: string) => { if (!NAME.test(id)) return null; try { const raw = readFileSync(at(id), "utf8"); if (raw.length > LONGEST) return null; const { plan } = JSON.parse(raw) as { plan?: { chip?: unknown; radio?: unknown } }; return plan?.radio ? sanitizeRadio(plan) : plan?.chip ? sanitizeChip(plan) : sanitizePlan(plan); } catch { return null; } };
   return {
     read, list() { let names: string[]; try { names = readdirSync(dir).filter((n) => n.endsWith(".json") && NAME.test(n.slice(0, -5))); } catch { return []; } return names.map((n) => ({ id: n.slice(0, -5), at: statSync(join(dir, n)).mtime.toISOString() })).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 200).flatMap((x) => { const p = read(x.id); return p ? [{ ...x, name: p.name, says: p.ask }] : []; }); },
     write(id, plan, picture) { if (!NAME.test(id)) throw new Error(`"${id}" can't be a file name.`); mkdirSync(dir, { recursive: true, mode: 0o700 }); put(at(id), JSON.stringify({ v: 1, id, at: new Date().toISOString(), plan }, null, 1)); if (picture) try { put(at(id, "png"), picture()); } catch { /* a design without its picture is still a design */ } },
