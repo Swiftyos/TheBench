@@ -1,7 +1,7 @@
 // When nobody can tell what a change is about, the person gets asked: first which part, then what to do with it. Every answer about a piece has been tried before it's shown, so a tap always does something.
 import type { Value } from "../machine/family";
 import { hear } from "./hear";
-import { type Asked, mean, pick } from "./odds";
+import { mean, type Odds, pick } from "./odds";
 import { piecesOf } from "./pieces";
 import { type Knob, type Plan, say } from "./plan";
 import type { Person, Quiz, Reply } from "./quiz";
@@ -19,8 +19,8 @@ const ask = async (person: Person, q: Quiz): Promise<Which> => (q.list.length ? 
 const low = (t: string) => (/^.[A-Z0-9]/.test(t) ? t : t.charAt(0).toLowerCase() + t.slice(1));
 
 const DO = ["thicker", "thinner", "longer", "shorter", "wider", "narrower", "taller", "lower", "bigger", "smaller"].map((w) => [`make it ${w}`, w]);
-/** What can really be done to a piece, each with the design it leads to. Two that come to the same are one. */
-export function doable(p: Plan, about: string): { words: string; says: string; plan: Plan }[] {
+/** What can really be done to a piece, or to all of it, each with the design it leads to. Two that come to the same are one. */
+export function doable(p: Plan, about?: string): { words: string; says: string; plan: Plan }[] {
   const seen = new Set<string>();
   return [...DO, ["take it off", "take it away"]].flatMap(([words, says]) => {
     const t = hear(p, words, about);
@@ -36,39 +36,76 @@ export async function askPiece(person: Person, p: Plan, words: string, about?: s
     big = (s: (typeof all)[number]) => s.n * s.size.reduce((a, v) => a * Math.max(1, v), 1);
   let id = about;
   if (!id) {
-    const list = all.sort((a, z) => big(z) - big(a)).map((s): [string, string] => [s.id, `the ${low(s.name)}`]),
+    const list = [["all", "all of it"], ...all.sort((a, z) => big(z) - big(a)).map((s): [string, string] => [s.id, `the ${low(s.name)}`])] as [string, string][],
       a = await ask(person, quiz("which", "Which part is that about?", list, "make the top wider"));
     if (!a) return null;
     if ("own" in a) return { words: a.own };
-    id = a.id;
+    id = a.id === "all" ? undefined : a.id;
   }
   /* Often the piece was all that was missing. */
-  const now = hear(p, words, id);
+  const now = id && hear(p, words, id);
   if (now && now.plan !== p) return { words, about: id };
-  const piece = piecesOf(p).get(id);
-  if (!piece) return null;
+  const name = id ? piecesOf(p).get(id)?.name : "";
+  if (name === undefined) return null;
   const can = doable(p, id),
     a = await ask(
       person,
       quiz(
         "do",
-        `What should change about the ${low(piece.name)}?`,
+        name ? `What should change about the ${low(name)}?` : "What should change about it?",
         can.map((x): [string, string] => [x.words, x.says]),
-        "30 mm thick, or made of oak",
+        name ? "30 mm thick, or made of oak" : "60 cm wide, or made of oak",
       ),
     );
-  return !a ? null : "own" in a ? { words: a.own, about: id } : { words: a.id, about: id };
+  return a && { words: "own" in a ? a.own : a.id, ...(id ? { about: id } : {}) };
 }
 
-/** The settings it's likeliest to be about come first. A model that can't say how sure it is leaves them as they are. */
-async function likeliest(mind: Asked, p: Plan, ks: Knob[], words: string, signal?: AbortSignal): Promise<Knob[]> {
-  if (!mind.odds || ks.length < 3) return ks;
+const VAGUE: [string, "clear" | "vague"][] = [
+  ["the handle is too short for my hand", "clear"],
+  ["I'm not happy with it", "vague"],
+  ["it falls over when the wind blows", "clear"],
+  ["could it look better", "vague"],
+  ["my sister thinks it's silly", "vague"],
+  ["it's for my grandad, he can't bend down", "clear"],
+  ["I want it to play music", "clear"],
+  ["hm, I don't know", "vague"],
+  ["it squashes the flowers", "clear"],
+  ["give it a bit more character", "vague"],
+  ["this isn't right", "vague"],
+  ["two of them side by side", "clear"],
+  ["it runs out before I'm home", "clear"],
+  ["please fix it", "vague"],
+  ["it's ugly", "vague"],
+  ["it should fit in my rucksack", "clear"],
+];
+/** How likely it is that they only said how they feel about it. Asked which setting they mean, a small model always names one, even for "hmm", so this is a question of its own. */
+export async function vague(odds: Odds, says: string, signal?: AbortSignal): Promise<number> {
+  const one = (back: boolean) =>
+    pick(
+      odds,
+      {
+        id: "vague",
+        intro: "Somebody looks at a design and says something about it. Do they say what should be different, or what they need from it?",
+        list: { clear: "they say what's wrong with it, what they need, or what it's for", vague: "they only say how they feel about it, or ask for it to be better, and not what should change" },
+        shots: back ? [...VAGUE].reverse() : VAGUE,
+        says,
+        back,
+      },
+      signal,
+    );
+  return mean(await Promise.all([one(false), one(true)])).vague;
+}
+/** The settings it's likeliest to be about. */
+async function likeliest(odds: Odds | undefined, p: Plan, ks: Knob[], says: string, signal?: AbortSignal): Promise<Knob[]> {
+  if (!odds || ks.length < 3) return ks;
   const some = ks.slice(0, 18),
-    list = Object.fromEntries(some.map((k) => [k.key, `${low(k.name)}: ${k.says}`])),
-    one = (back: boolean) => pick(mind.odds!, { id: "which", intro: `Somebody has a design called ${p.name}: ${p.works || p.blurb} They want something about it changed. Which of its settings has most to do with what they say?`, list, shots: [], says: words, letters: true, bare: true, back }, signal);
+    about = (k: Knob) => low(k.name),
+    list = Object.fromEntries(some.map((k) => [k.key, `${about(k)}: ${k.says}`])),
+    /* Worked examples about this very design, so that it answers with a letter and nothing else. */ shots = [0, 0.3, 0.6, 1].map((f): [string, string] => ((k) => [`Let's talk about ${about(k)}, that should be different.`, k.key])(some[Math.round(f * (some.length - 1))]) as [string, string]),
+    one = (back: boolean) => pick(odds, { id: "which", intro: `Somebody has a design called ${p.name}: ${p.works || p.blurb} They want something about it changed. Which of its settings would put right what they say?`, list, shots: back ? [...shots].reverse() : shots, says, letters: true, bare: true, back }, signal);
   try {
-    const odds = mean(await Promise.all([one(false), one(true)]));
-    return [...some].sort((a, z) => (odds[z.key] ?? 0) - (odds[a.key] ?? 0)).concat(ks.slice(18));
+    const m = mean(await Promise.all([one(false), one(true)]));
+    return [...some].sort((a, z) => (m[z.key] ?? 0) - (m[a.key] ?? 0)).concat(ks.slice(18));
   } catch (x) {
     if (signal?.aborted) throw x;
     return ks;
@@ -94,14 +131,19 @@ export function values(k: Knob): { v: Value; says: string }[] {
   return out;
 }
 /** Something with settings: which of them, and what it should become. */
-export async function askSetting(b: { mind: Asked; person: Person; signal?: AbortSignal }, p: Plan, all: Knob[], words: string): Promise<{ words: string } | { knob: Knob; v: Value; says: string } | null> {
-  const ks = await likeliest(
-      b.mind,
-      p,
-      all.filter((k) => values(k).length),
-      words,
-      b.signal,
-    ),
+export async function askSetting(b: { mind: { odds?: Odds }; person: Person; signal?: AbortSignal }, p: Plan, all: Knob[], words: string, /** What the model named, which come first. */ first: string[] = []): Promise<{ words: string } | { knob: Knob; v: Value; says: string } | null> {
+  const can = all.filter((k) => values(k).length),
+    named = [...new Set(first)].flatMap((id) => can.find((k) => k.key === id) ?? []),
+    ks = [
+      ...named,
+      ...(await likeliest(
+        b.mind.odds,
+        p,
+        can.filter((k) => !named.includes(k)),
+        words,
+        b.signal,
+      )),
+    ],
     a = await ask(
       b.person,
       quiz(

@@ -85,24 +85,43 @@ describe("something with settings", () => {
   });
 });
 
+describe("words of size", () => {
+  const goes = async (words: string) => (await all(change(b, shelf, words))).l.flatMap((x) => (x.kind === "settled" && x.entry.what === "Size" ? [x.entry.pick] : []))[0];
+  it("hears a complaint the right way round", async () => {
+    for (const t of ["it's too big", "too large for my room", "not so big", "it's not small enough", "smaller please"]) expect(await goes(t), t).toMatch(/^smaller/);
+    for (const t of ["it's too small", "it isn't big enough", "make it a big one", "a bigger bookcase"]) expect(await goes(t), t).toMatch(/^bigger/);
+  }, 240000);
+  it("leaves the design's own size alone when they say how big something else is, or only what they see", async () => {
+    for (const t of ["it has to take my big cookbooks", "the big atlases poke out at the front", "it's huge"]) expect(await goes(t), t).toBeUndefined();
+  }, 240000);
+});
+
 describe("something made from pieces", () => {
   it("asks which part, then offers only what really does something to it", async () => {
     const some = [...piecesOf(table).values()][0],
       can = doable(table, some.id);
     expect(can.length).toBeGreaterThan(0);
     for (const x of can) expect(x.plan).not.toBe(table);
-    const w = somebody((q) => ({ picks: [q.list[0].id] }), tap(/./)),
+    const w = somebody((q) => ({ picks: [q.list[1].id] }), tap(/./)),
       r = await all(change({ ...b, person: w.person }, table, "it's a bit sulky"));
     expect(w.shown.map((q) => q.id)).toEqual(["which", "do"]);
     expect(r.plan).not.toBeNull();
-    /* The piece they tapped is another size now, or gone. */ const id = w.shown[0].list[0].id;
+    /* The piece they tapped is another size now, or gone. */ const id = w.shown[0].list[1].id;
     expect(piecesOf(r.plan!).get(id)?.size).not.toEqual(piecesOf(table).get(id)!.size);
   }, 240000);
   it("asks one thing when the part was all that was missing", async () => {
-    const w = somebody((q) => ({ picks: [q.list[0].id] })),
+    const w = somebody((q) => ({ picks: [q.list[1].id] })),
       r = await all(change({ ...b, person: w.person }, table, "make it a bit chunkier and thicker"));
     expect(w.shown.length).toBeLessThanOrEqual(1);
     expect(r.plan ?? r.no).toBeTruthy();
+  }, 240000);
+  it("can be about all of it", async () => {
+    const w = somebody(tap(/^all of it$/), tap(/^smaller$/)),
+      r = await all(change({ ...b, person: w.person }, table, "it's a bit sulky"));
+    expect(w.shown[1].says).toBe("What should change about it?");
+    expect(r.plan!.log.at(-1)).toBeDefined();
+    const tall = (p: Plan) => Math.max(...[...piecesOf(p).values()].map((s) => s.hi[2]));
+    expect(tall(r.plan!)).toBeLessThan(tall(table));
   }, 240000);
   it("asks only what to do when they were pointing at a part", async () => {
     const some = [...piecesOf(table).values()][0],
