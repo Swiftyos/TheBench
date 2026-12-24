@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import type { Question } from "../src/bench/machine/blocks/interview";
 import type { Pick } from "../src/bench/studio/odds";
 import type { Plan } from "../src/bench/studio/plan";
-import { joined, type Person, type Quiz, quizFor, said, sound } from "../src/bench/studio/quiz";
+import { details, joined, type Person, type Quiz, quizFor, said, sound } from "../src/bench/studio/quiz";
 import { type Bench, design, type Event } from "../src/bench/studio/studio";
 import { tools } from "./machineKit";
 
@@ -19,7 +19,7 @@ const mind = (gap: string, wrote: Record<string, unknown> = WROTE, known = 0) =>
       if (q.id === "open") return wrote;
       throw new Error("Nobody to ask");
     },
-    odds: async (q: Pick): Promise<Record<string, number>> => (q.id === "gap" ? { [gap]: 0.8, ...(gap === "nothing" ? {} : { nothing: 0.1 }) } : q.id === "said" ? { said: known, open: 1 - known } : {}),
+    odds: async (q: Pick): Promise<Record<string, number>> => (q.id === "gap" ? { [gap]: 0.8 } : q.id === "said" ? { said: known, open: 1 - known } : {}),
   };
 };
 const quiz: Quiz = { id: "open", says: "What will stand on it?", list: ["for shoes", "for keys", "for books"].map((says, i) => ({ id: String(i), says })), own: "Or say it" };
@@ -28,10 +28,11 @@ describe("which questions get asked", () => {
   it("asks about what's missing", async () => {
     expect(await quizFor(mind("load"), "a shelf")).toMatchObject({ says: "What will stand on it?", many: true, list: [{ says: "for shoes" }, { says: "for keys and post" }, { says: "for heavy books" }] });
   });
-  it("says nothing when nothing's missing, without even writing a question", async () => {
-    const m = mind("nothing");
-    expect(await quizFor(m, "a shelf 60 cm wide for my cookbooks")).toBeNull();
+  it("leaves somebody alone who has said a lot already, without troubling the model", async () => {
+    const m = mind("load");
+    for (const x of ["a shelf 60 cm wide for my cookbooks", "a buzzer that goes off when the freezer door is left open", "a planter box 80 cm long for tomatoes", "a trebuchet that throws a ping pong ball 6 metres"]) expect(await quizFor(m, x), x).toBeNull();
     expect(m.seen).toEqual([]);
+    expect(["a shelf", "a lamp", "a kennel for my dog", "something that tells me when the post has come", "Make me a gadget for my bike"].map(details)).toEqual([0, 0, 1, 1, 0]);
   });
   it("doesn't ask what they've said already", async () => {
     expect(await quizFor(mind("load", WROTE, 0.9), "a shelf")).toBeNull();

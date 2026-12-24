@@ -39,31 +39,31 @@ const GAPS = {
   person: "who will use it or wear it",
   size: "how big or how many",
   action: "what it should do, what should set it off, or how it should tell them",
-  nothing: "they've said enough: whatever is left doesn't change how it's built, or it's always built the same",
 };
 export type Gap = keyof typeof GAPS;
 const GAP_SHOTS: [string, Gap][] = [
   ["a shelf for my hallway", "load"],
-  ["a shelf 60 cm wide for my cookbooks, over the kitchen worktop", "nothing"],
   ["a lamp", "place"],
-  ["a reading lamp that clamps to my headboard", "nothing"],
   ["a mask for the carnival", "person"],
   ["something that tells me when the post has come", "action"],
-  ["a buzzer that goes off when the freezer door is left open for a minute", "nothing"],
   ["a kennel for my dog", "size"],
   ["a cart for moving things round the garden", "load"],
-  ["a robot that waters my plants while I'm away", "place"],
-  ["a set of dominoes", "nothing"],
-  ["a doorstop", "nothing"],
+  ["a robot that waters my plants", "place"],
   ["a tent", "size"],
+  ["a doorbell", "action"],
   ["a stand for my guitar", "load"],
-  ["a catapult that throws a tennis ball 10 metres", "nothing"],
   ["a bench", "place"],
   ["a gadget for my bike", "action"],
   ["a sledge", "person"],
-  ["a tool belt for my sister, who fits kitchens", "load"],
-  ["bread", "nothing"],
+  ["a chest of drawers", "load"],
+  ["a rope ladder", "size"],
+  ["a pair of stilts", "person"],
 ];
+/** How much they've said besides what it is: every "for", "with" or "that", and every number. What comes after "something" only says what the thing is. */
+export const details = (ask: string) =>
+  Math.max(0, (ask.toLowerCase().match(/\b(?:for|with|without|that|which|who|to|so|while|when|if|using|inside|under|over|between)\b|\d+(?:[.,]\d+)?/g) ?? []).length - (/^\W*(?:(?:i|we)(?:'d like| want| need)|make me|build me|design)?\s*(?:something|a (?:thing|gadget|device|machine|tool))\b/i.test(ask) ? 1 : 0));
+/** Somebody who has said this much knows what they want, and only wants it made. */
+export const PLENTY = 2;
 /** How likely each thing is to be what's missing most. */
 export async function gapsIn(odds: Odds, ask: string, signal?: AbortSignal): Promise<Record<Gap, number>> {
   const one = (back: boolean) =>
@@ -115,9 +115,8 @@ export function sound(ask: string, a: Record<string, unknown>): Quiz | null {
   /* An answer that's in their own words already means they've been asked something they said. */ if (l.some((x) => ` ${bare(ask)} `.includes(` ${bare(x)} `))) return null;
   return { id: "open", says, list: l.slice(0, 4).map((x, i) => ({ id: String(i), says: x })), ...(a.several === true ? { many: true as const } : {}), own: "Or say it in your own words" };
 }
-/** How likely it has to be that they've said it already for it not to be asked, and how likely that nothing's missing. Nobody likes being asked for nothing, so the second is strict. */
-export const KNOWN = 0.5,
-  ENOUGH = 0.3;
+/** How likely it has to be that they've said it already for it not to be asked. */
+export const KNOWN = 0.7;
 const SAID_SHOTS: [string, "said" | "open"][] = [
   ['They want: "a lamp for my desk"\nQuestion: Where will it stand?', "said"],
   ['They want: "a lamp"\nQuestion: Where will it stand?', "open"],
@@ -152,9 +151,9 @@ async function answered(odds: Odds, ask: string, q: Quiz, signal?: AbortSignal):
 export async function quizFor(mind: { ask(q: Question, signal?: AbortSignal): Promise<Record<string, unknown>>; odds?: Odds }, ask: string, signal?: AbortSignal): Promise<Quiz | null> {
   if (!mind.odds) return null;
   try {
+    if (details(ask) >= PLENTY) return null;
     const gaps = await gapsIn(mind.odds, ask, signal),
       gap = (Object.keys(GAPS) as Gap[]).reduce((a, b) => (gaps[b] > gaps[a] ? b : a));
-    if (gap === "nothing" || gaps.nothing > ENOUGH) return null;
     const q = sound(ask, await mind.ask(askOpen(ask, gap), signal));
     return q && (await answered(mind.odds, ask, q, signal)) < KNOWN ? q : null;
   } catch {
