@@ -53,7 +53,8 @@ export const sizesOf = (d: Drawn): Knob[] => d.knobs.filter((k) => k.says && k.v
 export function slotsOf(prog: string): Slot[] {
   const used = new Set<string>();
   return sizesOf(draw(prog)).slice(0, 14).map((k): Slot => {
-    const id = slotId(k.name), say = spoken(k.says, k.value), name = say && !used.has(say) ? say : titled(k.name, k.says), says = k.says.replace(/\s*\(?\b(in )?(mm|millimet(re|er)s)\)?\s*$/i, ""), v = k.value; used.add(name);
+    const id = slotId(k.name), say = spoken(k.says, k.value), name = say && !used.has(say) ? say : titled(k.name, k.says), says = k.says.replace(/\s*\(?\b(in )?(mm|millimet(re|er)s)\)?\s*$/i, ""), v = k.value, r = k.range; used.add(name);
+    /* Whoever drew it said how far it goes. It always reaches what was drawn, and its steps are counted from there. */ if (r) { const count = COUNT.test(k.says), s = r.step ?? (count || ANGLE.test(k.says) ? 1 : v < 1 ? 0.01 : nice(v)), lo = Math.min(r.lo, v), hi = Math.max(r.hi, v), tidy = (x: number) => Math.round(x * 1000) / 1000, from = tidy(v - Math.floor((v - lo) / s + 1e-9) * s); return { id, name, says, ...(count || v < 1 ? {} : { unit: ANGLE.test(k.says) ? "°" : "mm" }), min: from, max: tidy(from + Math.floor((hi - from) / s + 1e-9) * s), step: s, usual: v }; }
     if (COUNT.test(k.says) || (Number.isInteger(v) && v < 13 && /\bcount|\bnum|\bn_|s$/.test(k.name) && !/wall|thick|gap/.test(k.name))) return { id, name, says, min: 1, max: Math.max(8, Math.round(v * 2)), step: 1, usual: Math.round(v) };
     if (ANGLE.test(k.says)) return { id, name, says, unit: "°", min: 0, max: Math.min(180, Math.max(45, near(v * 2, 5))), step: 1, usual: v };
     if (v < 1) return { id, name, says, min: near(v * 0.4, 0.01), max: Math.min(3, near(v * 2.5, 0.01)), step: 0.01, usual: v };

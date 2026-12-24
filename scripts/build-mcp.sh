@@ -15,3 +15,5 @@ await build({ configFile: false, logLevel: "warn", publicDir: false, plugins: [i
     rolldownOptions: { output: { format: "es", entryFileNames: "bench-mcp.mjs", codeSplitting: false, banner: "#!/usr/bin/env node" } } } });
 const file = `${out}/bench-mcp.mjs`; chmodSync(file, 0o755); console.log(`${file}: ${(statSync(file).size / 1e6).toFixed(2)} MB in ${((performance.now() - from) / 1000).toFixed(1)} s`);
 JS
+# The file that Python scripts use goes beside it, so that script_design can say where it is.
+cp python/bench.py "${1:-dist-mcp}/bench.py"

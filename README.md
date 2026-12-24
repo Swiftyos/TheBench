@@ -22,6 +22,16 @@ The goal is anything. Today it has a go at drones, planes, robots, arms, furnitu
 
 You can also change, test and make designs with no model at all.
 
+## How much you steer
+
+Under a design there's a dial: **Who decides**.
+
+- **The Bench.** Say what you want. It makes the choices, and puts right what a change breaks.
+- **Both of us.** You get the main settings, and it suggests and checks.
+- **Me.** You get every setting, and the outline of any flat piece that was drawn, to pull about by hand. It checks, and changes nothing by itself.
+
+Press a part to change only that part, in words or with its own settings. **Analyse** colours the whole design by stress, air, heat or radio waves. Those pictures are a quick look: the careful checks, listed beside them, decide whether something holds.
+
 ## Run it in a browser
 
 You need Node 22.19 or later, and [pnpm](https://pnpm.io/installation).

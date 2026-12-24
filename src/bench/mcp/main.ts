@@ -20,11 +20,12 @@ bench-mcp token           says where the main token is kept
 bench-mcp new-token       makes a new main token, and the old one stops working
 
 --port 23624              listens somewhere else
+--level guided            suits a small model: a few tools and short answers. Or tuned for a middling one, or full for a very capable one, which can also write scripts. The options below win over it
 --room 16000              the most characters in one answer, or 0 for no limit. Try 3000 for a small model
 --pictures off            leaves pictures out, for models that can't see
 --data off                leaves the numbers for programs out, for clients that show the model nothing else
 --only make,fly           offers only these tools
-`, WANTS = new Set(["port", "room", "pictures", "data", "only"]);
+`, WANTS = new Set(["port", "room", "pictures", "data", "only", "level"]);
 const log = (words: string) => process.stderr.write(`${new Date().toTimeString().slice(0, 8)} ${words}\n`);
 /** Puts a page's code in front of whoever is at this machine. A menu-bar panel can take this over later. */
 const show = (a: Asking) => process.stderr.write(`\n  A web page wants to use the Bench on this machine.\n  It calls itself:  ${a.name}\n  Its address is:   ${a.origin}\n\n  If that's you, type this into the page:  ${a.code.slice(0, 3)} ${a.code.slice(3)}\n\n  The code lasts ${a.seconds / 60} minutes. If it isn't you, do nothing.\n\n`);

@@ -10,7 +10,8 @@ Contents:
 - [What the tools can do](#what-the-tools-can-do)
 - [Make the program](#make-the-program)
 - [Connect a client](#connect-a-client)
-- [Small models](#small-models)
+- [Small models](#small-models), and how much to offer
+- [Write it in Python](#write-it-in-python)
 - [Over HTTP](#over-http)
 - [Link the web page](#link-the-web-page), and [unlink it](#unlink)
 - [When it doesn't work](#when-it-doesnt-work)
@@ -29,7 +30,7 @@ Contents:
 | `check_design` | Tests it against what was asked, the rules, the strength of its parts, and a run in the simulator. |
 | `find_fixes` | Tries every nearby change and says which ones help, by how much, and what else they move. |
 | `run_in_simulator` | Gives it jobs to do in a simulated place, and says second by second what happened, with pictures. |
-| `improve_design` | Builds a hundred or so versions of a design that already works, and gives back the best few with what they gain and cost. |
+| `improve_design` | Builds a hundred or so versions of a design that already works, and gives back the best few with what they gain and cost. The model can say which settings may vary and how far, up to three things to better, and what has to hold. That works for the sizes in a drawing too. |
 | `study_design` | Stress, shaking, heat, air drag, wear, circuits, tolerances and printing, whichever suit it. |
 | `work_out` | About 120 sums from an engineer's data book: parts, drives, pipes and pumps, heat, pressure, rust, welding, testing and planning. |
 | `look_at_design` | A picture from any side, close up on one part, or pulled apart to see inside. |
@@ -37,6 +38,7 @@ Contents:
 | `make_xplane` | Turns a drone, plane, jet, VTOL or helicopter into a folder X-Plane 11 can fly, with a cockpit that has working dials. |
 | `draw_antenna` | Simulates an antenna of the model's own shape, given as wires, or as copper on a board. For when none of the usual shapes will do. |
 | `draw_design` | Designs something by drawing it, for a thing none of the other ways covers. |
+| `script_design` | Says how to write a design as a Python script. It only explains, and runs nothing. See [Write it in Python](#write-it-in-python). |
 | `share_design`, `open_shared` | Makes a link with the whole design inside it, and opens one. |
 | `list_designs` | The designs kept on this machine. |
 
@@ -241,7 +243,15 @@ In the settings file (`zed: open settings file`):
 
 ## Small models
 
-A small model has little room to think in, so give it less to read. These go after the file's name in `args`:
+A small model has little room to think in, so give it less to read. A big one does better with everything. `--level` sets the lot at once. It goes after the file's name in `args`:
+
+| Level | For | What it gets |
+| --- | --- | --- |
+| `--level guided` | A small model, up to about 8B | Six tools that lead the way, and answers of 3000 characters at most, in words only. |
+| `--level tuned` | A middling model, about 8B to 60B | Those, and the ones for setting sizes, searching, studying and drawing. Up to 8000 characters. |
+| `--level full` | A very capable model | Every tool, up to 30000 characters, and it's told that it can write a Python script. |
+
+Without a level it gets every tool and 16000 characters. These set one thing each, and win over the level:
 
 | Option | What it does |
 | --- | --- |
@@ -250,7 +260,50 @@ A small model has little room to think in, so give it less to read. These go aft
 | `--pictures off` | Leaves pictures out, for models that can't see. |
 | `--only start_design,change_design,check_design,find_fixes` | Offers only these tools. A short list is easier to choose from. |
 
+A model that's offered fewer tools isn't told about the rest: sentences that would send it to one are left out of the answers.
+
 Tools put right what can't be misread, such as `"5"` for 5, or `Drone` for `drone`. For the rest they say what to change: "`body.of` can't be "butter". It can be: petg (printed plastic) | asa (printed, for outdoors) | ply (plywood) | mdf (MDF)."
+
+The levels are in `src/bench/studio/levels.ts`, which the page reads as well. Over [HTTP](#over-http), put them in the address: `/mcp?level=tuned`.
+
+## Write it in Python
+
+A model with a shell of its own can write a design as a Python script, the way people script FreeCAD or CadQuery. So can you. It suits a shape that has to be exact: a wing, a skin over many sections, a surface from a formula, or parts that fit each other.
+
+`python/bench.py` is one file. It needs Python 3.9 and nothing else, and `sh scripts/build-mcp.sh` puts a copy beside `bench-mcp.mjs`. The script runs in your own shell. `bench.py` turns it into a drawing, starts the tools on this computer and hands the drawing over. The Bench never sees or runs any Python, and `bench.py` uses no network.
+
+A script can do whatever your shell lets it do. The Bench doesn't hold it in, so read one that somebody else wrote before you run it. Only the drawing it hands over is held in: it can't reach any files, and one that takes too long to read is stopped.
+
+```python
+import sys; sys.path.insert(0, "/path/to/dist-mcp")
+import bench as b
+
+d = b.Design("shelf", "a shelf for my cookery books", place="wall")
+long = d.size("long", 600, "how long it is", low=300, high=900)
+thick = d.size("thick", 18, "how thick the board is", low=12, high=40)
+d.part("shelf", "pine", b.box(long, 220, thick).fillet(3, "top front"), colour="#d9b382")
+for side in (-1, 1):
+    d.part("bracket", "steel", b.box(30, 200, 4).translate(side * long / 3, 0, -4))
+d.load(12, "cookery books", "shelf")
+
+made = d.build()
+print(made)
+if made:
+    d.look("shelf.png")
+    print(d.optimise(vary=[thick], goals={"kg": "less"}))
+```
+
+- `d.size` gives a live number. Sums on it go into the drawing as formulas, so the slider on the page and the search still move everything that hangs on it. Use `b.sin`, `b.min` and the rest from `bench.py`. Python's own `math` fixes the number there and then, and `d.build()` says on which line.
+- `d.build()` says what's wrong, each with its line of your script. Put that right and run it again. The same name and words go on with the same design, and the script's sizes take the place of any that were changed on the page. It says which.
+- `made` is true when it went together and the part that takes the load isn't too weak for it. `made.failing` lists every check it doesn't pass, and `made.together` says whether it went together at all.
+- `d.load` says what rests on it, and which part takes that. The Bench works out with simple sums whether that part is strong and stiff enough. It doesn't work out whether what holds the part up is. For any other part that looks thin there's only a line on its own sheet in the build papers, because nobody said what pushes on it.
+- What comes out is a design like any other. Its checks, studies, picture, link and files all work, and other tools can change it.
+- `b.call("study_design", id="shelf")` reaches any tool there is, and `b.tools()` lists them.
+- `d.optimise` goes by the same checks as the rest of the Bench. For strength that means boards and bars with a load on them, as simple sums. Those take a curved part for a straight one, and say so, so test the real thing.
+- A drawing can be 24000 characters long, because a link to a design holds all of it. A function made of plain sums goes in as a formula, which is short. Any other goes in point by point.
+- It looks for the tools beside itself, then in `dist-mcp`, then for the Mac app in Applications. `BENCH_MCP` points it somewhere else: at `bench-mcp.mjs`, or at the app.
+
+`script_design` tells a model all of this, with what every shape is called. There's a longer example in `python/examples/reading_lamp.py`: a lamp with a wooden arm shaped like a wing.
 
 ## Over HTTP
 

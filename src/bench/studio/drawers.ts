@@ -2,10 +2,10 @@
 import type { Provider } from "../../lib/openAICompatible";
 import { shortName } from "../localServer";
 import type { Pen, Writer } from "./drawn";
+import { BIG, isHere, sizeIn } from "./levels";
 
 /** What a server says about one of its models. */
 type Listed = { id: string; status?: { value?: string }; meta?: { n_params?: number } | null; architecture?: { input_modalities?: string[] } };
-const BIG = 24, sizeIn = (name: string) => Math.max(0, ...[...name.matchAll(/(\d+(?:\.\d+)?)\s?b(?![a-z])/gi)].map((m) => Number(m[1])));
 /** Only a big model draws well enough to be worth the wait: a 35B did, a 3B can't. Goes by the size in its name, and by the biggest when there are two ("35b-a3b"). */
 export const canDraw = (model: string): boolean => sizeIn(model) >= BIG;
 /** Its name the way a person would say it: "Qwen4 35B". */
@@ -22,7 +22,7 @@ export const whoDraws = async (baseUrl: string, send: typeof fetch = (...a) => f
 export type Draws = Pick<Provider, "baseUrl" | "apiKey" | "disableThinking"> & { now?: Drawer; could?: Drawer };
 /** Who draws when this model is the one that's connected. On this computer that may be another one that's in memory. Anywhere else it's the connected one or nobody: a service lists hundreds, and using one that nobody chose would spend somebody's money. */
 export async function drawsFor(p: Provider, send: typeof fetch = (...a) => fetch(...a)): Promise<Draws> {
-  const { baseUrl, apiKey, disableThinking } = p, base = { baseUrl, ...(apiKey ? { apiKey } : {}), ...(disableThinking === undefined ? {} : { disableThinking }) }, all = await listed(baseUrl, send), own = all.find((m) => m?.id === p.model), here = /^https?:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::|\/|$)/i.test(baseUrl);
+  const { baseUrl, apiKey, disableThinking } = p, base = { baseUrl, ...(apiKey ? { apiKey } : {}), ...(disableThinking === undefined ? {} : { disableThinking }) }, all = await listed(baseUrl, send), own = all.find((m) => m?.id === p.model), here = isHere(baseUrl);
   /* What a service offers under a name with no size in it is nearly always a big one. */ const big = (own?.meta?.n_params ?? 0) >= BIG * 1e9 || (here || sizeIn(p.model) ? canDraw(p.model) : true), up = !own?.status || own.status.value === "loaded", mine: Drawer = { model: p.model, name: callIt(p.model), sees: !!own?.architecture?.input_modalities?.includes("image") };
   return { ...base, ...(big && (up || !here) ? { now: mine } : here ? drawers(all) : {}) };
 }

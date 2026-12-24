@@ -131,9 +131,11 @@ export type Wanted = { thing: string; works?: string; /** Its other names. */ al
 const asking = (ask: string, w: Wanted) => { const own = ask.replace(/\s+/g, " ").trim().slice(0, 400); return `${w.thing}${w.works ? `: ${w.works}` : ""}${own && own.toLowerCase() !== w.thing.toLowerCase() ? `\nTheir words: ${own}` : ""}`; };
 /** The question, with what they want at the end of it. */
 export const askDrawing = (ask: string, w: Wanted): Turn[] => [{ role: "system", content: DRAW }, ...DRAWN.flatMap(([q, a]): Turn[] => [{ role: "user", content: q }, { role: "assistant", content: a }]), { role: "user", content: asking(ask, w) }];
+/** What the first line of a program can be. Anything before that is chat, and gets cut off. */
+const BEGINS = /^(?:[a-z_$][\w$]*\s*=|\/[/*]|(?:module|function)\b|(?:place|holds|piece|opens|slides|turns|for|if|let|translate|rotate|scale|mirror|multmatrix|resize|color|union|difference|intersection|hull|minkowski|group|render)\s*\()/im;
 /** The program in what it wrote, without the fence or the chat round it. Null when there's no drawing in it. */
 export function programIn(text: string): string | null {
-  const said = text.replace(/<think>[\s\S]*?<\/think>/g, ""), fence = said.match(/```[a-z]*\s*\n([\s\S]*?)(?:```|$)/i), t = (fence ? fence[1] : said).trim(), from = fence ? 0 : t.search(/^(?:place\s*\(|[a-z_$][\w$]*\s*=|\/\/|module\b|function\b|piece\s*\()/im); return /\bpiece\s*\(/.test(t) ? t.slice(Math.max(0, from)).trim() : null;
+  const said = text.replace(/<think>[\s\S]*?<\/think>/g, ""), fence = said.match(/```[a-z]*\s*\n([\s\S]*?)(?:```|$)/i), t = (fence ? fence[1] : said).trim(), from = fence ? 0 : t.search(BEGINS); return /\bpiece\s*\(/.test(t) ? t.slice(Math.max(0, from)).trim() : null;
 }
 
 // ---- what it's told, word for word as it was measured ----

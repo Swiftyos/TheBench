@@ -12,6 +12,7 @@ import { oddsOf } from "./odds";
 import type { Plan } from "./plan";
 import type { Provider } from "../../lib/openAICompatible";
 import { drawsFor, type Draws } from "./drawers";
+import { trusted } from "./trust";
 import { needCore } from "../core/kept";
 import { needMix } from "../things/any/mix-idea";
 import type { Answer, Bare, ChipWork, Early, Paper, PaperWork, RadioWork, Tried, Work } from "./work";
@@ -21,7 +22,7 @@ type On<W extends Work> = W extends ChipWork ? ChipEvent : W extends RadioWork ?
 const stopped = () => new DOMException("Stopped", "AbortError");
 /** There's no worker to be had, which is another matter than one that has looked and says no. */
 const gone = (says: string) => Object.assign(new Error(says), { name: "Lost" });
-class Hand { private w = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" }); job: Job | null = null; /** The machine it worked on last, which it still has built. */ about = ""; /** Shapes and shaped parts it has already. */ private has = new Set<string>();
+class Hand { private w = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" }); job: Job | null = null; /** The machine it worked on last, which it still has built. */ about = ""; /** The one whose every setting it has tried, for the card of a part. */ tried = ""; /** Shapes and shaped parts it has already. */ private has = new Set<string>();
   /** `lost` is for one that broke down or never came up, so nothing more is given to it. */
   constructor(private free: () => void, lost: (h: Hand) => void) { this.w.onmessage = (m: MessageEvent<FromWorker>) => this.hear(m.data); this.w.onerror = (x) => { lost(this); this.quit(); /* Without a word it's the file that's missing, which is what happens to a page that's older than its server. */ if (!x.message) void renew(); this.end(gone(x.message || "The background worker couldn't load.")); }; }
   private async hear(d: FromWorker) {
@@ -37,11 +38,13 @@ class Hand { private w = new Worker(new URL("./worker.ts", import.meta.url), { t
   quit() { this.w.terminate(); }
 }
 /** Work that's soon over, so nobody has to throw a worker away to be rid of it. */
-const SHORT = new Set<Work["do"]>(["check", "fixes", "cure", "checkchip", "papers", "beds", "picture", "reins", "tried", "hear", "things", "thing"]);
+const SHORT = new Set<Work["do"]>(["check", "fixes", "cure", "checkchip", "papers", "beds", "picture", "reins", "tried", "hear", "things", "thing", "part"]);
+/** Somebody has just pressed something and is looking at the space where the answer goes, so these don't wait behind the studies. */
+const SOON = new Set<Work["do"]>(["part", "hear", "picture", "change", "settle", "check"]);
 export class Studio {
   /** Who's connected. A bigger model on the same server may be able to draw, so the server is asked which it has. Nothing gets loaded by asking. */
   who: () => Provider | null = () => null; private asked: { p: Provider; at: number; d: Promise<Draws | undefined> } | null = null;
-  draws(): Promise<Draws | undefined> | undefined { const p = this.who(), now = performance.now(); if (!p) return undefined; if (this.asked?.p !== p || now - this.asked.at > 30000) this.asked = { p, at: now, d: drawsFor(p).catch(() => undefined) }; return this.asked.d; }
+  draws(): Promise<Draws | undefined> | undefined { const p = this.who(), now = performance.now(); if (!p) return undefined; if (this.asked?.p !== p || now - this.asked.at > 30000) this.asked = { p, at: now, d: drawsFor(p).then((d) => trusted(p, d), () => undefined) }; return this.asked.d; }
   /** Its server has just been told to load another one, so what it said before no longer holds. */
   forget() { this.asked = null; }
   private hands: Hand[] = []; private n = 0; private queue: (() => void)[] = [];
@@ -64,9 +67,9 @@ export class Studio {
   async run<T extends Answer, W extends Work = Work>(work: W, o: { on?: (e: On<W>) => void; tell?: (share: number, says: string) => void; mind?: Mind; signal?: AbortSignal; line?: { say?: (word: string) => void } } = {}): Promise<T> {
     /* Asked before anybody's taken on, so no worker is held up by it. */ const draws = work.do === "design" || work.do === "change" ? await this.draws() : undefined;
     // Whoever built this machine last still has it, which saves a second or two.
-    const about = "plan" in work ? JSON.stringify(work.plan) : "", take = () => { const l = this.hands.filter((x) => !x.job); return l.find((x) => x.about === about) ?? l[0] ?? (this.hands.length < this.most ? this.hire() : undefined); }; let h: Hand | undefined;
-    for (;;) { if (o.signal?.aborted) { this.queue.shift()?.(); throw stopped(); } if ((h = take())) break; await new Promise<void>((go) => { const gone = () => { this.queue = this.queue.filter((x) => x !== woken); go(); }, woken = () => { o.signal?.removeEventListener("abort", gone); go(); }; this.queue.push(woken); o.signal?.addEventListener("abort", gone, { once: true }); }); }
-    const hand = h; hand.about = about; let stop = () => {}; if (o.line) o.line.say = (word) => hand.say(word);
+    const about = "plan" in work ? JSON.stringify(work.plan) : "", take = () => { const l = this.hands.filter((x) => !x.job); return (work.do === "part" ? l.find((x) => x.tried === about) : undefined) ?? l.find((x) => x.about === about) ?? l[0] ?? (this.hands.length < this.most ? this.hire() : undefined); }; let h: Hand | undefined;
+    for (;;) { if (o.signal?.aborted) { this.queue.shift()?.(); throw stopped(); } if ((h = take())) break; await new Promise<void>((go) => { const gone = () => { this.queue = this.queue.filter((x) => x !== woken); go(); }, woken = () => { o.signal?.removeEventListener("abort", gone); go(); }; if (SOON.has(work.do)) this.queue.unshift(woken); else this.queue.push(woken); o.signal?.addEventListener("abort", gone, { once: true }); }); }
+    const hand = h; hand.about = about; if (work.do === "part") hand.tried = about; let stop = () => {}; if (o.line) o.line.say = (word) => hand.say(word);
     // Work in a worker can't be interrupted, so stopping something long throws that worker away, and the next one takes a moment to start.
     try { return await new Promise<Answer>((ok, no) => { stop = () => { if (SHORT.has(work.do)) hand.say("stop"); else { hand.quit(); this.hands = this.hands.filter((x) => x !== hand); hand.end(stopped()); } no(stopped()); }; o.signal?.addEventListener("abort", stop); hand.start({ id: ++this.n, ok, no, ...o }, work, this.used.flatMap((u) => u.cut), draws); }) as T; } finally { o.signal?.removeEventListener("abort", stop); if (o.line) o.line.say = undefined; }
   }
