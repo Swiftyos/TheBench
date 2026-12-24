@@ -60,7 +60,8 @@ describe("starting", () => {
     const yes = await call("start_design", { ...ring, kind: "jewellery" }); expect(yes.failed, yes.say.slice(0, 300)).toBeFalsy(); expect(yes.data.kind).toBe("jewellery"); expect(yes.data.finished, yes.say).toBe(true);
   }, SLOW);
   /* Prices move, so the limit is set by what an arm costs today: a tenth under it, past the 6% that only gets a warning. */
-  it("holds to the numbers in the words", async () => { const usual = await call("start_design", { words: "a robot arm", name: "Plain" }); most = Math.floor(usual.data.measures.find((m: any) => m.id === "price").value * 0.9); expect(most).toBeGreaterThan(100); const r = await call("start_design", { words: `a robot arm that costs less than ${most} dollars`, name: "Bug" }); expect(r.data.finished).toBe(false); expect(r.say).toContain(`FAILS. You said "${most} dollars"`); }, SLOW);
+  it("holds to the numbers in the words", async () => { const usual = await call("start_design", { words: "a robot arm", name: "Plain" }); most = Math.floor(usual.data.measures.find((m: any) => m.id === "price").value * 0.9); expect(most).toBeGreaterThan(100); const r = await call("start_design", { words: `a robot arm that costs less than ${most} dollars`, name: "Bug" }); expect(r.data.finished).toBe(false); expect(r.say).toContain(`FAILS. You said "${most} dollars"`);
+    /* Just missed, it can still be built, but it isn't what they asked for and that gets said. */ const near = Math.floor(usual.data.measures.find((m: any) => m.id === "price").value * 0.97), c = await call("start_design", { words: `a robot arm that costs less than ${near} dollars`, name: "Close" }); expect(c.say).toContain(`You said "${near} dollars"`); expect(c.say).toContain("misses a number they gave"); expect((await call("check_design", { id: "close" })).say).toContain("isn't quite what they asked for"); }, SLOW);
 });
 
 describe("changing", () => {

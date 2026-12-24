@@ -68,6 +68,8 @@ function run(e: Engine, b: Made, o: { tasks?: Task[]; place?: string; seconds?: 
     return { went, seconds: secs, end: bad || said, check: { id: "works", group: "works", name: "Doing its job in the simulator", state: bad ? "stop" : idle ? "warn" : "ok", over: bad ? 1 / (1 + secs / 10) + 0.2 : 0, at: bad ? secs : undefined, says: bad ? `${bad} ${soon(secs)}${said ? `, while it was busy with: ${said.toLowerCase()}` : ""}.` : idle ? "It was told to move and hardly did." : `Ran for ${secs.toFixed(0)} seconds${went > 0.2 ? `, moved ${went.toFixed(1)} m` : ""}${said ? `. Last thing it did: ${said.charAt(0).toLowerCase()}${said.slice(1)}` : ""}.` } };
   } finally { s.free(); }
 }
+/** Numbers somebody set themselves that it misses, however little. It works, but it isn't what they asked for, and whoever shows it has to say so. */
+export const missed = (list: Check[]): Check[] => list.filter((c) => c.group === "asked" && c.state === "warn" && c.over > 0 && !c.near);
 export const worst = (list: Check[]): State => (list.some((c) => c.state === "stop") ? "stop" : list.some((c) => c.state === "warn") ? "warn" : "ok");
 /** One number for how far off a design is. 0 means nothing fails. */
 export const off = (list: Check[]) => list.reduce((a, c) => a + (c.state === "stop" ? Math.max(0.05, c.over) : c.group === "asked" || c.group === "strength" ? Math.max(0, c.over) : 0), 0);
