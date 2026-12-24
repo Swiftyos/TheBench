@@ -31,7 +31,7 @@ import { known as heardOf, type Plan } from "./studio/plan";
 import { funName, namesFor, unused } from "./studio/names";
 import { oddsFrom, oddsOf, type Odds } from "./studio/odds";
 import type { Settled } from "./studio/notyet";
-import { plainly, route, type Route } from "./studio/route";
+import { atOnce, route, type Route } from "./studio/route";
 import { callIt } from "./studio/drawers";
 import type { Mind, Offer } from "./studio/studio";
 import { hasCore, needCore, type Kept } from "./core/kept";
@@ -156,7 +156,7 @@ export function Bench() {
   const louder = async (o: Offer, words: string) => { const stop = new AbortController(), back = () => { setReading(null); setWords(words); }; setWords(""); setNote(null); setReading({ says: `Loading ${callIt(o.model)}`, words, stop: () => { stop.abort(); back(); } }); try { await bigger(o, stop.signal); } catch (x) { if (stop.signal.aborted) return; back(); return setNote({ says: `${callIt(o.model)} couldn't be loaded. ${x instanceof Error ? x.message : ""}` }); } setReading(null); void make(words); };
   /** `alone` goes on without a model, when the words themselves say what it is. */
   const make = useCallback(async (words: string, alone = false) => {
-    const had = cleared.current.ask === words ? cleared.current.of : [], no = ({ says, or }: Extract<Route, { to: "no" }>) => declined(says, words, undefined, or && [or.says, () => { cleared.current = { ask: words, of: [...had, or.sure] }; void make(words, alone); }]), sure = plainly(words, alone, had); if (sure?.to === "no") return no(sure); const stop = new AbortController(), over = () => setReading(null), wait = (says: string) => setReading({ says, words, stop: () => { stop.abort(); over(); setWords(words); } }); setWords("");
+    const had = cleared.current.ask === words ? cleared.current.of : [], no = ({ says, or }: Extract<Route, { to: "no" }>) => declined(says, words, undefined, or && [or.says, () => { cleared.current = { ask: words, of: [...had, or.sure] }; void make(words, alone); }]), sure = atOnce(words, alone, had); if (sure?.to === "no") return no(sure); const stop = new AbortController(), over = () => setReading(null), wait = (says: string) => setReading({ says, words, stop: () => { stop.abort(); over(); setWords(words); } }); setWords("");
     if (!client.ready && !alone && seeking.current) { wait("Looking for a model"); await seeking.current; over(); if (stop.signal.aborted) return; }
     if (!client.ready && !alone) { later.current = words; return ask(); }
     setNote(null); studio.warm(); if (sure) return go({ id: null, ask: words, ...(sure.to === "chip" ? { chip: true } : sure.to === "radio" ? { radio: true } : {}) });

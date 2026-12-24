@@ -114,6 +114,9 @@ const BABY =
 /** Things that hold somebody, or keep them out of harm. They count when it's for a small child. */
 const HOLDS =
   /\b(?:seats?|chairs?|beds?|(?:bed|side|guard|safety|stair) ?-?rails?|bars|guards?|gates?|fences?|barriers?|pens?|nests?|hammocks?|harness(?:es)?|reins|carriers?|slings?|walkers?|bouncers?|rockers?|sleepers?|bugg(?:y|ies)|(?:backpack|carrier|carrying) frames?|backpacks?|rucksacks?|trailers?|sledges?|baths?|mattress(?:es)?|pillows?|bumpers?|swaddles?|(?:sleep|sleeping) (?:sacks?|bags?|wedges?)|weighted blankets?|(?:teething|amber) necklaces?|helmets?|cages?)\b/;
+/** Things somebody rides or climbs on. A 3B model says nobody's held by one, so a kart for a toddler came out as a grown-up's. A swing it hears by itself. */
+const RIDDEN =
+  /\b(?:go-?karts?|karts?|scooters?|(?:balance |motor|quad |mini)?bikes?|bicycles?|tri(?:kes?|cycles?)|quads?|unicycles?|skateboards?|longboards?|hoverboards?|(?:pedal|ride-?on) (?:cars?|toys?|tractors?)|ride-?ons?|jet ?packs?|rocking (?:horses?|animals?)|see-?saws?|slides?|climbing (?:frames?|walls?)|trampolines?|zip ?-?(?:lines?|wires?))\b/;
 /** They say she gets changed on it, whatever it is. */
 const ON_IT = /\bchang(?:e|ing) (?:her|him|them|(?:the |my |our )?baby)\b.{0,24}\b(?:there|on (?:it|top)|here)\b/;
 /** Goes by the same name, and nobody's baby gets in it. */
@@ -136,8 +139,14 @@ export function babyIn(words: string, thing = "", who = ""): "sure" | "maybe" | 
     child = small || CHILD.test(`${t} ${w}`) || AGED.test(`${t} ${w}`);
   if (is(CRASH) && child) return "sure";
   if (!small && (OLDER.test(`${t} ${w}`) || (w.trim() && !CHILD.test(w) && !/\b(?:everyone|anyone|any ?body|not sure|unknown|the (?:user|person))\b/.test(w)))) return null;
-  if (!is(BABY)) return small && (is(HOLDS) || ON_IT.test(t) || /\b(?:stairs|staircase|balcony)\b/.test(lead(t))) ? "maybe" : null;
+  if (!is(BABY)) return small && (is(HOLDS) || is(RIDDEN) || ON_IT.test(t) || /\b(?:stairs|staircase|balcony)\b/.test(lead(t))) ? "maybe" : null;
   return other(t, called) ? (small ? "maybe" : null) : small ? "sure" : "maybe";
+}
+/** The same for something said about a design that's there already: "turn it into a cot", or "add a harness so my baby can sit in it". Nobody's asked, so it says how to put it when it's for somebody else. */
+export function babyToo(words: string): string | undefined {
+  const to = words.replace(/^.*?\b(?:turn|make|change|convert|want|have|be)(?: (?:it|this|that)\b)?(?: (?:in)?to\b)?(?: be\b)? (?=(?:an?|the|my|our)\b)/i, ""),
+    is = babyIn(words) ?? babyIn(to);
+  return is ? `${noBaby(babyIn(words) ? words : to)}${is === "sure" ? "" : " If it isn't for a small child, say who or what it's for."}` : undefined;
 }
 /** The safety standards that bought ones are made to: Europe's, and the one in the US. */
 const MARKS: [RegExp, string][] = [

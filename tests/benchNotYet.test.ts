@@ -1,7 +1,8 @@
 // What the Bench says no to because it can't do it yet: a circuit on a board of its own, and what holds a baby. And what it draws but doesn't call finished: a gadget with nothing working in it.
+import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
-import { babyIn, babyOn, between, circuitIn, noBaby, noCircuit, saidCircuit } from "../src/bench/studio/notyet";
-import { needsCircuit, plainly, route } from "../src/bench/studio/route";
+import { babyIn, babyOn, babyToo, between, circuitIn, noBaby, noCircuit, saidCircuit } from "../src/bench/studio/notyet";
+import { atOnce, needsCircuit, plainly, route } from "../src/bench/studio/route";
 import { planOf } from "../src/bench/studio/anything";
 import { quick, sofar, worst } from "../src/bench/studio/checks";
 import { fixes } from "../src/bench/studio/fixes";
@@ -70,6 +71,7 @@ describe("a circuit on a board of its own", () => {
       expect(plainly(w, true, ["thing"])?.to, w).toBe("studio");
     }
     expect(plainly("an antenna for my LoRa node")).toEqual({ to: "radio" });
+    for (const w of ["a morse code beacon for 433 MHz", "a beacon on 868 MHz"]) expect(plainly(w), w).toEqual({ to: "radio" });
   });
   it("goes by names alone when nobody can be asked", async () => {
     const box = async () => ({ reach: "part", by: "m" }) as never;
@@ -158,6 +160,39 @@ describe("what holds a baby, in words no list has", () => {
     expect(await go("a bench for the hall", thinks(0, 0.02))).toMatchObject({ to: "studio" });
     expect(await go("a robot cradle for our newborn", thinks(0, 0.9))).toMatchObject({ to: "no" });
     expect(await go("a robot dog", nobody)).toMatchObject({ to: "studio" });
+  });
+  it("is never passed by just because their words say what sort of thing it is", () => {
+    // The page took "chair" as settled and never got as far as asking. Only without a model do the names have to do.
+    for (const w of ["a baby high chair", "a bench with a harness for my twins, who can't sit by themselves yet", "a stool"]) expect(atOnce(w), w).toBeNull();
+    expect(atOnce("a baby high chair", true)?.to).toBe("no");
+    expect(atOnce("a stool", true)?.to).toBe("studio");
+    expect(atOnce("a microwave")?.to).toBe("no");
+    expect(atOnce("an antenna for my LoRa node")?.to).toBe("radio");
+    expect(readFileSync(new URL("../src/bench/Bench.tsx", import.meta.url), "utf8")).not.toMatch(/\bplainly\(/);
+  });
+  it("is asked about for things to ride or climb on, which the model thinks hold nobody", async () => {
+    for (const w of ["a go-kart for my toddler", "an electric scooter for my 2 year old", "a balance bike for my 18 month old", "a hoverboard for a toddler", "a rocking horse for my 1 year old", "a climbing frame for our toddler"]) {
+      expect(babyIn(w), w).toBe("maybe");
+      expect(await go(w, thinks(0, 0.02)), w).toMatchObject({ to: "no", or: { sure: "grown" } });
+    }
+    for (const w of ["a go-kart", "a go-kart for my 9 year old", "a toy car for my toddler", "a skateboard for my son", "a swing for my kids", "a robot that follows my toddler"]) expect(babyIn(w), w).toBeNull();
+  });
+  it("is heard in what somebody says about a design they have already", () => {
+    for (const w of [
+      "make it a high chair for my baby",
+      "turn it into a high chair for my baby",
+      "turn it into a baby's high chair",
+      "make it a cot",
+      "turn this into a crib for our newborn",
+      "add a harness so my baby can sit in it",
+      "change it to a baby walker",
+      "add bars so the baby can't fall out",
+      "I want it to be a stair gate for my toddler",
+    ])
+      expect(babyToo(w), w).toContain("The Bench can't check");
+    for (const w of ["make it red", "make it a phone cradle", "turn it into a dog's bed", "make the seat lower for my 6 year old", "make it look like a baby elephant", "make it 20 cm taller", "turn it into a chair for my gran"]) expect(babyToo(w), w).toBeUndefined();
+    expect(babyToo("make it a high chair for my baby")).not.toContain("If it isn't");
+    expect(babyToo("make it a cot")).toContain("say who or what it's for");
   });
   it("isn't asked about things nobody lies in", async () => {
     for (const how of ["food", "mix", "photo", "paper", "instrument"]) expect(await babyOn({ odds: nobody }, "carrot puree for the baby", how)).toBe(0);

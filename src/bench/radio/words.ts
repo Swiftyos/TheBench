@@ -4,7 +4,7 @@ import { MODS, type ModId } from "./signal";
 import { STARTS, type Start, type Traits } from "./starts";
 import type { Where } from "./rules";
 
-const ANT = /\b(antennas?|antennae|aerials?|yagis?|dipoles?|moxons?|biquads?|discones?|log[- ]periodics?|quadrifilar|qfh|j[- ]?poles?|slim jim|ground[- ]planes?|turnstile antenna|patch array)\b/, RIG = /\b(transmitters?|transceivers?|radio (beacon|link|sender|rig|amplifier|exciter|relay|repeater)|(lora|fsk|ook|am|fm|ssb|cw|morse|qrp|ham|rf|vhf|uhf|hf|433|868|915) (beacon|link|sender|rig|amplifier|exciter|repeater)|(rf|radio) (power )?amplifiers?|telemetry (link|radio)|(output|power) stage .{0,20}(mhz|ghz|radio)|low[- ]pass filter .{0,24}(transmitter|harmonic|mhz|ghz))\b/;
+const ANT = /\b(antennas?|antennae|aerials?|yagis?|dipoles?|moxons?|biquads?|discones?|log[- ]periodics?|quadrifilar|qfh|j[- ]?poles?|slim jim|ground[- ]planes?|turnstile antenna|patch array)\b/, RIG = /\b(transmitters?|transceivers?|radio (beacon|link|sender|rig|amplifier|exciter|relay|repeater)|(lora|fsk|ook|am|fm|ssb|cw|morse(?: code)?|qrp|ham|rf|vhf|uhf|hf|433|868|915) (beacon|link|sender|rig|amplifier|exciter|repeater)|(rf|radio) (power )?amplifiers?|telemetry (link|radio)|beacon (?:for|on|at) \d{2,4}(?:\.\d+)? ?[mg]hz|(output|power) stage .{0,20}(mhz|ghz|radio)|low[- ]pass filter .{0,24}(transmitter|harmonic|mhz|ghz))\b/;
 /** Things that hold an antenna or a radio, look like one, or only have one on them. */
 const NOT = /\b(mount|bracket|stand|holder|mast|pole|clamp|case|box|enclosure|cover|bag|pouch|shelf|rack|clip|hook|rotator|topper|ball|flag|costume|prop|toy|poster|earrings?|mug|cake|remote[- ]control(led)?|rc|radio[- ]control(led)?)\b/;
 /** The thing itself: what comes before "with", "that has" and the like. */
