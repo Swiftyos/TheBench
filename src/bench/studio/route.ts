@@ -20,6 +20,11 @@ export const plainly = (words: string, alone = false, sure: Settled[] = []): Rou
   const no = danger(words); if (no) return { to: "no", says: no }; /* With a model to ask, the names are only half of it: see `route`. */ const baby = !alone || sure.includes("grown") ? null : babyIn(words); if (baby) return notBaby(words, baby === "sure"); const open = !sure.includes("thing"), named = alone && open ? saidCircuit(words) : null; if (named) return notCircuit(named);
   /* The names of gadgets and radios are the names of circuits too: an amplifier is a box with a loudspeaker, or the board inside it. So those have to be asked about. */ if (saidRadio(words) && !between(words)) return { to: "radio" }; if (saidChip(words)) return { to: "chip" }; const sort = said(words).sort; return alone || (sort && !(open && sort === "device")) ? { to: "studio" } : null;
 };
+/** What needs no question at all. Knowing what sort of thing it is isn't enough while there's a model to ask: a chair is furniture, and somebody small could still be in it. So that goes on to `route`, which asks. */
+export const atOnce = (words: string, alone = false, sure: Settled[] = []): Route | null => {
+  const r = plainly(words, alone, sure);
+  return r?.to === "studio" && !alone ? null : r;
+};
 /** The sorts of thing that somebody sits, sleeps or gets carried in, or that shut or keep warm. Nobody is asked about a drone. */
 const HOLDS: SortId[] = ["furniture", "ride", "fitting", "worn", "device"];
 /** Most things have no circuit in them, so what it is gets settled first. A box that senses and does things is the simplest answer, but only for electronics that no recipe clearly matches, and only when it covers the whole of what was asked. */

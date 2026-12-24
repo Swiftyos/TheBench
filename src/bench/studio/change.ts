@@ -12,6 +12,7 @@ import { isWorked } from "../core/kept";
 import { quick, strong } from "./checks";
 import { nudges, type Fix } from "./fixes";
 import { dyes, tinted } from "./dye";
+import { babyToo } from "./notyet";
 import { build, hasPart, knobs, measures, partName, partsFor, say, turn, wayWords, whyNot, withPart, type Entry, type Knob, type Plan } from "./plan";
 import { answer, design, numbers, searched, settleDown, type Bench, type Event } from "./studio";
 import { amount, around, askAbout, askBest, askFix, askJob, heardJobs, letter, named, resized, SIZES, sizeWord } from "./talk";
@@ -39,7 +40,7 @@ const stuck = (p: Plan, k: Knob): string => {
 const askPart = (p: Plan, open: Extra[], words: string): Question => ({ id: "part", messages: [{ role: "user", content: `${p.name}: ${p.works || p.blurb}\nThe person says: "${words}"\n\nWhich part is that?\n${open.map((x) => `- ${x}: ${EXTRAS[x]}`).join("\n")}\n- none: it isn't here\n\nReply with JSON: {"because": "a few words", "pick": "one of the names above"}` }], schema: { type: "object", additionalProperties: false, required: ["because", "pick"], properties: { because: { type: "string", maxLength: 90 }, pick: { type: "string", enum: [...open, "none"] } } } });
 
 export async function* change(b: Bench, was: Plan, words: string, /** The number of the piece they're pointing at. */ piece?: string): AsyncGenerator<Event, Plan | null> {
-  const no = danger(words); if (no) { yield { kind: "refused", says: no }; return null; }
+  const no = danger(words) ?? babyToo(words); if (no) { yield { kind: "refused", says: no }; return null; }
   const t = words.toLowerCase(), S = SORTS[was.sort] as Sort, other = INSTEAD.test(t) ? words.replace(/^.*?\b(into|make (it|this)|to) /i, "").replace(/\binstead\b/i, "").trim() : "", told = said(other); if (told.sort && told.sort !== was.sort && told.way) return yield* design(b, other);
   let plan: Plan = { ...was, log: [...was.log] }, heard = 0; const put = (who: Entry["who"], what: string, pick: string, because = `You said "${words.length > 60 ? words.slice(0, 57) + "…" : words}"`): Event => { const entry = { who, what, pick, because }; plan = { ...plan, log: [...plan.log, entry] }; heard++; return { kind: "settled", entry }; };
   // ---- name and colours ----
