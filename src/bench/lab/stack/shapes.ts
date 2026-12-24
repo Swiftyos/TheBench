@@ -157,5 +157,5 @@ export const SCREWED = /\bM(\d(?:\.\d)?)\b/g, BRAND = /^(Feetech|Dynamixel|Raspb
 export type Look = { /** Your own printer, from `tune`. */ printer?: Printer };
 export type Told = { value: number; limit: number; unit: string; better: "less" | "more" };
 /** How thick a bought screw's thread is, in mm, and whether it cuts its own way into wood. 0 if it isn't a screw. */
-export const threadOf = (i: Item): { d: number; wood: boolean } => { const own = /^screw-(\d|wood)/.test(i.type) ? Number(/(\d+(?:\.\d)?) × \d/.exec(i.name)?.[1]) || 0 : 0, m = Number(/\bM(\d+(?:\.\d)?)/.exec(i.name)?.[1]); return own ? { d: own, wood: true } : { d: /^(?!u-)(\w+-)?bolts?(-|$)|^(screw-m|grub-|thumb-screw)/.test(i.type) && SCREW[m] ? m : 0, wood: false }; };
+export const threadOf = (i: Item): { d: number; wood: boolean } => { const own = /^(?:wood-)?screw-(\d|wood|wall-\d|round)/.test(i.type) ? Number(/(\d+(?:\.\d)?) × \d/.exec(i.name)?.[1]) || 0 : 0, m = Number(/\bM(\d+(?:\.\d)?)/.exec(i.name)?.[1]); return own ? { d: own, wood: true } : { d: /^(?!u-)(\w+-)?bolts?(-|$)|^(screw-m|grub-|thumb-screw)/.test(i.type) && SCREW[m] ? m : 0, wood: false }; };
 export type Row = Fit & { spin?: boolean; say?: string; told?: Told; /** Changes worked out for the whole joint, where one size isn't enough. */ cures?: Fix[] };
