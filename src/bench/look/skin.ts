@@ -16,7 +16,7 @@ if (!SHADE.includes("mix(1., lit, k)")) throw new Error("three.js has moved its 
 const AROUND = "float lit = 1., shut = 1.; uniform sampler2D tNear; uniform float uNear; void around(float z) { if (uNear < .5) return; vec2 u = gl_FragCoord.xy * .5 - .5; ivec2 i = ivec2(floor(u)), e = textureSize(tNear, 0) - 1; vec2 f = u - vec2(i), s = vec2(0.); float t = 0.; for (int k = 0; k < 4; k++) { ivec2 d = ivec2(k & 1, k >> 1); vec4 v = texelFetch(tNear, clamp(i + d, ivec2(0), e), 0); float w = (d.x == 1 ? f.x : 1. - f.x) * (d.y == 1 ? f.y : 1. - f.y) + .004; w *= exp(-abs(v.b - z) / (z * .01 + 1e-6)) + 1e-5; s += v.rg * w; t += w; } if (t > 2e-4) { shut = s.x / t; lit = s.y / t; } }\n";
 const SOFT = /* glsl */ `
 #if defined( RE_IndirectDiffuse )
-  { vec3 w = inverseTransformDirection(geometryNormal, viewMatrix); irradiance += mix(shut, 1., .12) * max(vec3(0.), .429043 * uSh[8] * (w.x * w.x - w.y * w.y) + .743125 * uSh[6] * w.z * w.z + .886227 * uSh[0] - .247708 * uSh[6] + .858086 * (uSh[4] * w.x * w.y + uSh[7] * w.x * w.z + uSh[5] * w.y * w.z) + 1.023328 * (uSh[3] * w.x + uSh[1] * w.y + uSh[2] * w.z)); }
+  { vec3 w = inverseTransformDirection(geometryNormal, viewMatrix); irradiance += lamplit(wAt, w) * 3.1416; irradiance += mix(shut, 1., .12) * max(vec3(0.), .429043 * uSh[8] * (w.x * w.x - w.y * w.y) + .743125 * uSh[6] * w.z * w.z + .886227 * uSh[0] - .247708 * uSh[6] + .858086 * (uSh[4] * w.x * w.y + uSh[7] * w.x * w.z + uSh[5] * w.y * w.z) + 1.023328 * (uSh[3] * w.x + uSh[1] * w.y + uSh[2] * w.z)); }
 #endif
 #if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
   { float open_ = mix(shut, 1., .25) * mix(.55, 1., lit); radiance += getIBLRadiance(geometryViewDir, geometryNormal, material.roughness) * open_;

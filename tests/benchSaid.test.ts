@@ -7,7 +7,7 @@ import { MAINS } from "../src/bench/materials/main";
 
 // People and AI models don't use the Bench's own words. A sum that guesses at a word it doesn't know gives an answer with no sign that anything's wrong, and that's how something unsafe gets called safe.
 const run = (id: string, i: object) => sum(id, i as Record<string, unknown>), no = (id: string, i: object): string => { try { return `it took it: ${run(id, i).says}`; } catch (e) { return (e as Error).message; } };
-const arm = { mat: "steel", shape: "bar", wide: 20, tall: 20, length: 600, load: 400 }, leg = { mat: "steel", wide: 20, wall: 1.5, length: 1000, load: 1000 };
+const arm = { mat: "steel", shape: "bar", wide: 20, tall: 20, length: 600, load: 400 }, /* A box, an I-beam and a tee have to say how tall they are. Left out, it used to count as the width, and an 18 mm shelf 200 wide came out as a solid block. */ leg = { mat: "steel", wide: 20, tall: 20, wall: 1.5, length: 1000, load: 1000 };
 const LISTS = Object.entries(said).filter((x): x is [string, Record<string, string>] => typeof x[1] === "object" && x[0] === x[0].toUpperCase());
 
 describe("a word a sum doesn't know", () => {
@@ -43,12 +43,16 @@ describe("yes, no and numbers", () => {
     for (const v of [true, 1, "yes", "Y", "true", "1", "yes, a bought one"]) expect(said.yesNo(v), String(v)).toBe(true); for (const v of [false, 0, "no", "N", "none", "false", "0", "not in the rain"]) expect(said.yesNo(v), String(v)).toBe(false);
     for (const v of ["maybe", "not sure", "no idea", "not known", "1/2", "0.5", "10", [[1]], {}, "blorp"]) expect(said.yesNo(v), JSON.stringify(v)).toBeUndefined();
   });
-  it("takes a number with the very unit it's asked for, and no other", () => {
+  it("takes a number with a unit that fits what's asked for, and no other", () => {
     const plain = run("beam", { ...arm, how: "arm" }).says; expect(run("beam", { ...arm, how: "arm", wide: "20 mm", tall: "20mm", length: "600 mm", load: "400 N" }).says).toBe(plain); expect(run("beam", { ...arm, how: "arm", load: "400 newtons" }).says).toBe(plain);
-    for (const [k, v] of [["load", "40 kg"], ["length", "60 cm"], ["length", "0.6 m"], ["length", "2 ft"], ["load", "0.4 kN"], ["load", "1,000"]]) expect(no("beam", { ...arm, how: "arm", [k]: v }), `${k} ${v}`).toMatch(new RegExp(`${k} can't be ${v}`));
+    // These were all sent back once, because a number was only read with the unit it's asked for in. They're the same 600 mm and 400 N, or worse, and they're read as that now.
+    for (const [k, v] of [["length", "60 cm"], ["length", "0.6 m"], ["load", "0.4 kN"]]) expect(run("beam", { ...arm, how: "arm", [k]: v }).says, `${k} ${v}`).toBe(plain);
+    expect(run("beam", { ...arm, how: "arm", length: "2 ft" }).says).toBe(run("beam", { ...arm, how: "arm", length: 609.6 }).says); expect(run("beam", { ...arm, how: "arm", load: "1,000" }).says).toBe(run("beam", { ...arm, how: "arm", load: 1000 }).says); expect(run("beam", { ...arm, how: "arm", load: "40 kg" }).says).toBe(`${run("beam", { ...arm, how: "arm", load: 392.4 }).says} 40 kg pulls down with 392 N.`);
+    for (const [k, v] of [["load", "40 mm"], ["length", "60 N"], ["length", "0.6 kg"], ["length", "2 rods"], ["load", "0.4 bar"], ["load", "1,00"]]) expect(no("beam", { ...arm, how: "arm", [k]: v }), `${k} ${v}`).toMatch(new RegExp(`${k} can't be ${v}`));
   });
   it("reads how full a print is as a share or as per cent", () => { const b = { mat: "pla", shape: "bar", wide: 20, tall: 20, how: "arm", length: 100, load: 5, skin: 1.2 }; expect(run("beam", { ...b, fill: 20 }).says).toBe(run("beam", { ...b, fill: 0.2 }).says); for (const fill of [120, -1]) expect(no("beam", { ...b, fill }), String(fill)).toMatch(/fill can't be/); });
-  it("reads how sure to be as a share or as per cent", () => { const f = { mat: "al", top: 150, perDay: 20000, years: 5 }; expect(run("fatigue", { ...f, sure: 0.99 }).margin).toBe(run("fatigue", { ...f, sure: 99 }).margin); expect(run("fatigue", { ...f, sure: 99.9 }).margin).toBeLessThan(run("fatigue", { ...f, sure: 90 }).margin); for (const sure of [100, 0.2, 20]) expect(no("fatigue", { ...f, sure }), String(sure)).toMatch(/sure can't be/); });
+  // Pushed both ways, so that tiring decides. One way, 150 MPa is over the 144 this aluminium may have (240 / 1.67), however sure you want to be.
+  it("reads how sure to be as a share or as per cent", () => { const f = { mat: "al", top: 100, low: -100, perDay: 20000, years: 5 }; expect(run("fatigue", { ...f, sure: 0.99 }).margin).toBe(run("fatigue", { ...f, sure: 99 }).margin); expect(run("fatigue", { ...f, sure: 99.9 }).margin).toBeLessThan(run("fatigue", { ...f, sure: 90 }).margin); for (const sure of [100, 0.2, 20]) expect(no("fatigue", { ...f, sure }), String(sure)).toMatch(/sure can't be/); });
 });
 
 describe("a bar", () => {

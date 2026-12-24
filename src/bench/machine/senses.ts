@@ -36,8 +36,10 @@ export function specOf(e: Eye): Spec {
   return { ...ST, far, from: "taken to be like ST's VL53L5CX, with a longer reach" };
 }
 
-/** How bright it is, thousands of lux: a summer noon, just after sunset, and a lit room. Rain and thick fog leave about a tenth of the sun. */
-export const brightness = (p: Place): number => (p.sky === "indoors" ? 0.3 : p.sky === "dusk" ? 0.4 : p.fog || p.rain ? 10 : 100);
+/** Below this many thousand lux a pair of cameras can't find its way. DJI says its vision sensors need more than 15 lux: dji.com/mini-4-pro/specs. */
+const BLIND = 0.015;
+/** How bright it is, thousands of lux: a summer noon, just after sunset, under a full moon (a quarter of a lux), and a lit room. Rain and thick fog leave about a tenth of the sun. */
+export const brightness = (p: Place): number => (p.sky === "indoors" ? 0.3 : p.sky === "dusk" ? 0.4 : p.sky === "night" ? 0.00025 : p.fog || p.rain ? 10 : 100);
 const FLOOR: Record<Place["ground"], string> = { boards: "oak", grass: "grass", tarmac: "asphalt", bench: "beech", carpet: "carpet", concrete: "concrete", tiles: "tile", earth: "soil", sand: "sand" };
 const LOOKS: Record<string, string> = { turf: "grass", water: "water", fence: "pine", wall: "plaster", tarmac: "asphalt", brick: "brick", shed: "pine", stone: "concrete", flowers: "leaves" },
   SHINES: Record<string, string> = { wood: "pine", glass: "glass", clear: "glass", metal: "steel", cloth: "cotton", rubber: "rubber" };
@@ -98,11 +100,15 @@ export class Senses {
     const w = this.s.o.weather;
     return w && this.s.place.sky !== "indoors" ? dims(w) : 0;
   }
+  /** Whether there's too little light for it to see by. A laser and radar bring their own. */ dark(e: Eye) {
+    return this.spec(e).by === "pair" && this.klx < BLIND;
+  }
   /** What it gets back along each ray, no further than `far` metres. Something nobody has published a figure for counts as seen, and is noted down. */
   look(e: Eye, from: Vec, dirs: Vec[], far: number): Back[] {
     const c = this.spec(e),
-      { w } = this.s,
-      l = this.skin(c.by),
+      { w } = this.s;
+    if (this.dark(e)) return dirs.map(() => ({ d: Infinity, hit: -2, strong: 0, lost: true, unsure: false, past: -2 }));
+    const l = this.skin(c.by),
       skip = e.item.link;
     const back = c.by === "radar" ? w.sense("radar", from, dirs, l, [c.far, c.of, 24], skip) : w.sense("laser", from, dirs, l, c.by === "laser" ? [c.far, c.of, c.lamp ?? 0, this.fog, this.klx] : /* Cameras: anything they can make out at all is seen as far as they reach. */ [far, 0.01, 0, 0, 0], skip);
     let t = this.told.get(e);
@@ -148,6 +154,7 @@ export class Senses {
       c = this.spec(e),
       and = (l: string[]) => (l.length > 3 ? `${l.slice(0, 3).join(", ")} and more` : l.length > 1 ? `${l.slice(0, -1).join(", ")} and ${l[l.length - 1]}` : l[0]),
       out: string[] = [];
+    if (this.dark(e)) return "It's too dark for it to see anything, so it can't keep clear of things.";
     if (c.sun && this.klx > c.sun) out.push("Its maker doesn't say how well it does in sun as bright as this.");
     if (missed.length) out.push(`It gets too little back from ${and(missed)}.`);
     if (unknown.length) out.push(`Not known how well it sees ${and(unknown)}, so it's shown as seen.`);

@@ -1,0 +1,105 @@
+/* The settings. */
+.s-gear {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  color: var(--dim);
+}
+.s-gear:hover {
+  color: var(--ink);
+  background: var(--g3);
+}
+.s-box {
+  width: min(560px, 94vw);
+}
+.s-box .h-seg button {
+  padding: 8px;
+  font-size: 13.5px;
+}
+.s-fps {
+  font-size: 12.5px;
+  margin: -6px 0 0;
+}
+.s-parts {
+  display: grid;
+  border-top: 1px solid #ffffff12;
+}
+.s-parts > div {
+  display: grid;
+  grid-template-columns: 1fr 168px;
+  gap: 14px;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid #ffffff12;
+}
+.s-parts small {
+  display: block;
+  color: var(--dim);
+  font-size: 12px;
+}
+.s-plug {
+  display: grid;
+  gap: 8px;
+  background: var(--g1);
+  border-radius: 10px;
+  padding: 13px 15px;
+}
+.s-plug strong {
+  font-weight: 600;
+}
+.s-axis {
+  display: grid;
+  grid-template-columns: 130px 1fr;
+  gap: 12px;
+  align-items: center;
+  font-size: 12.5px;
+  color: var(--dim);
+}
+.s-axis i {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--g3);
+  position: relative;
+}
+.s-axis b {
+  position: absolute;
+  top: -3px;
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  border-radius: 50%;
+  background: var(--acid);
+}
+.s-keys {
+  border-collapse: collapse;
+  width: 100%;
+}
+.s-keys th {
+  text-align: left;
+  font-weight: 400;
+  padding: 4px 0;
+}
+.s-keys thead th {
+  color: var(--dim);
+  font-size: 12px;
+}
+.s-keys td {
+  width: 108px;
+  padding: 3px 0 3px 8px;
+}
+.s-keys button {
+  width: 100%;
+  min-height: 30px;
+  border-radius: 7px;
+  background: var(--g3);
+  text-align: center;
+  font-size: 12.5px;
+}
+.s-keys button[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1.5px var(--acid);
+}
+.s-keys button:disabled {
+  opacity: 0.45;
+}

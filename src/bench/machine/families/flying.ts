@@ -2,6 +2,7 @@
 import { clamp, type Vec } from "../../sim/engine";
 import { Guard } from "../brains/dodge";
 import { heft, hoverBrain, hoverJobs, HOVERS } from "../brains/hover";
+import { ableOf, Pilot } from "../brains/pilot";
 import { S, wait, type Brain, type Play, type Sim, type Skill } from "../play";
 import { adrift, byEye, flashing } from "./extras";
 
@@ -25,7 +26,8 @@ function nimble(s: Sim): number {
 }
 function droneBrain(s: Sim, o: Flight): Brain {
   const { fast, gps } = o, guard = gps && o.sees ? new Guard(s, 9.81 * Math.tan(Math.min(0.35, (o.tilt ?? 0.6) * 0.6)) * Math.min(1, o.firm ?? 1), 9.81 * Math.tan(o.tilt ?? 0.6)) : undefined, h = hoverBrain(s, { guard, fast, feels: o.feels, firm: o.firm && Math.min(o.firm, nimble(s)), tilt: o.tilt, climb: o.climb, yaw: o.yaw }), { to, over, jobs } = hoverJobs(s, h, { height: o.height, fast, round: o.round, down: o.firm && o.firm < 1 ? 1.6 : undefined }), carry = s.b.m.grips.length > 0; if (carry) s.w.weld(0, true);
-  return flashing(s, { tick: gps ? h.tick : adrift(s, h), hud: () => { const p = s.w.pack(0); return [["Height", `${Math.max(0, s.at[2] - (h.floor ?? 0)).toFixed(1)} m`], ["Speed", `${Math.hypot(...s.w.speed(0)).toFixed(1)} m/s`], ["Battery", `${Math.round(p.soc * 100)}%`], ["Power", `${Math.round(p.volts * p.amps)} W`], ...((s.place.wind ? [["Wind", `${Math.hypot(...s.w.air).toFixed(1)} m/s`]] : []) as [string, string][]), ...((guard && guard.near < 30 ? [["Nearest thing", `${guard.near.toFixed(1)} m`]] : []) as [string, string][])]; }, skills: {
+  const steady = gps ? h.tick : adrift(s, h), radio = new Pilot(s, h, { able: ableOf(s, gps, !!guard), steady, loose: adrift(s, h), home: jobs.home, guard }); let tipped = 0;
+  return flashing(s, { radio, tick: (dt, want) => (radio.on ? radio.tick(dt, want) : steady(dt, want)), /** On its back, or on its side, and not going anywhere. */ down: () => { tipped = radio.on && s.turn[8] < 0.35 && Math.hypot(...s.w.speed(0)) < 0.4 ? tipped || s.w.t : 0; return tipped && s.w.t - tipped > 1.5 ? "It has tipped over" : ""; }, hud: () => { const p = s.w.pack(0); return [["Height", `${Math.max(0, s.at[2] - (h.floor ?? 0)).toFixed(1)} m`], ["Speed", `${Math.hypot(...s.w.speed(0)).toFixed(1)} m/s`], ["Battery", `${Math.round(p.soc * 100)}%`], ["Power", `${Math.round(p.volts * p.amps)} W`], ...((s.place.wind ? [["Wind", `${Math.hypot(...s.w.air).toFixed(1)} m/s`]] : []) as [string, string][]), ...((guard && guard.near < 30 ? [["Nearest thing", `${guard.near.toFixed(1)} m`]] : []) as [string, string][])]; }, skills: {
     ...jobs,
     // A gate is 1.4 metres across, so it waits until it is square in front and has stopped sliding sideways before it goes for it.
     *gates() { const room = Math.max(0.1, 0.62 - (s.b.hi[1] - s.b.lo[1]) / 2000);
@@ -37,5 +39,5 @@ function droneBrain(s: Sim, o: Flight): Brain {
     *blow(a) { const w = s.o.weather; if (!w) { yield* wait(s, 2, "There's no wind in here"); return; } const start = s.place.wind ?? [1, 0, 0], l = Math.hypot(...start) || 1, way = [start[0] / l, start[1] / l] as const, lean = 1 / Math.log(10 / (s.place.rough ?? 0.05)), give = Math.max(1.5, (s.b.hi[0] - s.b.lo[0]) / 1000), at: Vec = [0, 0, Math.max(o.height, 3)]; yield* jobs.takeoff(a); let ok = 0, strongest = 0, how = "";
       const set = (v: number) => s.w.wind([way[0] * v, way[1] * v, 0], v * lean); try { for (let v = 4; v <= 40; v += 2) { set(v); h.go(at, false); let t = s.w.t; while (s.w.t - t < 5) yield `${v} m/s of wind, and it's settling`; let far = 0, top = 0; t = s.w.t; while (s.w.t - t < 12 && far < give) { far = Math.max(far, Math.hypot(s.at[0] - at[0], s.at[1] - at[1])); top = Math.max(top, Math.hypot(...s.w.air)); yield `${v} m/s of wind: ${far.toFixed(1)} m off its spot`; } if (far >= give) { how = `at ${v} it was blown off its spot`; break; } ok = v; strongest = top; } } finally { set(w.wind); }
       yield* wait(s, 3, ok ? `It held still in ${ok} m/s of wind, with gusts to ${strongest.toFixed(0)}${how ? `, and ${how}` : ", which is a storm"}` : `Even 4 m/s of wind blew it off its spot`); },
-    *drop() { if (carry) { s.w.weld(0, false); h.carry(s.b.links.map((_, i) => i).filter((i) => i !== s.b.m.grips[0].b)); yield* wait(s, 1.2, "Parcel away"); } } } });
+    *drop() { if (carry) { radio.drop(); yield* wait(s, 1.2, "Parcel away"); } } } });
 }

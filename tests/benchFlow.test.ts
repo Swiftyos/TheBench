@@ -365,7 +365,8 @@ const AGAIN: [id: string, i: Record<string, unknown>, n: Record<string, number>,
   ["hammer", { bore: 100, wall: 5, long: 50, speed: 0.4, of: "stainless", temp: 20 }, { wave: 1338, sudden: 0.074737, bang: 5.3425, total: 8.3425, speed: 0.4, stops: 0.074737, holds: 10 }],
   ["hammer", { bore: 100, wall: 5, long: 50, speed: 0.4, of: "concrete", temp: 20 }, { wave: 944.66, sudden: 0.10586, bang: 3.7719, total: 6.7719, speed: 0.4, stops: 0.10586, holds: 0.5 }],
   ["hammer", { bore: 100, wall: 5, long: 50, speed: 0.4, of: "hose", temp: 20 }, { wave: 50.016, sudden: 1.9993, bang: 0.19971, total: 3.1997, speed: 0.4, stops: 1.9993, holds: 8 }],
-  ["hammer", { bore: 100, wall: 5, long: 50, speed: 0.4, of: "pex", temp: 20 }, { wave: 172.19, sudden: 0.58076, bang: 0.68751, total: 3.6875, speed: 0.4, stops: 0.58076, holds: 10 }],
+  // PEX is good for 7.6 MPa (ISO 15875), and 2 x 7.6 x 5 / 105 is 0.7238 MPa, 7.238 bar, short of the usual 10.
+  ["hammer", { bore: 100, wall: 5, long: 50, speed: 0.4, of: "pex", temp: 20 }, { wave: 172.19, sudden: 0.58076, bang: 0.68751, total: 3.6875, speed: 0.4, stops: 0.58076, holds: 7.2381 }],
   ["hammer", { bore: 25, wall: 2, long: 50, speed: 1, fluid: "sea" }, { wave: 1362.4, bang: 13.962, sudden: 0.073398 }, 0.8],
   ["hammer", { bore: 80, wall: 4, long: 50, speed: 1, temp: 60, of: "steel" }, { wave: 1394.8, sudden: 0.071695, bang: 13.714, total: 16.714, speed: 1, stops: 0.071695 }],
   ["hammer", { bore: 80, wall: 4, long: 50, speed: 1, temp: 80, of: "steel" }, { wave: 1398.9, sudden: 0.071485, bang: 13.594, total: 16.594, speed: 1, stops: 0.071485 }],
@@ -588,7 +589,8 @@ const AGAIN: [id: string, i: Record<string, unknown>, n: Record<string, number>,
   ["nozzle", { bar: 2, throat: 3, exit: 6 }, { margin: 0.22145 }],
   ["nozzle", { bar: 6, throat: 3, exit: 4.4 }, { margin: 1.4309 }],
   ["nozzle", { bar: 12, throat: 3 }, { margin: 0.83333 }],
-  ["nozzle", { bar: 6, throat: 3, push: 6 }, { margin: 0.92819 }],
+  // 5.5691 N by the sum, of which a real nozzle gives a twentieth less, as its own limits always said: 0.95 x 5.5691 / 6.
+  ["nozzle", { bar: 6, throat: 3, push: 6 }, { margin: 0.88178 }],
   ["shock", { mach: 1.5, high: 11500 }, { mach: 1.5, after: 0.70109, p: 2.4583, rho: 1.8621, t: 1.3202, kept: 0.92979, bar: 0.51418, warm: 286.02, speed: 237.69, nose: 40.993, tip: 0.50476 }],
   ["shock", { mach: 1.5, high: 10500 }, { mach: 1.5, after: 0.70109, p: 2.4583, rho: 1.8621, t: 1.3202, kept: 0.92979, bar: 0.60165, warm: 290.32, speed: 239.47, nose: 45.705, tip: 0.59062 }],
   ["shock", { mach: 1.04, high: -400 }, { mach: 1.04, after: 0.96203, p: 1.0952, rho: 1.0671, t: 1.0263, kept: 0.99992, bar: 1.1634, warm: 298.41, speed: 333.15, nose: 80.495, tip: 1.0457 }],
@@ -772,8 +774,10 @@ describe("what it tells somebody about to get hurt, or let down", () => {
   });
   it("knows a pipe and a shape by the names people use", () => {
     const wave = (of: string) => hammer({ bore: 15, wall: 1, long: 10, speed: 1, of }).n.wave; for (const [said, is] of [["steel pipe", "steel"], ["Copper Pipe", "copper"], ["cast iron pipe", "iron"], ["galvanized steel", "galvanised"], ["HDPE pipe", "pe"], ["polythene", "pe"], ["garden hose", "hose"], ["PVC", "pvc"], ["stainless steel", "stainless"]]) expect([said, wave(said)]).toEqual([said, wave(is)]);
-    const cd = (shape: string) => dragOn({ shape, across: 200, tall: 200, wide: 200, speed: 20 }).n.cd; for (const [said, is] of [["domed parachute", "canopy"], ["half ball, hollow side first", "cup"], ["half a sphere", "dome"], ["sphere", "ball"], ["cube", "box"], ["flat parachute", "chute"], ["can, end on", "can"], ["round bar", "bar"]]) expect([said, cd(said)]).toEqual([said, cd(is)]);
-    says(["drag", { shape: "pyramid", across: 100, speed: 5 }, /^NO shape can't be pyramid\. Use ball,/], ["pipeflow", { bore: 20, long: 10, rise: "2 feet", bar: 1 }, /^NO .*rise can't be 2 feet\. It's .*as a plain number/], ["pipeflow", { bore: 20, long: 10, bar: 1, colour: 3 }, /^OK/]); expect(sum("pipeflow", { bore: 20, long: 10, bar: 1, colour: 3 }).limits).toMatch(/^It has no use for colour, so that changed nothing\./);
+    /* "Half a sphere" used to be the round side first, at 0.42. With its hollow side first it drags 1.42, more than three times as much (Hoerner), so it's asked about now. */ for (const said of ["half a sphere", "hemisphere", "half ball"]) expect(() => dragOn({ shape: said, across: 200, speed: 20 }), said).toThrow(/dome if the round side goes first, cup if a hollow side does/);
+    const cd = (shape: string) => dragOn({ shape, across: 200, tall: 200, wide: 200, speed: 20 }).n.cd; for (const [said, is] of [["domed parachute", "canopy"], ["half ball, hollow side first", "cup"], ["half ball, round side first", "dome"], ["sphere", "ball"], ["cube", "box"], ["flat parachute", "chute"], ["can, end on", "can"], ["round bar", "bar"]]) expect([said, cd(said)]).toEqual([said, cd(is)]);
+    says(["drag", { shape: "pyramid", across: 100, speed: 5 }, /^NO shape can't be pyramid\. Use ball,/], ["pipeflow", { bore: 20, long: 10, rise: "2 cups", bar: 1 }, /^NO .*rise can't be 2 cups\. It's .*as a plain number/], /* A name it hasn't got is sent back now: a load under the wrong name passed anything, with only a note. */ ["pipeflow", { bore: 20, long: 10, bar: 1, colour: 3 }, /^NO .*has no input called colour\. It takes bore, long, flow, bar,/]);
+    /* Two feet is 0.6096 m (NIST SP 811), so it's taken now. */ expect(sum("pipeflow", { bore: 20, long: 10, rise: "2 feet", bar: 1 }).margin).toBe(sum("pipeflow", { bore: 20, long: 10, rise: 0.6096, bar: 1 }).margin);
   });
   it("gets a ball to its slowest speed that fits, and takes your own drag figure for it", () => {
     held("exact: weight against half ρ v² times the figure and the area", ["a 0.1 kg, 75 mm ball with a figure of 0.5, m/s", Math.sqrt((2 * (0.1 - airAt(20).rho * (Math.PI / 6) * 0.075 ** 3) * 9.80665) / (airAt(20).rho * 0.5 * (Math.PI / 4) * 0.075 ** 2)), fall({ shape: "ball", cd: 0.5, across: 75, mass: 0.1 }).n.speed, 1e-6]);

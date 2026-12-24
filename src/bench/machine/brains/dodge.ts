@@ -33,7 +33,8 @@ export class Guard {
   readonly down: number;
   private mid: Vec;
   /** Metres to the nearest thing it knows of. */ near = Infinity; /** It's going round something, or stopping for it. */
-  busy = false;
+  busy = false; /** Whoever is flying it wants it to stop short of things. */
+  on = true;
   constructor(
     private s: Sim,
     /** How hard it can pull up, m/s². */ private most: number,

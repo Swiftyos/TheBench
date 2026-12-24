@@ -42,11 +42,27 @@ export function hoverBrain(s: Sim, o: HoverPlan) {
       const now = w.speed(0), err = sub(v, now), kv = 2.6 * ease; for (let k = 0; k < 3; k++) drift[k] = clamp(drift[k] + err[k] * dt * (k === 2 ? iz : 0.7 * ease * ease), -trim, trim);
       // It leans no further than it's allowed to. As it starts to drop it has less lift to lean with, so the same push sideways would tip it twice as far.
       let a: Vec = [err[0] * kv + drift[0], err[1] * kv + drift[1], err[2] * kz + drift[2]]; if (o.feels) { if (before && w.t - lifted > 1) for (let k = 0; k < 3; k++) gust[k] = clamp(gust[k] + ((now[k] - before[k]) / dt - (R[k * 3 + 2] * told - (k === 2 ? 9.80665 : 0)) - gust[k]) * Math.min(1, dt / 0.12), -30, 30); before = now; a = sub(a, gust); } const cap = Math.tan(extra.most ?? most) * clamp(a[2] + 9.80665, 2, /* What it feels includes what its propellers lose in fast air, which takes more push and no more lean. */ o.feels ? 40 : 9.80665), side = Math.hypot(a[0], a[1]); if (side > cap) a = [(a[0] * cap) / side, (a[1] * cap) / side, a[2]]; if (extra.push) a = sub(a, extra.push);
-      const f: Vec = [a[0], a[1], Math.max(2, a[2] + 9.80665)], up = unit(f); heading = wrapAngle(heading + spin * dt); if (Math.abs(wrapAngle(heading - s.yaw)) > 0.6) heading = wrapAngle(s.yaw + Math.sign(wrapAngle(heading - s.yaw)) * 0.6);
+      api.lean(dt, [a[0], a[1], Math.max(2, a[2] + 9.80665)], spin, R);
+    },
+    /** Tips over until its push points along \`f\`, m/s², and pushes that hard. */
+    lean(dt: number, f: Vec, spin: number, R: Mat = s.turn) {
+      const up = unit(f); heading = wrapAngle(heading + spin * dt); if (Math.abs(wrapAngle(heading - s.yaw)) > 0.6) heading = wrapAngle(s.yaw + Math.sign(wrapAngle(heading - s.yaw)) * 0.6);
       const fwd: Vec = [Math.cos(heading), Math.sin(heading), 0], y = unit(cross(up, fwd)), x = cross(y, up), want: Mat = [x[0], y[0], up[0], x[1], y[1], up[1], x[2], y[2], up[2]];
-      const E = times([R[0], R[3], R[6], R[1], R[4], R[7], R[2], R[5], R[8]], want), e: Vec = [(E[7] - E[5]) / 2, (E[2] - E[6]) / 2, (E[3] - E[1]) / 2], om = unturned(R, w.spin(0)), torque = [0, 1, 2].map((k) => { const r = e[k] * lean[k] - om[k]; const most = k === 2 ? yawPower * 0.4 : o.turnPower ?? 1e9; sum[k] = clamp(sum[k] + r * dt * rate[k] * 1.8, -Math.min(14, most), Math.min(14, most)); return I[k] * clamp(r * rate[k] + sum[k], -most, most); }), lift = kg * len(f) * clamp(dot([R[2], R[5], R[8]], up), 0.4, 1); told = lift / kg;
+      const E = times([R[0], R[3], R[6], R[1], R[4], R[7], R[2], R[5], R[8]], want), e: Vec = [(E[7] - E[5]) / 2, (E[2] - E[6]) / 2, (E[3] - E[1]) / 2]; api.roll(dt, [0, 1, 2].map((k) => e[k] * lean[k]) as Vec, kg * len(f) * clamp(dot([R[2], R[5], R[8]], up), 0.4, 1), R);
+    },
+    /** Turns at these rates about its own three axes, radians a second, pushing with this many newtons. */
+    roll(dt: number, rates: Vec, lift: number, R: Mat = s.turn) {
+      const om = unturned(R, w.spin(0)), torque = [0, 1, 2].map((k) => { const r = rates[k] - om[k]; const most = k === 2 ? yawPower * 0.4 : o.turnPower ?? 1e9; sum[k] = clamp(sum[k] + r * dt * rate[k] * 1.8, -Math.min(14, most), Math.min(14, most)); return I[k] * clamp(r * rate[k] + sum[k], -most, most); }); told = lift / kg;
       api.spinUp(dt, [lift, ...torque]);
     },
+    /** Flown by the sticks alone, each -1 to 1: right, forward, up and turn right. In the middle it pushes just hard enough to stay up, and nothing else holds its height or its place. It levels itself, unless it's flown \`byRate\`. */
+    fist(dt: number, o1: { roll: number; pitch: number; lift: number; yaw: number }, byRate = false) {
+      goal = null; hold = null; landing = seeking = false; if (!flying) { if (o1.lift <= 0.05) return api.idle(); floor = s.at[2]; ready(); }
+      const still = o1.lift < -0.5 && w.t - lifted > 1 && len(w.speed(0)) < 0.08; low = still ? low + dt : 0; if (low > 0.5) { flying = false; return api.idle(); }
+      const push = 9.80665 * (1 + o1.lift), R = s.turn, turn = -o1.yaw * (o.yaw ?? 1.8); if (byRate) { heading = s.yaw; return api.roll(dt, [o1.roll * 6.3 * ease, o1.pitch * 6.3 * ease, turn * 1.6], kg * push, R); }
+      const c = Math.cos(s.yaw), n = Math.sin(s.yaw), x = Math.tan(o1.pitch * most), y = -Math.tan(o1.roll * most); api.lean(dt, mul(unit([x * c - y * n, x * n + y * c, 1]), Math.max(0.4, push)), turn, R);
+    },
+    /** It has got lighter or heavier, kg, and nothing else about it has changed. */ weigh(now: number) { kg = Math.max(0.05, now); },
     spinUp(dt: number, cmd: number[]) { if (o.drive) return o.drive(cmd, dt); for (const [j, r] of rot.entries()) { const T = Math.max(kg * 0.04, cmd.reduce((a, c, k) => a + mix[j][k] * c, 0)), wNow = w.rotor(r.i).omega, wGo = Math.sqrt(T / r.k), pack = w.pack(r.r.pack).volts || 1, amps = (T * r.q) / r.ke + r.r.i0 + ((r.r.inertia * (wGo - Math.abs(wNow))) / 0.02) / r.ke; w.throttle(r.i, clamp((wGo * r.ke + amps * r.r.ohm) / pack, 0, 1)); } },
     idle() { if (o.idle) return o.idle(); for (const r of rot) w.throttle(r.i, 0.06); },
     tick(dt: number, want: Want) {
@@ -58,7 +74,7 @@ export function hoverBrain(s: Sim, o: HoverPlan) {
       else { if (goal) hold = null; const to = goal ?? (hold ??= [at[0], at[1], at[2]]), d = sub(to, at), far = Math.hypot(d[0], d[1]), top = Math.min(o.fast, Math.sqrt(2 * 2.2 * ease * far), far * 1.5 * ease); v = [far > 1e-3 ? (d[0] / far) * top : 0, far > 1e-3 ? (d[1] / far) * top : 0, clamp(d[2] * Math.min(1.5, kz * 0.6), -1.8, o.climb ?? 2.5)]; if (face !== null) spin = clamp(wrapAngle(face - heading) * 2, -(o.yaw ?? 2), o.yaw ?? 2); }
       const sinking = (landing || want.z < -0.02) && w.t - lifted > 1.5 && at[2] - floor < 0.35 && Math.abs(w.speed(0)[2]) < 0.06; low = sinking ? low + dt : 0; if (low > 0.5) { flying = false; landing = false; hold = null; goal = null; return api.idle(); }
       // Flown by hand, it stops short of things. Finding its own way, it goes round them, and looks where it's going.
-      const { guard } = o; if (guard?.sees && !landing && (seeking || (push && (want.x || want.y)))) { const g = guard.steer(v, dt, { round: seeking, far: goal ? len(sub(goal, at)) : undefined, floor: seeking ? floor + 1.4 : undefined }); v = g.v; if (g.face !== undefined && Math.hypot(v[0], v[1]) > 0.1 && (!goal || Math.hypot(goal[0] - at[0], goal[1] - at[1]) > 1)) { const top = o.yaw ?? 2; spin = clamp(wrapAngle(g.face - heading) * 2, -top, top); } }
+      const { guard } = o; if (guard?.sees && !landing && (seeking || (guard.on && push && (want.x || want.y)))) { const g = guard.steer(v, dt, { round: seeking, far: goal ? len(sub(goal, at)) : undefined, floor: seeking ? floor + 1.4 : undefined }); v = g.v; if (g.face !== undefined && Math.hypot(v[0], v[1]) > 0.1 && (!goal || Math.hypot(goal[0] - at[0], goal[1] - at[1]) > 1)) { const top = o.yaw ?? 2; spin = clamp(wrapAngle(g.face - heading) * 2, -top, top); } }
       api.hold(dt, v, spin);
     } };
   let hold: Vec | null = null;

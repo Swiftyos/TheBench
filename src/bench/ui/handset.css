@@ -1,0 +1,236 @@
+/* The controller on the screen. */
+.h-set {
+  display: grid;
+  gap: 11px;
+}
+.h-state {
+  margin: 0;
+  display: grid;
+  gap: 2px;
+}
+.h-state strong {
+  font-weight: 650;
+}
+.h-state span,
+.h-more {
+  color: var(--dim);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+.h-more {
+  margin: 0;
+}
+.h-news {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px 10px;
+  margin: 0;
+}
+.h-news dt {
+  color: var(--dim);
+  font-size: 11.5px;
+}
+.h-news dd {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.h-news .low {
+  color: #ff9a78;
+}
+.h-news i {
+  display: inline-block;
+  width: 0;
+  height: 0;
+  margin-left: 6px;
+  border: 4px solid transparent;
+  border-top: 0;
+  border-bottom: 9px solid var(--acid);
+}
+.h-seg {
+  display: flex;
+  gap: 3px;
+  background: var(--g0);
+  border-radius: 9px;
+  padding: 3px;
+}
+.h-seg button {
+  flex: 1;
+  border-radius: 7px;
+  padding: 6px 3px;
+  color: var(--dim);
+  font-size: 12px;
+  line-height: 1.15;
+  text-align: center;
+}
+.h-seg button[aria-pressed="true"] {
+  background: var(--g3);
+  color: var(--ink);
+}
+.h-sticks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  justify-items: center;
+}
+.h-stick {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+}
+.h-stick small {
+  color: var(--faint);
+  font-size: 11px;
+}
+.h-stick .pad {
+  width: 104px;
+  height: 104px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  touch-action: none;
+  cursor: grab;
+  border: 1px solid #ffffff1a;
+  background:
+    linear-gradient(#ffffff14, #ffffff14) center / 1px 74% no-repeat,
+    linear-gradient(#ffffff14, #ffffff14) center / 74% 1px no-repeat,
+    radial-gradient(circle at 50% 42%, #26282b, #101112 72%);
+}
+.h-stick .pad:active {
+  cursor: grabbing;
+}
+.h-stick .off {
+  opacity: 0.4;
+}
+.h-stick i {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(circle at 42% 34%, #62666b, #2d3033 62%, #1d1f21);
+  box-shadow:
+    0 5px 12px #000a,
+    inset 0 0 0 2px #ffffff1f;
+}
+.h-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.h-buttons button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 6px 8px 6px 11px;
+  border-radius: 9px;
+  background: var(--g2);
+  text-align: left;
+  font-size: 12.5px;
+}
+.h-buttons button:hover:not(:disabled),
+.h-dials button:hover:not(:disabled) {
+  background: var(--g3);
+}
+.h-buttons button[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1.5px var(--acid);
+}
+.h-set button:disabled {
+  opacity: 0.4;
+}
+.h-buttons .h-go {
+  background: var(--acid);
+  color: #14150f;
+  font-weight: 650;
+}
+.h-buttons .h-go:hover:not(:disabled) {
+  background: var(--acid);
+  filter: brightness(1.07);
+}
+.h-buttons .rec {
+  box-shadow: inset 0 0 0 1.5px var(--fire) !important;
+}
+.h-buttons .bad {
+  color: #ff9a78;
+}
+.h-set kbd {
+  font: 600 10.5px var(--ui);
+  background: #0000003d;
+  border-radius: 5px;
+  padding: 3px 6px;
+  color: inherit;
+  opacity: 0.75;
+  white-space: nowrap;
+}
+.h-dials {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.h-dials:empty {
+  display: none;
+}
+.h-dials li {
+  display: grid;
+  grid-template-columns: 1fr 52px 52px;
+  gap: 6px;
+  align-items: center;
+  font-size: 12.5px;
+  color: var(--dim);
+}
+.h-dials .aim {
+  grid-template-columns: 1fr repeat(4, 38px);
+}
+.h-dials button {
+  height: 30px;
+  border-radius: 8px;
+  background: var(--g2);
+  text-align: center;
+  touch-action: none;
+}
+.h-dials button:active {
+  box-shadow: inset 0 0 0 1.5px var(--acid);
+}
+@media (pointer: coarse) {
+  .h-stick .pad {
+    width: 128px;
+    height: 128px;
+  }
+  .h-buttons button {
+    min-height: 44px;
+  }
+  .h-dials button {
+    height: 44px;
+  }
+}
+/* Photos and film from its camera. */
+.h-shot {
+  display: grid;
+  grid-template-columns: 74px 1fr;
+  gap: 10px;
+  align-items: center;
+  font-size: 12.5px;
+}
+.h-shot img,
+.h-shot video {
+  width: 74px;
+  border-radius: 6px;
+  display: block;
+}
+.h-shot a {
+  color: var(--ink);
+}
+.h-shot small {
+  display: block;
+  color: var(--dim);
+}
+.h-on {
+  color: #ff9a78;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
