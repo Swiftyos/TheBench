@@ -10,7 +10,7 @@ target/
 *.tsbuildinfo
 .vite/
 coverage/
-.cluade/worktrees
+.claude/worktrees/
 
 # Secrets and local settings
 .env
@@ -29,6 +29,5 @@ video/
 tests/scratch*
 tests/*.scratch.test.ts
 
-# npm's package-lock.json is the one that counts
-pnpm-lock.yaml
-pnpm-workspace.yaml
+# pnpm-lock.yaml is the one that counts
+package-lock.json

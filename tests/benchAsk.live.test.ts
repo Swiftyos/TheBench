@@ -1,5 +1,5 @@
 // Asks a real model what each of many projects is and which recipe makes it, and keeps every answer. For seeing what's missing, and for comparing models.
-// BENCH_URL=http://127.0.0.1:9942/v1 LIST=projects.json OUT=answers.json [MODEL=name] [LANES=4] [WHICH=1] [MOST=100] npx vitest run tests/benchAsk.live.test.ts
+// BENCH_URL=http://127.0.0.1:9942/v1 LIST=projects.json OUT=answers.json [MODEL=name] [LANES=4] [WHICH=1] [MOST=100] pnpm exec vitest run tests/benchAsk.live.test.ts
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { it } from "vitest";
 import { extractJson } from "../src/bench/design";

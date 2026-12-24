@@ -1,5 +1,5 @@
 // Builds the ideas the small model thought up, with every check, and draws them. Where it wasn't sure how the thing goes together, both ways are built.
-// FILE=ideas.json (from the model: [{ ask, idea, other?, found, notes }]) OUT=folder [ONLY=regex] npx vitest run tests/benchIdeas.built.live.test.ts
+// FILE=ideas.json (from the model: [{ ask, idea, other?, found, notes }]) OUT=folder [ONLY=regex] pnpm exec vitest run tests/benchIdeas.built.live.test.ts
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { it } from "vitest";
 import { crowded, shattered } from "../src/bench/lab/clash";

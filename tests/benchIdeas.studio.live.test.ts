@@ -1,5 +1,5 @@
 // Runs asks through the real studio with a real model and keeps everything: what it understood, who chose what and why, every check, the run, the numbers and a picture.
-// BENCH_URL=http://127.0.0.1:9942/v1 SET=projects|unseen|turns|blind|swaps|learn OUT=folder [FILE=asks.json] [ONLY=regex] [PART=0/2] [LANES=2] [ASKS="ask|ask"] [ROUTE=studio] [RESUME=1] npx vitest run tests/benchIdeas.studio.live.test.ts
+// BENCH_URL=http://127.0.0.1:9942/v1 SET=projects|unseen|turns|blind|swaps|learn OUT=folder [FILE=asks.json] [ONLY=regex] [PART=0/2] [LANES=2] [ASKS="ask|ask"] [ROUTE=studio] [RESUME=1] pnpm exec vitest run tests/benchIdeas.studio.live.test.ts
 // PEN=http://127.0.0.1:9943/v1 has a bigger model there do the drawing. LIB=things.json gives it known things to start from. RECIPES=off leaves out every ready-made kind, machines too, so everything is drawn.
 // Which way an ask goes is settled by `route`, the same function the page uses. ROUTE=studio skips the small gadgets, as the toolbox does.
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";

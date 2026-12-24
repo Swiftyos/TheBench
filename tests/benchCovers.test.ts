@@ -1,5 +1,5 @@
 // Keeps docs/engineering-list.md honest. Every sum, file and test it names has to be there, a topic marked "tested" has to be held to an answer in a test it names, and its tables have to say what src/bench/lab/book/covers.ts says.
-// After a change to that list, write its tables into the doc again with: WRITE=1 npx vitest run tests/benchCovers.test.ts
+// After a change to that list, write its tables into the doc again with: WRITE=1 pnpm exec vitest run tests/benchCovers.test.ts
 // Below that is a sample from all over the list: each sum is asked for by its name, and the plain formula is worked out here.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";

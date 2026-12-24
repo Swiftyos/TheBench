@@ -37,6 +37,6 @@ if [ -d dist-desktop/Bench.app ]; then to="dist-desktop/old/Bench-$old.app"; [ !
 mv "$new/Bench.app" dist-desktop/Bench.app; open dist-desktop/Bench.app
 rm -rf dist; mv "$new/page" dist; [ ! -f "$new/bench-mcp.mjs" ] || { mkdir -p dist-mcp; mv "$new/bench-mcp.mjs" dist-mcp/bench-mcp.mjs; }
 pid="$(lsof -ti tcp:5198 -sTCP:LISTEN 2>/dev/null | head -1)"
-if [ -n "$pid" ] && [ "$(lsof -a -p "$pid" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')" = "$here" ]; then kill "$pid"; sleep 1; (nohup npx vite preview --port 5198 --strictPort --host 127.0.0.1 > dist-desktop/page.log 2>&1 &); fi
+if [ -n "$pid" ] && [ "$(lsof -a -p "$pid" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')" = "$here" ]; then kill "$pid"; sleep 1; (nohup pnpm exec vite preview --port 5198 --strictPort --host 127.0.0.1 > dist-desktop/page.log 2>&1 &); fi
 i=0; until lsof -ti tcp:23624 -sTCP:LISTEN > /dev/null 2>&1; do i=$((i+1)); [ $i -lt 60 ] || { echo "Bench $v was opened but isn't answering yet."; exit 1; }; sleep 0.5; done
 echo "Bench $v is open."

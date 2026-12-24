@@ -9,7 +9,7 @@ Measure, change one thing, measure again. Keep nothing that doesn't show up in t
 1. **Name the slow thing** as one action on one design, such as "opening the robot dog". Write down its time now.
 2. **Find where the time goes.**
    - Work with no screen: `node --cpu-prof`, on a bundled script or a single test.
-   - The page: a performance recording in the browser, of a built page. `npm run dev` is slower and misleads.
+   - The page: a performance recording in the browser, of a built page. `pnpm dev` is slower and misleads.
    - Drawing: `tests/look/places.html` with `&time=40` times that many frames in each place.
 3. **If it's engineering simulation, move it to Rust.** Heavy solvers belong in `engine/`, so use `change-engine` and don't tune them here.
 4. **Otherwise fix the biggest cost first.** In this order:

@@ -144,7 +144,7 @@ That makes `dist-desktop/Bench.app`. It needs Rust, Node 22 and Xcode's command 
 | Setting | What it does |
 | --- | --- |
 | `VITE_SHARE_BASE=https://…/bench.html` | Where shared links point. Without it they point at the app on the same Mac, so set it once the page is on the web. |
-| `RUNTIME=1` | Packs the 109 MB that "Run one inside the browser" needs. Without it that choice doesn't work in the app. Models in llama.cpp, LM Studio and Ollama do. |
+| `RUNTIME=1` | Packs the 83 MB that "Run one inside the browser" needs. Without it that choice doesn't work in the app. Models in llama.cpp, LM Studio and Ollama do. |
 | `PROBE=1` | Makes the copy that the tests drive. Don't hand that one out. |
 | `KEEP_WEB=1` | Uses the pages from the last build again, when only the Rust has changed. |
 
@@ -210,8 +210,8 @@ The rules stay in one place, the TypeScript in `src/bench/mcp/`. Rust only carri
 ```sh
 cargo test --release --manifest-path desktop/Cargo.toml
 PROBE=1 sh scripts/build-desktop.sh desktop/target/probe
-npx vitest run tests/benchDesk.test.ts
-BENCH_APP=$PWD/desktop/target/probe/Bench.app/Contents/MacOS/Bench npx vitest run --config desktop/vitest.config.ts
+pnpm exec vitest run tests/benchDesk.test.ts
+BENCH_APP=$PWD/desktop/target/probe/Bench.app/Contents/MacOS/Bench pnpm exec vitest run --config desktop/vitest.config.ts
 ```
 
 The first checks the Rust, and holds the wind tunnel to the engine's own answers bit by bit. The third drives the app itself, with a pretend model server. The last puts the checks in `tests/benchMcp.test.ts`, unchanged, to the Rust listener. The copy for tests shows nothing on the screen, never takes the keyboard, starts no real model, and keeps everything in the folder that `BENCH_HOME` names.

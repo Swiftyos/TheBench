@@ -1,4 +1,4 @@
-// Plain words to jobs, with a real model, on real machines, and then the simulator does them. Needs a model server: BENCH_URL=http://127.0.0.1:9942/v1 OUT=<file> npx vitest run tests/benchIdeas.jobs.live.test.ts
+// Plain words to jobs, with a real model, on real machines, and then the simulator does them. Needs a model server: BENCH_URL=http://127.0.0.1:9942/v1 OUT=<file> pnpm exec vitest run tests/benchIdeas.jobs.live.test.ts
 import { readFileSync, writeFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { extractJson } from "../src/bench/design";

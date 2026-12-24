@@ -27,7 +27,7 @@ Of 127 topics, 96 are tested, 1 works for one kind of design only, 11 are words 
 
 Short names such as `beam` are sums. They're in `src/bench/lab/hand.ts`, `life.ts` and `book/`. Names such as `benchLife` are tests: `tests/benchLife.test.ts`. The ones that end in `.rs` are in `engine/tests/`. The Bench can also do sums that aren't on this list, such as springs, lead screws, keys, snap hooks, insulation and solar panels.
 
-The tables come from `src/bench/lab/book/covers.ts`. After a change there, run `WRITE=1 npx vitest run tests/benchCovers.test.ts` to write them again. That test fails when the tables are out of step, when something they name isn't there, or when a topic marked as tested isn't held to an answer.
+The tables come from `src/bench/lab/book/covers.ts`. After a change there, run `WRITE=1 pnpm exec vitest run tests/benchCovers.test.ts` to write them again. That test fails when the tables are out of step, when something they name isn't there, or when a topic marked as tested isn't held to an answer.
 
 <!-- tables -->
 ## Starting out
@@ -75,19 +75,19 @@ The tables come from `src/bench/lab/book/covers.ts`. After a change there, run `
 | --- | --- | --- | --- | --- |
 | Frames, with loose or stiff corners | Tested | `engine/src/frame.rs`, `engine/src/struts.rs` | A shelf, a portal frame, and the ten-bar truss that many people have solved. In `frame.rs` and `struts.rs` | No. Ready-made machines with a strength test get it by themselves. Nobody can ask for it yet. |
 | Stress and stretch in a solid part | Tested | `engine/src/field.rs` | A pulled bar, a bent bar, Peterson's plate with a hole, and what CalculiX says about a plate and a bracket. In `field.rs` and `side.rs` | No. Ready-made machines with a strength test get it by themselves, and so do printed arms and legs that carry a load. |
-| Bending | Tested | `beam` | Shigley 4-10 and 4-13, and the standard formulas. In `benchLife` | Only when asked. Say arm, shelf, fixed or prop, in small letters. It takes any other word for a bar held at both ends, and an arm then looks five times stronger than it is. Things made from scratch get their thickness from a bending sum of their own. |
-| How far a bar sags | Tested | `beam` | Shigley 4-10 and 4-13, and the standard formulas. In `benchLife` | Only when asked. The same goes for its words. |
+| Bending | Tested | `beam` | Shigley 4-10 and 4-13, and the standard formulas. In `benchLife` | Only when asked. Things made from scratch get their thickness from a bending sum of their own. |
+| How far a bar sags | Tested | `beam` | Shigley 4-10 and 4-13, and the standard formulas. In `benchLife` | Only when asked. |
 | How steeply a bent bar leans at its ends | Missing | Nothing | Nothing | No. |
 | Twisting | Tested | `shaft`, `engine/src/frame.rs` | Shigley 7-1, and Timoshenko and Goodier's table for flat bars. In `benchLife` and `frame.rs` | Only when asked. |
 | Thin pipes and tanks | Tested | `tank` | Worked examples for ASME VIII-1. In `benchWarm` | Only when asked. |
 | Thick pipes and rings | Tested | `pressfit`, `tank` | Shigley 3-110 and 3-117, and Lamé's exact answer. In `benchLife` and `benchWarm` | Only when asked. |
 | Domes and round ends | Tested | `dome`, `tank` | Megyesy's handbook, Timoshenko and Gere, and worked examples for ASME VIII-1. In `benchWarm` | Only when asked. |
 | Flat plates, round and square | Tested | `plate` | Timoshenko's tables and Machinery's Handbook. In `benchWarm` | Only when asked. Plates with holes or ribs aren't covered. |
-| Legs that bow out sideways | Tested | `column`, `engine/src/frame.rs` | Shigley 4-108 and 4-109, and Euler's exact answer. In `benchLife` and `frame.rs` | Only when asked. Say tube for a round hollow one and box for a square one, in small letters. It takes any other word, such as pipe, for a solid square bar, and that looks over three times stronger. |
+| Legs that bow out sideways | Tested | `column`, `engine/src/frame.rs` | Shigley 4-108 and 4-109, and Euler's exact answer. In `benchLife` and `frame.rs` | Only when asked. |
 | Stress that piles up at holes, steps and corners | Tested | `shaft`, `src/bench/lab/life.ts`, `engine/src/field.rs` | Peterson's and Shigley's charts, and what CalculiX says about a hole and a rounded corner. In `benchLife`, `field.rs` and `side.rs` | Only when asked. A design's part is judged by its stress averaged over 2 mm. Beside a hole that's 10 to 40% less than the highest, and the smaller the hole the more it leaves out. |
 | The ways a part gives out: worn by use, sagging for years, or a knock | Tested | `fatigue`, `creep`, `drop` | Shigley, makers' creep charts, and the University of New Mexico on knocks. In `benchLife` | Only when asked. |
 | Brittle things pulled two ways at once | Missing | Nothing | Nothing | No. |
-| A crack that grows until the part snaps | Tested | `prove` | Atlas of Engineering's exercises 5 and 18, MIT 2.002, and a cracked plate worked out on Wikipedia. In `benchLasting` | Only when asked. Use `crack` only for a part far wider than its crack. In steel 10 mm wide it promises 2.3 times too many loads. |
+| A crack that grows until the part snaps | Tested | `prove` | Atlas of Engineering's exercises 5 and 18, MIT 2.002, and a cracked plate worked out on Wikipedia. In `benchLasting` | Only when asked. |
 | Bending and twisting at once | Tested | `shaft`, `engine/src/field.rs` | Shigley 7-1 and 7-5. In `benchLife` and `field.rs` | Only when asked. |
 | The biggest and smallest stress at a spot, and which way they run | Missing | Nothing | Nothing | No. |
 | Loads that come back thousands of times | Tested | `fatigue`, `life` | Shigley 6-1 to 6-63, and ASTM E1049's way of counting a jumbled load. In `benchLife` | Only when asked. Machines that record the loads on their joints get it by themselves. |
@@ -179,7 +179,7 @@ The tables come from `src/bench/lab/book/covers.ts`. After a change there, run `
 | Joining the ends of two shafts | Tested | `coupling` | KTR, Lovejoy, Timken, and Elesa and Ganter. In `benchTurning` | Only when asked. |
 | Cams | Tested | `cam` | Machinery's Handbook, and exact sums. In `benchTurning` | Only when asked. |
 | Clutches and brakes | Tested | `clutch`, `bandbrake`, `stopping` | CodeCogs, Dunn, Bhandari and OpenStax. In `benchTurning` | Only when asked. |
-| Pulleys, belts, chains and ropes | Tested | `belt`, `chain`, `hoist` | Shigley 17-2, Machinery's Handbook, Tsubaki, and Crosby and Lobben on hoists. In `benchLife` and `benchTurning` | Only when asked. `belt` takes a kind it doesn't know for a flat belt, so say gt2-2 and not GT2. |
+| Pulleys, belts, chains and ropes | Tested | `belt`, `chain`, `hoist` | Shigley 17-2, Machinery's Handbook, Tsubaki, and Crosby and Lobben on hoists. In `benchLife` and `benchTurning` | Only when asked. |
 | Which kind of drive to use | Words only | `whichdrive`, `whichslide` | Nothing published | Only when asked. It works out every kind and puts them in order. No published answer settles which is best. |
 
 ## Quality, chance and planning
@@ -244,10 +244,5 @@ These gaps matter more than most of those:
 
 These came out wrong on 24 December 2026, through the tools that AI apps use. Take a line away once it's fixed.
 
-- **`beam`** knows `arm`, `shelf`, `fixed` and `prop`. It takes any other word for a bar held at both ends, even "Arm" with a capital letter. An arm that isn't strong enough then passes with four times to spare.
-- **`beam`** and **`column`** call a hollow bar `tube` if it's round and `box` if it's square. They take any other word, such as "pipe", for a solid square bar. A thin steel leg may then carry over three times too much.
-- **`crack`** leaves out that a crack gets worse faster as it eats through a narrow part. In steel 10 mm wide it promises 2.3 times too many loads. Use `prove`, which counts it.
 - **"A baby cot"** is drawn 580 mm long, less than half its proper size. "A cot" comes out right, at 1,289 mm.
 - **"A baby high chair"** comes out as an ordinary chair, and the Bench calls it finished. "A bunk bed for two children" comes out as a small play table.
-- **`pp`**, a soft plastic, is taken for copper. That makes the part look 14 times too strong. `pa`, plain nylon, is taken for nylon with carbon fibre in it.
-- **`belt`** takes a kind it doesn't know for a flat belt, `GT2` too. **`thread`** works out a hole it doesn't know without saying so. **`weld`** and **`glue`** stop with a program error.

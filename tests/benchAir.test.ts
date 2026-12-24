@@ -1,5 +1,5 @@
 // The six kinds of aircraft. At its usual size and at both ends of every setting: do the parts really go together, does anything touch as it moves, is the wiring sound, is it strong enough, does it balance, and does it take off, do its job and land?
-// Set AIR_TABLE to a path to have weights, minutes, prices and flights written out. One kind at a time: npx vitest run tests/benchAir.test.ts -t Helicopter
+// Set AIR_TABLE to a path to have weights, minutes, prices and flights written out. One kind at a time: pnpm exec vitest run tests/benchAir.test.ts -t Helicopter
 import { appendFileSync, writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { clashes, recorded } from "../src/bench/lab/clash";

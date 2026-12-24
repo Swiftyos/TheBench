@@ -1,4 +1,4 @@
-// Scores a real local model on Bench requests. Start llama-server, then: BENCH_URL=http://127.0.0.1:9941/v1 npx vitest run tests/benchLive.test.ts
+// Scores a real local model on Bench requests. Start llama-server, then: BENCH_URL=http://127.0.0.1:9941/v1 pnpm exec vitest run tests/benchLive.test.ts
 import { writeFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { design, STARTERS } from "../src/bench/design";

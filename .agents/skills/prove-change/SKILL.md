@@ -7,7 +7,7 @@ description: Show that a code change in the Bench is right and broke nothing els
 1. **Bug fix: make it fail first.** Write a test that fails for the reason reported, then fix the cause. Something shared by many designs should be fixed where it's shared.
 2. **Check numbers against something outside the code:** a sum done by hand, a published example or a data sheet. Put the source in the test. A number copied from the code's own output proves nothing.
 3. **Try the edges:** both ends of each slider, every extra on, none on, and words nobody planned for.
-4. **Run `npm test`**, then the test files closest to the change.
+4. **Run `pnpm test`**, then the test files closest to the change.
 5. **Judge it:** `node scripts/judge/judge.mjs --mine <every file you changed>`. It compares designs, cost, download and tests with and without your change. Pass `--meant` only for differences you can explain, and report each one.
 6. **Before a merge, run the full path** in parts, as `AGENTS.md` shows.
 

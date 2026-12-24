@@ -1,22 +1,34 @@
 # Protoran Bench
 
-Say what you want to make. The Bench designs it in 3D, tests it, and gives you what you need to build it: a guide, a shopping list, drawings, files to print and cut, wiring and code.
+An engineering toolkit for local AI, so it can design and build anything.
 
-It runs on your own machine, with a small local model reading what you type. You can also change, test and make designs with no model at all.
+> **Heavy work in progress.** Things change daily, some are half built, and some answers will be wrong. The simulations are models. Before anything has to hold a person up, or could hurt one, test the real thing.
 
 ![A drone in the Bench, being changed in plain words](docs/bench.jpg)
 
-It designs drones, planes, robots, arms, furniture, gadgets, computer chips, antennas, radio transmitters and everyday things such as a bag or a bottle.
+## The idea
 
-> The simulations are models. Before anything has to hold a person up, or could hurt one, test the real thing.
+The idea is that with a capable enough harness, even a small language model can design what you want.
+
+The work is shared out. A small model on your own computer is good at reading what you say and answering narrow questions, so that's its job. The code around it is the engineer: it works out sizes, strength, joints, wiring and checks.
+
+Three things make that work:
+
+- **Simulation.** A design is tested before you're told it works: motion, strength, vibration, air, heat, fields, radio and circuits. The heavy sums are in a physics engine written in Rust.
+- **Computational design and optimisation.** The Bench works a shape out from the job it has to do and the loads on it. It tries many versions, and takes out material that isn't earning its place.
+- **Design for manufacture, with your equipment.** Tick the tools you have. A part worked out from its job is then made a way you can really make it, such as bought, cut from a sheet or 3D printed. You get a guide, a shopping list, drawings, files to print and cut, wiring and code.
+
+The goal is anything. Today it has a go at drones, planes, robots, arms, furniture, gadgets, computer chips, antennas, radio transmitters and everyday things such as a bag or a bottle. Some are far better than others. Not every kind of design takes your tools into account yet.
+
+You can also change, test and make designs with no model at all.
 
 ## Run it in a browser
 
-You need Node 22.12 or later.
+You need Node 22.19 or later, and [pnpm](https://pnpm.io/installation).
 
 ```sh
-npm ci
-npm run dev
+pnpm install --frozen-lockfile
+pnpm dev
 ```
 
 Then open the address it prints, with `/bench.html` on the end.
@@ -24,7 +36,7 @@ Then open the address it prints, with `/bench.html` on the end.
 ## The Mac app
 
 ```sh
-npm ci
+pnpm install --frozen-lockfile
 sh scripts/build-desktop.sh
 ```
 
@@ -46,9 +58,9 @@ See [docs/mcp.md](docs/mcp.md).
 
 | Command | What it does |
 | --- | --- |
-| `npm test` | The quick checks: types and the fast tests. For after every change. |
-| `npm run test:full` | Every test that needs no model, all the builds, and the Rust. For before a merge or a release. |
-| `npm run build` | Checks the types and builds the pages into `dist/`. |
+| `pnpm test` | The quick checks: types and the fast tests. For after every change. |
+| `pnpm test:full` | Every test that needs no model, all the builds, and the Rust. For before a merge or a release. |
+| `pnpm build` | Checks the types and builds the pages into `dist/`. |
 | `sh scripts/build-engine.sh` | Builds the physics engine again, after changing `engine/`. |
 | `node scripts/judge/judge.mjs --mine <files>` | Says whether a change made things better or worse. See [docs/judge.md](docs/judge.md). |
 | `sh scripts/release.sh` | Builds a release into `dist-desktop/new`. The version number is at the top of `src/bench/version.ts`. |
@@ -58,11 +70,11 @@ See [docs/mcp.md](docs/mcp.md).
 | `src/bench/` | The Bench itself |
 | `engine/` | The physics, in Rust with no outside crates |
 | `desktop/` | The Mac app, in Rust with no outside crates |
-| `src/`, `index.html`, `studio.html`, `stickers.html` | The PALWARE site and Pal, an earlier design agent |
-| `workbench/` | A small Mac helper for Pal |
-| `hardware/` | Pip and the Micro Duck, two robot designs on paper. Neither has been built |
-| `legacy/` | The first version of the site, kept for reference |
+
+## Licence
+
+[MIT, except that Anthropic may not use the code](LICENSE). That makes it source available rather than open source in the strict sense.
 
 ## Other people's work
 
-`public/runtime/` has ONNX Runtime, Transformers.js and the licence for Liquid AI's models, and `public/assets/` has three fonts. Their licences are beside them.
+This keeps its own licence. `public/runtime/` has ONNX Runtime, Transformers.js and the licence for Liquid AI's models, and `public/assets/` has the fonts. Their licences are beside them. The lettering on drawings is [osifont](https://github.com/hikikomori82/osifont) (LGPL 3 with the font exception), and the 3D lettering is made from Barlow (Open Font Licence).

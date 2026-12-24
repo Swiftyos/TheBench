@@ -1,5 +1,5 @@
 // A small model working by itself with the toolbox, the way it would over MCP: it gets the tools, somebody's words, and nobody to help. Keeps every call and answer, how long each took, and what it ended up with.
-// BENCH_URL=http://127.0.0.1:9942/v1 OUT=folder [ASKS="ask|ask"] [SET=projects|unseen|unseen2|blind|kinds] [FILE=asks.json] [ONLY=regex] [TOOLS=start_design,change_design] [LANES=1] npx vitest run tests/benchTools.alone.live.test.ts
+// BENCH_URL=http://127.0.0.1:9942/v1 OUT=folder [ASKS="ask|ask"] [SET=projects|unseen|unseen2|blind|kinds] [FILE=asks.json] [ONLY=regex] [TOOLS=start_design,change_design] [LANES=1] pnpm exec vitest run tests/benchTools.alone.live.test.ts
 // SET=swaps gives it a design that's already started and one change somebody asks for, and marks what came of it: FILE as benchIdeas.blind.ts reads it.
 // SET=kinds stops as soon as it's settled what the thing is, and marks that against FILE: [{ ask, kind: ["thing/bag"], none: may be turned down }].
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";

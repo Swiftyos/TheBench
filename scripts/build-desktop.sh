@@ -1,7 +1,7 @@
 #!/bin/sh
 # Makes dist-desktop/Bench.app, the Bench as a Mac app. It needs Rust, Node 22 and Xcode's command line tools, and downloads nothing.
 # Give it a folder to put the app somewhere else. PROBE=1 makes the copy the tests drive, which is never the one to hand out.
-# VITE_SHARE_BASE says where shared links point, for when the page is on the web. RUNTIME=1 packs the 109 MB that running a model inside the page needs.
+# VITE_SHARE_BASE says where shared links point, for when the page is on the web. RUNTIME=1 packs the 83 MB that running a model inside the page needs.
 set -e
 cd "$(dirname "$0")/.."
 out="${1:-dist-desktop}"; mkdir -p "$out"; out="$(cd "$out" && pwd)"; app="$out/Bench.app"; web="${WEB:-$PWD/desktop/target/web}"
@@ -12,7 +12,7 @@ export MACOSX_DEPLOYMENT_TARGET=14.0 CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$PWD/
 # The version is the page's own, from src/bench/version.ts. How many there have been is the build number.
 export BENCH_VERSION="$(sed -n 's/^ *{ v: "\([0-9.]*\)".*/\1/p' src/bench/version.ts | head -1)"; count="$(grep -c '^ *{ v: "' src/bench/version.ts)"; [ -n "$BENCH_VERSION" ] || { echo "src/bench/version.ts has no version in it."; exit 1; }
 cargo build --quiet --release --manifest-path desktop/Cargo.toml ${PROBE:+--features probe}
-if [ -z "$KEEP_WEB" ]; then rm -rf "$web"; for part in page door hands; do OUT="$web" PART="$part" npx vite build --config desktop/vite.config.ts; done; node desktop/icon.mjs "$web"; iconutil -c icns -o "$web/Bench.icns" "$web/Bench.iconset"; fi
+if [ -z "$KEEP_WEB" ]; then rm -rf "$web"; for part in page door hands; do OUT="$web" PART="$part" pnpm exec vite build --config desktop/vite.config.ts; done; node desktop/icon.mjs "$web"; iconutil -c icns -o "$web/Bench.icns" "$web/Bench.iconset"; fi
 
 rm -rf "$app"; mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources/page/assets"; here="$app/Contents/Resources"
 cp "$CARGO_TARGET_DIR/release/Bench" "$app/Contents/MacOS/"; cp desktop/Info.plist "$app/Contents/"; printf 'APPL????' > "$app/Contents/PkgInfo"

@@ -16,7 +16,7 @@ Somebody says what they want to make. The Bench designs it in 3D, tests it, and 
 
 ## Hooks
 
-`npm install` turns them on by pointing git at `.githooks/`. To do it by hand: `git config core.hooksPath .githooks`.
+`pnpm install` turns them on by pointing git at `.githooks/`. To do it by hand: `git config core.hooksPath .githooks`.
 
 | Hook | What it checks |
 | --- | --- |
@@ -30,23 +30,23 @@ The rules are in `scripts/attribution.mjs`, and `tests/attribution.test.ts` test
 
 | | Fast | Full |
 | --- | --- | --- |
-| Run | `npm test` | `npm run test:full` |
+| Run | `pnpm test` | `pnpm test:full` |
 | When | After every change | Before a merge or a release |
 | Covers | AI credit, types, and the quick tests | Those, every other test that needs no model, the page and MCP builds, the Rust tests, and the Mac app driven out of sight |
 
-Then test what you changed: `npx vitest run tests/benchRide.test.ts`.
+Then test what you changed: `pnpm exec vitest run tests/benchRide.test.ts`.
 
 The full path takes a long time. Its parts don't depend on each other, so run them apart:
 
 ```sh
-npm run test:full -- --only credit,types,build,tools
-npm run test:full -- --only tests --part 1/4     # and 2/4, 3/4, 4/4
-npm run test:full -- --only engine,desktop,app
+pnpm test:full --only credit,types,build,tools
+pnpm test:full --only tests --part 1/4     # and 2/4, 3/4, 4/4
+pnpm test:full --only engine,desktop,app
 ```
 
 It uses fewer cores when the computer is busy. Whole logs are in `node_modules/.cache/check/`.
 
-- Don't run bare `npx vitest run`. It includes scratch tests, which are private notes and may write anywhere.
+- Don't run bare `pnpm exec vitest run`. It includes scratch tests, which are private notes and may write anywhere.
 - Tests with `live` in the name need a model. The top of each one says how to run it.
 - To see whether a change made anything worse, use the judge: `node scripts/judge/judge.mjs --mine <your files>`. See `docs/judge.md`.
 - When you report results, name what failed and what you didn't run.

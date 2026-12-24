@@ -1,4 +1,4 @@
-// Runs every idea through a real model. BENCH_URL=http://127.0.0.1:9942/v1 BENCH_RESULTS=out.json npx vitest run tests/benchIdeas.live.test.ts
+// Runs every idea through a real model. BENCH_URL=http://127.0.0.1:9942/v1 BENCH_RESULTS=out.json pnpm exec vitest run tests/benchIdeas.live.test.ts
 import { writeFileSync } from "node:fs";
 import { it } from "vitest";
 import { design } from "../src/bench/design";

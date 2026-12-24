@@ -36,6 +36,7 @@ Contents:
 | `make_files` | Writes everything needed to build a finished design into a folder: a guide, the shopping list, drawings, what to print and cut, the circuit and the code. It runs every check first, and makes nothing for a design that fails one. |
 | `make_xplane` | Turns a drone, plane, jet, VTOL or helicopter into a folder X-Plane 11 can fly, with a cockpit that has working dials. |
 | `draw_antenna` | Simulates an antenna of the model's own shape, given as wires, or as copper on a board. For when none of the usual shapes will do. |
+| `draw_design` | Designs something by drawing it, for a thing none of the other ways covers. |
 | `share_design`, `open_shared` | Makes a link with the whole design inside it, and opens one. |
 | `list_designs` | The designs kept on this machine. |
 
@@ -296,7 +297,7 @@ The options for small models go in the address: `http://127.0.0.1:23624/mcp?room
 
 ## Link the web page
 
-The Bench is also a web page. A page can use the tools on your machine too, once you've let it. The page has no button for this yet: `src/bench/mcp/client.ts` does the work behind one, and this is how it goes.
+The Bench is also a web page. A page can use the tools on your machine too, once you've let it. On the page, it's the button under Designs from your AI apps. This is how it goes.
 
 1. Have the Mac app open, or leave `node dist-mcp/bench-mcp.mjs --http` running.
 2. On the page, ask to link. The app's panel opens by itself, or the terminal shows it: the page's name and address, and a six-digit code.

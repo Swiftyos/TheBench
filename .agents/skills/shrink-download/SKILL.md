@@ -4,7 +4,7 @@ description: Make the Bench's pages, offline copy and Mac app smaller and quicke
 ---
 # Shrink the download
 
-1. **Measure:** `npm run test:full -- --only build`, then list `node_modules/.cache/check/dist/assets` by size. Compare compressed sizes, since those are what people wait for.
+1. **Measure:** `pnpm test:full --only build`, then list `node_modules/.cache/check/dist/assets` by size. Compare compressed sizes, since those are what people wait for.
 2. **Find out what's in the biggest file.** Build with source maps into a temporary folder and add up the sources in the map.
 3. **Load it later.** Anything not needed for the first screen goes behind `import()` or `lazy()`, as `src/bench/Bench.tsx` does for its rooms. One ordinary import anywhere in the first screen's code pulls the whole thing back in.
 4. **Look for copies.** The page and its worker are bundled apart, so big tables can be in both.

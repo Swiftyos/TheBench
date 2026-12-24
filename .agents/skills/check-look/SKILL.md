@@ -4,7 +4,7 @@ description: Judge the Bench's 3D designs and screens by eye, with real pictures
 ---
 # Check how it looks
 
-1. **Start the page:** `npm run dev -- --port <a free port>`. Leave other sessions' servers alone.
+1. **Start the page:** `pnpm dev --port <a free port>`. Leave other sessions' servers alone.
 2. **Open the page that shows it:**
 
    | Page | Shows |

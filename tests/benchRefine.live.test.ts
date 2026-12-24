@@ -1,4 +1,4 @@
-// Scores change requests on a real model. BENCH_URL=http://127.0.0.1:9942/v1 BENCH_RESULTS=out.json BENCH_SET=tuned|held-out|fresh|chains npx vitest run tests/benchRefine.live.test.ts
+// Scores change requests on a real model. BENCH_URL=http://127.0.0.1:9942/v1 BENCH_RESULTS=out.json BENCH_SET=tuned|held-out|fresh|chains pnpm exec vitest run tests/benchRefine.live.test.ts
 import { writeFileSync } from "node:fs";
 import { it } from "vitest";
 import { refine } from "../src/bench/refine";

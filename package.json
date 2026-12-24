@@ -1,6 +1,7 @@
 {
   "name": "palware",
   "private": true,
+  "packageManager": "pnpm@11.17.0",
   "version": "0.2.0",
   "type": "module",
   "scripts": {

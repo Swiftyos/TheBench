@@ -1,4 +1,4 @@
 #!/bin/sh
-# Stops credit to AI tools. The rules are in scripts/attribution.mjs, and `npm install` turns the hooks on.
+# Stops credit to AI tools. The rules are in scripts/attribution.mjs, and `pnpm install` turns the hooks on.
 command -v node > /dev/null || { echo "The pre-push check needs Node, and it isn't on the PATH here." >&2; exit 1; }
 exec node "$(git rev-parse --show-toplevel)/scripts/attribution.mjs" push "$1"

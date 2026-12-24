@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Keeps credit to AI tools out of commits and files. The hooks in .githooks run it; so does `npm test`.
+// Keeps credit to AI tools out of commits and files. The hooks in .githooks run it; so does `pnpm test`.
 //   staged          what's about to be committed, and whose name is on it
 //   message <file>  a commit message
 //   push            every commit about to be pushed, read from git's pre-push input

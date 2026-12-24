@@ -19,7 +19,7 @@ To move a TypeScript solver here, keep the old one until the new one matches it 
 1. **Start from a known answer.** Add a test in `engine/tests/` against a published result or an exact formula, with its source, before changing the code. Give the error allowed and why.
 2. **Change it.** What the page can call is in `engine/src/abi.rs`, and its other side is `src/bench/sim/engine.ts`. Change both together.
 3. **Test:** `cargo test --release --manifest-path engine/Cargo.toml`. Add `--test solid` for one file.
-4. **Rebuild:** `sh scripts/build-engine.sh`. With `check` it runs the known-answer tests and refreshes the proof table shown in the app. A new test file has to be added to the list in that script. Commit `engine.wasm` with the source it came from.
+4. **Rebuild:** `sh scripts/build-engine.sh`. With `check` it runs the known-answer tests and refreshes the proof table shown in the app. Commit `engine.wasm` with the source it came from.
 5. **Test the Mac app's copy:** `cargo test --release --manifest-path desktop/Cargo.toml`. The wind tunnel must match to the last bit.
 6. **Judge it:** `node scripts/judge/judge.mjs --mine engine src/bench/sim`.
 
