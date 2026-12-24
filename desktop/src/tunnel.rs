@@ -1,32 +1,32 @@
 //! The wind tunnel of `engine/src/fluid.rs` on several cores. The sums are the same ones in the same order, so the answers are the same to the last bit, and the tests hold it to that.
 //! The tunnel is cut into slabs from bottom to top, one for each core. Each core only touches its own slab, and after every step it sends its neighbours the layer of air that's about to blow into them.
 use crate::cocoa::{fast_cores, four::L, hurry, V};
-use engine::fluid::{Edge, HOP};
+use engine::{fluid::{bump, faces, mirror, resolved, shove, slid, still, stirred, Around, Edge, HOP}, math::V3};
 use std::{array::from_fn, cell::RefCell, collections::HashMap, sync::mpsc::{channel, Receiver, Sender}, thread};
 
-const W: [f32; 19] = { let mut w = [1.0 / 36.0; 19]; w[0] = 1.0 / 3.0; let mut i = 1; while i < 7 { w[i] = 1.0 / 18.0; i += 1 } w };
 const fn back(i: usize) -> usize { if i == 0 { 0 } else if i % 2 == 1 { i + 1 } else { i - 1 } }
-fn still(u: f32) -> [f32; 19] { from_fn(|i| { let cu = HOP[i][0] as f32 * u; W[i] * (3.0 * cu + 4.5 * cu * cu - 1.5 * u * u) }) }
 /// The five hops that go up a layer, and the five that go down.
 fn crossing(up: bool) -> [usize; 5] { let mut l = (1..19).filter(|i| HOP[*i][2] == if up { 1 } else { -1 }); from_fn(|_| l.next().unwrap()) }
 
 /// The numbers every slab needs.
 #[derive(Clone, Copy)] struct Air { nx: usize, ny: usize, sx: usize, sxy: usize, speed: f32, thick: f32, eddy: f32, sides: Edge, floor: Edge }
 /// Layers of cells with a spare one below and above. `f` is the air now and `g` the air next.
-struct Slab { air: Air, nz: usize, first: bool, last: bool, s: usize, f: Vec<f32>, g: Vec<f32>, /** Where air next to the shape bounces: its cell, the solid cell it would have come from, and the hop. */ links: Vec<(u32, u32, u8)>, cells: Vec<u32> }
+struct Slab { air: Air, nz: usize, first: bool, last: bool, s: usize, f: Vec<f32>, g: Vec<f32>, /** Where air next to the shape bounces: its cell, the solid cell it would have come from, and the hop. */ links: Vec<(u32, u32, u8)>, /** Which way the surface faces beside each of those cells. */ faces: Vec<[f32; 3]>, slip: f32, /** Cells round the outside, where they are, and what blows in from each. */ rim: Vec<(u32, [i32; 3], [f32; 19])>, cells: Vec<u32> }
 impl Slab {
-    /// The air that bounces off the shape, one number for each link, in order.
-    fn bounce(&mut self) -> Vec<f32> { let s = self.s; self.links.iter().map(|&(c, from, i)| { let v = self.f[back(i as usize) * s + c as usize]; self.f[i as usize * s + from as usize] = v; v }).collect() }
+    /// The air that bounces off the shape, and what the sliding surface adds to it, for each link in order.
+    fn bounce(&mut self) -> Vec<(f32, f32)> {
+        let s = self.s; let (mut last, mut k, mut slide) = (u32::MAX, 0, [0f32; 3]); let mut o = Vec::with_capacity(self.links.len());
+        for &(c, from, i) in &self.links { let c_ = c as usize; if c != last { last = c; slide = slid(self.faces[k], self.slip, |j| self.f[j * s + c_]); k += 1; } let i = i as usize; let v = self.f[back(i) * s + c_]; let push = shove(i, slide); self.f[i * s + from as usize] = v + push; o.push((v, push)); } o
+    }
     fn edges(&mut self) {
-        let Air { nx, ny, sx, sxy, speed: u, sides, floor, .. } = self.air; let (rest, nz, s) = (still(u), self.nz, self.s);
-        for i in 0..19 { let f = &mut self.f[i * s..(i + 1) * s]; let r = rest[i];
-            for z in 0..nz + 2 { for y in 0..ny + 2 { let c = sx * y + sxy * z; f[c] = r; f[c + nx + 1] = f[c + nx]; } }
-            for z in 0..nz + 2 { let (a, b) = (sxy * z, sx * (ny + 1) + sxy * z); if sides == Edge::Wrap { f.copy_within(b - sx..b, a); f.copy_within(a + sx..a + 2 * sx, b); } else { f[a..a + sx].fill(r); f[b..b + sx].fill(r); } }
-            if floor != Edge::Wrap { let top = sxy * (nz + 1); if self.first { f[..sxy].fill(r) } if self.last { f[top..top + sxy].fill(r) } } }
-        if floor == Edge::Road && self.first { for i in crossing(true) { let (h, b) = (HOP[i], back(i)); let push = 6.0 * W[i] * u * h[0] as f32; for y in 0..ny { for x in 0..nx { let c = x + 1 + sx * (y + 1) + sxy; let to = (c as i32 - h[0] - h[1] * sx as i32 - sxy as i32) as usize; self.f[i * s + to] = self.f[b * s + c] + push; } } } }
+        let Air { nx, ny, sx, sxy, sides, floor, .. } = self.air; let (nz, s) = (self.nz, self.s);
+        for i in 0..19 { let f = &mut self.f[i * s..(i + 1) * s]; for (c, _, v) in &self.rim { f[*c as usize] = v[i]; }
+            for z in 0..nz + 2 { for y in 0..ny + 2 { let c = sx * y + sxy * z; f[c + nx + 1] = f[c + nx]; } }
+            if sides == Edge::Wrap { for z in 0..nz + 2 { let (a, b) = (sxy * z, sx * (ny + 1) + sxy * z); f.copy_within(b - sx..b, a); f.copy_within(a + sx..a + 2 * sx, b); } } }
+        if floor == Edge::Road && self.first { for i in crossing(true) { let from = mirror(i) * s + sxy; self.f.copy_within(from..from + sxy, i * s); } }
     }
     fn blow(&mut self) {
-        let Air { nx, ny, sx, sxy, thick, eddy, .. } = self.air; let s = self.s; let tau0 = L::all(3.0 * thick + 0.5); let c18 = L::all(18.0 * std::f32::consts::SQRT_2 * eddy * eddy); let (one, half) = (L::all(1.0), L::all(0.5)); let (k0, k1, k2) = (L::all(1.0 / 3.0), L::all(1.0 / 18.0), L::all(1.0 / 36.0)); let (c3, c45, c15, two) = (L::all(3.0), L::all(4.5), L::all(1.5), L::all(2.0));
+        let Air { nx, ny, sx, sxy, speed, thick, eddy, .. } = self.air; let s = self.s; let tau0 = L::all(3.0 * thick + 0.5); let eddy = stirred(thick, speed, eddy); let c18 = L::all(18.0 * std::f32::consts::SQRT_2 * eddy * eddy); let sure = resolved(thick, speed); let (share, rough) = (L::all(sure), L::all(1.0 - sure)); let (one, half, magic) = (L::all(1.0), L::all(0.5), L::all(3.0 / 16.0)); let (k0, k1, k2) = (L::all(1.0 / 3.0), L::all(1.0 / 18.0), L::all(1.0 / 36.0)); let (c3, c45, c15, two) = (L::all(3.0), L::all(4.5), L::all(1.5), L::all(2.0));
         let off: [isize; 19] = from_fn(|i| (i * s) as isize - HOP[i][0] as isize - HOP[i][1] as isize * sx as isize - HOP[i][2] as isize * sxy as isize); let f = &self.f; let mut hops = self.g.chunks_mut(s); let mut g: [&mut [f32]; 19] = from_fn(|_| hops.next().unwrap());
         for z in 1..=self.nz { for y in 1..=ny {
             let row = 1 + sx * y + sxy * z; let q_: [&[[f32; 4]]; 19] = from_fn(|i| { let a = (row as isize + off[i]) as usize; f[a..a + nx].as_chunks().0 }); let g_: [&mut [[f32; 4]]; 19] = g.each_mut().map(|h| h[row..row + nx].as_chunks_mut().0);
@@ -34,16 +34,19 @@ impl Slab {
                 let q: [L; 19] = from_fn(|i| L::get(&q_[i][x]));
                 // From here to the end of the loop this is fluid.rs, line for line.
                 let (s1, m1, s3, m3, s5, m5) = (q[1] + q[2], q[1] - q[2], q[3] + q[4], q[3] - q[4], q[5] + q[6], q[5] - q[6]); let (s7, m7, s9, m9, sb, mb) = (q[7] + q[8], q[7] - q[8], q[9] + q[10], q[9] - q[10], q[11] + q[12], q[11] - q[12]); let (sd, md, sf, mf, sh, mh) = (q[13] + q[14], q[13] - q[14], q[15] + q[16], q[15] - q[16], q[17] + q[18], q[17] - q[18]);
-                let dr = q[0] + s1 + s3 + s5 + s7 + s9 + sb + sd + sf + sh; let rho = one + dr; let inv = one / rho;
-                let ux = (m1 + m7 + m9 + mb + md) * inv; let uy = (m3 + m7 - m9 + mf + mh) * inv; let uz = (m5 + mb - md + mf - mh) * inv; let base = dr - rho * (c15 * (ux * ux + uy * uy + uz * uz));
-                let even = |w: L, cu: L| w * (base + rho * (c45 * cu * cu)); let odd = |w: L, cu: L| w * (rho * (c3 * cu));
+                let dr = q[0] + s1 + s3 + s5 + s7 + s9 + sb + sd + sf + sh;
+                let ux = m1 + m7 + m9 + mb + md; let uy = m3 + m7 - m9 + mf + mh; let uz = m5 + mb - md + mf - mh; let base = dr - c15 * (ux * ux + uy * uy + uz * uz);
+                // Even and odd halves of the balanced state for each pair.
+                let even = |w: L, cu: L| w * (base + c45 * cu * cu); let odd = |w: L, cu: L| w * (c3 * cu);
                 let (xpy, xmy, xpz, xmz, ypz, ymz) = (ux + uy, ux - uy, ux + uz, ux - uz, uy + uz, uy - uz);
                 let e = [even(k1, ux), even(k1, uy), even(k1, uz), even(k2, xpy), even(k2, xmy), even(k2, xpz), even(k2, xmz), even(k2, ypz), even(k2, ymz)]; let o = [odd(k1, ux), odd(k1, uy), odd(k1, uz), odd(k2, xpy), odd(k2, xmy), odd(k2, xpz), odd(k2, xmz), odd(k2, ypz), odd(k2, ymz)];
                 let n = [s1 - two * e[0], s3 - two * e[1], s5 - two * e[2], s7 - two * e[3], s9 - two * e[4], sb - two * e[5], sd - two * e[6], sf - two * e[7], sh - two * e[8]];
                 let (xy, xz, yz) = (n[3] - n[4], n[5] - n[6], n[7] - n[8]); let (a, b, c) = (n[3] + n[4], n[5] + n[6], n[7] + n[8]); let (xx, yy, zz) = (n[0] + a + b, n[1] + a + c, n[2] + b + c);
-                let mag = (xx * xx + yy * yy + zz * zz + two * (xy * xy + xz * xz + yz * yz)).root(); let tau = half * (tau0 + (tau0 * tau0 + c18 * mag * inv).root()); let om = one / tau; let keep = one - om;
-                (q[0] * keep + om * (k0 * base)).put(&mut g_[0][x]);
-                macro_rules! pair { ($($k:tt)*) => { $( { let i = 1 + 2 * $k; let (p, m) = (om * e[$k], om * o[$k]); (q[i] * keep + p + m).put(&mut g_[i][x]); (q[i + 1] * keep + p - m).put(&mut g_[i + 1][x]); } )* } }
+                // Ripples that carry no stress are dropped, which keeps thin air steady round odd shapes (Latt and Chopard 2006).
+                let third = (xx + yy + zz) * k0; let quart = half * half; let (axy, axz, ayz) = (two * xy, two * xz, two * yz); let (pxy, pxz, pyz) = (xx + yy - third, xx + zz - third, yy + zz - third); let m = [half * (xx - third), half * (yy - third), half * (zz - third), quart * (pxy + axy), quart * (pxy - axy), quart * (pxz + axz), quart * (pxz - axz), quart * (pyz + ayz), quart * (pyz - ayz)];
+                let mag = (xx * xx + yy * yy + zz * zz + two * (xy * xy + xz * xz + yz * yz)).root(); let tau = half * (tau0 + (tau0 * tau0 + c18 * mag).root()); let om = one / tau; let keep = one - om; let on = share * (one / (half + magic / (tau - half))) + rough;
+                (k0 * base - keep * c15 * third).put(&mut g_[0][x]);
+                macro_rules! pair { ($($k:tt)*) => { $( { let i = 1 + 2 * $k; let d = q[i] - q[i + 1]; let a = e[$k] + half * keep * m[$k]; let b = half * d - half * on * (d - two * o[$k]); (a + b).put(&mut g_[i][x]); (a - b).put(&mut g_[i + 1][x]); } )* } }
                 pair!(0 1 2 3 4 5 6 7 8);
             }
         } }
@@ -54,7 +57,7 @@ impl Slab {
     fn take(&mut self, up: bool, d: &[f32]) { let (s, sxy) = (self.s, self.air.sxy); let z = if up { 0 } else { self.nz + 1 } * sxy; for (k, i) in crossing(up).into_iter().enumerate() { self.f[i * s + z..i * s + z + sxy].copy_from_slice(&d[k * sxy..(k + 1) * sxy]) } }
 }
 
-pub struct Tunnel { air: Air, nz: usize, slabs: Vec<Slab>, /** The hops of each slab's links, in order. */ kinds: Vec<Vec<u8>>, solid: Vec<bool>, steps: usize }
+pub struct Tunnel { air: Air, nz: usize, slabs: Vec<Slab>, /** The hops of each slab's links, in order. */ kinds: Vec<Vec<u8>>, solid: Vec<bool>, around: Around, steps: usize }
 impl Tunnel {
     /// The same arguments as the engine's own, and how many cores to share it between.
     #[allow(clippy::too_many_arguments)] pub fn new(nx: usize, ny: usize, nz: usize, solid: &[bool], speed: f32, thick: f32, eddy: f32, sides: Edge, floor: Edge, cores: usize) -> Tunnel {
@@ -63,27 +66,33 @@ impl Tunnel {
         for t in 0..many { let (a, b) = (nz * t / many, nz * (t + 1) / many); let n = sxy * (b - a + 2); let s = n + 4096 - n % 4096 + 108; let air_at_rest = |spare: usize| { let mut v = vec![0.0; 19 * s + spare]; for i in 0..19 { v[i * s..i * s + n].fill(rest[i]); } v }; let (mut links, mut cells) = (vec![], vec![]);
             for z in a..b { for y in 0..ny { for x in 0..nx { let c = x + 1 + sx * (y + 1) + sxy * (z - a + 1); if hard(x as i32, y as i32, z as i32) { cells.push(c as u32); continue }
                 for (i, h) in HOP.iter().enumerate().skip(1) { let (px, mut py, pz) = (x as i32 - h[0], y as i32 - h[1], z as i32 - h[2]); if sides == Edge::Wrap { py = py.rem_euclid(ny as i32) } let wz = if floor == Edge::Wrap { pz.rem_euclid(nz as i32) } else { pz }; if hard(px, py, wz) { links.push((c as u32, ((px + 1) + sx as i32 * (py + 1) + sxy as i32 * (pz - a as i32 + 1)) as u32, i as u8)) } } } } }
-            kinds.push(links.iter().map(|l| l.2).collect()); slabs.push(Slab { air, nz: b - a, first: t == 0, last: t + 1 == many, s, f: air_at_rest(0), g: air_at_rest(52), links, cells }); }
-        Tunnel { air, nz, slabs, kinds, solid: full, steps: 0 }
+            kinds.push(links.iter().map(|l| l.2).collect()); slabs.push(Slab { air, nz: b - a, first: t == 0, last: t + 1 == many, s, f: air_at_rest(0), g: air_at_rest(52), links, faces: vec![], slip: 0.0, rim: vec![], cells }); }
+        // Corners and smooth places are judged on the whole shape, and then shared out.
+        let around = Around::new([nx, ny, nz], &full, speed, sides, floor); let slip = around.slides(thick); let place = |c: usize, a: usize| [(c % sx) as i32 - 1, (c % sxy / sx) as i32 - 1, (c / sxy) as i32 - 1 + a as i32]; let mut low = 0; let mut many = vec![]; let mut spots = vec![];
+        for s in &slabs { let mut l: Vec<u32> = s.links.iter().map(|l| l.0).collect(); l.dedup(); many.push(l.len()); spots.extend(l.iter().map(|c| place(*c as usize, low))); low += s.nz; }
+        let all = faces([nx, ny, nz], &full, sides, floor, &spots); let (mut low, mut at) = (0, 0);
+        for (s, n) in slabs.iter_mut().zip(many) { s.slip = slip; s.faces = all[at..at + n].to_vec(); at += n;
+            for z in 0..s.nz + 2 { for y in 0..ny + 2 { for x in 0..nx + 1 { if x == 0 || (sides != Edge::Wrap && (y == 0 || y == ny + 1)) || (floor != Edge::Wrap && ((s.first && z == 0) || (s.last && z == s.nz + 1))) { let c = x + sx * y + sxy * z; let p = place(c, low); s.rim.push((c as u32, p, around.blows(p))); } } } } low += s.nz; }
+        Tunnel { air, nz, slabs, kinds, solid: full, around, steps: 0 }
     }
     /// Steps so far, then the force averaged over these steps, and how much it swings. The same seven numbers as the engine's `tunnel_run`.
     pub fn run(&mut self, n: usize) -> [f64; 7] {
-        let (k, round, sxy) = (self.slabs.len(), self.air.floor == Edge::Wrap, self.air.sxy); let (mut a, mut b) = ([0f64; 3], [0f64; 3]); let kinds = &self.kinds;
+        let (k, round, sxy) = (self.slabs.len(), self.air.floor == Edge::Wrap, self.air.sxy); let (mut a, mut b) = ([0f64; 3], [0f64; 3]); let kinds = &self.kinds; let (from, around) = (self.steps, &mut self.around);
         // Between each slab and the one above it: a way up and a way down. The top one's leads round to the bottom when the tunnel wraps.
         type Way = (Sender<Vec<f32>>, Receiver<Vec<f32>>); let (mut ups, mut downs): (Vec<Option<Way>>, Vec<Option<Way>>) = (0..k).map(|_| (Some(channel()), Some(channel()))).unzip(); let mut ends: Vec<[Option<Sender<Vec<f32>>>; 2]> = (0..k).map(|_| [None, None]).collect(); let mut hears: Vec<[Option<Receiver<Vec<f32>>>; 2]> = (0..k).map(|_| [None, None]).collect();
         for t in 0..k { let above = (t + 1) % k; if above == 0 && !round { continue } let ((us, ur), (ds, dr)) = (ups[t].take().unwrap(), downs[t].take().unwrap()); ends[t][0] = Some(us); hears[above][0] = Some(ur); ends[above][1] = Some(ds); hears[t][1] = Some(dr); }
         thread::scope(|scope| {
-            let mut felt = vec![]; for ((slab, end), hear) in self.slabs.iter_mut().zip(ends).zip(hears) { let (tx, rx) = channel(); felt.push(rx); scope.spawn(move || { hurry(); let mut spare = [Vec::with_capacity(5 * sxy), Vec::with_capacity(5 * sxy)];
-                for _ in 0..n { let _ = tx.send(slab.bounce()); slab.edges(); slab.blow(); for (way, up) in [(0, true), (1, false)] { if let Some(to) = &end[way] { let _ = to.send(slab.out(up, std::mem::take(&mut spare[way]))); } } for (way, up) in [(0, true), (1, false)] { if let Some(d) = hear[way].as_ref().and_then(|r| r.recv().ok()) { slab.take(up, &d); spare[1 - way] = d; } } } }); }
+            let (mut felt, mut tells) = (vec![], vec![]); for ((slab, end), hear) in self.slabs.iter_mut().zip(ends).zip(hears) { let (tx, rx) = channel(); felt.push(rx); let (tell, told) = channel::<Around>(); tells.push(tell); scope.spawn(move || { hurry(); let mut spare = [Vec::with_capacity(5 * sxy), Vec::with_capacity(5 * sxy)];
+                for t in from..from + n { let _ = tx.send(slab.bounce()); if t % 16 == 0 { if let Ok(a) = told.recv() { for (_, p, v) in &mut slab.rim { *v = a.blows(*p); } } } slab.edges(); slab.blow(); for (way, up) in [(0, true), (1, false)] { if let Some(to) = &end[way] { let _ = to.send(slab.out(up, std::mem::take(&mut spare[way]))); } } for (way, up) in [(0, true), (1, false)] { if let Some(d) = hear[way].as_ref().and_then(|r| r.recv().ok()) { slab.take(up, &d); spare[1 - way] = d; } } } }); }
             // Adding in another order would change the last figure, so it's done here, from the bottom up, just as one core would.
-            for _ in 0..n { let mut fo = [0f64; 3]; for (rx, kinds) in felt.iter().zip(kinds) { for (v, i) in rx.recv().unwrap_or_default().iter().zip(kinds) { let (h, w) = (HOP[back(*i as usize)], W[*i as usize]); let v = 2.0 * (*v as f64 + w as f64); for j in 0..3 { fo[j] += v * h[j] as f64; } } } for j in 0..3 { a[j] += fo[j]; b[j] += fo[j] * fo[j]; } }
+            for t in from..from + n { let mut fo = [0f64; 3]; for (rx, kinds) in felt.iter().zip(kinds) { for ((v, push), i) in rx.recv().unwrap_or_default().into_iter().zip(kinds) { bump(&mut fo, *i as usize, v, push); } } for j in 0..3 { a[j] += fo[j]; b[j] += fo[j] * fo[j]; } around.feel(V3 { x: fo[0], y: fo[1], z: fo[2] }, t); if t % 16 == 0 { for to in &tells { let _ = to.send(around.clone()); } } }
         });
         self.steps += n; let k = 1.0 / n as f64; let m = a.map(|x| x * k); let s: [f64; 3] = from_fn(|j| (b[j] * k - m[j] * m[j]).max(0.0).sqrt()); [self.steps as f64, m[0], m[1], m[2], s[0], s[1], s[2]]
     }
     /// The slab a layer is in, and the cell's place in it.
     fn find(&self, x: usize, y: usize, z: usize) -> (&Slab, usize) { let mut low = 0; for s in &self.slabs { if z < low + s.nz { return (s, x + 1 + self.air.sx * (y + 1) + self.air.sxy * (z - low + 1)) } low += s.nz } unreachable!("no such layer") }
     /// Air speed, three numbers as a share of the wind, on every `skip`th cell.
-    pub fn wind(&self, skip: usize) -> Vec<f64> { let (Air { nx, ny, speed, .. }, skip) = (self.air, skip.max(1)); let k = 1.0 / speed as f64; let mut o = Vec::with_capacity(3 * nx.div_ceil(skip) * ny.div_ceil(skip) * self.nz.div_ceil(skip)); for z in (0..self.nz).step_by(skip) { for y in (0..ny).step_by(skip) { for x in (0..nx).step_by(skip) { if self.solid[x + nx * (y + ny * z)] { o.extend([0.0 * (1.0 / 1.0) * k; 3]); continue } let (s, c) = self.find(x, y, z); let (mut r, mut u) = (1.0f64, [0f64; 3]); for (i, h) in HOP.iter().enumerate() { let v = s.f[i * s.s + c] as f64; r += v; for j in 0..3 { u[j] += h[j] as f64 * v } } o.extend(u.map(|v| v * (1.0 / r) * k)) } } } o }
+    pub fn wind(&self, skip: usize) -> Vec<f64> { let (Air { nx, ny, speed, .. }, skip) = (self.air, skip.max(1)); let k = 1.0 / speed as f64; let mut o = Vec::with_capacity(3 * nx.div_ceil(skip) * ny.div_ceil(skip) * self.nz.div_ceil(skip)); for z in (0..self.nz).step_by(skip) { for y in (0..ny).step_by(skip) { for x in (0..nx).step_by(skip) { if self.solid[x + nx * (y + ny * z)] { o.extend([0.0; 3]); continue } let (s, c) = self.find(x, y, z); let mut u = [0f64; 3]; for (i, h) in HOP.iter().enumerate() { let v = s.f[i * s.s + c] as f64; for j in 0..3 { u[j] += h[j] as f64 * v } } o.extend(u.map(|v| v * k)) } } } o }
     /// Pressure of the air touching the shape: cell x, y, z, and the pressure as a share of the wind's own.
     pub fn skin(&self) -> Vec<f64> { let (Air { sx, sxy, speed, .. }, mut low, mut o) = (self.air, 0, vec![]); for s in &self.slabs { let mut last = u32::MAX; for &(c, _, _) in &s.links { if c == last { continue } last = c; let c = c as usize; let r: f64 = (0..19).map(|i| s.f[i * s.s + c] as f64).sum(); o.extend([(c % sx - 1) as f64, (c % sxy / sx - 1) as f64, (c / sxy - 1 + low) as f64, r / 3.0 / (0.5 * (speed as f64).powi(2))]) } low += s.nz } o }
 }
@@ -110,11 +119,11 @@ impl Shelf {
     fn shape(nx: usize, ny: usize, nz: usize) -> Vec<bool> { (0..nx * ny * nz).map(|c| { let (x, y, z) = ((c % nx) as f64 - nx as f64 * 0.31, (c / nx % ny) as f64 - ny as f64 * 0.47, (c / nx / ny) as f64 - nz as f64 * 0.52); let r = ny.min(nz) as f64 * 0.24; x * x + y * y + z * z < r * r || (x.abs() < 1.5 && y > 0.0 && z.abs() < 2.0) }).collect() }
     fn same(a: &[f64], b: &[f64]) -> bool { a.len() == b.len() && a.iter().zip(b).all(|(x, y)| x.to_bits() == y.to_bits() || (*x == 0.0 && *y == 0.0)) }
     #[test] fn gives_what_the_engine_gives_to_the_last_bit() {
-        for (nx, ny, nz) in [(37, 22, 21), (24, 16, 9)] { let s = shape(nx, ny, nz); for (sides, floor) in [(Edge::Open, Edge::Open), (Edge::Wrap, Edge::Open), (Edge::Wrap, Edge::Wrap), (Edge::Open, Edge::Road)] { for cores in [1, 2, 3, 4] {
-            let (mut a, mut b) = (engine::fluid::Tunnel::new(nx, ny, nz, &s, 0.08, 2e-5, 0.12, sides, floor), Tunnel::new(nx, ny, nz, &s, 0.08, 2e-5, 0.12, sides, floor, cores)); let what = format!("{nx}x{ny}x{nz} {sides:?} {floor:?} on {cores}");
+        for (nx, ny, nz) in [(37, 22, 21), (24, 16, 9)] { let s = shape(nx, ny, nz); for thick in [2e-5, 5e-3] { for (sides, floor) in [(Edge::Open, Edge::Open), (Edge::Wrap, Edge::Open), (Edge::Wrap, Edge::Wrap), (Edge::Open, Edge::Road)] { for cores in [1, 2, 3, 4] {
+            let (mut a, mut b) = (engine::fluid::Tunnel::new(nx, ny, nz, &s, 0.08, thick, 0.12, sides, floor), Tunnel::new(nx, ny, nz, &s, 0.08, thick, 0.12, sides, floor, cores)); let what = format!("{nx}x{ny}x{nz} thick {thick} {sides:?} {floor:?} on {cores}");
             for (k, n) in [1usize, 40, 9].into_iter().enumerate() { let mut f = [0f64; 3]; for _ in 0..n { a.step(); f[0] += a.force.x; f[1] += a.force.y; f[2] += a.force.z; } let r = b.run(n); let m = f.map(|x| x * (1.0 / n as f64)); assert!(same(&r[1..4], &m), "{what}, run {k}: {:?} and {m:?}", &r[1..4]); assert_eq!(r[0] as usize, a.steps); }
             let k = 1.0 / a.speed as f64; let mut w = vec![]; for z in 0..nz { for y in 0..ny { for x in 0..a.nx { let u = a.wind(x, y, z) * k; w.extend([u.x, u.y, u.z]); } } } assert!(same(&b.wind(1), &w), "{what}: the wind"); let skin: Vec<f64> = a.skin().into_iter().flat_map(|(x, y, z, p)| [x as f64, y as f64, z as f64, p]).collect(); assert!(same(&b.skin(), &skin), "{what}: the skin"); assert!(w.iter().any(|x| *x > 0.5) && !skin.is_empty());
-        } } }
+        } } } }
     }
     #[test] fn keeps_its_shelf_tidy() { let s = Shelf::default(); let go = |what: &str, a: &[V]| s.lend(what, a).unwrap(); let new = |n: f64, on: usize| go("tunnel.new", &[n.into(), 8f64.into(), 8f64.into(), vec![0u8; on].into(), 0.08.into(), 2e-5.into(), 0.12.into()]); assert!(new(8., 5).is_err()); assert!(new(0., 0).is_err()); assert!(new(1e18, 5).is_err()); let id = new(8., 512).unwrap(); assert!(go("tunnel.run", &[id.clone(), 3f64.into()]).is_ok_and(|v| v.bytes().len() == 56)); go("tunnel.free", std::slice::from_ref(&id)).unwrap(); assert!(go("tunnel.run", &[id, 1f64.into()]).is_err()); assert!(s.lend("read", &[]).is_none()) }
 }
