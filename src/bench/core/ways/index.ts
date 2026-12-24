@@ -6,3 +6,5 @@ import { print } from "./print";
 import { sheet } from "./sheet";
 
 export const WAYS: Way[] = [fit, sheet, print, cover];
+/** The ones the app itself uses. It's empty until the first three designs come through every check with real parts: a design worked out by half a list would only come back as "it can't be made". Until then a wish goes to the designer that draws. */
+export const OPEN: Way[] = [];
