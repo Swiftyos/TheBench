@@ -15,7 +15,7 @@ if [ "$1" != --swap ]; then
   [ "$old" != "$v" ] || [ -n "$AGAIN" ] || { echo "The app is already $v. Add a new version at the top of src/bench/version.ts first."; exit 1; }
   # Everything is made from a copy taken now, so the files can go on being changed meanwhile, and what's checked is what's published.
   from="$here/desktop/target/from"; rm -rf "$from" "$new"; mkdir -p "$from" "$new" dist-desktop/old
-  cd "$src"; rsync -a --exclude target --exclude .DS_Store .agents src engine desktop scripts public package.json tsconfig.json vite.config.ts ./*.html "$from/"; ln -s "$here/node_modules" "$from/node_modules"
+  cd "$src"; rsync -a --exclude target --exclude .DS_Store .agents src engine desktop python scripts public package.json tsconfig.json vite.config.ts ./*.html "$from/"; ln -s "$here/node_modules" "$from/node_modules"
   cd "$from"; wrong="$(node_modules/.bin/tsc --noEmit -p . 2>&1 | grep '^src/' || true)"; [ -z "$wrong" ] || { echo "It doesn't type-check:"; echo "$wrong" | head -20; exit 1; }
   echo "Making $v (the one in use is $old)"
   (node_modules/.bin/vite build --outDir "$new/page" --emptyOutDir > "$new/page.log" 2>&1) & page=$!
@@ -35,7 +35,7 @@ if [ -n "$pid" ] && [ "$(ps -p "$pid" -o comm=)" = "$here/dist-desktop/Bench.app
 fi
 if [ -d dist-desktop/Bench.app ]; then to="dist-desktop/old/Bench-$old.app"; [ ! -e "$to" ] || to="dist-desktop/old/Bench-$old-$(date +%H%M%S).app"; mv dist-desktop/Bench.app "$to"; fi
 mv "$new/Bench.app" dist-desktop/Bench.app; open dist-desktop/Bench.app
-rm -rf dist; mv "$new/page" dist; [ ! -f "$new/bench-mcp.mjs" ] || { mkdir -p dist-mcp; mv "$new/bench-mcp.mjs" dist-mcp/bench-mcp.mjs; }
+rm -rf dist; mv "$new/page" dist; [ ! -f "$new/bench-mcp.mjs" ] || { mkdir -p dist-mcp; mv "$new/bench-mcp.mjs" dist-mcp/bench-mcp.mjs; [ ! -f "$new/bench.py" ] || mv "$new/bench.py" dist-mcp/bench.py; }
 pid="$(lsof -ti tcp:5198 -sTCP:LISTEN 2>/dev/null | head -1)"
 if [ -n "$pid" ] && [ "$(lsof -a -p "$pid" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')" = "$here" ]; then kill "$pid"; sleep 1; (nohup pnpm exec vite preview --port 5198 --strictPort --host 127.0.0.1 > dist-desktop/page.log 2>&1 &); fi
 i=0; until lsof -ti tcp:23624 -sTCP:LISTEN > /dev/null 2>&1; do i=$((i+1)); [ $i -lt 60 ] || { echo "Bench $v was opened but isn't answering yet."; exit 1; }; sleep 0.5; done

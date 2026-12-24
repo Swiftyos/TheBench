@@ -2,6 +2,7 @@
 import { randomBytes } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
+import { isLevel, LEVELS, levelOf } from "../studio/levels";
 import { plain } from "./check";
 import { mayAsk, type Links } from "./links";
 import { ALL, idOf, KEY, line, NEW, OLD, refuse, trace, type Carry, type Line, type Message, type Server, type Taste } from "./wire";
@@ -16,9 +17,10 @@ type Oops = Error & { status: number; head: Record<string, string>; body: unknow
 /** Something the client did wrong, with the status to answer it with. */
 const oops = (status: number, words: string, head: Record<string, string> = {}, body: unknown = { error: words }): Oops => Object.assign(new Error(words), { status, head, body });
 
-/** Reads how a client wants its answers from the address it was given: /mcp?room=3000&pictures=off&data=off&only=make,look */
+/** Reads how a client wants its answers from the address it was given: /mcp?level=tuned or /mcp?room=3000&pictures=off&data=off&only=make,look. A level sets several of them at once, and whatever is said as well wins over it. */
 export function taste(q: URLSearchParams): Taste {
-  const out: Taste = {}, room = q.get("room"), off = (k: string) => /^(0|off|no|false)$/i.test(q.get(k) ?? ""), data = q.get("data"), only = q.get("only"); if (room !== null) { if (!/^\d{1,7}$/.test(room) || (+room && +room < 400)) throw new Error("room must be a whole number of characters, 400 or more, or 0 for no limit."); out.room = +room; }
+  const out: Taste = {}, level = q.get("level"); if (level !== null) { if (!isLevel(level)) throw new Error(`level must be one of ${LEVELS.map((l) => l.id).join(", ")}.`); const l = levelOf(level); out.room = l.room; if (!l.data) out.data = "off"; if (l.tools) out.only = [...l.tools]; if (l.scripts) out.scripts = true; }
+  const room = q.get("room"), off = (k: string) => /^(0|off|no|false)$/i.test(q.get(k) ?? ""), data = q.get("data"), only = q.get("only"); if (room !== null) { if (!/^\d{1,7}$/.test(room) || (+room && +room < 400)) throw new Error("room must be a whole number of characters, 400 or more, or 0 for no limit."); out.room = +room; }
   if (off("pictures")) out.pictures = false; if (data !== null) { if (!off("data") && data !== "words" && data !== "plain") throw new Error("data must be words, plain or off."); out.data = off("data") ? "off" : (data as Taste["data"]); } if (only) out.only = only.split(",").map((x) => x.trim()).filter(Boolean); return out;
 }
 /** Header values can only be plain letters, so a name with others in it comes wrapped up. */

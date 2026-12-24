@@ -18,6 +18,7 @@ pub const SHOW: &str = "show";
 
 const HELP: &str = "Bench --mcp lets an AI app use the Bench's tools. The app starts it by itself and talks over its input and output.
 
+--level guided   suits a small model: a few tools and short answers. Or tuned for a middling one, or full for a very capable one, which can also write scripts. The options below win over it
 --room 16000     the most characters in one answer, or 0 for no limit. Try 3000 for a small model
 --pictures off   leaves pictures out, for models that can't see
 --data off       leaves the numbers for programs out, for clients that show the model nothing else
@@ -26,7 +27,7 @@ const HELP: &str = "Bench --mcp lets an AI app use the Bench's tools. The app st
 fn escape(t: &str) -> String { t.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-_.,".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect() }
 /// The options, written the way they'd be in an address. What they mean is decided by the same code as for HTTP.
 pub fn asks(args: &[String]) -> Result<String, String> {
-    let mut out: Vec<String> = vec![]; let mut l = args.iter(); while let Some(a) = l.next() { let Some(a) = a.strip_prefix("--") else { return Err(format!("There's no {a}.")) }; let (k, v) = a.split_once('=').map_or((a, None), |(k, v)| (k, Some(v.to_string()))); if !["room", "pictures", "data", "only"].contains(&k) { return Err(format!("There's no --{k}.")) } let v = v.or_else(|| l.next().cloned()).ok_or(format!("--{k} needs a value."))?; out.push(format!("{k}={}", escape(&v))) } Ok(out.join("&"))
+    let mut out: Vec<String> = vec![]; let mut l = args.iter(); while let Some(a) = l.next() { let Some(a) = a.strip_prefix("--") else { return Err(format!("There's no {a}.")) }; let (k, v) = a.split_once('=').map_or((a, None), |(k, v)| (k, Some(v.to_string()))); if !["room", "pictures", "data", "only", "level"].contains(&k) { return Err(format!("There's no --{k}.")) } let v = v.or_else(|| l.next().cloned()).ok_or(format!("--{k} needs a value."))?; out.push(format!("{k}={}", escape(&v))) } Ok(out.join("&"))
 }
 /// Starts the app without taking the screen. The system's own launcher does it, so that it's an app of its own and not a part of whatever asked for it. With a home of its own, which is for tests, it's started directly unless BENCH_OPEN says otherwise.
 fn start() -> io::Result<()> {
@@ -44,6 +45,6 @@ pub fn run(args: &[String]) -> i32 {
 }
 #[cfg(test)] mod tests {
     use super::*;
-    #[test] fn takes_its_options() { let a = |l: &[&str]| asks(&l.iter().map(|x| x.to_string()).collect::<Vec<_>>()); assert_eq!(a(&["--room", "3000", "--data=off"]).unwrap(), "room=3000&data=off"); assert_eq!(a(&["--only", "a b,c&d"]).unwrap(), "only=a%20b,c%26d"); assert!(a(&["--room"]).unwrap_err().contains("needs a value")); assert!(a(&["--nope", "1"]).is_err()); assert!(a(&["word"]).is_err()) }
+    #[test] fn takes_its_options() { let a = |l: &[&str]| asks(&l.iter().map(|x| x.to_string()).collect::<Vec<_>>()); assert_eq!(a(&["--room", "3000", "--data=off"]).unwrap(), "room=3000&data=off"); assert_eq!(a(&["--level", "tuned", "--room=0"]).unwrap(), "level=tuned&room=0"); assert_eq!(a(&["--only", "a b,c&d"]).unwrap(), "only=a%20b,c%26d"); assert!(a(&["--room"]).unwrap_err().contains("needs a value")); assert!(a(&["--nope", "1"]).is_err()); assert!(a(&["word"]).is_err()) }
     #[test] fn keeps_the_socket_path_short() { assert_eq!(path(Path::new("/Users/a/Library/Application Support/Bench")), Path::new("/Users/a/Library/Application Support/Bench/door")); assert!(path(Path::new(&format!("/{}", "x".repeat(150)))).as_os_str().len() < 100) }
 }

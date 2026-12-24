@@ -9,6 +9,8 @@ import { dress } from "../look/dress";
 import { SKIES } from "../look/light";
 import { graphics, rigOf } from "../look/quality";
 import { Photo, type Coat } from "../look/photo";
+import { Field, homeOf } from "../look/field";
+import { Halo, nearest } from "../look/near";
 import { easeOf, floored, geometryOf, lighten, painted, paintOf, shared, underLight, type Lit } from "../look/skin";
 import { KIND, surfaceOf, type Paint, type Surface } from "../look/surface";
 import type { Lump, Tree } from "../look/tree";
@@ -20,7 +22,9 @@ import { plot, thermal, type Eye } from "./eyes";
 import { apart, gone, holding, isSet, lumps, type Loose } from "./apart";
 import { seeThrough, type Bit, type Built } from "./model";
 import { keysOf } from "./paint";
+import type { Whole } from "../lab/all/shown";
 import type { Place, Thing } from "./place";
+import { Outing } from "./out";
 import type { Sim } from "./play";
 import { across, cutFor, placed, raw, saw, type Way } from "./saw";
 import { Scenery, type Stand } from "./scenery";
@@ -82,8 +86,28 @@ export class MachineView {
   /** The same, and which piece of it. */
   hitAt(x: number, y: number): { key: string; bit: number } | null {
     const box = this.renderer.domElement.getBoundingClientRect(), ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(((x - box.left) / box.width) * 2 - 1, 1 - ((y - box.top) / box.height) * 2), this.camera); let best: { key: string; bit: number } | null = null, near = Infinity;
-    for (const [key, p] of this.parts) { if (!p.group.visible) continue; const h = ray.intersectObject(p.group, true).find((h) => (h.object as THREE.Mesh).isMesh && (this.share === null || this.plane.distanceToPoint(h.point) > -1e-5)); if (h && h.distance < near) { near = h.distance; best = { key, bit: p.group.children.indexOf(h.object) }; } } return best;
+    { const h = nearest(ray.ray, this.parts, this.share === null ? undefined : (p) => this.plane.distanceToPoint(p) > -1e-5, near); if (h) best = { key: h.key, bit: h.bit }; } return best;
   }
+  /** The part under the pointer, and where on it: millimetres in the machine as it stands at rest, however it's been moved about since. */
+  probe(x: number, y: number): { key: string; at: Vec } | null { const b = this.built, box = this.renderer.domElement.getBoundingClientRect(), ray = this.caster; if (!b) return null; ray.setFromCamera(this.spot.set(((x - box.left) / box.width) * 2 - 1, 1 - ((y - box.top) / box.height) * 2), this.camera); const h = nearest(ray.ray, this.parts, this.share === null ? undefined : (p) => this.plane.distanceToPoint(p) > -1e-5); return h && { key: h.key, at: restSpot(b, h.key, h.on) }; }
+  private caster = new THREE.Raycaster(); private spot = new THREE.Vector2(); private halo?: Halo; private over?: Field; private outing?: Outing; private get calm() { return !!this.o.still || matchMedia("(prefers-reduced-motion: reduce)").matches; }
+  /** A soft line round the part the pointer is over. Null takes it off. It's laid over the picture that's there, so nothing else is drawn again. */
+  hover(key: string | null) { if (key === (this.halo?.key ?? null) || (!this.halo && !this.built)) return; const h = (this.halo ??= new Halo(this.renderer, this.all)); h.key = key; if (this.built && performance.now() >= this.until) this.expose({ photo: this.mix > 0 && this.shots?.count ? this.shots.develop() : undefined, mix: this.mix, again: true }); }
+  /** Paints one result over the whole machine: every part at once, by the same numbers. Null puts its own paint back. */
+  field(w: Whole | null) { if (!w || !this.built || this.sim) return this.peel(); this.coated().show(w); this.restyle(); this.stale = true; this.wake(); }
+  /** Gives whole parts one colour each, by their keys, and the rest grey. Null puts their own paint back. */
+  flat(colours: Map<string, string> | null) { if (!colours || !this.built || this.sim) return this.peel(); this.coated().tint(colours); this.restyle(); this.stale = true; this.wake(); }
+  private coated(): Field { if (!this.over) { this.dress(PLAIN); this.blow(null); this.untint(); this.over = new Field(this.built!, this.parts, this.screens, this.root, this.all, this.calm); this.numbers = true; } return this.over; }
+  private peel() { if (!this.over) return; this.over.leave(); this.over = undefined; this.numbers = false; this.stale = true; this.wake(); }
+  /** Slides some parts out the way they'd really come, a battery say, after whatever is in their way. Null puts them back. Gives the keys of everything that had to move. */
+  takeOut(keys: string[] | null): string[] { if (!this.built || this.sim || (!keys?.length && !this.outing)) return []; if (this.open) this.setOpen(0); this.stale = true; this.wake(); const l = (this.outing ??= new Outing(this.built, this.parts, this.screens, this.calm)).want(keys); this.roomFor(); return l; }
+  /** Steps back if what has come out would be off the picture, and goes back to where it stood once it's all in again. */
+  private roomFor() { const l = this.outing!.trips, was = this.stoodAt; if (!l.length) { this.stoodAt = undefined; if (was && !this.near) this.fly(was.at, was.d, was.far); return; } const d = this.camera.position.clone().sub(this.controls.target), far = d.length(), v = new THREE.Vector3(), eye = new THREE.Vector3(...this.eye), out = l.flatMap((t) => this.points.slice(t.item * 8, t.item * 8 + 8).map((p) => p.clone().add(v.set(...t.by).divideScalar(1000)))); this.camera.updateMatrixWorld(); if (this.glide || !out.some((p) => { v.copy(p).add(eye).project(this.camera); return Math.abs(v.x) > 0.95 || Math.abs(v.y) > 0.92; })) return; const all = [...this.points, ...out], mid = new THREE.Box3().setFromPoints(all).getCenter(new THREE.Vector3()); d.normalize(); this.stoodAt ??= { at: this.controls.target.clone(), d: d.clone(), far }; const to = this.back(d, all, mid); this.fly(mid.add(eye), d, Math.max(far, to)); }
+  private stoodAt?: { at: THREE.Vector3; d: THREE.Vector3; far: number };
+  /** Does something with every part in its own paint and in its place, for a picture to keep, then goes back to how it was. */
+  private asMade<T>(f: () => T): T { const { over, outing, numbers } = this; over?.lift(); outing?.rest(); this.over = this.outing = undefined; this.numbers = false; try { return f(); } finally { Object.assign(this, { over, outing, numbers }); this.restyle(); this.stale = true; } }
+  /** Nothing painted over, nothing out and nothing pointed at, for a new design or a test. */
+  private tidy() { this.peel(); this.outing?.back(); this.outing = this.stoodAt = undefined; this.halo?.rest(); }
   /** Lays a coloured sheet of numbers through the machine: air speed, heat. Millimetres, in the machine's own frame. */
   slice(s: { w: number; h: number; data: ArrayLike<number>; hole?: ArrayLike<number>; lo: number; hi: number; /** Speed of air nothing has disturbed. That's left clear. */ calm?: number; /** How far off that speed, as a share of it, the colour starts to show, and how much further it's solid. */ clear?: readonly [number, number] } | null, at: Vec = [0, 0, 0], size: [number, number] = [1, 1], flip = false) {
     this.wake(); this.stale = true; if (this.cutaway) { this.root.remove(this.cutaway); (this.cutaway.material as THREE.MeshBasicMaterial).map?.dispose(); (this.cutaway.material as THREE.Material).dispose(); this.cutaway.geometry.dispose(); this.cutaway = undefined; } if (!s) return;
@@ -131,6 +155,7 @@ export class MachineView {
   }
   /** Puts a machine on show, standing as it rests. */
   show(b: Built) {
+    this.tidy();
     /* Somebody making one part bigger, press by press, is still looking at that part. */ const near = this.near && !!this.built, eye0 = this.eye, at0 = this.camera.position.clone(), to0 = this.controls.target.clone(); this.wake(); this.stale = true; this.faded = this.numbers = false; this.built = b; this.sim = null; this.through = -1; this.peek = undefined; this.chosen = null; this.clear(); this.under("studio"); this.lamps.clear(); this.parts.clear(); this.away = undefined; this.open = 0; this.glide = undefined; this.near = false; const mid: Vec = [(b.lo[0] + b.hi[0]) / 2, (b.lo[1] + b.hi[1]) / 2, (b.lo[2] + b.hi[2]) / 2];
     b.m.links.forEach((_, n) => { const g = new THREE.Group(); this.links.push(g); this.root.add(g); pose(g, [b.rest[n].at[0] / 1000, b.rest[n].at[1] / 1000, b.rest[n].at[2] / 1000], b.rest[n].turn); });
     b.m.items.forEach((item, i) => { const { group, mats } = this.bits(item.bits, isSet(b, i) ? [lumps(b.shapes[i][0])[0]] : b.shapes[i], item), m = euler(item.turn), hold = new THREE.Group(); hold.scale.setScalar(0.001); const inner = group; pose(inner, item.at, m); hold.add(inner); this.links[item.link].add(hold); if (isSet(b, i)) for (const s of lumps(b.shapes[i][0]).slice(1)) { const one = group.children[0] as THREE.Mesh, m = new THREE.Mesh(geo(s), one.material); Object.assign(m.userData, one.userData, { shape: s }); m.castShadow = one.castShadow; m.receiveShadow = true; group.add(m); } this.parts.set(item.key, { group: inner, home: inner.matrix.clone(), mats }); });
@@ -219,6 +244,7 @@ export class MachineView {
   private get styled() { return this.style.clear || this.style.tints || this.style.edges; }
   private restyle() {
     this.ground.visible = !this.sim && !!this.built && this.style.grid; for (const [mesh, { was, to }] of this.swapped) { if (mesh.material === to) mesh.material = was; to.dispose(); } this.swapped.clear(); if (!this.built || this.sim) { this.drop(); return; }
+    this.over?.lay(this.chosen, this.share === null ? null : [this.plane]);
     const kinds = [...new Set(this.built.m.items.map((i) => i.type))], { clear, tints, edges } = this.style, planes = this.share === null ? null : [this.plane]; this.edge.clippingPlanes = planes; if (!edges) this.drop(); this.edge.color.set(clear ? "#e8e9e2" : "#14150f"); this.edge.opacity = clear ? 0.22 : 0.55;
     /* Half way through swapping one design for another, some aren't there yet. */ this.built.m.items.forEach((item) => { const p = this.parts.get(item.key); if (!p) return; const on = !this.chosen || this.chosen.includes(item.type), tint = tintOf(kinds.indexOf(item.type)); p.group.visible = !this.out.has(item.key); for (const c of p.group.children) { const mesh = c as THREE.Mesh; if (!mesh.isMesh) continue;
       if (edges) { let l = this.lines.get(mesh); if (!l) { l = new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry, 32), this.edge); this.lines.set(mesh, l); mesh.add(l); } l.visible = on; }
@@ -251,6 +277,7 @@ export class MachineView {
   }
   /** Drops the machine into a running test. */
   enter(sim: Sim) {
+    this.tidy();
     this.blow(null); this.sawOpen(null); this.own = false; this.sim = sim; this.was = undefined; this.leaveSet(); const p = sim.place; this.under(p.sky === "day" && (p.rain || (p.fog ?? 1e3) < 300) ? "grey" : p.sky); this.build(p); this.restyle(); this.controls.maxPolarAngle = Math.PI / 2 - 0.02; this.ground.visible = false; this.spread(0); this.open = this.openNow = 0; this.whirl ??= new Whirl(sim.b.m.rotors, sim.b.m.items, this.parts, this.all);
     for (const s of sim.specks) { const g = s.tall ? new THREE.ConeGeometry(s.size * 0.35, s.size, 4).rotateX(Math.PI / 2).translate(0, 0, s.size / 2) : new THREE.BoxGeometry(s.size, s.size * 0.7, s.size * 0.3), mesh = new THREE.InstancedMesh(g, underLight(new THREE.MeshStandardMaterial({ color: s.color, roughness: 0.9 }), this.all), s.at.length / 3); this.set.add(mesh); this.specks.push({ mesh, seen: -1 }); }
     const v = sim.b.m.play.view, at = this.middle(sim); this.eye = at; this.yaw = sim.yaw; /* Low enough that the place shows behind it, and not just the floor. */ const from = v?.follow ? [-1, -0.3, 0.2] as Vec : v?.from ?? [-1, -0.5, 0.36], c = Math.cos(sim.yaw), n = Math.sin(sim.yaw); this.aim(v?.follow || !v?.from ? [from[0] * c - from[1] * n, from[0] * n + from[1] * c, from[2]] : from, (v?.far ?? 1.5) * (this.camera.aspect < 0.8 ? 0.7 : 1) * (p.sky === "indoors" ? 1 : 1.12), at); this.trail = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: "#ff501d", transparent: true, opacity: 0.7 })); this.trail.frustumCulled = false; this.set.add(this.trail);
@@ -285,6 +312,7 @@ export class MachineView {
       for (const [name, mats] of this.lamps) { const c = s.lamps[name]; for (const m of mats) { m.emissiveIntensity = c ? 1.6 : 0; if (c) m.emissive.set(c); } } this.paintDue -= dt; if (this.paintDue <= 0) { this.paintDue = 0.12; for (const p of this.screens) this.fillIn(p, s.brain.paint?.[p.name]); }
     } else if (this.open !== this.openNow) { const was = this.openNow, step = (this.open - was) * (dt ? 1 - Math.exp(-real * 9) : 1); this.openNow = Math.abs(this.open - was - step) < 2e-3 ? this.open : was + step; this.spread(this.openNow); this.follow(was, this.openNow); }
     const g = this.glide; if (g && !s) { g.t = Math.min(1, g.t + real / 0.6); const k = g.t * g.t * (3 - 2 * g.t); this.controls.target.lerpVectors(g.at0, g.at1, k); /* Round it and not through it, however far apart the two sides are. */ const a = g.from.clone().sub(g.at0), z = g.to.clone().sub(g.at1), bend = new THREE.Quaternion().setFromUnitVectors(a.clone().normalize(), z.clone().normalize()); this.camera.position.copy(a).normalize().applyQuaternion(new THREE.Quaternion().slerp(bend, k)).multiplyScalar(a.length() + (z.length() - a.length()) * k).add(this.controls.target); if (g.t >= 1) { this.glide = undefined; if (this.camera.position.z >= this.controls.target.z) this.controls.maxPolarAngle = Math.PI / 2 - 0.02; } }
+    if (!s) { const blown = this.over?.tick(real), slid = this.outing?.step(real, this.open > 0); if (slid) this.stale = true; if (blown || slid) this.wake(100); }
     if (this.breeze?.tick(real)) this.wake(100); if (!s) this.fade(real || 1); if (this.controls.update() || (s && !this.asleep) || this.glide) this.wake(100); if (s && !this.asleep && !document.hidden) graphics.tick(real); if (performance.now() < this.until) { this.expose(); if (s) this.peep(s, real); } else if (!this.o.still) this.dwell(real);
   }
   /** Which of its eyes fills the window, or none, when it's seen from outside. */ through = -1;
@@ -316,7 +344,8 @@ export class MachineView {
   /** Rain gets on the front of its camera, though not on the eye of whoever's watching. */
   private wet(cam: THREE.Camera): [number, number] | undefined { const s = this.sim; return s?.place.rain && cam === this.lens ? [Math.min(1, s.place.rain / 25), s.w.t] : undefined; }
   private expose(o: { photo?: THREE.Texture; mix?: number; again?: boolean } = {}) { const s = this.sim, cam = s && this.inside(s); if (cam) this.asEye(s!.eyes[this.through], () => this.develop(cam, o)); else this.develop(this.camera, o); }
-  private develop(cam: THREE.PerspectiveCamera, o: { photo?: THREE.Texture; mix?: number; again?: boolean }) { const n = this.numbers || !!this.cutaway; this.room.show(this.scene, cam, this.sun, { behind: NOTHING, soft: this.soft, hidden: this.unseen(), cut: this.share === null ? undefined : this.plane, whole: this.share === null ? undefined : [this.ground, ...this.sawn.map((s) => s.mesh)], wide: this.sim ? Math.min(0.25, this.size * 0.5) : this.size * 0.22, bright: n ? FLAT : BRIGHT[this.lit.sky.id] ?? 1, faithful: n, ...(this.sim ? { glow: graphics.now.glow ? 0.55 : 0, edge: 0.3, slack: 0.4, beams: BEAMS[this.lit.sky.id] ?? 0, wet: this.wet(cam) } : {}), ...o }); }
+  private develop(cam: THREE.PerspectiveCamera, o: { photo?: THREE.Texture; mix?: number; again?: boolean }) { const n = this.numbers || !!this.cutaway; this.room.show(this.scene, cam, this.sun, { behind: NOTHING, soft: this.soft, hidden: this.unseen(), cut: this.share === null ? undefined : this.plane, whole: this.share === null ? undefined : [this.ground, ...this.sawn.map((s) => s.mesh)], wide: this.sim ? Math.min(0.25, this.size * 0.5) : this.size * 0.22, bright: n ? FLAT : BRIGHT[this.lit.sky.id] ?? 1, faithful: n, ...(this.sim ? { glow: graphics.now.glow ? 0.55 : 0, edge: 0.3, slack: 0.4, beams: BEAMS[this.lit.sky.id] ?? 0, wet: this.wet(cam) } : {}), ...o });
+    if (this.halo?.key && !this.sim && !this.plate) this.halo.draw(this.parts.get(this.halo.key)?.group, cam, this.share === null ? null : this.plane); }
 
   /** Nothing you look straight through, and no wall that's been hidden, throws shade on what's behind it. */
   private unseen(): THREE.Object3D[] { const l: THREE.Object3D[] = [this.dots]; if (this.trail) l.push(this.trail); if (this.cutaway) l.push(this.cutaway); this.scene.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (o.userData.unseen || (o as THREE.LineSegments).isLine || (m && ((m.transparent && m.opacity < 0.6) || m.userData.clear))) l.push(o); }); return l; }
@@ -348,9 +377,10 @@ export class MachineView {
   shade(keys: string[], r: Room, v: ArrayLike<number>, top: number) { this.dress(PLAIN); this.untint(); this.numbers = true; const t = (this.inner = cloud(r, v, top)); for (const key of keys) { const p = this.parts.get(key); if (!p) continue; const mesh = p.group.children[0] as THREE.Mesh; p.plain = mesh.material; mesh.material = clouded(t, r, this.all); p.group.children.slice(1).forEach((o) => (o.visible = false)); } }
   private inner?: THREE.Data3DTexture;
   /** Takes the colours off again. */
-  untint() { this.wake(); this.numbers = false; for (const p of this.parts.values()) { if (!p.plain) continue; const mesh = p.group.children[0] as THREE.Mesh; (mesh.material as THREE.Material).dispose(); mesh.material = p.plain; p.plain = undefined; p.group.children.forEach((o) => (o.visible = true)); } this.inner?.dispose(); this.inner = undefined; }
+  untint() { this.peel(); this.wake(); this.numbers = false; for (const p of this.parts.values()) { if (!p.plain) continue; const mesh = p.group.children[0] as THREE.Mesh; (mesh.material as THREE.Material).dispose(); mesh.material = p.plain; p.plain = undefined; p.group.children.forEach((o) => (o.visible = true)); } this.inner?.dispose(); this.inner = undefined; }
   /** Does something with the whole of it, put together and seen from its usual side, whatever's going on in the window, then puts everything back. `paper` stands it on white. */
   private whole<T>(w: number, h: number, paper: boolean, f: () => T): T {
+    if (this.over || this.outing) return this.asMade(() => this.whole(w, h, paper, f));
     const { glide, near: close, open, openNow, share, kept, faded, style, out } = this; this.dress(PLAIN); this.hide(new Set()); const dark = this.o.dark, look = this.all.uGround.value.clone(), line = this.all.uLine.value; if (share !== null) this.sawOpen(null); if (!this.sim) { this.open = 0; this.spread(0); } if (paper && !this.sim) { this.all.uGround.value.set(...PAPER); this.all.uLine.value = 1e7; } const old = new THREE.Vector2(); this.renderer.getSize(old); const at = this.camera.position.clone(), to = this.controls.target.clone(), { near, far } = this.camera, { minDistance, maxDistance } = this.controls; this.kept = [0, 0, 0, 0]; this.plate = true; this.resize(w, h); this.camera.clearViewOffset(); if (this.points.length && !this.sim) this.aim(this.usual(), 0.92);
     try { return f(); } finally { this.plate = false; this.o.dark = dark; this.all.uGround.value.copy(look); this.all.uLine.value = line; this.kept = kept; this.camera.position.copy(at); this.controls.target.copy(to); Object.assign(this.camera, { near, far }); Object.assign(this.controls, { minDistance, maxDistance }); if (old.x) this.resize(old.x, old.y); this.controls.update(); if (share !== null) this.sawOpen(share); Object.assign(this, { glide, near: close, open, faded }); if (!this.sim) this.spread(openNow); this.dress(style); this.hide(out); this.wake(); }
   }
@@ -373,5 +403,7 @@ export class MachineView {
 /** What shows when something with a grain is sawn through is more of the grain. Everything else shows its inside. */ const GRAINED = new Set<number>([KIND.wood, KIND.ply, KIND.speck, KIND.ridge, KIND.foam, KIND.carbon, KIND.stone, KIND.food, KIND.wax]), CUT: Surface = { kind: KIND.plain, rough: 0.82 }, SCREEN: Surface = { kind: 20, rough: 0.1, coat: 1 };
 const heaven = (all: ReturnType<typeof shared>) => { const s = new THREE.Scene(), d = dome(all); (d.material as THREE.ShaderMaterial).uniforms.uBake.value = 1; s.add(d); return s; };
 const NOTHING = new THREE.Color(0, 0, 0), UP = new THREE.Vector3(0, 0, 1), RIM = new THREE.LineBasicMaterial({ color: "#0b0c0a", transparent: true, opacity: 0.7 });
+/** A spot on a part, from its own millimetres to the machine's as it stands at rest. */
+const restSpot = (b: Built, key: string, on: Vec): Vec => { const m = homeOf(b, b.m.items.findIndex((i) => i.key === key)), v = new THREE.Vector3(...on).applyMatrix4(m); return [v.x, v.y, v.z]; };
 /** Blue is easy, red is the limit. */
 export function heat(c: THREE.Color, v: number) { const t = Math.min(1, Math.max(0, v)); c.setHSL(0.62 * (1 - t), 0.86, 0.5, THREE.SRGBColorSpace); return c; }

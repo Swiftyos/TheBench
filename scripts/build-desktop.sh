@@ -20,6 +20,8 @@ cp "$CARGO_TARGET_DIR/release/Bench" "$app/Contents/MacOS/"; cp desktop/Info.pli
 plutil -replace CFBundleShortVersionString -string "$BENCH_VERSION" "$app/Contents/Info.plist"; plutil -replace CFBundleVersion -string "$count" "$app/Contents/Info.plist"
 if [ -n "$PROBE" ]; then plutil -replace CFBundleIdentifier -string local.bench.probe "$app/Contents/Info.plist"; plutil -remove CFBundleURLTypes "$app/Contents/Info.plist"; fi
 cp -R "$web/page/." "$here/page/"; mv "$here/page/desktop/panel.html" "$here/page/panel.html"; rmdir "$here/page/desktop"; cp "$web/door.js" "$web/hands.js" "$web/Bench.icns" "$web/bar.png" "$web/bar@2x.png" "$web/busy.png" "$web/busy@2x.png" "$here/"
+# What Python scripts use to reach the tools.
+cp python/bench.py "$here/"
 # The files the page asks for by name while it runs. Vite only sees the ones it packs itself.
 for f in barlowcondensed.ttf barlowcondensed.txt spacemono.ttf spacemono.txt kalam.ttf kalam.txt pulp.png wear.png pal-192.png pal-512.png; do cp "public/assets/$f" "$here/page/assets/"; done; cp public/app.webmanifest public/pal-worker.js "$here/page/"
 if [ -n "$RUNTIME" ]; then cp -R public/runtime "$here/page/"; fi

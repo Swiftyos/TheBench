@@ -15,7 +15,11 @@ export type Stmt =
 /** What a program draws, before it's turned into shapes. `of` are the shapes inside. */
 export type Node = { op: string; of: Node[]; p: Record<string, Val>; line: number; /** Copies made by a loop. */ loop?: boolean };
 /** A number at the top of the program: what somebody may turn up or down. */
-export type Knob = { name: string; value: number; says: string; line: number };
+export type Knob = { name: string; value: number; says: string; line: number; /** The least and the most it may be, when the words after it end in them: `// how wide it is [60:200]`, or `[60:5:200]` to go in steps of 5. */ range?: { lo: number; hi: number; step?: number } };
+/** Takes the range off the end of the words, if there is one that makes sense. */
+const ranged = (says: string): Pick<Knob, "says" | "range"> => { const m = /^(.*?)\s*\[\s*(-?[\d.]+)\s*:\s*(?:([\d.]+)\s*:\s*)?(-?[\d.]+)\s*\]$/.exec(says), lo = Number(m?.[2]), hi = Number(m?.[4]), step = Number(m?.[3]); return m && m[1] && lo < hi ? { says: m[1].slice(0, 120), range: { lo, hi, ...(step > 0 && step <= hi - lo ? { step } : {}) } } : { says: says.slice(0, 120) }; };
+/** The same program with no ranges in its words. Its sliders go as far as they did before the words could say how far. */
+export const unranged = (src: string): string => src.replace(/\/\/[ \t]*(\S[^\n]*)/g, (all, says: string) => { const r = ranged(says.trim()); return r.range ? `// ${r.says}` : all; });
 export class Wrong extends Error { constructor(says: string, public line: number) { super(says); } }
 
 // ---- words ----
@@ -132,6 +136,6 @@ export function run(src: string, set: Record<string, number> = {}): Ran {
     if (n === "union" || n === "render" || n === "group") return of.length ? [{ op: "group", of, p: {}, line: s.line }] : []; if (!["cube", "sphere", "cylinder", "polyhedron", "circle", "square", "polygon", "text", "holds", "place", "hole", "fillet", "chamfer", "bevel", "shell", "slot", "sweep"].includes(n) && !of.length) return []; return [{ op: n, of, p, line: s.line }];
   };
   const env = new Env(), nodes = go(prog, env, true), said = src.split("\n");
-  const knobs = prog.flatMap((s): Knob[] => { if (s.t !== "set" || s.name.startsWith("$")) return []; const v = env.v.get(s.name); if (typeof v !== "number" || !Number.isFinite(v) || !(s.v.t === "val" || (s.v.t === "neg" && s.v.a.t === "val"))) return []; const line = said[s.line - 1] ?? "", after = line.slice(line.indexOf(s.name)), m = new RegExp(`^${s.name.replace(/\$/g, "\\$")}\\s*=[^;]*;\\s*//\\s*(.+)$`).exec(after); return [{ name: s.name, value: v, says: m ? m[1].trim().slice(0, 120) : "", line: s.line }]; });
+  const knobs = prog.flatMap((s): Knob[] => { if (s.t !== "set" || s.name.startsWith("$")) return []; const v = env.v.get(s.name); if (typeof v !== "number" || !Number.isFinite(v) || !(s.v.t === "val" || (s.v.t === "neg" && s.v.a.t === "val"))) return []; const line = said[s.line - 1] ?? "", after = line.slice(line.indexOf(s.name)), m = new RegExp(`^${s.name.replace(/\$/g, "\\$")}\\s*=[^;]*;\\s*//\\s*(.+)$`).exec(after); return [{ name: s.name, value: v, ...ranged(m ? m[1].trim() : ""), line: s.line }]; });
   return { nodes, knobs, notes: [...notes] };
 }
