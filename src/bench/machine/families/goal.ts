@@ -38,7 +38,7 @@ const PLAIN = /\b(rac(?:e|es|er|ing)|freestyle|acrobat\w*|tricks)\b/;
 
 /** The settings a goal asks for, each with the words that did it. */
 export function droneGoal(ask: string): Heard {
-  const t = ask.toLowerCase().replace(/(\d),(\d{3})\b/g, "$1$2").replace(/[’]/g, "'"), out: Heard = {}, put = (id: string, v: Value, said: string) => { out[id] ??= { v, said: said.trim() }; };
+  const all = ask.toLowerCase().replace(/(\d),(\d{3})\b/g, "$1$2").replace(/[’]/g, "'"), /* "Without a camera" isn't asking for one. */ none = all.match(/\b(?:no|without|(?:don't|do not|doesn't|does not) (?:want|need|have))(?: an?| any| the)? cameras?\b/), t = none ? all.replace(none[0], " ") : all, out: Heard = {}, put = (id: string, v: Value, said: string) => { out[id] ??= { v, said: said.trim() }; };
     // ---- how light it must be: "under 249 g", "a sub-250 drone", "weighs 151 grams" ----
   const light = t.match(new RegExp(`\\b(under|below|less than|lighter than|no more than|not over|at most|max(?:imum)?(?: weight)?(?: of)?|sub)[ -]*${NUM}${GAP}(?:${MASS})?\\b(?! ?(?:minutes|mins?|mm|cm|metres|hours|%|euros|pounds sterling|payload|of payload|load))`)), says = t.match(new RegExp(`\\b(?:weigh(?:s|ing)?(?: only| about| around| just)*|total weight(?: of)?)[ ]*(?:only |about |around |~)?${NUM}${GAP}${MASS}\\b`)), bare = t.match(/\b(249|250) ?(?:g|grams?)\b(?! (?:payload|parcel|load|of))/);
   if (light && (light[3] || /^(249|250)$/.test(light[2])) && !/^(\$|£|€)/.test(light[2])) { const g = grams(light[2], light[3] ?? "g"); put("limit", Math.round(g === 250 ? 249 : g), light[0]); } else if (says) put("limit", Math.round(grams(says[1], says[2]) * 1.1), says[0]); else if (bare) put("limit", 249, bare[0]);
@@ -65,6 +65,7 @@ export function droneGoal(ask: string): Heard {
   const time = t.match(new RegExp(`\\b${NUM}${GAP}(minutes?|mins?|hours?|hrs?)\\b`)); if (time) { const m = n(time[1]) * (/^h/.test(time[2]) ? 60 : 1); put("minutes", Math.round(Math.min(60, Math.max(4, m))), time[0]); }
   const pairs = t.match(/\b(co-?axial|x8|4x2|pairs? of (?:propellers|rotors|motors)|one motor (?:can )?(?:fail|stop|die)s?|(?:lose|loses|survive\w*) (?:a|one|any) (?:single )?motor)\b/); if (pairs && (Number(out.payload?.v) > 5000 || (kit && works))) put("rotors", "4x2", pairs[0]);
   const wide = t.match(new RegExp(`\\b${NUM}[ -]?(?:inch|in|")[ -]?(?:propell\\w+|props?|rotors?)\\b`)); if (wide) { const all = [3, 5, 6, 7, 9, 10, 11, 16, 24, 34, 43, 48, 56, 63], v = n(wide[1]); put("prop", String(all.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a))), wide[0]); }
+  if (none && !out.eye && !out.kit) put("camera", false, none[0]);
   if (/\b(follow|film|track)s? me\b/.test(t) && out.eye) put("ai", true, t.match(/\b(follow|film|track)s? me\b/)![0]);
   return out;
 }

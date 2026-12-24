@@ -1,7 +1,9 @@
 // A few plain words about a drone, and the kind it comes to. The model here is a stand-in that always gives the answer it's told to.
 import { beforeAll, describe, expect, it } from "vitest";
 import { droneGoal } from "../src/bench/machine/families/goal";
+import { quick } from "../src/bench/studio/checks";
 import { type Job, JOBS, jobFor, jobIn, jobSays } from "../src/bench/studio/droneJob";
+import { improving } from "../src/bench/studio/improve";
 import type { Odds } from "../src/bench/studio/odds";
 import { made } from "./droneGoals";
 import { tools } from "./machineKit";
@@ -65,6 +67,7 @@ describe("with no model at all", () => {
     ["a drone to inspect roofs", "folding"],
     ["a cinewhoop", "guarded"],
     ["a racing drone", "flat-plate"],
+    ["a drone without a camera", "flat-plate"],
   ])(
     "%s",
     async (words, frame) => {
@@ -75,4 +78,17 @@ describe("with no model at all", () => {
     },
     120000,
   );
+  it("leaves the camera out when they don't want one", async () => {
+    const { p, set } = await made(t, "a drone with no camera");
+    expect(p.extras).not.toContain("camera");
+    expect(set.camera).toBe(false);
+  }, 120000);
+  it("finds versions that work, though nobody publishes figures for its battery board", async () => {
+    const { p, b } = await made(t, "a camera drone"),
+      run = improving(t.k, t.e, p, { made: b, checks: quick(p, b) }, { wall: 4000, run: false });
+    let r = run.next();
+    while (!r.done) r = run.next();
+    expect(r.value.tried).toBeGreaterThan(0);
+    expect(r.value.worked).toBeGreaterThan(0);
+  }, 120000);
 });

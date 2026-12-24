@@ -1,4 +1,5 @@
 // What a drone is for, when the words don't settle it by themselves. "A drone that sprays 20 litres" does, and code reads that. "Something to keep the slugs off my beans" doesn't, so the small model picks the job from a short list, and the kind of drone follows from the job.
+import { ruledOut } from "../machine/blocks/interview";
 import type { Value } from "../machine/family";
 import { droneGoal, type Heard, jobbed } from "../machine/families/goal";
 import { mean, type Odds, pick } from "./odds";
@@ -87,6 +88,7 @@ export const jobSays = (u: { job: Job; by: "you" | "model" | "bench"; like?: str
 export async function jobFor(b: { odds?: Odds; signal?: AbortSignal }, words: string, told: Heard): Promise<{ told: Heard; job: Job; by: "you" | "model" | "bench"; like?: string /** They did say, and nobody could tell what they meant. */; lost?: boolean } | null> {
   /* "Camera" by itself says what's on it, and not what it's for: a flying camera to see whether the chimney is falling apart. */ const loose = told.eye?.v === "cam-three" && LOOSE.test(told.eye.said) && !["kit", "limit", "frame", "payload"].some((x) => x in told);
   if ((jobbed(told) && !loose) || ["prop", "rotors"].some((x) => x in told) || HOBBY.test(words)) return null;
+  /* Nearly every job here is done with a camera, and they don't want one. */ if (ruledOut(words).includes("camera")) return null;
   /* Such as "something like a Mavic". */ const known = /\b(?:dji|like (?:an?|the))\b/i.test(words) ? KNOWN.find(([re]) => re.test(words)) : undefined;
   if (known) return { told: { ...droneGoal(known[1]), ...told }, job: "photos", by: "you", like: words.match(known[0])?.[0] };
   const said = PLAINLY.test(words.trim()) ? "photos" : b.odds ? await jobIn({ odds: b.odds, signal: b.signal }, words).catch(() => null) : null;
