@@ -1,6 +1,6 @@
 mod common;
 use common::known;
-use engine::{frame::*, math::*, sheet::*};
+use engine::{frame::{Case, Frame, Section}, math::*, sheet::*};
 const E: f64 = 70e9;
 fn one(l: f64, w: f64, t: f64, nu: f64) -> Sheet { Sheet { x0: 0.0, x1: l, y0: -w / 2.0, y1: w / 2.0, z: 0.0, t, e: E, nu, rho: 2700.0, ok: 100e6, near: 50e6 } }
 fn wall(on: usize, w: f64) -> Tie { Tie { a: on, b: on, x: 0.0, y: 0.0, wx: 0.0, wy: w } }
