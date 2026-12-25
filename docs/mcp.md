@@ -24,6 +24,7 @@ Contents:
 | Tool | What it does |
 | --- | --- |
 | `catalogue` | Lists every kind of thing the Bench can design, and the parts each kind can have. |
+| `find_parts` | Searches real parts you can buy, each with a STEP file of its real shape, and gives their id, size and price. Given an id it downloads and saves that STEP file, so a design named after that part uses the real thing. |
 | `start_design` | Turns a person's own words into a first design: every size, motor, battery, board and wire, built in 3D and checked. |
 | `read_design` | Shows what a design measures, every setting with the values it allows, and who decided what. |
 | `change_design` | Changes settings, parts, colours, or the numbers it's held to. Everything else is worked out again. |

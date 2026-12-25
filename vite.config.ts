@@ -25,7 +25,8 @@ function serviceWorker(): Plugin {
           if (entry.name === ".DS_Store" || entry.name === "sw.js") continue;
           const path = rel ? rel + "/" + entry.name : entry.name;
           if (entry.isDirectory()) walk(join(dir, entry.name), path);
-          else files.push(path);
+          // The STEP reader is 7.6 MB and only some people want it, so it isn't saved up front: the page fetches it the first time a real part is used.
+          else if (!/^occt-import-js-.*\.wasm$/.test(entry.name)) files.push(path);
         }
       };
       walk(outDir);

@@ -1,4 +1,5 @@
 // How a thing is put together, out of twenty ways. The model is asked up to three times, as a word and as a letter, forwards and backwards, because each form leans its own way. Words that say it outright count beside that. Code adds it up, stops as soon as it's plain, and says when it isn't sure.
+import { PARTS, partById } from "../parts/catalog";
 import type { ChatTurn } from "../../lib/localModel";
 import type { Question } from "../machine/blocks/interview";
 import { LAID, roleOf } from "../things/any";
@@ -123,7 +124,7 @@ const LISTS: Shown[] = [
 ];
 /** What the first question said it is. `how` is the kind of making. */
 type Thing = { thing: string; works?: string; how?: string };
-const told = (ask: string, says: string) => `Someone wants to make: "${ask}"\nIt is: ${says}`, PART = { type: "object", additionalProperties: false, required: ["name", "count", "on", "side", "does"], properties: { name: { type: "string", maxLength: 32 }, count: { type: "integer", minimum: 1, maximum: 24 }, on: { type: "string", maxLength: 32 }, side: { type: "string", enum: LIST_SIDES }, does: { type: "string", maxLength: 60 } } };
+const told = (ask: string, says: string) => `Someone wants to make: "${ask}"\nIt is: ${says}`, PART = { type: "object", additionalProperties: false, required: ["name", "count", "on", "side", "does"], properties: { name: { type: "string", maxLength: 32 }, count: { type: "integer", minimum: 1, maximum: 24 }, on: { type: "string", maxLength: 32 }, side: { type: "string", enum: LIST_SIDES }, does: { type: "string", maxLength: 60 }, part: { type: "string", enum: PARTS.map((p) => p.id), description: `Only when this piece is a real part the person asked for, one that can be bought: the catalogue id, one of ${PARTS.map((p) => `${p.id} (${p.name})`).join(", ")}. Leave it out for every other piece.` } } };
 /** Its parts, how many, what each is on, and roughly how big it all is. No shapes and no sizes of parts: a small model is good at naming and poor at measuring. This is for things nobody knows: what's near one the bench knows starts from that instead. */
 export const askParts = (ask: string, w: Thing): Question => ({ id: "parts", messages: [{ role: "system", content: `You design things people can build at home. List the parts of the finished thing. Reply with JSON.
 of: what most of it is made of.
@@ -135,7 +136,7 @@ const lean = (p: Named): Named => Object.fromEntries(Object.entries(p).filter(([
 /** The list, if there's a thing to build in it. */
 export function readParts(a: Record<string, unknown>): Rough | null {
   const n = (k: string) => { const v = Number(a[k]); return Number.isFinite(v) && v > 0 ? Math.min(6000, Math.max(5, Math.round(v))) : 0; }, wide = n("wide"), deep = n("deep"), tall = n("tall"), of = LIST_OF.find((x) => x === a.of) ?? "wood", list = a.parts; if (!wide || !deep || !tall || !Array.isArray(list) || !list.length) return null;
-  const parts = (list as Record<string, unknown>[]).flatMap((p): Named[] => { const name = String(p?.name ?? "").replace(/\s+/g, " ").trim().slice(0, 48); return name ? [lean({ name, count: Math.min(24, Math.max(1, Math.round(Number(p.count)) || 1)), on: String(p.on ?? "").trim(), side: LIST_SIDES.find((s) => s === p.side), does: String(p.does ?? "").trim().slice(0, 160) })] : []; }).filter((p, i, all) => all.findIndex((q) => q.name.toLowerCase() === p.name.toLowerCase() && q.on === p.on) === i); return parts.length ? { of, wide, deep, tall, parts } : null;
+  const parts = (list as Record<string, unknown>[]).flatMap((p): Named[] => { const name = String(p?.name ?? "").replace(/\s+/g, " ").trim().slice(0, 48); return name ? [lean({ name, count: Math.min(24, Math.max(1, Math.round(Number(p.count)) || 1)), on: String(p.on ?? "").trim(), side: LIST_SIDES.find((s) => s === p.side), does: String(p.does ?? "").trim().slice(0, 160), part: typeof p.part === "string" ? partById(p.part)?.id : undefined })] : []; }).filter((p, i, all) => all.findIndex((q) => q.name.toLowerCase() === p.name.toLowerCase() && q.on === p.on) === i); return parts.length ? { of, wide, deep, tall, parts } : null;
 }
 
 // ---- what they said about its parts ----

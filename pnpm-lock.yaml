@@ -26,6 +26,9 @@ importers:
       manifold-3d:
         specifier: ^4.0.0
         version: 4.0.0
+      occt-import-js:
+        specifier: 0.0.23
+        version: 0.0.23
       parse5:
         specifier: ^8.1.1
         version: 8.1.1
@@ -929,6 +932,9 @@ packages:
   obug@3.0.0:
     resolution: {integrity: sha512-5vvB5+W7ePv+p3uqxi+RcW1XAzLW0/hxt3/4X4Lc4qHudzOhmBiBwOY6DRob4WnanAEGvNcLjF+KNOufrUoEQw==}
     engines: {node: '>=12.20.0'}
+
+  occt-import-js@0.0.23:
+    resolution: {integrity: sha512-RFfYQXYFX5C1mB1Aywm0ShcUKzXOr/VzTnlzhBSDJOR6YCAPt1HYCzeXWg1vwwjn/cUxwqRNhhtf1dlewoZYCQ==}
 
   openai@7.59.0:
     resolution: {integrity: sha512-wPYKJkLPFEdNJ2tThSg4jE1Ptsv4X3u8g8LIvu0Qz/UIhsKeCzl73rl48PtQsDVrJL/ku0liXOsbyd2TsRsPJw==}
@@ -2007,6 +2013,8 @@ snapshots:
       formdata-polyfill: 4.0.10
 
   obug@3.0.0: {}
+
+  occt-import-js@0.0.23: {}
 
   openai@7.59.0(@aws-sdk/credential-provider-node@3.972.82)(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1)(ws@8.23.4):
     optionalDependencies:

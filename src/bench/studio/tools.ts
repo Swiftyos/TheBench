@@ -11,6 +11,7 @@ import { craftOf } from "../machine/xplane";
 import { grounded } from "../machine/xplane/can";
 import { EXTRAS, flown, heard as heardIn, ruledOut, said, SORTS, type Extra, type Question, type Sort, type SortId } from "../machine/blocks/interview";
 import { partsOf } from "../machine/families/cobot-goal";
+import { partTools } from "../parts/tools";
 import type { Value } from "../machine/family";
 import { papersOf } from "../machine/papers";
 import { SKIES, weatherOf } from "../machine/weather";
@@ -383,6 +384,7 @@ export function toolbox(from: () => Promise<Shop>): Tool[] {
       } },
     { name: "draw_antenna", ...DRAW, async run({ words, name, shape }, { progress }) { const t = String(words), stop = danger(t); if (stop) return no(stop); const s = await open(); return startRadio(s, t, (n) => free(s, n), { name, told: { shape }, tell: progress }); } },
     scriptTool(async () => (await open()).python),
+    ...partTools(),
   ];
   // A chip or a radio answers to the same tools in its own way.
   return tools.map((t) => { const p = t.input.properties as Record<string, unknown> | undefined; if (!p?.id) return t; const go = t.run; return { ...t, async run(a, ctx) { const s = await open(), c = s.store.read(String(a.id)); if (c && t.name === "improve_design" && (isRadio(c) || isChip(c)) && (a.vary || a.goals || a.keep)) return no(ONE_AT_A_TIME); return c && isRadio(c) ? radioTool(s, t.name, String(a.id), c, a, ctx.progress) : c && isChip(c) ? chipTool(s, t.name, String(a.id), c, a) : go(a, ctx); } }; });
