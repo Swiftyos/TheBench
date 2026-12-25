@@ -74,7 +74,8 @@ describe("what they ride", () => {
     const own = turn({ ...p, locked: [rideOf(p)!.speed.key] }, { [rideOf(p)!.speed.key]: 30 }),
       s = await autofix({ k, e, plan: own, made: build(k, e, own) }, { only: ["card|young-fast"] });
     expect(s.did).toEqual([]);
-    expect(s.left[0].near.map((n) => n.less)).toEqual(["it goes 16 km/h, not 30"]);
+    expect(s.left[0].near).toHaveLength(1);
+    expect(s.left[0].near[0].less).toMatch(/top speed 16 km\/h, not 30/);
   }, 240000);
   it("isn't made at all for a child under six, or for one who can't reach", () => {
     expect(made(ride("kart", "a go-kart for my 4 year old")).checks.find((c) => c.id === "young")).toMatchObject({ state: "stop", open: true });

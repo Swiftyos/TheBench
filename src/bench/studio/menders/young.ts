@@ -12,6 +12,6 @@ export const young: Mender = {
       most = mostAt(agesOf(c.plan)[0]);
     if (!r || !most) return;
     const t = turned(c.plan, { ...r.speed, locked: false }, most);
-    if (t) yield { key: "young-speed", says: `Hold it to ${t.to} km/h`, plan: t.plan, ...(r.speed.locked ? { less: `it goes ${t.to} km/h, not ${r.speed.now}` } : {}) };
+    if (t) yield { key: "young-speed", says: `Hold it to ${t.to} km/h`, plan: t.plan, told: true };
   },
 };
