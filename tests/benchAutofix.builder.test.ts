@@ -271,3 +271,16 @@ it("never leaves a printed post held with wood glue, which doesn't stick to it",
   expect(buys(now).join("\n")).toMatch(/epoxy/i);
   expect(steps(now).join("\n")).toMatch(/Fit the four posts.{0,200}epoxy/s);
 }, 120000);
+
+it("gives a bigger fuse the wire to go with it, so the fuse always goes before the wire gets hot", () => {
+  const p = { ...plain(SCRATCH), name: "hov-b", ask: "a robot", sort: "robot", way: "air cushion", tune: { "body.long": 420, "body.wide": 300, "cushion.speed": 4 } } as Plan,
+    was = caseOf(p),
+    fitted = (value: string) => caseOf({ ...p, adjust: [{ do: "wire", change: { do: `set F1 ${value}` } }] });
+  expect(was.made.m.wiring!.awg).toBe(16);
+  // 16 gauge carries 22 A.
+  expect(fitted("20 A").made.m.wiring!.awg).toBe(16);
+  const now = fitted("30 A");
+  expect(now.made.m.wiring!.awg).toBe(14);
+  expect(buys(now).join("\n")).toMatch(/wire, 14 gauge/);
+  expect(steps(now).join("\n")).toMatch(/Use 14 gauge wire from the battery/);
+}, 120000);

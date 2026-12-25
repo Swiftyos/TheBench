@@ -1,6 +1,7 @@
 // Changes to how a design is put together, made after it was worked out so that a fault goes away: how firmly a motor holds, how far a joint goes, a part moved out of the way, room cut where two parts swing past each other, a change to the wiring. They're kept with the design and made again every time it's built. Whatever somebody has to do or buy for them goes into the steps and on the shopping list, or it isn't made at all.
 import type { Kernel } from "../geometry";
 import { mend } from "../lab/board";
+import { wireAmps, wireFor } from "../lab/board/common";
 import { jointName } from "../lab/clash";
 import { spotOf } from "../lab/stack/shapes";
 import { add, cross, euler, flip, type Mat, mul, sub, times, turned, unit, unturned, type Vec } from "../sim/engine";
@@ -430,16 +431,18 @@ function rewire(m: Machine, change: Record<string, string | number>) {
     told: string[] = [],
     ends = new Map<string, string[]>(),
     todo: (() => void)[] = [];
+  const lead = (g: number) => {
+    const at = m.extras.findIndex((x) => /wire, \d+ gauge/.test(x.name));
+    if (!m.wiring || at < 0) throw new Error("There's no battery wire on the list to change.");
+    todo.push(() => {
+      m.wiring!.awg = g;
+      m.extras[at] = { ...m.extras[at], name: m.extras[at].name.replace(/wire, \d+ gauge/, `wire, ${g} gauge`), price: Math.max(m.extras[at].price, g < 14 ? 6 : 3) };
+      told.push(`Use ${g} gauge wire from the battery.`);
+    });
+  };
   for (const [key, order] of Object.entries(change)) {
     if (key === "awg") {
-      const g = Number(order),
-        at = m.extras.findIndex((x) => /wire, \d+ gauge/.test(x.name));
-      if (!m.wiring || at < 0) throw new Error("There's no battery wire on the list to change.");
-      todo.push(() => {
-        m.wiring!.awg = g;
-        m.extras[at] = { ...m.extras[at], name: m.extras[at].name.replace(/wire, \d+ gauge/, `wire, ${g} gauge`), price: Math.max(m.extras[at].price, g < 14 ? 6 : 3) };
-        told.push(`Use ${g} gauge wire from the battery.`);
-      });
+      lead(Number(order));
       continue;
     }
     const [, what, rest] = /^(\w+) (.+)$/.exec(String(order))!;
@@ -455,6 +458,9 @@ function rewire(m: Machine, change: Record<string, string | number>) {
       else if (!item && bit) todo.push(() => m.extras.push({ name: bit.name, qty: 1, price: bit.price, why: bit.how }));
       else throw new Error(`There's no "${value}" on the shelf to put in.`);
       if (c.kind === "F" && m.wiring) todo.push(() => (m.wiring!.fuse = Number(/[\d.]+/.exec(value)?.[0])));
+      // A fuse is there to go before the wire gets hot, so a bigger one needs wire that carries as much.
+      const fuse = c.kind === "F" ? Number(/[\d.]+/.exec(value)?.[0]) : 0;
+      if (m.wiring?.awg && change.awg === undefined && wireAmps(m.wiring.awg) < fuse) lead(wireFor(fuse));
       told.push(c.kind === "F" ? `Fit a ${value} fuse, no bigger and no smaller.` : `Fit the ${value}, no smaller.`);
     } else if (what === "insert") {
       const [, kind, value, r, pin] = /^(\S+) (.+) at ([^.\s]+)\.(\S+)$/.exec(rest)!,
