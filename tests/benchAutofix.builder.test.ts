@@ -244,3 +244,28 @@ it("calls the converter it adds by its own name in the list of wires", async () 
   expect(buys({ ...was, made: r.made }).join("\n")).toMatch(/11 V 2 A step-down converter, adjustable board/);
   expect(steps({ ...was, made: r.made }).join("\n")).toMatch(/turn the little screw on it until a multimeter reads 11 V/);
 }, 240000);
+
+it("never leaves a printed post held with wood glue, which doesn't stick to it", async () => {
+  const idea = {
+      name: "bird feeder",
+      thing: "bird feeder",
+      ask: "a bird feeder",
+      works: "",
+      way: "hanging",
+      of: "wood",
+      where: "hung",
+      W: [250, 250, 300],
+      bears: { kg: 1, says: "seed" },
+      parts: [{ name: "tray" }, { name: "roof", on: "post", side: "top" }, { name: "post", count: 4, on: "tray", side: "top" }, { name: "rope", on: "roof", side: "top" }],
+    },
+    was = caseOf({ ...plain(SCRATCH), ask: "a bird feeder", made: idea as unknown as Plan["made"] }),
+    r = await autofix(was, { only: issuesOf(was).map((i) => i.key) }),
+    now = caseOf(r.plan),
+    posts = now.made.m.items.filter((x) => /^post/i.test(x.name));
+  expect(r.left).toEqual([]);
+  expect(posts.map((x) => x.how)).toEqual(["print", "print", "print", "print"]);
+  // The tray hangs from these. The step said "spread wood glue on both faces", and PETG lets go of that.
+  for (const x of posts) expect(x.fix).toMatch(/epoxy/);
+  expect(buys(now).join("\n")).toMatch(/epoxy/i);
+  expect(steps(now).join("\n")).toMatch(/Fit the four posts.{0,200}epoxy/s);
+}, 120000);
