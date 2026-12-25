@@ -1,0 +1,63 @@
+// The fix button, caught out: each kind of thing it once did wrong without saying so.
+import { beforeAll, describe, expect, it } from "vitest";
+import type { Kernel } from "../src/bench/geometry";
+import { wireAmps } from "../src/bench/lab/board/common";
+import type { Engine } from "../src/bench/sim/engine";
+import { wired } from "../src/bench/studio/checks";
+import type { Case, Issue, Mender, Remedy } from "../src/bench/studio/menders/kinds";
+import { wiring } from "../src/bench/studio/menders/wiring";
+import { build, type Plan } from "../src/bench/studio/plan";
+import { jobs, planOf } from "./benchSweep";
+import { tools } from "./machineKit";
+
+let k: Kernel, e: Engine;
+beforeAll(async () => {
+  ({ k, e } = await tools());
+});
+const thing = (way: string, tune: Plan["tune"] = {}): Plan => ({ v: 1, ask: way, name: "Test", blurb: "", sort: "thing", way, extras: [], works: "", tune, locked: [], look: { color: "#ece5d0", accent: "#ff501e", label: "" }, brief: { musts: [], goals: [], loose: [] }, log: [], by: "" });
+const machine = (name: string, tune: Plan["tune"] = {}): Plan => {
+  const [list, job] = name.split("/"),
+    p = planOf(jobs(list).find((j) => j.name === job)!);
+  return { ...p, tune: { ...p.tune, ...tune } };
+};
+const caseOf = (plan: Plan): Case => ({ k, e, plan, made: build(k, e, plan) });
+/** The first thing a mender would try. */
+const first = (l: Iterable<Remedy | null>): Remedy | undefined => {
+  for (const x of l) if (x) return x;
+  return undefined;
+};
+/** A mender with one idea, whatever's wrong. */
+const only = (r: (c: Case) => Partial<Remedy>): Mender => ({
+  id: "only",
+  knows: () => true,
+  *tries(_, c) {
+    yield { key: "only", says: "Do it", plan: c.plan, ...r(c) };
+  },
+});
+/** The game board has to go through a door: 320 mm wide at most, and it's 423. */
+const board = (tune: Plan["tune"] = {}, locked: string[] = []): Plan => ({ ...thing("game", tune), locked, brief: { musts: [{ id: "wide", label: "Width", op: "<=", value: 320, unit: "mm", words: "320 mm" }], goals: [], loose: [] } });
+
+describe("a bigger fuse", () => {
+  it("never lets through more than the wire behind it can carry", () => {
+    // Every wheeled machine that runs all day has a big battery, and some want a bigger fuse for it.
+    let n = 0;
+    for (const name of ["rob/hov-b", "rob/vac-b"])
+      for (const awg of [16, 20]) {
+        const c = caseOf(machine(name)),
+          { m } = c.made;
+        if (!m.wiring) continue;
+        m.wiring.awg = awg;
+        for (const x of m.extras) x.name = x.name.replace(/wire, \d+ gauge/, `wire, ${awg} gauge`);
+        for (const x of wired(c.made).filter((q) => q.id.startsWith("fuse:") && q.state !== "ok")) {
+          const i: Issue = { key: x.id, on: "card", id: x.id, name: x.name, says: x.says, bad: 1, check: x, finding: x.finding },
+            r = first(wiring.tries(i, c))!,
+            change = r.plan.adjust!.flatMap((a) => (a.do === "wire" ? [a.change] : []))[0],
+            amps = Number(/F\d+ ([\d.]+) A/.exec(String(change.do))![1]);
+          n++;
+          expect(wireAmps(Number(change.awg ?? awg)), `${name}, ${awg} gauge`).toBeGreaterThanOrEqual(amps);
+          if (change.awg) expect(r.says).toContain(`${change.awg} gauge wire`);
+        }
+      }
+    expect(n).toBeGreaterThan(1);
+  }, 240000);
+});

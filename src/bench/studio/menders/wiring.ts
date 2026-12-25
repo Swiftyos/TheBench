@@ -1,5 +1,6 @@
 // The wiring check says what would put a circuit right, and has tried it on a copy. This makes that change for real: in the circuit, on the shopping list and in the steps.
 import { checkBoard, mend } from "../../lab/board";
+import { GAUGE, wireAmps } from "../../lab/board/common";
 import { wontWire } from "../../machine/adjust";
 import type { Machine } from "../../machine/model";
 import { wired } from "../checks";
@@ -21,6 +22,14 @@ function sized(m: Machine, change: Change): Change {
   }
   return change;
 }
+/** A fuse is there for the wire behind it. One that lets more through than that wire can carry leaves the wire to burn instead, so a bigger fuse brings a thicker wire with it. Nothing if no wire is thick enough. */
+function guarded(m: Machine, change: Change): { change: Change; more: string } | undefined {
+  const amps = Math.max(0, ...Object.values(change).map((v) => Number(/^set F\d+ ([\d.]+) A$/.exec(String(v))?.[1] ?? 0))),
+    now = Number(change.awg ?? m.wiring?.awg ?? Infinity);
+  if (!amps || (Number.isFinite(now) && wireAmps(now) >= amps)) return { change, more: "" };
+  const [awg] = GAUGE.filter(([, a]) => a >= amps).at(-1) ?? [];
+  return awg === undefined ? undefined : { change: { ...change, awg }, more: `, and use ${awg} gauge wire from the battery, so the wire can carry what the fuse lets through` };
+}
 /** "an 11 V", not "a 11 V". */
 const said = (s: string) =>
   s
@@ -40,10 +49,12 @@ export const wiring: Mender = {
     let n = 0;
     for (const f of clean) {
       const told = Object.entries(f.change).filter(([k]) => k === "awg" || /^(do|\d+)$/.test(k)),
-        change = sized(c.made.m, Object.fromEntries(told.map(([k, v]) => [k, tap(v)])));
+        bare = sized(c.made.m, Object.fromEntries(told.map(([k, v]) => [k, tap(v)])));
       // Part of the change is a setting nobody would be told about, so it isn't one to offer.
-      if (Object.keys(change).length !== Object.keys(f.change).length || !Object.keys(change).length || wontWire(c.made.m, change)) continue;
-      yield { key: `wire-${i.id}-${n++}`, says: said(f.says), plan: adjusted(c.plan, { do: "wire", change }) };
+      if (Object.keys(bare).length !== Object.keys(f.change).length || !Object.keys(bare).length) continue;
+      const safe = guarded(c.made.m, bare);
+      if (!safe || wontWire(c.made.m, safe.change)) continue;
+      yield { key: `wire-${i.id}-${n++}`, says: `${said(f.says)}${safe.more}`, plan: adjusted(c.plan, { do: "wire", change: safe.change }) };
     }
     // Nothing on the shelf does it, so something has to ask for less. With a change that may do it, these wait until it has been tried.
     const works = (late: () => boolean) => (p: Plan) => {
