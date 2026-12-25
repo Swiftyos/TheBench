@@ -9,7 +9,7 @@ export function Asks({ q, answer }: { q: Quiz; answer: (r: Reply) => void }) {
     typed = own.trim(),
     send = () => answer({ picks: on, ...(typed ? { own: typed } : {}) });
   return (
-    <Card title={q.says} line={q.many ? "Pick any that fit." : "Pick one."} label="A question for you">
+    <Card title={q.says} line={q.many ? "Pick any that fit." : q.list.length > 1 ? "Pick one." : undefined} label="A question for you">
       <div className="u-quiz" role="group" aria-label={q.says}>
         {q.list.map((x) => (
           <button key={x.id} type="button" aria-pressed={q.many ? on.includes(x.id) : undefined} onClick={() => (q.many ? setOn((l) => (l.includes(x.id) ? l.filter((y) => y !== x.id) : [...l, x.id])) : answer({ picks: [x.id] }))}>
@@ -18,7 +18,7 @@ export function Asks({ q, answer }: { q: Quiz; answer: (r: Reply) => void }) {
         ))}
         <input
           aria-label={q.own}
-          placeholder={q.own}
+          /* The box is narrow, so there it's only what an answer looks like. */ placeholder={q.own.replace(/^.*?\blike: /, "Or your own: ")}
           value={own}
           maxLength={300}
           onChange={(e) => setOwn(e.target.value)}
