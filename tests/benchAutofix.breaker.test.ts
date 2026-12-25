@@ -79,3 +79,23 @@ describe("a bigger fuse", () => {
     expect(n).toBeGreaterThan(1);
   }, 240000);
 });
+
+describe("a cure that only looks like one", () => {
+  it("is put through its job even while a number is still missed", async () => {
+    // Taller, it meets the pipe it stands on. As long as it's also too short, nothing else would have said so.
+    const p: Plan = {
+      ...thing("airrocket"),
+      brief: {
+        musts: [
+          { id: "tall", label: "Height", op: ">=", value: 510, unit: "mm", words: "510 mm" },
+          { id: "long", label: "Length", op: ">=", value: 1500, unit: "mm", words: "1500 mm" },
+        ],
+        goals: [],
+        loose: [],
+      },
+    };
+    const r = await autofix(caseOf(p), { only: ["card|ask-tall"], menders: [only((c) => ({ plan: turn(c.plan, { high: 26 }), looks: "it's taller" }))] });
+    expect(r.did).toEqual([]);
+    expect(r.left[0].why).toEqual([expect.stringMatching(/in the simulator: .*ran into each other/)]);
+  }, 240000);
+});

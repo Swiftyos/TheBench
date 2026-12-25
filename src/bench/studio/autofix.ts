@@ -174,7 +174,9 @@ export async function autofix(
         }
         const then = issuesOf(next, { also: [...(o.also ?? []), i.on] });
         const before = then.some((x) => x.id === "works" && !now.some((y) => y.id === "works")) ? [...now, ...behind(c)] : now,
-          worse = then.find((x) => (x.key === i.key && !listed(i)) || !noWorse(before, [x]));
+          // A number that's still missed keeps it from being run at all. So it's run here, or a fix could break it and nobody would hear.
+          hidden = () => ([...now, ...then].some((x) => x.id === "works") || !behind(next).length || behind(c).length ? undefined : behind(next)[0]),
+          worse = then.find((x) => (x.key === i.key && !listed(i)) || !noWorse(before, [x])) ?? hidden();
         if (worse) {
           why.push(`${r.says}: then ${worse.name}: ${worse.says}`);
           return;
