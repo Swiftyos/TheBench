@@ -26,12 +26,13 @@ import { unfit } from "./menders/unfit";
 import { walls } from "./menders/walls";
 import { wiring } from "./menders/wiring";
 import { worn } from "./menders/worn";
+import { young } from "./menders/young";
 import { build, measures, type Made, type Plan } from "./plan";
 import { studies, study } from "./study";
 
 export type { Case, Issue, Mender, Remedy } from "./menders/kinds";
 /** Who gets asked, in this order. */
-export const MENDERS: Mender[] = [holes, openings, fillers, moves, pegs, clearing, rooms, walls, wiring, steady, heat, room, stands, worn, unfit, prints, thicker, held, scratch, settings, asked];
+export const MENDERS: Mender[] = [young, holes, openings, fillers, moves, pegs, clearing, rooms, walls, wiring, steady, heat, room, stands, worn, unfit, prints, thicker, held, scratch, settings, asked];
 /** Every part of an aircraft worked out from its job follows from that job, so nothing is changed on its own. */
 const CRAFT: Mender[] = [craft];
 /** What was done, what couldn't be, and for those what would work if they gave something up. */
@@ -98,7 +99,7 @@ function still(c: Case, i: Issue, now: Issue[]): boolean {
   const kin = kinned(c.made);
   if (listed(i)) return unfinished(c.k, c.plan).length >= now.filter(listed).length;
   if (i.on === "card") {
-    const list = /^(ask|note|cannot)-/.test(i.id) ? quick(c.plan, c.made) : i.id === "works" ? [trial(c.e, c.made).check] : strong(c.e, c.made);
+    const list = /^(ask|note|cannot|young)-/.test(i.id) ? quick(c.plan, c.made) : i.id === "works" ? [trial(c.e, c.made).check] : strong(c.e, c.made);
     return list.some((x) => wrong(x) && kin(keyOf("card", x.id, x.name)) === i.key);
   }
   return found(c, i.on).some((f) => !f.ok && !f.advice && kin(keyOf(i.on, f.id, f.name)) === i.key);

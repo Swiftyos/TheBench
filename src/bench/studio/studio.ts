@@ -1,6 +1,7 @@
 // From a sentence to a checked design. The model answers small questions; code builds, measures, tests and works out what would fix it; the model picks. Every choice is written down with who made it and why.
 import { autofix } from "./autofix";
 import { danger } from "../design";
+import { agesIn, fitTo } from "./young";
 import type { Kernel } from "../geometry";
 import { askExtras, askNotice, askSort, askTell, askWay, called, EXTRAS, flown, headOf, heard, needed, openWays, ruledOut, said, SORTS, type Extra, type Question, type Sort, type SortId } from "../machine/blocks/interview";
 import { dressOf } from "../machine/blocks/dress";
@@ -261,6 +262,8 @@ export async function* numbers(b: Bench, start: Plan, ms: Measure[], words: stri
     plan = yield* setTo(plan, x, own, ms, put);
     used(a.raw);
   }
+  /* A child on something with a motor: how big they are and how fast it goes follow from their age. Somebody who changes their mind says who it's for now. */ const ages = agesIn(change ? words : plan.ask), grown = change && !ages.length && /\b(?:for (?:me|myself|an adult|a grown[- ]?up|a grown man|a grown woman|adults|grown[- ]?ups))\b/i.test(words);
+  if (ages.length || grown) { plan = { ...plan, brief: { ...plan.brief, ages } }; for (const s of fitTo(plan, ages)) { plan = turn(plan, { [s.key]: s.to }); yield put("bench", s.name, s.says, s.because); } }
   return plan;
 }
 /** Checks a design and puts right what fails, a round at a time. Used after a first design and after every change. */

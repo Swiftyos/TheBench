@@ -14,6 +14,7 @@ import { cannot, miss, mustSays, per } from "./brief";
 import { UNDONE, undone } from "./leftout";
 import { measures, say, type Made, type Measure, type Must, type Plan } from "./plan";
 import { looseSays, unplaced } from "./shown";
+import { youngCheck } from "./young";
 
 /** A note is something to know, such as the law or a hot nozzle. It says nothing against the design. */
 export type State = "ok" | "note" | "warn" | "stop";
@@ -32,6 +33,7 @@ export function quick(p: Plan, b: Made, ms: Measure[] = measures(b)): Check[] {
   for (const m of p.brief.musts) { const key = m.id.split(".").pop()!, v = measured(m, ms) ?? heldNow(m, p, ms); if (v === undefined) continue; const over = miss(m, v), quoted = key === "minutes" ? now("quoted") : undefined; if (over > 0.001 && quoted !== undefined && m.op === ">=" && quoted >= m.value * 0.97) { out.push({ id: `ask-${m.id}`, group: "asked", name: `You said "${m.words}"`, state: "warn", over: 0, near: true, says: `${say(v, m.unit)} hovering, with a fifth of the battery left to land on. Makers count until it's flat, flying along slowly, and that way it's about ${say(quoted, m.unit)}.` }); continue; } out.push({ id: `ask-${m.id}`, group: "asked", name: `You said "${m.words}"`, state: over <= 0.001 ? "ok" : over < 0.06 ? "warn" : "stop", over, says: over <= 0.001 ? `${m.label}: ${say(v, m.unit)}. That's met.` : `${m.label}: ${say(v, m.unit)}, but it should be ${mustSays(m).slice(m.label.length + 1)}.` }); }
   for (const [i, c] of cannot(p).entries()) out.push({ id: `cannot-${i}`, group: "asked", name: `You asked for it to ${c.what}`, state: "warn", over: 0, near: true, says: `This one can't. ${c.why}` });
   /* A number that nobody could place is said out loud, unless it can be seen in the design all the same. */ for (const [i, x] of unplaced(p, b).entries()) out.push({ id: `loose-${i}`, group: "asked", name: `You said "${x.raw}"`, state: "warn", over: 0, near: true, says: looseSays(x.s) });
+  out.push(...youngCheck(p, ms));
   const not = undone(p); if (not) out.push({ id: "undone", group: "asked", name: UNDONE, state: "stop", over: 0.5, says: not, open: true });
   if (b.m.only) out.push({ id: "only", group: "rules", name: "Simulator only", state: "note", says: b.m.only, over: 0 });
   for (const n of b.m.notes) if (n.level !== "ok" && !(b.m.only && n.title === "Simulator only")) out.push({ id: `note-${n.title}`, group: "rules", name: n.title, state: n.level === "warn" && !FAULT.test(n.title) ? "note" : n.level, says: n.detail, over: n.level === "stop" ? 0.5 : 0, ...(n.title === UNWIRED ? { open: true as const } : {}) });
