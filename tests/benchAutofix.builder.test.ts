@@ -219,3 +219,13 @@ it("draws a hole the size it's reamed to", async () => {
   expect(sheet).not.toContain("⌀8.2");
   expect(sheet).toContain("⌀8 ");
 }, 120000);
+
+it("gives the room for knees it says most people want, and not only enough to hide the note", async () => {
+  const was = caseOf(planFor("house/table")),
+    note = issuesOf(was).find((i) => /Tight for knees/.test(i.name))!,
+    wants = Number(/want (\d+) mm or more/.exec(note.says)![1]),
+    r = await autofix(was, { only: [note.key] });
+  expect(r.left).toEqual([]);
+  // It stopped at 581 mm, with "most people want 600 mm or more" still true.
+  expect(r.made.m.facts.find((f) => f.id === "knees")!.value).toBeGreaterThanOrEqual(wants);
+}, 240000);
