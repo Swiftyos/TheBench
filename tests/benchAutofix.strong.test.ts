@@ -171,11 +171,11 @@ describe("something drawn that falls over", () => {
 
 describe("pieces that nothing holds", () => {
   const idea = (o: Partial<Idea> & Pick<Idea, "thing" | "parts" | "W">): Plan => plan(SCRATCH, {}, { ask: `a ${o.thing}`, made: { name: o.thing, ask: `a ${o.thing}`, works: "", way: "stand", of: "wood", where: "floor", ...o } });
-  const mend = async (p: Plan) => {
+  const mend = async (p: Plan, menders = MENDERS) => {
     const was = caseOf(p),
       l = issuesOf(was).filter((i) => i.id.startsWith("hold-"));
     expect(l.length).toBeGreaterThan(0);
-    const r = await autofix(was, { only: l.map((i) => i.key) });
+    const r = await autofix(was, { only: l.map((i) => i.key), menders });
     expect(r.left).toEqual([]);
     expect(issuesOf(caseOf(r.plan)).filter((i) => i.id.startsWith("hold-"))).toEqual([]);
     sameInLink(r.plan);
@@ -183,7 +183,11 @@ describe("pieces that nothing holds", () => {
     return { was, r };
   };
   it("are stuck on, with the glue on the shopping list and in the steps", async () => {
-    const { was, r } = await mend(idea({ thing: "coat stand", W: [300, 300, 1900], parts: [{ name: "base" }, { name: "post", on: "base", side: "top" }, { name: "hook", count: 6, on: "post", side: "all four sides" }] }));
+    const { was, r } = await mend(
+      idea({ thing: "coat stand", W: [300, 300, 1900], parts: [{ name: "base" }, { name: "post", on: "base", side: "top" }, { name: "hook", count: 6, on: "post", side: "all four sides" }] }),
+      // Two of these hooks are screwed on, so the first cure is to screw them all on. This is the next one along.
+      MENDERS.filter((m) => m.id !== "held"),
+    );
     expect(r.did[0].fix.says).toBe("Stick the 6 hooks on with epoxy");
     expect(told(was).guide).not.toMatch(/Mix the epoxy/);
     const now = told(caseOf(r.plan));
