@@ -1,4 +1,5 @@
 // The fix button, caught out: each kind of thing it once did wrong without saying so.
+import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { Kernel } from "../src/bench/geometry";
 import { wireAmps } from "../src/bench/lab/board/common";
@@ -8,6 +9,7 @@ import { wired } from "../src/bench/studio/checks";
 import type { Case, Issue, Mender, Remedy } from "../src/bench/studio/menders/kinds";
 import { wiring } from "../src/bench/studio/menders/wiring";
 import { build, type Plan, turn } from "../src/bench/studio/plan";
+import { knownPlan } from "../src/bench/studio/redraw";
 import { jobs, planOf } from "./benchSweep";
 import { tools } from "./machineKit";
 
@@ -97,5 +99,13 @@ describe("a cure that only looks like one", () => {
     const r = await autofix(caseOf(p), { only: ["card|ask-tall"], menders: [only((c) => ({ plan: turn(c.plan, { high: 26 }), looks: "it's taller" }))] });
     expect(r.did).toEqual([]);
     expect(r.left[0].why).toEqual([expect.stringMatching(/in the simulator: .*ran into each other/)]);
+  }, 240000);
+  it("never needs a board that no shop sells", async () => {
+    const lib: { id: string; name: string; works: string; prog: string }[] = JSON.parse(readFileSync(new URL("../src/bench/draw/things.json", import.meta.url), "utf8")),
+      was = caseOf(knownPlan(lib.find((x) => x.id === "camp-kitchen-box")!)),
+      go = (t: number) => autofix(was, { only: ["room|clash-still"], menders: [only((c) => ({ plan: turn(c.plan, { "s-ply": t }) }))] }),
+      r = await go(11);
+    expect(r.did).toEqual([]);
+    expect(r.left[0].why).toEqual([expect.stringMatching(/no birch plywood 11 mm thick to buy/)]);
   }, 240000);
 });

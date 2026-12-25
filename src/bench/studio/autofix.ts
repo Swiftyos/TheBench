@@ -4,6 +4,7 @@ import { isCraft } from "./crafting";
 import { spent, unfinished } from "./fixes";
 import { loadStudies, loadStudy } from "./grown";
 import { asked } from "./menders/asked";
+import { unsold } from "./menders/bought";
 import { clearing } from "./menders/clearing";
 import { craft } from "./menders/craft";
 import { fillers } from "./menders/fillers";
@@ -179,6 +180,11 @@ export async function autofix(
           worse = then.find((x) => (x.key === i.key && !listed(i)) || !noWorse(before, [x])) ?? hidden();
         if (worse) {
           why.push(`${r.says}: then ${worse.name}: ${worse.says}`);
+          return;
+        }
+        const no = unsold(c.made, next.made);
+        if (no) {
+          why.push(`${r.says}: ${no}`);
           return;
         }
         const is = costs(start, c, next, r);
