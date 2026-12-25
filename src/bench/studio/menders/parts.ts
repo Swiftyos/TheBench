@@ -7,7 +7,7 @@ import type { Reshape } from "../../machine/reshape";
 import { add, mul } from "../../sim/engine";
 import type { Case, Issue, Remedy } from "./kinds";
 
-const alike = (x: Reshape, y: Reshape) => x.do === y.do && x.on === y.on && ("by" in x ? x.by : "") === ("by" in y ? y.by : "") && ("way" in x ? x.way : "") === ("way" in y ? y.way : "");
+const alike = (x: Reshape, y: Reshape) => x.do === y.do && x.on === y.on && ("by" in x ? x.by : "") === ("by" in y ? y.by : "") && (x.do === "gap" ? x.way : "") === (y.do === "gap" ? y.way : "");
 /** The change added to those the design has already. A newer one for the same two parts takes the place of the old, and an opening made wider twice is that much wider in one go. */
 export const withShape = (had: Reshape[] | undefined, x: Reshape): Reshape[] => {
   const was = (had ?? []).find((y) => alike(x, y)),

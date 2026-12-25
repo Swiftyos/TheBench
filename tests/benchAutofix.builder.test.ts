@@ -3,6 +3,8 @@ import { beforeAll, describe, expect, it } from "vitest";
 import type { Kernel } from "../src/bench/geometry";
 import { fits } from "../src/bench/lab/stack";
 import { barrelsIn } from "../src/bench/machine/reshape";
+import { solidOf } from "../src/bench/machine/solid";
+import { wayIn } from "../src/bench/machine/wayin";
 import type { Engine } from "../src/bench/sim/engine";
 import { autofix, issuesOf } from "../src/bench/studio/autofix";
 import type { Case } from "../src/bench/studio/menders/kinds";
@@ -118,3 +120,15 @@ it("a lid is taped once there's a lid", async () => {
   expect(lid).toBeGreaterThan(-1);
   expect(tape).toBeGreaterThanOrEqual(lid);
 }, 120000);
+
+it("a servo can be got into the room that's cut for it", async () => {
+  const { was, now, shapes } = await pressed("air/heli", /^same-servo/),
+    { items } = now.made.m,
+    room = shapes.find((x) => x.do === "room" && /servo/.test(x.by)) as { on: string; by: string };
+  // A round hole the size of its boss would be no good: the servo goes in sideways.
+  expect(shapes.some((x) => x.do === "hole" && /servo/.test(x.by))).toBe(false);
+  const i = items.findIndex((x) => x.type === room.on);
+  for (const [n, x] of items.entries()) if (x.type === room.by && x.link === items[i].link) expect(wayIn(k, now.made, i, n).free).toBe(true);
+  const left = (c: Case) => solidOf(k, c.made.m.items[i].bits[0].s).volume();
+  expect(left(now)).toBeGreaterThan(left(was) * 0.95);
+}, 240000);

@@ -5,11 +5,11 @@ import { close, col, dots, facing, holesIn, inside, type Mesh, meshOf, neck, rod
 import { add, cross, dot, flip, len, mul, sub, times, turned, unit, type Vec } from "../sim/engine";
 import { hung } from "./hang";
 import { asked, type Lay, pairOf } from "./inside";
-import { eulerOf } from "./limbs";
 import type { Built, Item, Link } from "./model";
 import { boltsIn, deeper, shorter } from "./bolts";
 import { nudged, type Wall } from "./nudge";
 import { type Axis, put, rod, type Solid, swell, trimmed, type V2 } from "./solid";
+import { seenFrom, swept, vecOf, WAYS, type Way, wayIn } from "./wayin";
 import { canThicken, thicker as stouter, thickens } from "./thicken";
 
 /** What closes a gap that no saw, laser or printer can hold: something in a tube (retaining compound in metal, epoxy in wood), something on a roll, thin washers, measuring what you made before you cut the rest, or a tool that leaves a hole exactly the right size. */
@@ -32,8 +32,8 @@ export type Reshape =
   | { do: "match"; on: string; by: string; mm: number }
   /** The walls of `on` that stand round `by` move until there's `mm` more room from side to side, or less if it's under nought. `way` is the line `by` goes in along, in its own frame: the walls across its end stay put. */
   | { do: "gap"; on: string; by: string; mm: number; way: Axis }
-  /** Room cut in `on` for the whole of `by`, `mm` clear all round. */
-  | { do: "room"; on: string; by: string; mm: number }
+  /** Room cut in `on` for the whole of `by`, `mm` clear all round. With `way`, all the way out on that side as well, so it can be got in. */
+  | { do: "room"; on: string; by: string; mm: number; way?: Way }
   /** Each `on` that's drawn into a `by` moves `mm` straight away from it. */
   | { do: "away"; on: string; by: string; mm: number }
   /** Each `on` that's drawn into a `by` hangs from it, at right angles, like the links of a chain. */
@@ -68,6 +68,7 @@ export function cleanReshape(raw: unknown): Reshape[] | undefined {
     if (x.do === "fill") return x.with === "compound" || x.with === "epoxy" || x.with === "tape" || x.with === "measure" || x.with === "ream" || x.with === "shim" ? [{ do: "fill", on, by, with: x.with, ...(Number.isFinite(x.mm) && mm > 0 && mm < 100 ? { mm } : {}) }] : [];
     if (x.do === "hang") return [{ do: "hang", on, by }];
     if (x.do === "gap") return sized && /^[xyz]$/.test(String(x.way)) ? [{ do: "gap", on, by, mm, way: x.way }] : [];
+    if (x.do === "room" && (WAYS as string[]).includes(x.way)) return sized ? [{ do: "room", on, by, mm, way: x.way }] : [];
     if (x.do === "sink") return sized ? [{ do: "sink", on, by, mm, ...(x.head ? { head: true } : {}) }] : [];
     return sized && (x.do === "hole" || x.do === "cross" || x.do === "seat" || x.do === "flush" || x.do === "clear" || x.do === "match" || x.do === "room" || x.do === "away") ? [{ do: x.do, on, by, mm }] : [];
   });
@@ -156,13 +157,6 @@ function stopsOn(b: Built, i: number, by: string, mm: number): Bore[] {
         }
   });
   return out;
-}
-/** Another part's shape, `mm` bigger all round, as this part sees it. */
-function seenFrom(b: Built, it: Item, by: Item, mm: number): Solid[] {
-  const here = spotOf(b, it),
-    back = flip(here.R),
-    at = spotOf(b, by);
-  return (by.how === "buy" ? by.bits : by.bits.slice(0, 1)).map((q) => put(swell(q.s, mm), flat(turned(back, sub(at.t, here.t))), flat(eulerOf(times(back, at.R)))));
 }
 /** The part of a hole that's inside the box round the part, with a little over at each end, or nothing if it misses. Every hole is given from its middle and in one direction, so that two that are alike come out alike. */
 function clipped(h: Bore, { lo, hi }: { lo: Vec; hi: Vec }): Bore | undefined {
@@ -442,7 +436,10 @@ export function reshape(kernel: Kernel, b: Built, list: Reshape[], restOf: (l: L
         set(got.s);
         told.push({ x, i, wide: got.wide, sides: got.sides });
       } else if (x.do === "room") {
-        const away = items.flatMap((by, n) => (by.type === x.by && by.link === it.link && n !== i ? seenFrom(b, it, by, x.mm) : []));
+        const long = len(sub(b.bulk[i].hi, b.bulk[i].lo)),
+          // One that comes out by itself needs no way cut for it.
+          stuck = (n: number) => touching(meshOf(b, i), meshOf(b, n), 0) && !wayIn(kernel, b, i, n).free,
+          away = items.flatMap((by, n) => (by.type === x.by && by.link === it.link && n !== i ? seenFrom(b, it, by, x.mm).map((q) => (x.way && stuck(n) ? swept(q, mul(vecOf(x.way), long)) : q)) : []));
         if (!away.length) return;
         set(trimmed(was, ...away));
         told.push({ x, i });
@@ -805,7 +802,7 @@ function tellAll(b: Built, told: Told[]) {
       else say(on, goesIn ? `${now} mm across where it goes into the ${plain(by)}` : `${wide && wide[1] <= 25 ? "the hole" : "the opening"} for the ${plain(by)} ${now} mm across`);
     } else if (x.do === "room" && by && isFoam(on)) say(on, `a hollow for the ${plain(by)}, cut from the back with a sharp knife`);
     else if (x.do === "room" && by && byHand(on) && cordOf(by)) say(on, `a hole or a groove ${size(Math.ceil((cordOf(by) + x.mm * 2) * 2) / 2)} mm wide for the ${plain(by)}, where its drawing shows it`);
-    else if (x.do === "room" && by && byHand(on)) say(on, `cut away what's in the way of the ${plain(by)}, ${size(x.mm)} mm clear all round, as its drawing shows`);
+    else if (x.do === "room" && by && byHand(on)) say(on, `cut away what's in the way of the ${plain(by)}, ${size(x.mm)} mm clear all round${x.way ? ", right out to the side it goes in from" : ""}, as its drawing shows`);
     else if (x.do === "fill" && by) {
       const f = FILLERS[x.with],
         // The same thing done to several parts is said once.

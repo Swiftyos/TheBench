@@ -1,7 +1,8 @@
 // Something round that's pushed into a part and has no hole there yet: a dowel, a pin, a magnet, a U-bolt, a wire. It gets a hole its own size, as deep as it goes in.
-import { rodsOf, spotOf, threadOf } from "../../lab/stack/shapes";
+import { col, rodsOf, spotOf, threadOf } from "../../lab/stack/shapes";
 import { SCREW } from "../../lab/stack/sizes";
 import type { Item } from "../../machine/model";
+import { slidesOut } from "../../machine/wayin";
 import type { Case, Mender, Remedy } from "./kinds";
 import { and, called, drills, handDrilled, holeFor, isMade, mm, pair, solidAlong, withShapes } from "./parts";
 
@@ -16,6 +17,19 @@ function barsIn(c: Case, by: Item, on: Item): number[] {
   }
   return [...out];
 }
+/** Whether the whole of it can go in along a hole as wide as its bar. Something that's only a bar always can. */
+function goesIn(c: Case, by: Item, on: Item, d: number): boolean {
+  const { items } = c.made.m;
+  for (const [n, one] of items.entries()) {
+    if (one.type !== by.type) continue;
+    const all = one.bits.flatMap((x) => rodsOf(x.s, spotOf(c.made, one))),
+      bars = all.filter((r) => Math.abs(r.r * 2 - d) < 0.02);
+    if (!bars.length || c.made.bulk[n].volume < all.reduce((a, r) => a + Math.PI * r.r ** 2 * r.len, 0) * 1.3) return true;
+    const i = items.findIndex((x, q) => x.type === on.type && x.link === one.link && bars.some((r) => solidAlong(c, q, r) >= 1));
+    if (i >= 0) return slidesOut(c.k, c.made, i, n, col(bars[0].spot.R, 2));
+  }
+  return true;
+}
 export const pegs: Mender = {
   id: "pegs",
   knows: (i) => /^same-.+-x-|^fit-.*(no-pocket-for-it|nowhere-for-it|no-socket-between|no-hole-for-it)/.test(i.id),
@@ -26,6 +40,8 @@ export const pegs: Mender = {
       if (threadOf(by).d) continue;
       // Everything it's pushed into, in one go: a dowel holds two parts together.
       const all = c.made.m.items.filter((x, n, l) => isMade(x) && x.type !== by.type && l.findIndex((y) => y.type === x.type) === n && size(x) > size(by)).flatMap((on) => (barsIn(c, by, on).length ? [{ on, d: Math.max(...barsIn(c, by, on)) }] : []));
+      // A servo isn't a peg: its round boss may want a hole, but if the rest of it can't move along that hole it would never get in.
+      if (all.some((q) => !goesIn(c, by, q.on, q.d))) continue;
       if (!all.some((q) => parts.some((x) => x.type === q.on.type))) continue;
       const d = Math.max(...all.map((q) => q.d)),
         hand = all.some((q) => handDrilled(q.on)),
