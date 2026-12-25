@@ -218,6 +218,8 @@ it("draws a hole the size it's reamed to", async () => {
   // It said 8.2, and nobody can ream that down to 8.
   expect(sheet).not.toContain("⌀8.2");
   expect(sheet).toContain("⌀8 ");
+  // A usual set of bits goes from 7.5 to 8.
+  expect(buys(now).join("\n")).toMatch(/Metal drill bit, 7\.8 mm/);
 }, 120000);
 
 it("gives the room for knees it says most people want, and not only enough to hide the note", async () => {

@@ -45,7 +45,7 @@ export type Reshape =
   /** The part gets `mm` thicker all round to take its load, left hands and right hands alike, except where something else needs the room. */
   | { do: "thicken"; on: string; mm: number }
   /** It lies another way on the printer. It keeps its shape, and its layers run another way through it. */
-  | { do: "lay"; on: string; lay: Lie; /** It's for fewer supports, not for strength. */ why?: "supports" };
+  | { do: "lay"; on: string; lay: Lie /** It's for fewer supports, not for strength. */; why?: "supports" };
 /** The ways a print can be told to lie, in the words a part's own note uses for them. */
 export const LIES = { bottom: "the right way up", top: "upside down", front: "on its front", side: "on its side", bow: "with its nose up", ends: "standing on end", flat: "on its flat side" } as const satisfies Partial<Record<Lay, string>>;
 export type Lie = keyof typeof LIES;
@@ -708,7 +708,8 @@ const FILLERS: Record<Filler, { name: string; price: number; why: (by: string, o
     price: 6,
     why: (by, on) => `holds the ${by} in the ${on}, where the hole is a hair too wide to grip`,
     title: "Set the bearings",
-    text: (by, on) => `Before you push the ${by} into the ${on}, wipe the bearing's outside clean with alcohol. Rub a thin smear of epoxy round the inside of the hole, and none on the bearing's flat faces: glue in the balls ruins it. Push it in square, wipe off what squeezes out, and turn the middle ring to be sure it spins. Leave it a day.`,
+    text: (by, on) =>
+      `Before you push the ${by} into the ${on}, wipe the bearing's outside clean with alcohol. Rub a thin smear of epoxy round the inside of the hole, and none on the bearing's flat faces: glue in the balls ruins it. Push it in square, wipe off what squeezes out, and turn the middle ring to be sure it spins. Leave it a day.`,
   },
   ream: {
     name: "Hand reamer",
@@ -851,6 +852,11 @@ function tellAll(b: Built, told: Told[]) {
         thread = STANDS.test(by.type) ? /\bM\d+(\.\d+)?/.exec(by.name)?.[0] : undefined,
         name = x.with === "ream" && x.mm ? `${f.name}, ${size(x.mm)} mm, H7` : x.with === "shim" && thread ? f.name.replace("M3", thread) : f.name;
       if (name && !extras.some((q) => q.name === name)) extras.push({ name, qty: 1, price: f.price, why: f.why(...words) });
+      // The bit for it has to leave the reamer a little to take off, and a usual set goes up in halves.
+      if (x.with === "ream" && x.mm && Math.abs(x.mm * 2 - 0.4 - Math.round(x.mm * 2 - 0.4)) > 0.02) {
+        const bit = `Metal drill bit, ${size(x.mm - 0.2)} mm`;
+        if (!extras.some((q) => q.name === bit)) extras.push({ name: bit, qty: 1, price: 3, why: `for the hole you ream to ${size(x.mm)} mm. A usual set goes up in halves and hasn't got one` });
+      }
       if (!steps.some((q) => q.text.includes(f.text(...words, x.mm)))) {
         // Before the first step that puts the two together, but after they're cut out.
         const last = beforeJoining(steps, [by.type, on.type]) - 1,
