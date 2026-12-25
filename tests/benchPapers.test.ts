@@ -18,7 +18,8 @@ import { explode } from "../src/bench/machine/papers/explode";
 import { unrolled } from "../src/bench/machine/papers/gores";
 import { fair, flatten } from "../src/bench/machine/papers/outline";
 import type { Drawing } from "../src/bench/machine/papers/page";
-import { LATE, stages, standing } from "../src/bench/machine/papers/order";
+import { putting } from "../src/bench/machine/papers/assembly";
+import { holdsOn, LATE, stages, standing } from "../src/bench/machine/papers/order";
 import { lettered } from "../src/bench/machine/papers/harness";
 import { finding, type Finding } from "../src/bench/lab/finding";
 import { basket } from "../src/bench/materials/buy";
@@ -313,6 +314,32 @@ describe("electricity", () => {
 
 describe("putting it together", () => {
   const theirs = (x: Made) => (i: number) => !!x.b.m.items[i].own, near = once((x) => touching(shop(x).s.bodies, theirs(x))), /* A door or a wall holds what's fixed to it, though it isn't drawn. */ fixed = once((x) => { const l = touching(shop(x).s.bodies, () => false), own = theirs(x); return (i: number) => l(i).some(own); }), room = once((x) => shop(x).s.bodies.map((q) => spread(q.s, q)));
+  it("fits about four parts plus their screws in each 3D step", () => {
+    const bad: string[] = [];
+    for (const x of made) {
+      const s = shop(x).s, m = x.b.m, seen = new Map<number, number>(), steps = putting(s);
+      steps.forEach((q, k) => {
+        if (q.no !== k + 1) bad.push(`${x.name}: 3D step ${k + 1} is numbered ${q.no}`);
+        const parts = q.adds.filter((i) => !holdsOn(m.items[i]) && !m.items[i].through?.length);
+        if (parts.length > 4) bad.push(`${x.name}: 3D step ${k + 1} (${q.title}) fits ${parts.length} parts`);
+        for (const i of q.adds) seen.set(i, (seen.get(i) ?? 0) + 1);
+      });
+      m.items.forEach((q, i) => { const n = seen.get(i) ?? 0; if (n !== (q.own ? 0 : 1)) bad.push(`${x.name}: ${q.name} goes on ${n} times in the 3D build`); });
+    }
+    clean(bad);
+  });
+  it("never starts a 3D step with screws", () => {
+    const bad: string[] = [];
+    for (const x of made) {
+      const { s } = shop(x), m = x.b.m, small = (i: number) => holdsOn(m.items[i]) || !!m.items[i].through?.length;
+      for (const q of putting(s)) {
+        const first = q.adds.findIndex(small);
+        if (first === 0) bad.push(`${x.name}: 3D step ${q.no} (${q.title}) starts with ${m.items[q.adds[0]].name}`);
+        if (first > 0 && !q.adds.slice(first).every(small)) bad.push(`${x.name}: 3D step ${q.no} (${q.title}) puts a part on after its screws`);
+      }
+    }
+    clean(bad);
+  });
   it("puts every part on once", () => {
     const bad: string[] = []; for (const x of made) { const l = stages(shop(x).s), had = new Map<number, number>(); l.forEach((q, i) => { if (q.no !== i + 1) bad.push(`${x.name}: step ${i + 1} is numbered ${q.no}`); for (const j of q.adds) had.set(j, (had.get(j) ?? 0) + 1); }); x.b.m.items.forEach((q, i) => { const n = had.get(i) ?? 0; if (n !== (q.own ? 0 : 1)) bad.push(`${x.name}: ${q.name} goes on ${n} times`); }); } clean(bad);
   });

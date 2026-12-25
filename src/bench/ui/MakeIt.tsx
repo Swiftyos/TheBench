@@ -12,7 +12,7 @@ import type { Studio } from "../studio/client";
 import { isMixed, say, type Made, type Measure, type Plan } from "../studio/plan";
 import type { Paper, PaperInfo, PaperWork, Part, SheetOf } from "../studio/work";
 import { inShort } from "./Analyse";
-import { cap, headline, low, Numbers } from "./bits";
+import { cap, headline, low, Numbers, type Mode } from "./bits";
 import { angles, dashed, FOLD, piece, plain } from "./flat";
 import { folderOf, grounded } from "../machine/xplane/can";
 import { handCraft, handOver, Said, taking, unpacked, type Handed } from "./hand";
@@ -25,14 +25,23 @@ export function Papers({ list, at, go, children, top, under }: { list: [string, 
     {id === at && under && under.list.length > 1 && <ol className="u-under">{under.list.map((t, i) => <li key={i}><button aria-current={i === under.at ? "step" : undefined} onClick={() => under.go(i)}>{t}</button></li>)}</ol>}</div>)}</nav><section className="u-paper" ref={page} key={at} tabIndex={-1}>{children}</section></div>;
 }
 
+/** The Make tab: the design's own parts going on, one at a time, in 3D. The view fills the room; the steps run along the bottom. */
+export function BuildTab({ plan, b, s, go }: { plan: Plan; b: Made; s: ReturnType<typeof usePapers>; go: (m: Mode) => void }) {
+  const { got } = s, [n, setN] = useState(0), steps = got.fittings?.steps ?? got.guide?.steps ?? [], at = Math.min(n, Math.max(0, steps.length - 1)), fail = got.failed.fittings ?? got.bad;
+  useEffect(() => setN(0), [plan]);
+  useEffect(() => { if (!got.list || got.fittings || got.guide || got.failed.fittings) return; s.want("fittings"); }, [got.list, got.fittings, got.guide, got.failed.fittings, s]); // eslint-disable-line
+  if (!steps.length) return <div className="u-make u-none"><section className="u-paper"><Head title="See it go together" line={fail ?? (got.list ? "Working out how it goes together…" : "Getting it ready…")} />{fail && <button className="b-alt" onClick={() => go("docs")}>Read the build guide</button>}</section></div>;
+  return <div className="u-make u-buildtab"><section className="u-b3d-wrap" tabIndex={-1}><Suspense fallback={<p className="u-run"><i />Getting the parts ready…</p>}><Build3D b={b} steps={steps} at={at} go={setN} /></Suspense></section></div>;
+}
+
 type Of<K extends Paper["kind"]> = Extract<Paper, { kind: K }>;
-type Got = { plan: Plan | null; list?: Of<"list">; docs?: Of<"docs">; guide?: Of<"guide">; sheets: Record<string, { svg?: string; failed?: string }>; failed: Record<string, string>; bad?: string };
+type Got = { plan: Plan | null; list?: Of<"list">; docs?: Of<"docs">; guide?: Of<"guide">; fittings?: Of<"fittings">; sheets: Record<string, { svg?: string; failed?: string }>; failed: Record<string, string>; bad?: string };
 const NONE: Got = { plan: null, sheets: {}, failed: {} };
 /** The papers for one machine. They start when somebody first looks, and carry on arriving while they look at something else. */
-export function usePapers(plan: Plan | null, studio: Studio, info: () => PaperInfo, on: boolean) {
-  const [all, setAll] = useState<Got>(NONE), [room, setRoom] = useState(""), [at, setAt] = useState<Record<string, number>>({}), [part, setPart] = useState<string | null>(null), line = useRef<{ say?: (w: string) => void }>({}), stop = useRef<AbortController | null>(null), busy = useRef<{ plan: Plan; end: Promise<void> } | null>(null), ask = useRef(info); ask.current = info;
+export function usePapers(plan: Plan | null, studio: Studio, info: () => PaperInfo, on: boolean, first?: string) {
+  const [all, setAll] = useState<Got>(NONE), [room, setRoom] = useState(""), [at, setAt] = useState<Record<string, number>>({}), [part, setPart] = useState<string | null>(null), line = useRef<{ say?: (w: string) => void }>({}), stop = useRef<AbortController | null>(null), busy = useRef<{ plan: Plan; end: Promise<void> } | null>(null), ask = useRef(info), firstAsk = useRef(first); ask.current = info; firstAsk.current = first;
   const begin = useCallback((p: Plan) => { stop.current?.abort(); const c = new AbortController(); stop.current = c; setAll({ ...NONE, plan: p }); const put = (f: (g: Got) => Got) => setAll((g) => (g.plan === p && !c.signal.aborted ? f(g) : g));
-    const end = studio.run<{ papers: number }, PaperWork>({ do: "papers", plan: p, info: ask.current() }, { signal: c.signal, line: line.current, on: (e) => put((g) => (e.kind === "sheet" ? { ...g, sheets: { ...g.sheets, [e.number]: e } } : e.kind === "failed" ? { ...g, failed: { ...g.failed, [e.what]: e.says } } : { ...g, [e.kind]: e })) }).then(() => {}, (x) => put((g) => ({ ...g, bad: x instanceof Error ? x.message : "The drawings couldn't be made." }))); busy.current = { plan: p, end }; }, [studio]);
+    const end = studio.run<{ papers: number }, PaperWork>({ do: "papers", plan: p, info: ask.current(), first: firstAsk.current }, { signal: c.signal, line: line.current, on: (e) => put((g) => (e.kind === "sheet" ? { ...g, sheets: { ...g.sheets, [e.number]: e } } : e.kind === "failed" ? { ...g, failed: { ...g.failed, [e.what]: e.says } } : { ...g, [e.kind]: e })) }).then(() => {}, (x) => put((g) => ({ ...g, bad: x instanceof Error ? x.message : "The drawings couldn't be made." }))); busy.current = { plan: p, end }; }, [studio]);
   useEffect(() => { if (on && plan && busy.current?.plan !== plan) begin(plan); }, [on, plan, begin]); useEffect(() => () => { stop.current?.abort(); busy.current = null; }, []);
   // Somebody picked a part and asked for its drawing. The list says which sheet that is.
   const got = all.plan === plan ? all : NONE; useEffect(() => { if (!part || !got.list) return; const i = got.list.sheets.filter((q) => q.set === "drawings").findIndex((q) => q.part === part); setPart(null); if (i >= 0) setAt((a) => ({ ...a, draw: i })); }, [part, got.list]);
@@ -48,6 +57,7 @@ const bare = (t: string) => t.replace(/^\d+\.\s*/, ""), many = (n: number, one: 
 /** `snag` is why it isn't ready to build, `bad` is what a study found, and `todo` is what to be careful about. */
 type Doubts = { snag?: string; bad: Finding[]; todo: Finding[]; /** Quick checks still to come. */ due: number; show: (f: Finding) => void };
 const WhatYouNeed = lazy(() => import("./Materials").then((m) => ({ default: m.WhatYouNeed })));
+const Build3D = lazy(() => import("./Build3D").then((m) => ({ default: m.Build3D })));
 export function MakeIt({ plan, b, ms, s, studio, go, snag, bad, todo, due, show, stuff }: { plan: Plan; /** Opens a material in the library. */ stuff: (id: string) => void; b: Made; ms: Measure[]; s: ReturnType<typeof usePapers>; studio: Studio; go: (m: "design" | "test") => void } & Doubts) {
   const { got, setRoom, at, setAt } = s, { mix, flats } = b.m, room = s.room || (mix ? "mix" : "plan"), [file, setFile] = useState(""), [pack, setPack] = useState<{ share?: number; what: string } | null>(null), [said, setSaid] = useState<Handed | null>(null), packing = useRef<AbortController | null>(null);
   const n = at[room] ?? 0, move = useCallback((i: number) => setAt((a) => ({ ...a, [room]: i })), [room, setAt]);

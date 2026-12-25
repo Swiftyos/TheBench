@@ -10,8 +10,8 @@ import type { Mind, Offer } from "../studio/studio";
 import { desk } from "../desk/desk";
 import { RELEASES, VERSION } from "../version";
 
-export type Mode = "design" | "test" | "analyse" | "make";
-export const MODES: [Mode, string][] = [["design", "Design"], ["test", "Test"], ["analyse", "Analyse"], ["make", "Make"]];
+export type Mode = "design" | "test" | "analyse" | "make" | "docs";
+export const MODES: [Mode, string][] = [["design", "Design"], ["test", "Test"], ["analyse", "Analyse"], ["make", "Make"], ["docs", "Docs"]];
 export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1), /** The start of a sentence, put in the middle of one. PETG, M3 and LED stay as they are. */
   low = (s: string) => (/^.[A-Z0-9]/.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1));
 export const WHO: Record<Entry["who"], string> = { you: "You", model: "The model", bench: "The bench" };
