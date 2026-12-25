@@ -1,4 +1,5 @@
 // Turns a tree of blocks into a machine. Whoever wrote the tree said what sits on what; this works out the fit, the room inside, the power, the wiring and the checks.
+import type { Adjust } from "../adjust";
 import type { Reshape } from "../reshape";
 import { add, clamp, euler, EYE, flip, mul, times, turned, type Engine, type Mat, type Vec } from "../../sim/engine";
 import { settle, type Set, type Slot } from "../family";
@@ -37,7 +38,7 @@ export type Kind = {
   /** Boards it carries itself, by type, so the body needs no room for them. Its build finds them in `k.kept` and says where they go. */ keeps?(v: Set, k: Kit): RegExp;
   need?(v: Set, k: Kit): Need; build(k: Kit, s: Spot, v: Set, b: Block): Face | void;
 };
-export type Order = { name: string; blocks: Block[]; color: string; accent: string; label: string; sort: string; way: string; lives: string; plug: boolean; minutes: number; load?: number; prints?: Prints; reshape?: Reshape[] };
+export type Order = { name: string; blocks: Block[]; color: string; accent: string; label: string; sort: string; way: string; lives: string; plug: boolean; minutes: number; load?: number; prints?: Prints; reshape?: Reshape[]; adjust?: Adjust[] };
 /** What a block adds to the way the machine behaves. */
 export type Act = (s: Sim) => { tick?(dt: number, want: Want): void; hud?(): [string, string][]; skills?: Record<string, (arg: Arg) => Job>; paint?: Brain["paint"]; eye?(): Vec; down?(): string; up?(): void };
 export type Decision = { what: string; pick: string; because: string };
@@ -267,6 +268,11 @@ export class Kit {
   sink(s: Spot, w: number, h: number): { out: number; in: number } {
     const id = s.face.skin, t = this.skinAt(s), v = id && id === this.homeId ? this.sets[id] : undefined; if (!v || (v.shape ?? "box") === "box") return { out: 0, in: t }; const size = [v.long, v.wide, v.tall].map(Number) as Vec, o = this.home?.at ?? [0, 0, 0];
     const deep = (g: number) => { let most = 0; for (const x of [-1, -0.5, 0, 0.5, 1]) for (const y of [-1, -0.5, 0, 0.5, 1]) { let d = 0; for (; d < 60; d += 0.25) { const p = add(this.at(s, [(x * w) / 2, (y * h) / 2, -d]), mul(o, -1)); if (Math.abs(p[1]) < halfOf(String(v.shape), size.map((n) => n - 2 * g) as Vec, p[0], p[2] - g)) break; } most = Math.max(most, d); } return most; }; return { out: deep(0), in: deep(t) };
+  }
+  /** How far a curved wall stands out in front of a spot, across something round this wide. */
+  rise(s: Spot, w: number): number {
+    const id = s.face.skin, v = id && id === this.homeId ? this.sets[id] : undefined; if (!v || (v.shape ?? "box") === "box") return 0; const size = [v.long, v.wide, v.tall].map(Number) as Vec, o = this.home?.at ?? [0, 0, 0]; let most = 0;
+    for (let r = 0; r <= 4; r++) for (let a = 0; a < 24; a++) { const u = ((r / 4) * w) / 2, t = (a * Math.PI) / 12; for (let d = most + 0.1; d < 12; d += 0.1) { const p = add(this.at(s, [u * Math.cos(t), u * Math.sin(t), d]), mul(o, -1)); if (Math.abs(p[1]) >= halfOf(String(v.shape), size, p[0], p[2])) break; most = d; } } return most;
   }
   /** Something that lies on the outside of a wall, with its back cut to the wall's curve. `draw` is told how far down it has to reach. */
   onto(s: Spot, w: number, h: number, draw: (down: number) => Solid): Solid { const { out } = this.sink(s, w, h), skin = out > 0.3 && out < 40 ? this.shell(s) : null; return skin ? cut(draw(out + 0.4), skin) : draw(0); }

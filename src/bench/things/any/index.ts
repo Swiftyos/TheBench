@@ -34,7 +34,7 @@ export function arrange(w: Whole, idea: Idea): Whole {
 }
 /** Everything about an idea, worked out from what's been said. The dictionary goes first, then the way it goes together, then the dictionary again for whatever sits on the main pieces, now that they have their real sizes. */
 export function wholeOf(idea: Idea, shapes: Record<string, Shape> = {}): Whole & { unknown: string[] } {
-  const rough = { of: idea.of, deep: idea.W[0], wide: idea.W[1], tall: idea.W[2], parts: idea.parts }, first = compose(rough, shapes), w = wired(tidy(first.said), idea, arrange); if (!w.set) return { ...w, unknown: first.unknown };
-  const s = w.set(new Map()), main = new Map<string, Vec>(); for (const [i, seats] of s.seats) if (seats[0].size) main.set(s.pieces[i].id, seats[0].size); return { ...wired(tidy(compose(rough, shapes, main).said), idea, arrange), unknown: first.unknown };
+  const rough = { of: idea.of, deep: idea.W[0], wide: idea.W[1], tall: idea.W[2], parts: idea.parts }, first = compose(rough, shapes), w = wired(tidy(first.said), idea, arrange); const told = <K extends "stuck" | "shift">(k: K) => { const l = idea.parts.flatMap((p, i) => (p[k] ? [[p.id ?? `p${i + 1}`, p[k]]] : [])); return l.length ? { [k]: Object.fromEntries(l) } : {}; }, settled = { ...told("stuck"), ...told("shift") }; if (!w.set) return { ...w, ...settled, unknown: first.unknown };
+  const s = w.set(new Map()), main = new Map<string, Vec>(); for (const [i, seats] of s.seats) if (seats[0].size) main.set(s.pieces[i].id, seats[0].size); return { ...wired(tidy(compose(rough, shapes, main).said), idea, arrange), ...settled, unknown: first.unknown };
 }
 export { Table, type Idea, type Way, type WayId };

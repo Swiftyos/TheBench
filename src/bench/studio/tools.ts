@@ -101,7 +101,7 @@ export function toolbox(from: () => Promise<Shop>): Tool[] {
   const open = async (): Promise<Shop> => { const s = await from(); await Promise.all([needMix(), needCore()]); return s; };
   const built = new Map<string, Made>();
   /** Builds a design, or hands back the one it built a moment ago. */
-  const make = (s: Shop, p: Plan) => { const key = JSON.stringify([p.sort, p.way, p.extras, p.tune, p.look, p.name, p.like, p.prints, p.reshape, p.made, p.mix, p.core]), had = built.get(key); if (had) return had; const m = build(s.k, s.e, p); built.set(key, m); if (built.size > 8) built.delete(built.keys().next().value!); return m; };
+  const make = (s: Shop, p: Plan) => { const key = JSON.stringify([p.sort, p.way, p.extras, p.tune, p.look, p.name, p.like, p.prints, p.reshape, p.adjust, p.made, p.mix, p.core]), had = built.get(key); if (had) return had; const m = build(s.k, s.e, p); built.set(key, m); if (built.size > 8) built.delete(built.keys().next().value!); return m; };
   const photo = (b: Made, o: Partial<Angle> = {}): Piece => ({ type: "image", mimeType: "image/png", data: base64(png(shoot(b, { w: 800, h: 560, close: 1.1, ...o }))) });
   const keep = (s: Shop, id: string, p: Plan) => s.store.write(id, p, () => png(shoot(make(s, p), { w: 640, h: 440, close: 1.1, back: "#2a2c2f" })));
   const find = (s: Shop, id: unknown): Plan | Said => { const p = s.store.read(String(id)); return p && !isChip(p) && !isRadio(p) ? p : lost(s, id); }, lost = (s: Shop, id: unknown) => no(((l) => (l.length ? `There's no design called "${id}". There ${l.length > 1 ? "are" : "is"}: ${l.slice(0, 20).map((x) => x.id).join(", ")}.` : `There's no design called "${id}", and none has been started. Call start_design first.`))(s.store.list()));

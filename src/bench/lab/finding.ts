@@ -10,6 +10,7 @@ export type Finding = {
   /** Things to change that would help most, already worked out by code. */ fixes?: { says: string; change: Record<string, number | string>; margin: number }[];
   /** Only a suggestion: something to do before or while building it. Nothing about the design has failed, whatever `ok` says, so don't count it with the checks. */ advice?: true;
   /** Where the method or the numbers came from. */ source?: string; /** What this doesn't cover. */ limits?: string;
+  /** For parts that hit each other: which, by their keys, the worst first. And how far each joint can go before they do, radians, or metres for a slide. */ pairs?: [string, string][]; room?: { joint: string; lo: number; hi: number }[];
   /** Lines to plot: named, with units on both axes. */ plots?: { name: string; x: string; y: string; log?: "x" | "y" | "both"; lines: { name: string; at: [number, number][] }[]; marks?: { x?: number; y?: number; says: string }[] }[];
 };
 export const margin = (value: number, limit: number, better: "less" | "more") => (better === "less" ? limit / Math.max(1e-12, value) : value / Math.max(1e-12, limit));

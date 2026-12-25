@@ -2,6 +2,7 @@
 import type { Exact } from "../draw/build";
 import type { Vec } from "../sim/engine";
 import { STUFF, type Mat } from "../machine/stuff";
+import type { Stuck } from "./any/stuck";
 import type { Bitty } from "./forms";
 import { STOCK } from "./parts";
 import type { Thing } from "./thing";
@@ -46,7 +47,7 @@ export type Load = { kg: number; /** "a person", "15 books". */ says: string; on
 export type Setting = { pieces: Piece[]; seats: Map<number, Seat[]>; motions: Motion[]; bears?: Load; /** What keeps it up, when it doesn't stand by itself. */ held?: Held; said: string[] };
 /** On a wall, hung up, set in the ground, in somebody's hand, or worn. */
 export type Held = "wall" | "hung" | "ground" | "hand" | "body";
-export type Whole = { /** Every piece already has its exact shape and place, from a drawing. */ exact?: Exact; /** Puts in what goes in last, once everything else has its place: electronics. */ fit?: (l: Laid) => void; /** Finishes it off, in place of the plain ending. */ finish?: (k: Thing, how: Resting) => Machine; /** Puts the main pieces where they go. Asked again when something turned out too small for what goes in it. */ set?: (again: Map<number, Vec>) => Setting; pieces: Piece[]; /** Glue, paint and the like, for the shopping list. */ also: string[]; /** Hammers and scissors. */ tools: string[]; /** What had to be put right, in words. */ fixed: string[] };
+export type Whole = { /** What pieces are stuck on with, by their number, where somebody settled that. */ stuck?: Record<string, Stuck>; /** How far each copy is moved from where it would have gone, by the piece's number. */ shift?: Record<string, Vec[]>; /** Every piece already has its exact shape and place, from a drawing. */ exact?: Exact; /** Puts in what goes in last, once everything else has its place: electronics. */ fit?: (l: Laid) => void; /** Finishes it off, in place of the plain ending. */ finish?: (k: Thing, how: Resting) => Machine; /** Puts the main pieces where they go. Asked again when something turned out too small for what goes in it. */ set?: (again: Map<number, Vec>) => Setting; pieces: Piece[]; /** Glue, paint and the like, for the shopping list. */ also: string[]; /** Hammers and scissors. */ tools: string[]; /** What had to be put right, in words. */ fixed: string[] };
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v)), int = (v: unknown, or: number) => (typeof v === "number" && Number.isFinite(v) ? v : or);
 export const ROUND = new Set<Shape>(["rod", "tube", "disc", "ring", "wheel", "hole", "cord", "spring"]), UP = new Set<Shape>(["dome", "bowl", "cup", "cone", "funnel"]), HOLLOW = new Set<Shape>(["box", "tray", "tube", "bowl", "cup", "dome", "funnel"]), SHEETS = new Set<Shape>(["board", "sheet", "disc"]), AWAY = new Set<Shape>(["hole", "slot"]);

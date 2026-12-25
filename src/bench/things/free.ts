@@ -1,4 +1,5 @@
 // Anything at all: a list of pieces in, a design somebody could build out. `pieces.ts` makes sense of the list, `lay.ts` puts each piece where it goes, `joins.ts` works out how it's held, and this draws it and says how to make it.
+import { stick } from "./any/stuck";
 import { dress } from "./any/threads";
 import type { Kernel } from "../geometry";
 import { euler, turned, unturned, type Vec } from "../sim/engine";
@@ -62,7 +63,7 @@ const THIN = new Set<Of>(["cloth", "felt", "leather", "paper", "card"]), PAINTED
 const stood = (c: Copy): { lo: Vec; hi: Vec } => { if (!askew(c)) return { lo: c.lo, hi: c.hi }; const m = mid(c), h = sizeOf(c).map((v) => v / 2) as Vec, R = euler([c.roll ?? 0, c.tip ?? 0, c.turn]), e = [0, 1, 2].map((k) => Math.abs(R[k * 3]) * h[0] + Math.abs(R[k * 3 + 1]) * h[1] + Math.abs(R[k * 3 + 2]) * h[2]); return { lo: m.map((v, k) => v - e[k]) as Vec, hi: m.map((v, k) => v + e[k]) as Vec }; };
 /** Draws a list of pieces as something to build. With the solid modeller at hand it can see when nothing is left of a piece, and leaves it out. */
 export function design(w: Whole, look: Look, o: { name?: string; id?: string; kernel?: Kernel; known?: Known } = {}): Made {
-  const x = w.exact, l = x ? x.laid : lay(w); w.fit?.(l); const { bites, open, gone, said } = x ? { bites: x.bites, open: new Set<number>(), gone: x.gone, said: x.said } : clear(l), k = make(o.id ?? "one-off", o.name ?? Up(w.pieces[0].name), look), held = x ? x.joins : joins(l, bites, gone), forms = x ? x.forms : l.copies.map((c): Bitty[] => { const p = l.pieces[c.p]; return AWAY.has(p.shape) ? [] : p.form ? p.form(sizeOf(c), c.k) : formOf(c.as ?? p.shape, p.of, sizeOf(c), c.way, c.by); }), from = new Map<string, number>(), first = new Map<number, number>(); l.fixed.push(...said.filter((t, i) => said.indexOf(t) === i));
+  const x = w.exact, l = x ? x.laid : lay(w); w.fit?.(l); const { bites, open, gone, said } = x ? { bites: x.bites, open: new Set<number>(), gone: x.gone, said: x.said } : clear(l), k = make(o.id ?? "one-off", o.name ?? Up(w.pieces[0].name), look), held = x ? x.joins : joins(l, bites, gone), forms = x ? x.forms : l.copies.map((c): Bitty[] => { const p = l.pieces[c.p]; return AWAY.has(p.shape) ? [] : p.form ? p.form(sizeOf(c), c.k) : formOf(c.as ?? p.shape, p.of, sizeOf(c), c.way, c.by); }), from = new Map<string, number>(), first = new Map<number, number>(); l.fixed.push(...said.filter((t, i) => said.indexOf(t) === i)); if (w.stuck) stick(l, held, w.stuck);
   // A rope looks laid, a chain linked and a woven seat woven, whoever drew it. What's cut for them still goes by the plain drawing.
   const shown: (Bitty[] | undefined)[] = x ? [] : dress(l, forms, (n) => bites.some((b) => b.from === n));
   // Whatever opens, turns or slides gets a link of its own, and so does everything on it.

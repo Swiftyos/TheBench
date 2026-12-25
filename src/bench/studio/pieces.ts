@@ -2,9 +2,11 @@
 import { drawnOf, slotId } from "../draw/idea";
 import { isMaterial, MATERIALS, type Material } from "../materials";
 import { chosen } from "../things/any/family";
-import { are, became, couldBe, howMany, knock, look, move, named, numbered, putIn, resize, restuff, sizeSays, takeOut, type Edited, type Seen, type Size } from "../things/any/edit";
+import { are, became, couldBe, howMany, knock, look, move, named, nudge, numbered, putIn, reform, resize, restuff, sizeSays, stickOn, takeOut, type Edited, type Seen, type Size } from "../things/any/edit";
+import type { Stuck } from "../things/any/stuck";
 import type { Idea } from "../things/any/way";
-import { OF, type Of, type Side, type Spot } from "../things/pieces";
+import type { Vec } from "../sim/engine";
+import { OF, type Of, type Shape, type Side, type Spot } from "../things/pieces";
 import type { Named } from "../things/words";
 import { fromScratch, knobs, turn, type Plan } from "./plan";
 import { beside, drawnPieces, drawnStuff, isDrawn, leftOut, reinsOf, scaled, solve, written, type Drew } from "./redraw";
@@ -53,6 +55,12 @@ export const leftOf = (p: Plan): { id: string; name: string }[] => { const d = d
 export function putBack(p: Plan, id: string): Turned { const s = leftOf(p).find((x) => x.id === id); if (!s) return { plan: p, says: GONE }; const plan = beside(p, id, ({ out: _, ...o }) => o), q = piecesOf(plan).get(id); return { plan, says: q ? `${up(named(q))} ${are(q)} in again.` : `Put the ${s.name} back in.` }; }
 /** Somewhere else. `on` is the number of the piece it goes on. */
 export const movePiece = (p: Plan, id: string, to: { on?: string; side?: Side; spot?: Spot }): Turned => onIdea(p, (i) => move(i, id, to));
+/** Brought up to what it should touch. */
+export const nudgePiece = (p: Plan, id: string, moves: Record<string, Vec[]>, way: string): Turned => onIdea(p, (i) => nudge(i, id, moves, way));
+/** Solid, where it was a ring or a frame. */
+export const reformPiece = (p: Plan, id: string, shape: Shape): Turned => onIdea(p, (i) => reform(i, id, shape));
+/** Glued, or sewn, to what it touches. */
+export const stickPiece = (p: Plan, id: string, by: Stuck): Turned => onIdea(p, (i) => stickOn(i, id, by));
 /** That many of them. It's written into the idea, so a setting that said otherwise goes. */
 export function countPiece(p: Plan, id: string, n: number): Turned {
   if (drewOf(p)) return countDrawn(p, id, Math.min(60, Math.round(n)));

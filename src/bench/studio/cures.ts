@@ -4,10 +4,11 @@ import { drawnOf } from "../draw/idea";
 import type { Kernel } from "../geometry";
 import type { Value } from "../machine/family";
 import { couldBe, dims, named, nextSold, sizeSays, soldBy, STEP, swap, type Seen } from "../things/any/edit";
+import { stuckBy } from "../things/any/stuck";
 import { ROUND, SHEETS, thin, type Given, type Of, type Side } from "../things/pieces";
 import type { Check } from "./checks";
 import { shifted } from "./drawn";
-import { addPiece, countPiece, drewOf, dropPiece, loaded, movePiece, numbers, onIdea, piecesOf, sizePiece, stuffPiece, type Turned } from "./pieces";
+import { addPiece, countPiece, drewOf, dropPiece, loaded, movePiece, numbers, onIdea, piecesOf, sizePiece, stickPiece, stuffPiece, type Turned } from "./pieces";
 import { fromScratch, knobs, turn, type Plan } from "./plan";
 import { reprogrammed, solve, spanOf, written } from "./redraw";
 
@@ -55,6 +56,7 @@ function advised(p: Plan, c: Check, all: Map<string, Seen>): Idea[] {
     if (!s) return []; const one = { ...it, id, what: cap(s.name) };
     if (of) return [{ ...one, pick: cap(of), make: () => stuffPiece(p, id, of) }];
     if (x.swap || x.spec) { const name = x.swap ? String(x.swap) : `${x.spec} ${low(s.name)}`; return [{ ...one, pick: cap(name), make: () => onIdea(p, (i) => swap(i, id, name, !x.swap)) }]; }
+    const by = stuckBy(x.fix); if (by) return [{ ...one, pick: by === "sewn" ? "Sewn on" : `Stuck on with ${by}`, says: `${by === "sewn" ? "Sew" : "Stick"} ${named(s)} on${by === "sewn" ? "" : ` with ${by}`}`, make: () => stickPiece(p, id, by) }];
     if (typeof x.count === "number") { const n = x.count; return [{ ...one, pick: `${n} of them`, make: () => countPiece(p, id, n) }]; }
     if (x.gap === 0 && ground) return [...new Set<Side>([s.side, "top"])].map((side): Idea => ({ ...one, key: `place-${id}`, to: `${side} ${ground.id}`, pick: "Moved", make: () => movePiece(p, id, { on: ground.id, side }) }));
     if (mm("wide") || mm("deep") || mm("tall")) return [{ ...one, pick: (q) => (q ? sizeSays(q.shape, q.size) : "Another size"), make: () => sizePiece(p, id, Object.fromEntries((["wide", "deep", "tall"] as const).flatMap((k) => (mm(k) ? [[k, mm(k)!]] : [])))) }];

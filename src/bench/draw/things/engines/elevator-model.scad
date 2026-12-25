@@ -9,14 +9,14 @@ rooms = 170;      // how wide the rooms are
 depth = 170;      // how deep it is
 wood = 9;         // how thick the plywood is
 stop = 1;         // how many floors up the car is
-b = 18; H = floors*step; sw = car + 40; W = sw + rooms; x0 = -W/2; sx = x0 + sw/2; yb = depth/2; top = b + H; cy = -yb + car/2 + 14; z0 = b + stop*step + 4; ch = step - 34; yw = yb - wood - 14; r = (yw - cy)/2; zp = top + wood + r + 10; cz = b + (floors - stop - 0.45)*step*0.84; red = "#e8452f"; blue = "#2f7fc4"; pine = "#f0dcb4"; dark = "#26282c"; gold = "#ffc93c"; oak = "#c08a4e";
+at = min(stop, floors - 1); b = 18; H = floors*step; sw = car + 40; W = sw + rooms; x0 = -W/2; sx = x0 + sw/2; yb = depth/2; top = b + H; cy = -yb + car/2 + 14; z0 = b + at*step + 4; ch = step - 34; yw = yb - wood - 14; r = (yw - cy)/2; zp = top + wood + r + 10; cz = b + (floors - at - 0.45)*step*0.84; red = "#e8452f"; blue = "#2f7fc4"; pine = "#f0dcb4"; dark = "#26282c"; gold = "#ffc93c"; oak = "#c08a4e";
 piece("base", "wood", "#8a5a33") translate([0, 0, b/2]) cube([W + 40, depth + 40, b], center = true);
 piece("back wall", "plywood", pine) translate([x0, yb - wood, b]) cube([W, wood, H]);
 piece("side wall", "plywood", blue) translate([x0 + W - wood, -yb, b]) cube([wood, depth - wood, H]);
 for (i = [0 : floors - 1]) { z = b + i*step; if (i > 0) piece("floor", "plywood", oak) translate([x0 + sw, -yb, z - wood]) cube([rooms - wood, depth - wood, wood]);
   piece("floor number", "paper", red) translate([x0 + sw + rooms*0.6, yb - wood, z + step*0.44]) rotate([90, 0, 0]) linear_extrude(0.6) text(str(i + 1), size = step*0.3, halign = "center");
   piece("button", "bought", gold) translate([x0 + sw + 20, yb - wood - 4, z + step*0.36]) cube([12, 8, 12], center = true);
-  piece("LED", "bought", i == stop ? "#5fe070" : "#3a5a3c") translate([x0 + sw + 20, yb - wood, z + step*0.54]) rotate([90, 0, 0]) cylinder(d = 10, h = 7); }
+  piece("LED", "bought", i == at ? "#5fe070" : "#3a5a3c") translate([x0 + sw + 20, yb - wood, z + step*0.54]) rotate([90, 0, 0]) cylinder(d = 10, h = 7); }
 piece("table", "wood", red) translate([x0 + sw + rooms*0.62, -6, b]) { cylinder(d = 12, h = 34); translate([0, 0, 34]) cylinder(d = 56, h = 6); }
 piece("roof", "plywood", blue) translate([x0, -yb, top]) linear_extrude(wood) difference() { square([W, depth]); translate([sw/2, cy + yb]) circle(d = 12); translate([sw/2, yw + yb]) circle(d = 12); }
 for (s = [-1, 1]) piece("guide rod", "steel", "#c9ccd0") translate([sx + s*(car/2 + 11), cy, b - 8]) cylinder(d = 8, h = H + 8 + wood);

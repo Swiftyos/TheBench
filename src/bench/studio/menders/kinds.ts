@@ -29,5 +29,8 @@ export type Remedy = {
 export type Mender = {
   id: string;
   /** Whether it knows about this kind of issue. Cheap: it's asked about every one. */ knows: (i: Issue, c: Case) => boolean;
-  /** What to try, gentlest first. Work out sizes from the finding and the shapes, don't guess. */ tries: (i: Issue, c: Case) => Iterable<Remedy>;
+  /** What to try, gentlest first: what changes nothing anybody sees, then what does, then what gives something up. Work out sizes from the finding and the shapes, don't guess. Each is asked for only when the one before was no good, so a search belongs here. While it's searching it can hand back null now and then, so the page stays awake. */ tries: (
+    i: Issue,
+    c: Case,
+  ) => Iterable<Remedy | null>;
 };

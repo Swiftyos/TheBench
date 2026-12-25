@@ -3,11 +3,12 @@ import { CALM } from "../../machine/airparts";
 import { BRUSHLESS } from "../../machine/shelf";
 import { STUFF } from "../../machine/stuff";
 import { add, clamp, cross, dot, len, mul, sub, turned, unit, type Vec } from "../../sim/engine";
-import { mm2, SCREW } from "./sizes";
+import { holds, mm2, SCREW, wayOf } from "./sizes";
 import type { Size } from "./chains";
 import { spotOf, col, touching, close, dots, inside, ahead, rodsOf, type Hole, holesIn, apart, plain, lower, cap, threadOf } from "./shapes";
 import type { Walk } from "./walk";
 
+const safe = (t: string) => t.toLowerCase().replace(/[^a-z0-9 ]/g, "\\$&");
 /** Screw holes: whether two parts that share a screw line up. */
 export function screwHoles(c: Walk): void {
   const { b, items, mesh, made, words, named, put, land, same, GONE, servoOn, lid, body } = c;
@@ -20,16 +21,16 @@ export function screwHoles(c: Walk): void {
   /** Wood screws are sold by their outside, and come out a little under it (nominal). */ const gauge = (d: number, wood = false) => (wood || !SCREW[d] ? { name: `a ${d} mm wood screw`, least: d - 0.25, most: d, close: Math.round(d * 2 + 1) / 2 } : { name: `an M${d} screw`, ...SCREW[d] });
   /** A recess for a head, round a smaller hole in the same part. */ const recess = (h: Hole) => holes.some((k) => k !== h && k.item === h.item && k.r < h.r - 0.3 && Math.abs(dot(h.axis, k.axis)) > 0.999 && apart(h, k.at) < 0.3);
   const screwSize = (m: number, wood = false): Size => { const g = gauge(m, wood); return { name: g.name, mm: (g.least + g.most) / 2, way: -1, plus: (g.most - g.least) / 2, fixed: true }; }, drill = (m: number, wood = false) => `Run a ${gauge(m, wood).close} mm drill through`;
-  const bore = (h: Hole): Size => { const g = land(h.item, h.r * 2, "hole"); return { name: `the hole in the ${plain(items[h.item])}`, mm: h.wide, way: 1, off: g.off, plus: g.give }; };
+  /* The drill decides how wide a screw's hole in a welded part is. The weld moves where it ends up, and that is counted apart. A shaft fits far closer than a screw, so its bore keeps the weld's own figure. */ const bore = (h: Hole, shaft = false): Size => { const g = !shaft && wayOf(items[h.item]) === "weld" ? holds("drill", h.r * 2, "hole") : land(h.item, h.r * 2, "hole"); return { name: `the hole in the ${plain(items[h.item])}`, mm: h.wide, way: 1, off: g.off, plus: g.give }; };
   /** A hole in metal that's the size for cutting a thread in, and which one. */ const threadIn = (h: Hole) => (items[h.item].how !== "buy" && /^(al|steel|stainless|brass|copper)$/.test(items[h.item].mat ?? "") ? Object.keys(SCREW).map(Number).find((m) => Math.abs(h.r - m * 0.42) < 0.04) : undefined);
-  const lined = new Set<Hole>();
+  const lined = new Set<Hole>(), said = words.toLowerCase(), /** Whether a step says to drill one with the other clamped to it as the guide. Then the holes can only miss by the drill's own play. */ guided = (on: number, by: number) => new RegExp(`in the [^:]*${safe(plain(items[on]))}[^:]*:[^:]*behind each screw hole in the ${safe(plain(items[by]))}\\. clamp the two together`).test(said);
   for (const h of holes) for (const k of holes) {
     if (h.item >= k.item || !same(h.item, k.item) || h.r > 4.2 || k.r > 4.2 || Math.abs(dot(h.axis, k.axis)) < 0.999) continue; const off = apart(h, k.at); if (off > Math.max(h.r, k.r) * 1.25) continue;
     const mid = (x: Hole, s: number) => dot(add(x.at, mul(x.axis, s)), h.axis), [a0, a1] = span(h), [q, w] = [mid(k, k.from), mid(k, k.to)], [b0, b1] = [Math.min(q, w), Math.max(q, w)]; if (Math.max(a0, b0) - Math.min(a1, b1) > 0.7) continue; lined.add(h); lined.add(k);
     const [slim, broad] = h.r <= k.r ? [h, k] : [k, h], here = [...lying.get(h)!, ...lying.get(k)!], real = here.find((s) => covers(s, h) > 0.3 && covers(s, k) > 0.3); if ((here.length && !real) || (real && (recess(h) || recess(k)))) continue; // the screw in one of them never gets to the other, so they don't share it
     const cutTo = threadIn(slim), m = real?.d ?? (cutTo && broad.r > cutTo / 2 + 0.05 ? cutTo : screwFor(2 * slim.r)), wood = real?.wood ?? false; if (!m || (!real && !named.has(m))) continue;
     // A hole smaller than its screw is there for the thread to bite into. The screw stands in the middle of that one, so the other has to clear it by itself, and a miss between them counts on one side only.
-    const thread = real ? slim.r * 2 < m - 0.02 : m === cutTo, place = /* a wood screw's small hole is drilled through the big one, so it can't miss */ wood && thread ? 0 : Math.hypot(land(h.item, 30, "place").give, land(k.item, 30, "place").give), tight = thread ? broad : h.wide <= k.wide ? h : k, wide = thread ? broad.wide : (h.wide + k.wide) / 2, twice = thread ? 2 : 1, left = wide - off * twice, g = gauge(m, wood), name = wood ? `${m} mm wood screw` : `M${m} screw`;
+    const thread = real ? slim.r * 2 < m - 0.02 : m === cutTo, place = /* a wood screw's small hole is drilled through the big one, so it can't miss */ wood && thread ? 0 : guided(h.item, k.item) || guided(k.item, h.item) ? 0.1 : Math.hypot(land(h.item, 30, "place").give, land(k.item, 30, "place").give), tight = thread ? broad : h.wide <= k.wide ? h : k, wide = thread ? broad.wide : (h.wide + k.wide) / 2, twice = thread ? 2 : 1, left = wide - off * twice, g = gauge(m, wood), name = wood ? `${m} mm wood screw` : `M${m} screw`;
     put(`${name} through two parts`, h.item, k.item, { name: "Screw", sizes: off > 0.05 ? [{ ...bore(tight), name: thread ? `the hole in the ${plain(items[broad.item])}` : "the way left through both holes", mm: wide }, { name: "how far the holes miss each other", mm: off, way: -twice, plus: place / twice }, screwSize(m, wood)] : [bore(tight), { name: "how far the holes miss each other", mm: 0, way: -1, plus: place }, screwSize(m, wood)], /* a wood screw cuts its own way through a hole that comes out a hair tight */ least: wood ? -0.3 : 0 }, { sand: 0.3, fold: wood, say: off > 0.3 ? `The two holes are drawn ${mm2(off)} mm apart, which leaves ${mm2(left)} mm for a ${g.most.toFixed(2)} mm screw.` : undefined, todo: (v) => (v === "goes in by hand" ? undefined : off > 0.3 ? "Move one hole to match the other before cutting anything" : thread ? `${drill(m, wood)} the ${plain(items[broad.item])} alone. The hole in the ${plain(items[slim.item])} is for the thread` : `${drill(m, wood)} with both parts clamped together`) });
   }
   for (const h of holes) {
@@ -56,7 +57,7 @@ export function screwHoles(c: Walk): void {
   items.forEach((it, a) => {
     if (it.how !== "buy" || !/^(gm-|nema|rs\d)/.test(it.type)) return; const s = rodsOf(it.bits.at(-1)!.s, spotOf(b, it)).filter((r) => r.len > r.r * 2).sort((p, q) => p.r - q.r)[0]; if (!s) return; const line = { at: s.spot.t, axis: col(s.spot.R, 2) }, mid = dot(line.at, line.axis), ends = [mid - s.len / 2, mid + s.len / 2];
     for (const h of holes) { if (Math.abs(dot(h.axis, line.axis)) < 0.999 || apart(line, h.at) > 0.6 || h.r < s.r * 0.75 || h.r > s.r * 1.3) continue; const [p, q] = [dot(add(h.at, mul(h.axis, h.from)), line.axis), dot(add(h.at, mul(h.axis, h.to)), line.axis)]; if (Math.min(ends[1], Math.max(p, q)) - Math.max(ends[0], Math.min(p, q)) < 1) continue;
-      put("Shaft in its bore", a, h.item, { name: "Shaft", sizes: [bore(h), { name: `the ${plain(it)}'s shaft`, mm: s.r * 2, way: -1, off: -0.01, plus: 0.01, fixed: true }], least: 0, most: 0.3 }, { sand: 0.4, todo: (v, st) => (v === "goes in by hand" ? undefined : v === "rattles" ? "A loose hub works itself looser. Use a clamping hub" : `Ream it to ${(s.r * 2).toFixed(1)} mm, or ${st.fixes[0]?.says.replace(/^M/, "m") ?? "draw it bigger"}`) }); }
+      /* Once a step says to ream it, it's as true as the reamer: H7, 0 to 0.015 mm over. */ const reamed = words.toLowerCase().includes(`${s.r * 2} mm hand reamer through the ${plain(items[h.item])}`); put("Shaft in its bore", a, h.item, { name: "Shaft", sizes: [reamed ? { ...bore(h), mm: s.r * 2 + 0.0075, off: 0, plus: 0.0075 } : bore(h, true), { name: `the ${plain(it)}'s shaft`, mm: s.r * 2, way: -1, off: -0.01, plus: 0.01, fixed: true }], least: 0, most: 0.3 }, { sand: 0.4, todo: (v, st) => (v === "goes in by hand" ? undefined : v === "rattles" ? "A loose hub works itself looser. Use a clamping hub" : `Ream it to ${(s.r * 2).toFixed(1)} mm, or ${st.fixes[0]?.says.replace(/^M/, "m") ?? "draw it bigger"}`) }); }
   });
   // One that was proved doing its jobs has had every part followed already, and only as far as it really goes.
   if (b.m.proof) return;

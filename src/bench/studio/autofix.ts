@@ -1,48 +1,112 @@
 // The fix button. Every issue goes to the menders who know its kind. Whatever they suggest is built and put through the same checks the issue came from, and it only counts as a fix when the issue is gone and nothing else is new or worse.
 import { quick, strong, trial, type Check, worst } from "./checks";
+import { isCraft } from "./crafting";
 import { spent, unfinished } from "./fixes";
+import { loadStudies, loadStudy } from "./grown";
+import { asked } from "./menders/asked";
+import { clearing } from "./menders/clearing";
 import { craft } from "./menders/craft";
+import { fillers } from "./menders/fillers";
+import { heat } from "./menders/heat";
+import { held } from "./menders/held";
 import { holes } from "./menders/holes";
 import type { Case, Issue, Mender, Remedy } from "./menders/kinds";
+import { room, stands, steady } from "./menders/motion";
+import { moves } from "./menders/moves";
+import { openings } from "./menders/openings";
+import { pegs } from "./menders/pegs";
+import { prints } from "./menders/prints";
+import { rooms } from "./menders/rooms";
+import { scratch } from "./menders/scratch";
+import { settings } from "./menders/settings";
+import { thicker } from "./menders/thicker";
+import { unfit } from "./menders/unfit";
+import { walls } from "./menders/walls";
+import { wiring } from "./menders/wiring";
+import { worn } from "./menders/worn";
 import { build, measures, type Made, type Plan } from "./plan";
 import { studies, study } from "./study";
 
 export type { Case, Issue, Mender, Remedy } from "./menders/kinds";
 /** Who gets asked, in this order. */
-export const MENDERS: Mender[] = [holes, craft];
+export const MENDERS: Mender[] = [holes, openings, fillers, moves, pegs, clearing, rooms, walls, wiring, steady, heat, room, stands, worn, unfit, prints, thicker, held, scratch, settings, asked];
+/** Every part of an aircraft worked out from its job follows from that job, so nothing is changed on its own. */
+const CRAFT: Mender[] = [craft];
 /** What was done, what couldn't be, and for those what would work if they gave something up. */
 export type Mended = { plan: Plan; made: Made; did: { issue: Issue; fix: Remedy }[]; left: { issue: Issue; near: Remedy[] /** Why each thing tried was no good. */; why: string[] }[]; tried: number /** How many issues there were, and how many are gone. */; had: number; gone: number };
 
 /** Studies the page runs by itself. The slow ones only when somebody opens them. */
 const QUICK = 6;
-const wrong = (c: Check) => !c.open && (c.state === "stop" || (c.state === "warn" && c.over > 0));
-/** An issue's number goes up and down with how many others there are, so it's known by its name. */
-/** The name an issue goes by, whichever version of the design it's in. */
-export const keyOf = (on: string, id: string, name: string) => (id.startsWith("fit-") ? `fit|${name}` : /^(same|bits|slack|idle|loose|bare|heat|safe|hold|stand|drawn)-/.test(id) ? id : `${on}|${id}`);
+/** A warning in a design's own notes, such as "About 12 minutes, not 45", has no number for how far over it is. The card shows it as a fault all the same. */
+const wrong = (c: Check) => !c.open && (c.state === "stop" || (c.state === "warn" && (c.over > 0 || c.id.startsWith("note-"))));
+/** An issue's number goes up and down with how many others there are, so it's known by its name. So is a note with a number in its title. What a thing says about its own job is shown on the card and as a study, and that's one issue. */
+export const keyOf = (on: string, id: string, name: string) => (id.startsWith("fit-") ? `fit|${name}` : /^(same|bits|slack|idle|loose|bare|heat|safe|hold|stand|drawn)-/.test(id) ? id : `${on === "own" ? "card" : on}|${id.startsWith("note-") ? id.replace(/\d[\d.,]*/g, "#") : id}`);
+/** A part that differs from its kind since a change goes by a name of its own, "Lip B". What's wrong with it isn't new for that, so it's known by its kind's name. */
+const kinned = (made: Made) => {
+  const l = made.m.items.filter((i) => i.kin);
+  return (key: string): string => {
+    if (key.startsWith("same-"))
+      return `same-${key
+        .slice(5)
+        .split("-x-")
+        .map((t) => l.find((i) => i.type === t)?.kin ?? t)
+        .join("-x-")}`;
+    if (!key.startsWith("fit|")) return key;
+    return l.reduce((k, i) => {
+      const own = i.name.split(",")[0],
+        at = k.toLowerCase().indexOf(own.toLowerCase()),
+        end = at + own.length;
+      return at < 0 || /[a-z]/i.test(k[end] ?? "") ? k : k.slice(0, at) + k.slice(at, end).replace(/ \S+$/, "") + k.slice(end);
+    }, key);
+  };
+};
+/** What one study finds. How hard each printed arm and leg works is looked at by itself, and the page runs those too. */
+const found = (c: Case, id: string) => (id.startsWith("load-") ? loadStudy(c.e, c.made, c.made, id) : study(c.e, c.made, id, () => {}, c.k)).findings;
 /** Everything the page would show as wrong, once each. `run` also puts it through its job in the simulator. */
 export function issuesOf(c: Case, o: { run?: boolean; also?: string[] } = {}): Issue[] {
   const { k, e, plan, made } = c,
     out = new Map<string, Issue>(),
-    put = (i: Issue) => {
+    kin = kinned(made),
+    put = (x: Issue) => {
+      const i = { ...x, key: kin(x.key) };
       const had = out.get(i.key);
       if (!had || i.bad > had.bad) out.set(i.key, { ...had, ...i });
     };
   const list = [...quick(plan, made, measures(made)), ...unfinished(k, plan), ...strong(e, made)];
   if (o.run !== false && worst(list) !== "stop") list.push(trial(e, made).check);
   for (const x of list) if (wrong(x)) put({ key: keyOf("card", x.id, x.name), on: "card", id: x.id, name: x.name, says: x.says, bad: Math.max(0.05, x.over), check: x, finding: x.finding });
-  for (const s of studies(made)) {
+  for (const s of [...loadStudies(made, made), ...studies(made)]) {
     if (s.advice || !(s.takes <= QUICK || o.also?.includes(s.id))) continue;
-    for (const f of study(e, made, s.id, () => {}, k).findings) if (!f.ok && !f.advice) put({ key: keyOf(s.id, f.id, f.name), on: s.id, id: f.id, name: f.name, says: f.says, bad: 1 / Math.max(0.02, f.margin) - 1, finding: f });
+    for (const f of found(c, s.id)) if (!f.ok && !f.advice) put({ key: keyOf(s.id, f.id, f.name), on: s.id, id: f.id, name: f.name, says: f.says, bad: 1 / Math.max(0.02, f.margin) - 1, finding: f });
   }
   return [...out.values()].sort((p, q) => q.bad - p.bad);
 }
-/** Whether an issue is still there, by running only what found it. */
-function still(c: Case, i: Issue): boolean {
+/** What's wrong with a drawing has no name of its own, only a place in a list, and the next one moves up when it's gone. */
+const listed = (i: Issue) => i.id.startsWith("drawn-");
+/** Whether an issue is still there, by running only what found it. `now` is everything that was wrong before. */
+function still(c: Case, i: Issue, now: Issue[]): boolean {
+  const kin = kinned(c.made);
+  if (listed(i)) return unfinished(c.k, c.plan).length >= now.filter(listed).length;
   if (i.on === "card") {
-    const list = /^(ask|note|cannot)-/.test(i.id) ? quick(c.plan, c.made) : /^drawn-/.test(i.id) ? unfinished(c.k, c.plan) : i.id === "works" ? [trial(c.e, c.made).check] : strong(c.e, c.made);
-    return list.some((x) => wrong(x) && keyOf("card", x.id, x.name) === i.key);
+    const list = /^(ask|note|cannot)-/.test(i.id) ? quick(c.plan, c.made) : i.id === "works" ? [trial(c.e, c.made).check] : strong(c.e, c.made);
+    return list.some((x) => wrong(x) && kin(keyOf("card", x.id, x.name)) === i.key);
   }
-  return study(c.e, c.made, i.on, () => {}, c.k).findings.some((f) => !f.ok && !f.advice && keyOf(i.on, f.id, f.name) === i.key);
+  return found(c, i.on).some((f) => !f.ok && !f.advice && kin(keyOf(i.on, f.id, f.name)) === i.key);
+}
+/** A design that already fails a check isn't put through its job as well, so what would have gone wrong there isn't in the list. It isn't a fix's fault when it comes to light. */
+const unseen = new WeakMap<Made, Issue[]>();
+function behind(c: Case): Issue[] {
+  const had = unseen.get(c.made);
+  if (had) return had;
+  let l: Issue[] = [];
+  try {
+    const x = trial(c.e, c.made).check;
+    if (wrong(x)) l = [{ key: keyOf("card", x.id, x.name), on: "card", id: x.id, name: x.name, says: x.says, bad: Math.max(0.05, x.over), check: x }];
+  } catch {
+    /* It can't be put through it at all, so there's nothing to say. */
+  }
+  unseen.set(c.made, l);
+  return l;
 }
 /** Nothing new, and nothing that was there already got worse. */
 export const noWorse = (was: Issue[], now: Issue[]) => now.every((n) => was.some((w) => w.key === n.key && n.bad <= w.bad * 1.02 + 0.01));
@@ -50,46 +114,48 @@ export const noWorse = (was: Issue[], now: Issue[]) => now.every((n) => was.some
 /** Puts right what it can, worst first, and carries on until there's nothing left that anybody knows a cure for. */
 export async function autofix(start: Case, o: { /** Only these, by key. */ only?: string[]; tell?: (share: number, says: string) => void; stop?: () => boolean; wall?: number; menders?: Mender[] /** Slower studies somebody has opened. */; also?: string[]; build?: (p: Plan) => Made; /** It has to go on looking the same. */ same?: true } = {}): Promise<Mended> {
   const t0 = Date.now(),
+    wall = o.wall ?? 60000,
     make = o.build ?? ((p: Plan) => build(start.k, start.e, p)),
-    menders = o.menders ?? MENDERS,
+    menders = o.menders ?? (isCraft(start.plan) ? CRAFT : MENDERS),
     did: Mended["did"] = [],
     left: Mended["left"] = [],
     given = new Set<string>(),
     breath = () => new Promise<void>((go) => setTimeout(go));
   let c = start,
-    now = issuesOf(c, { also: o.also }),
-    first = now,
-    tried = 0;
-  for (;;) {
-    const i = now.find((x) => !given.has(x.key) && (!o.only || o.only.includes(x.key)));
-    if (!i || o.stop?.()) break;
-    given.add(i.key);
-    const near: Remedy[] = [],
-      why: string[] = [];
-    let cured = false;
-    // What keeps both its looks and what was asked for comes first. What gives something up is only ever offered.
-    const all: Remedy[][] = [[], [], []];
-    for (const m of menders) if (m.knows(i, c)) for (const r of m.tries(i, c)) if (!(o.same && r.looks)) all[r.less ? 2 : r.looks ? 1 : 0].push(r);
-    for (const r of all.flat()) {
-      if (o.stop?.() || (cured && !r.less) || (r.less && (cured || near.length >= 3)) || spent(t0, o.wall ?? 60000, tried, 14)) break;
+    now = issuesOf(c, { also: o.also });
+  const first = now;
+  let tried = 0;
+  type Asked = { it: Iterator<Remedy | null>; held?: Remedy }[];
+  const ask = (i: Issue): Asked => menders.filter((m) => m.knows(i, c)).map((m) => ({ it: m.tries(i, c)[Symbol.iterator]() }));
+  /** Tries what they come up with for one issue, until it's cured, there are three offers or its time is up. Each thing to try is worked out only when it's wanted: finding the next one may take a search. */
+  const work = async (i: Issue, asked: Asked, levels: number[], near: Remedy[], why: string[], share: number): Promise<boolean> => {
+    const t1 = Date.now();
+    let cured = false,
+      goes = 0;
+    const done = () => cured || near.length >= 3 || !!o.stop?.() || spent(t1, share, goes, 6);
+    /** Builds it and puts it through everything. */
+    const attempt = async (r: Remedy) => {
+      if (near.some((x) => x.key === r.key)) return;
       o.tell?.(0, r.says);
       await breath();
       tried++;
+      goes++;
       try {
         const next: Case = { ...c, plan: r.plan, made: make(r.plan) };
-        if (still(next, i)) {
+        if (still(next, i, now)) {
           why.push(`${r.says}: it's still there`);
-          continue;
+          return;
         }
         const then = issuesOf(next, { also: [...(o.also ?? []), i.on] });
-        const worse = then.find((x) => x.key === i.key || !noWorse(now, [x]));
+        const before = then.some((x) => x.id === "works" && !now.some((y) => y.id === "works")) ? [...now, ...behind(c)] : now,
+          worse = then.find((x) => (x.key === i.key && !listed(i)) || !noWorse(before, [x]));
         if (worse) {
           why.push(`${r.says}: then ${worse.name}: ${worse.says}`);
-          continue;
+          return;
         }
         if (r.less) {
           near.push(r);
-          continue;
+          return;
         }
         did.push({ issue: i, fix: r });
         c = next;
@@ -98,9 +164,53 @@ export async function autofix(start: Case, o: { /** Only these, by key. */ only?
       } catch (x) {
         why.push(`${r.says}: ${x instanceof Error ? x.message : x}`);
       }
+    };
+    // Offers come from whoever has one ready, then from the last of them, who does nothing else. The others may still be in the middle of a long search for something better.
+    const ready = (a: Asked[number]) => Number(!!a.held?.less),
+      row = levels[0] < 2 ? asked : [...asked].reverse().sort((a, b) => ready(b) - ready(a));
+    for (const level of levels)
+      for (const a of row)
+        while (!done()) {
+          const r = a.held ?? a.it.next().value,
+            is = !r || r.less ? 2 : r.looks ? 1 : 0;
+          a.held = undefined;
+          if (r === undefined) break;
+          if (r === null) await breath();
+          else if (o.same && r.looks) continue;
+          else if (is > level) {
+            a.held = r;
+            break;
+          } else if (levels.includes(is)) await attempt(r);
+        }
+    return cured;
+  };
+  /** A fair share of the time that's left, so one stubborn issue can't use up everybody's. */
+  const share = (n: number) => Math.max(6000, (t0 + wall - Date.now()) / Math.max(1, n)),
+    open = () => now.filter((x) => !given.has(x.key) && (!o.only || o.only.includes(x.key)));
+  // What keeps both its looks and what was asked for comes first, from everybody, then what changes its looks.
+  let stuck: { issue: Issue; asked: Asked; at: Case; why: string[] }[] = [];
+  for (let l = open(); l.length && !o.stop?.() && !spent(t0, wall, tried, 14); l = open()) {
+    const [issue] = l,
+      asked = ask(issue),
+      why: string[] = [];
+    given.add(issue.key);
+    if (!(await work(issue, asked, [0, 1], [], why, share(l.length + stuck.length)))) stuck.push({ issue, asked, at: c, why });
+    else if (listed(issue)) {
+      // The rest of that list has moved up, so each of them is looked at afresh.
+      for (const x of now) if (listed(x)) given.delete(x.key);
+      stuck = stuck.filter((x) => !listed(x.issue));
     }
-    if (!cured) left.push({ issue: i, near, why });
   }
-  const asked = first.filter((x) => !o.only || o.only.includes(x.key));
-  return { plan: c.plan, made: c.made, did, left, tried, had: asked.length, gone: asked.filter((x) => !now.some((y) => y.key === x.key)).length };
+  // What gives something up is only ever offered. It's worked out last, on the design as it is by then, or taking the offer would undo what was put right after it.
+  for (const [n, s] of stuck.entries()) {
+    const issue = now.find((x) => x.key === s.issue.key),
+      near: Remedy[] = [];
+    if (!issue) continue;
+    if (!o.stop?.()) await work(issue, s.at === c ? s.asked : ask(issue), [2], near, s.why, share(stuck.length - n));
+    left.push({ issue, near, why: s.why });
+  }
+  for (const issue of open()) left.push({ issue, near: [], why: ["There was no time left to look"] });
+  // Curing one thing can take another with it that nobody had a cure for.
+  const wanted = first.filter((x) => !o.only || o.only.includes(x.key));
+  return { plan: c.plan, made: c.made, did, left: left.filter((l) => now.some((n) => n.key === l.issue.key)), tried, had: wanted.length, gone: wanted.filter((x) => !now.some((y) => y.key === x.key)).length };
 }

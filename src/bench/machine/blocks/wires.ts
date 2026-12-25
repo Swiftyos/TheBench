@@ -25,6 +25,8 @@ export type Supply = { volts: number; /** Watts: most of the time, and at worst.
 export type Plan = { boards: Bought[]; wiring: Wiring; why: [string, string, string][]; /** What it found no pins for, even with a board that adds more. */ lacks: string[]; draw(m: Maker): void; /** Where a servo gets its power: straight from the battery, from its own supply, or from the computer's. */ from?(w: Wire): "battery" | "supply" | "five" };
 /** Step-down converters for servos, by the current they can keep giving. */
 const FEEDS: { amps: number; size: Vec; g: number; price: number }[] = [{ amps: 5, size: [43, 21, 14], g: 14, price: 5 }, { amps: 10, size: [60, 32, 16], g: 38, price: 11 }, { amps: 20, size: [65, 48, 24], g: 85, price: 16 }, { amps: 30, size: [78, 60, 28], g: 140, price: 26 }];
+/** One to buy that gives at least this much, under the name the circuit has for it. */
+export const converter = (name: string, amps: number): Bought | undefined => { const f = FEEDS.find((x) => x.amps >= amps); return f && board(`feed-${f.amps}-${/^(\d+(?:\.\d+)?) V/.exec(name)?.[1] ?? "x"}v`, name, f.size, f.g, f.price, { chips: [[0, 0, f.size[0] * 0.5, f.size[1] * 0.7, 12]] }); };
 /** The same for things that have to carry their own weight: far lighter, and dearer. */
 const LIGHT: typeof FEEDS = [{ amps: 5, size: [25, 25, 9], g: 5, price: 24 }, { amps: 15, size: [43, 32, 9], g: 14, price: 38 }];
 const FUSES = [1, 2, 3, 5, 7.5, 10, 15, 20, 25, 30, 40, 50, 60, 80, 100];

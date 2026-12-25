@@ -1,6 +1,7 @@
 // From the interview's answers to a list of blocks: what goes on what, and sensible sizes to start from. The search and the person change the numbers later.
 import type { Kernel } from "../../geometry";
 import type { Engine } from "../../sim/engine";
+import { repicked } from "../adjust";
 import { assemble, type Built } from "../model";
 import { SORTS, type Extra, type SortId } from "./interview";
 import { block as b, KINDS, Kit, type Block, type Order } from "./kit";
@@ -71,6 +72,6 @@ export function construct(kernel: Kernel, e: Engine, o: Order, most = 6, rough =
     // Too hot inside? Slots first, then a fan. Out in the rain it can't have slots, so it only gets told.
     const cool = o.blocks.find((x) => x.kind === "cooling"), hot = (kit.gear.stuffy ?? 0) > 0.97 && o.lives !== "outside" && cool?.set?.how !== "fan" && n < most + 1 && /* a case the kit draws itself, not one that brings its own vents */ o.blocks.some((x) => x.kind === "case" && x.id === kit.homeId);
     // Its screws are worked out once, at the end.
-    const again = kit.gear.cramped && !kit.gear.roomy && n < most; kit.machine.prints = o.prints; kit.machine.reshape = o.reshape; const built = assemble(kernel, e, kit.machine, { rough: (kg) => { last = !hot && !again && (n >= most - 1 || (!!was && Math.abs(kg - was.kg) < kg * 0.04)); return rough || !last; } }); kit.was = undefined; /* or every draft would keep the one before it, shapes and all */ if (hot) { o = { ...o, blocks: [...o.blocks.filter((x) => x !== cool), b("cooling", { how: cool || kit.gear.stuffy > 1.35 ? "fan" : "slots" })] }; was = Object.assign(built, { kit }); continue; }
-    if (last) return Object.assign(built, { kit }); was = Object.assign(built, { kit }); }
+    const again = kit.gear.cramped && !kit.gear.roomy && n < most; kit.machine.prints = o.prints; kit.machine.reshape = o.reshape; kit.machine.adjust = o.adjust; const built = assemble(kernel, e, kit.machine, { rough: (kg) => { last = !hot && !again && (n >= most - 1 || (!!was && Math.abs(kg - was.kg) < kg * 0.04)); return rough || !last; } }); kit.was = undefined; /* or every draft would keep the one before it, shapes and all */ if (hot) { o = { ...o, blocks: [...o.blocks.filter((x) => x !== cool), b("cooling", { how: cool || kit.gear.stuffy > 1.35 ? "fan" : "slots" })] }; was = Object.assign(built, { kit }); continue; }
+    if (last) { repicked(kit.why, o.adjust); return Object.assign(built, { kit }); } was = Object.assign(built, { kit }); }
 }

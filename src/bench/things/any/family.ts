@@ -6,6 +6,7 @@ import { drawnOf, drawnWith, isDrawn, slotsOf, type Drawing, type Over } from ".
 import { design, type Known } from "../free";
 import { MOVES, OF, SHAPES, SIDES, SPOTS, type Given, type Of } from "../pieces";
 import type { Named } from "../words";
+import { stuckBy } from "./stuck";
 import { unwired } from "./live";
 import { wholeOf } from "./index";
 import { WAYS, type Holds, type Idea, type Where } from "./way";
@@ -40,7 +41,7 @@ const text = (v: unknown, most: number) => (typeof v === "string" ? v.replace(/[
 const three = (v: unknown): Vec | undefined => (Array.isArray(v) && v.length === 3 && v.every((x) => num(x) && x > 0) ? (v.map((x) => held(x as number, 0.3, BIGGEST)) as Vec) : undefined);
 function part(raw: unknown): Named[] {
   const r = raw as Record<string, unknown> | null, name = text(r?.name, 48); if (!r || !name) return []; const size = Array.isArray(r.size) && r.size.length === 3 && r.size.some(num) ? (r.size.map((x) => (num(x) && x > 0 ? held(x, 0.3, BIGGEST) : null)) as Given) : undefined, id = typeof r.id === "string" && /^[a-z][a-z0-9-]{0,48}$/.test(r.id) ? r.id : undefined;
-  const p: Named = { name, count: num(r.count) ? held(Math.round(r.count), 1, 60) : undefined, on: text(r.on, 48) || undefined, side: one(r.side, SIDES), does: text(r.does, 160) || undefined, id, size, like: three(r.like), of: stuff(r.of), shape: typeof r.shape === "string" && Object.hasOwn(SHAPES, r.shape) ? (r.shape as Named["shape"]) : undefined, spot: one(r.spot, SPOTS), moves: one(r.moves, MOVES), color: typeof r.color === "string" && /^#[0-9a-f]{6}$/i.test(r.color) ? r.color.toLowerCase() : undefined, role: typeof r.role === "string" && /^[a-z][a-z-]{0,30}$/.test(r.role) ? r.role : undefined, says: text(r.says, 60) || undefined };
+  const p: Named = { name, count: num(r.count) ? held(Math.round(r.count), 1, 60) : undefined, on: text(r.on, 48) || undefined, side: one(r.side, SIDES), does: text(r.does, 160) || undefined, id, size, like: three(r.like), of: stuff(r.of), shape: typeof r.shape === "string" && Object.hasOwn(SHAPES, r.shape) ? (r.shape as Named["shape"]) : undefined, spot: one(r.spot, SPOTS), moves: one(r.moves, MOVES), color: typeof r.color === "string" && /^#[0-9a-f]{6}$/i.test(r.color) ? r.color.toLowerCase() : undefined, role: typeof r.role === "string" && /^[a-z][a-z-]{0,30}$/.test(r.role) ? r.role : undefined, says: text(r.says, 60) || undefined, stuck: stuckBy(r.stuck), shift: Array.isArray(r.shift) ? r.shift.slice(0, 60).map((v): Vec => (Array.isArray(v) && v.length === 3 && v.every(num) ? (v.map((x) => held(x as number, -BIGGEST, BIGGEST)) as Vec) : [0, 0, 0])) : undefined };
   return [Object.fromEntries(Object.entries(p).filter(([, v]) => v !== undefined)) as Named];
 }
 /** A drawing is run by the bench's own reader, which can only draw. So its words stay as they are, apart from what no drawing needs, and it can't be longer than the reader takes. */

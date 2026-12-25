@@ -5,6 +5,7 @@ import { STOCK } from "../parts";
 import { AWAY, FILL, OF, ROUND, SHEETS, UP, axisOf, thin, type Given, type Of, type Shape, type Side, type Spot } from "../pieces";
 import { which, type Named } from "../words";
 import { wholeOf, type Idea } from "./index";
+import type { Stuck } from "./stuck";
 
 /** `says` is for people: "Took out the gear hub. The drive gear sits on the base now." When nothing could be done the idea is the very same one, and it says why. */
 export type Edited = { idea: Idea; says: string };
@@ -170,6 +171,22 @@ export function move(from: Idea, id: string, to: { /** The number of the piece i
 export function swap(from: Idea, id: string, name: string, same = false): Edited {
   const idea = numbered(from), was = look(idea), p = was.get(id); if (!p) return lost(from); if (p.circuit) return circuits(from, p); const under = hosts(idea.parts), next = write(idea, was, id, ({ size, of, shape, like, does, moves, role, ...n }) => (same ? { ...n, size, of, shape, like, does, moves, role, name } : { ...n, name })), mine = partsOf(next, was, id), on = new Set(next.parts.flatMap((q, i) => (mine.has(q.id!) ? [i] : [])));
   return done(from, { ...next, parts: next.parts.map((q, i) => (on.has(under[i]) ? { ...q, on: name } : q)) }, (now) => { const q = now.get(id); if (!q || again(p, was, now)) return { idea: from, says: `${up(named(p))} ${many(p) ? "have" : "has"} to stay as ${many(p) ? "they are" : "it is"}.` }; return [`${up(named(p))} ${are(p)} ${q.n > 1 ? `${q.n} ${more(call(q))}` : many(q) ? call(q) : an(call(q))} now.`, ...knock(was, now, new Set([id]))].join(" "); });
+}
+/** Brought up to what they should touch, each copy by so much. It's added to whatever they'd been moved already. */
+export function nudge(from: Idea, id: string, moves: Record<string, Vec[]>, way: string): Edited {
+  const idea = numbered(from), was = look(idea), p = was.get(id); if (!p) return lost(from); if (p.circuit) return circuits(from, p);
+  let next = idea; for (const [one, l] of Object.entries(moves)) if (was.has(one)) next = write(next, was, one, (n) => ({ ...n, shift: l.map((v, k) => v.map((x, a) => Math.round((x + (n.shift?.[k]?.[a] ?? 0)) * 10) / 10) as Vec) }));
+  return done(from, next, () => `${up(named(p))} moved ${way}.`);
+}
+/** Another shape: a solid disc where there was a ring, so that what stands on it has something to stand on. */
+export function reform(from: Idea, id: string, shape: Shape): Edited {
+  const idea = numbered(from), was = look(idea), p = was.get(id); if (!p) return lost(from); if (p.circuit) return circuits(from, p);
+  return done(from, write(idea, was, id, (n) => ({ ...n, shape, name: n.name.replace(/\b(ring|frame|hoop)\b/i, shape === "disc" ? "disc" : "board") })), (now) => { const q = now.get(id); return !q || q.shape !== shape || again(p, was, now) ? { idea: from, says: `${up(named(p))} ${are(p)} the way ${many(p) ? "they are" : "it is"}.` } : `${up(named(p))} ${are(p)} solid now.`; });
+}
+/** Glued, or sewn, to what it touches. */
+export function stickOn(from: Idea, id: string, by: Stuck): Edited {
+  const idea = numbered(from), was = look(idea), p = was.get(id); if (!p) return lost(from); if (p.circuit) return circuits(from, p); if (idea.parts.find((q) => q.id === id)?.stuck === by) return { idea: from, says: `${up(named(p))} ${are(p)} held that way already.` };
+  return done(from, write(idea, was, id, (n) => ({ ...n, stuck: by })), () => `${up(named(p))} ${are(p)} ${by === "sewn" ? "sewn on" : `stuck on with ${by}`} now.`);
 }
 /** That many of them, all told. None at all takes it out. */
 export function howMany(from: Idea, id: string, n: number): Edited {

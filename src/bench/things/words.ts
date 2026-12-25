@@ -1,9 +1,10 @@
 // What the parts of things look like. A small model is good at naming the parts of something and poor at giving their shapes and sizes. So it says "stem" and "shade", and this knows that a stem is a thin round bar standing on what's below it, and a shade sits on top of that.
 import type { Vec } from "../sim/engine";
+import type { Stuck } from "./any/stuck";
 import { OF, type Given, type Moves, type Of, type Said, type Shape, type Side, type Spot } from "./pieces";
 
 /** A part, as the model names it: "4 legs, under the seat". */
-export type Named = { name: string; count?: number; on?: string; side?: Side; does?: string; /** What somebody has settled about it since. The rest is worked out. */ id?: string; size?: Given; /** How big it usually is, front to back, left to right and up, from somebody who knows such things: better than the dictionary, and it still gives way to what the design needs. */ like?: Vec; of?: Of; shape?: Shape; spot?: Spot; moves?: Moves; color?: string; /** Its job in the way it's put together, when the words alone didn't say. */ role?: string; /** The words on it. */ says?: string };
+export type Named = { name: string; count?: number; on?: string; side?: Side; does?: string; /** What somebody has settled about it since. The rest is worked out. */ id?: string; size?: Given; /** How big it usually is, front to back, left to right and up, from somebody who knows such things: better than the dictionary, and it still gives way to what the design needs. */ like?: Vec; of?: Of; shape?: Shape; spot?: Spot; moves?: Moves; color?: string; /** Its job in the way it's put together, when the words alone didn't say. */ role?: string; /** The words on it. */ says?: string; /** What somebody settled it's stuck on with. */ stuck?: Stuck; /** How far each one of them is moved from where it would have gone: forward, right and up, mm. Settled when it touched nothing there. */ shift?: Vec[] };
 /** The whole thing, as the model sees it: what most of it is made of, how big it is in millimetres, and its parts. */
 export type Rough = { of: Of; wide: number; deep: number; tall: number; parts: Named[] };
 

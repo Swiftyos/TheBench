@@ -131,7 +131,9 @@ export function holesIn(b: Built, item: number, mesh: Mesh): Hole[] {
       for (let z = -s.len / 2 + bit / 2; ; z += bit) { const past = z > s.len / 2, o = add(t, mul(axis, z)), wall = !past && [0.3, 1.5, 2.6, 3.7, 4.9, 5.9].filter((q) => { const d = add(mul(ex, Math.cos(q)), mul(ey, Math.sin(q))); return near.some((f) => { const h = crossing(mesh, f, o, d); return h !== undefined && h > wide / 2 - 0.03 && h < s.r + 0.03; }); }).length >= 5; if (wall && open === undefined) open = z - bit / 2; if (!wall && open !== undefined) { if (z - bit / 2 - open > 0.6) out.push({ item, at: t, axis, r: s.r, wide, from: open, to: z - bit / 2 }); open = undefined; } if (past) break; }
     }
   };
-  go(b.m.items[item].bits[0].s, base, false); return out;
+  go(b.m.items[item].bits[0].s, base, false);
+  // A hole that was drilled out wider since, all the way through, isn't there any more.
+  return out.filter((h) => !out.some((g) => g.r > h.r + 0.01 && Math.abs(dot(g.axis, h.axis)) > 0.999 && apart(g, h.at) < g.r - h.r + 0.01 && [h.from, h.to].every((z) => { const q = dot(sub(add(h.at, mul(h.axis, z)), g.at), g.axis); return q > g.from - 0.7 && q < g.to + 0.7; })));
 }
 /** How far apart two lines run, for holes that should share a screw. */
 export const apart = (a: { at: Vec; axis: Vec }, p: Vec): number => { const d = sub(p, a.at); return len(sub(d, mul(a.axis, dot(d, a.axis)))); };
