@@ -106,6 +106,16 @@ describe("with the Bench deciding", () => {
   }, 40000);
 });
 
+describe("what the slower tests find after a change", () => {
+  /** A drone whose balance is only out with guards on, or was out all along. */ const swing = { id: "shake", name: "Shaking", value: 2, limit: 1, unit: "mm", better: "less", ok: false, margin: 0.5, says: "The arms shake.", how: "" }, whirled = async (who: "bench" | "both", before: boolean) => {
+    let at = ""; const s = await screen(drone(), who, { check: () => result([]), part: chip({ key: "frame", to: "guarded" }), study: (w) => { at ||= (w as unknown as { study: string }).study; return { findings: (w as unknown as { study: string }).study === at && w.plan.tune.minutes !== 20 && (before || w.plan.tune.frame === "guarded") ? [swing] : [] }; }, fix: (w) => ((w as { only?: unknown }).only ? cured("minutes", 20, "Shaking")(w) : beaten(w)) });
+    await s.calm(); await s.pick(keyOf(/^arm-front/)); await until("what it can do", () => page().includes("In another shape")); await press("In another shape"); await s.calm(); return { s, asked: (s.jobs.filter((j) => j.do === "fix") as { only?: { on: string; id: string; name: string }[] }[]).flatMap((j) => (j.only ? [j.only] : [])), at };
+  };
+  it("is put right by itself when the Bench decides, once", async () => { const { s, asked, at } = await whirled("bench", false); expect(asked).toEqual([[{ on: at, id: "shake", name: "Shaking" }]]); expect(s.plan().tune).toMatchObject({ frame: "guarded", minutes: 20 }); expect(s.note()).toContain("What changed: minutes 20"); }, 60000);
+  it("is left alone when it was wrong already", async () => { const { s, asked } = await whirled("bench", true); expect(asked).toEqual([]); expect(s.plan().tune.minutes).not.toBe(20); }, 60000);
+  it("waits for a press when both decide", async () => { const { s, asked } = await whirled("both", false); expect(asked).toEqual([]); expect(s.plan().tune.minutes).not.toBe(20); await s.pick(null); await wait(100); expect(s.card()).toContain("arms shake"); }, 60000);
+});
+
 describe("a check that was cut off", () => {
   const stopped = async (who: "both" | "me", more: Parameters<typeof screen>[2], cut: (s: Awaited<ReturnType<typeof screen>>) => Promise<void>) => {
     let held = true; const s = await screen(drone(), who, { check: (w) => (w.plan.tune.minutes !== 30 ? result([]) : held ? undefined : result([ARM])), part: chip({ key: "minutes", to: 30 }), ...more }); await s.calm(); await s.pick(keyOf(/^arm-front/)); await until("what it can do", () => page().includes("In another shape")); await press("In another shape"); await until("a look at the change", () => s.n("check") === 2); held = false; await cut(s); await s.calm(); await s.pick(null); await wait(100); return s;
@@ -155,7 +165,7 @@ describe("what fails while a part is picked", () => {
 
 describe("with me deciding", () => {
   it("says so with the change, and starts nothing after it", async () => {
-    const s = await screen(drone(), "me", { check: () => result([]), change: turned("minutes", 40, [HOT], "you") }); await s.calm(); await s.say("It has to weigh under 100 g"); await s.calm(); expect(s.jobs.find((j) => j.do === "change")!.only).toBe(true); expect(s.did()).toEqual(["check", "change"]); expect(s.title()).toContain("Motor heat"); expect(buttons().map(named)).toContain("Find a way round it");
+    const s = await screen(drone(), "me", { check: () => result([]), change: turned("minutes", 40, [HOT], "you") }); await s.calm(); await s.say("It has to weigh under 100 g"); await s.calm(); expect(s.jobs.find((j) => j.do === "change")!.only).toBe(true); expect(s.did()).toEqual(["check", "change"]); expect(s.title()).toContain("Motor heat"); expect(buttons().map(named)).toContain("Fix it");
     close(); const t = await screen(drone(), "both", { check: () => result([]), change: turned("minutes", 40, [], "you") }); await t.calm(); await t.say("It has to weigh under 100 g"); await t.calm(); expect(t.jobs.find((j) => j.do === "change")!.only).toBeUndefined();
   }, 30000);
 });
@@ -203,7 +213,7 @@ describe("looking at all of it at once", () => {
 describe("the rest of the screen", () => {
   it("offers to take the battery out again once taking it apart has put it back", async () => {
     const s = await screen(drone(), "both", { check: () => result([]) }); await s.calm(); await press("Take the battery out"); expect(buttons().map(named)).toContain("Put the battery back");
-    await press("Take apart"); const slider = body.querySelectorAll("input").find((x) => /apart/i.test(x.getAttribute("aria-label") ?? ""))!; await act(async () => slider.on.onChange({ target: { value: "0.5" } })); expect(buttons().map(named)).toContain("Take the battery out");
+    await press("Take apart"); const slider = body.querySelectorAll("input").find((x) => x.getAttribute("aria-label") === "How far apart its parts are")!; await act(async () => slider.on.onChange({ target: { value: "0.5" } })); expect(buttons().map(named)).toContain("Take the battery out");
     /* While it's apart, everything goes together first, as the picture does. */ await press("Take the battery out"); expect(buttons().map(named)).toContain("Put the battery back"); expect(slider.getAttribute("value") ?? (slider as unknown as { value: string }).value).toBe("0");
   }, 30000);
   it("keeps Guided once it's pressed, and says what goes on without it", async () => {
