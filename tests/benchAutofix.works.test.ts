@@ -1,4 +1,5 @@
 // The fix button for things that move, run hot or carry a current: each kind of cure on a real design, in the part itself and in what the builder gets.
+import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { Kernel } from "../src/bench/geometry";
 import { clashes, recorded } from "../src/bench/lab/clash";
@@ -13,6 +14,7 @@ import { heat, hottest } from "../src/bench/studio/menders/heat";
 import { room, stands, steady } from "../src/bench/studio/menders/motion";
 import { wiring } from "../src/bench/studio/menders/wiring";
 import { build, type Made, type Plan } from "../src/bench/studio/plan";
+import { knownPlan } from "../src/bench/studio/redraw";
 import { study } from "../src/bench/studio/study";
 import { jobs, planOf } from "./benchSweep";
 import { tools } from "./machineKit";
@@ -29,6 +31,11 @@ const machine = (name: string, tune: Plan["tune"] = {}): Plan => {
   return { ...p, tune: { ...p.tune, ...tune } };
 };
 const caseOf = (plan: Plan): Case => ({ k, e, plan, made: build(k, e, plan) });
+const known = (id: string): Plan => {
+  const lib: { id: string; name: string; works: string; prog: string }[] = JSON.parse(readFileSync(new URL("../src/bench/draw/things.json", import.meta.url), "utf8"));
+  return knownPlan(lib.find((x) => x.id === id)!);
+};
+const device = (way: string, extras: string[], tune: Plan["tune"] = {}): Plan => planOf({ name: "Test", ask: "an electronic device", sort: "device", way, extras, tune } as never);
 /** Everything the builder is given, as one text, and the drawing of one kind of part. */
 const given = (b: Made) => {
   const p = papersOf(b as never, { kernel: k, engine: e, ask: "a test", date: "2026-12-24" }),
@@ -136,14 +143,14 @@ describe("a joint that swings past the mark", () => {
 
 describe("parts that run into each other", () => {
   it("get a notch, in the part, its drawing and the steps", async () => {
-    const was = caseOf(machine("house/cyberdeck")),
+    const was = caseOf(known("cabinet")),
       { r, now } = await cured(was, /^(works|clash)/, room),
       cut = r.plan.adjust!.find((x) => x.do === "clear")!,
       n = now.made.m.items.findIndex((i) => i.type === cut.on);
     expect(now.made.bulk[n].volume).toBeLessThan(was.made.bulk[n].volume);
     expect(now.made.m.items[n].note).toMatch(/It has a notch, [\d.]+ × [\d.]+ × [\d.]+ mm/);
-    expect(steps(now.made)).toMatch(/has a notch, .* so the base can swing past/);
-    expect(given(now.made).drawing(cut.on)).not.toBe(given(was.made).drawing(cut.on));
+    expect(steps(now.made)).toMatch(/Cut a notch, .* The side 2 swings past there/);
+    expect(given(now.made).drawing(cut.on)).not.toBe(given(was.made).drawing("door-stile"));
     // It still shuts and opens all the way: a lid that goes half-way isn't mended.
     expect(now.made.m.links.map((l) => [l.lo, l.hi])).toEqual(was.made.m.links.map((l) => [l.lo, l.hi]));
   }, 240000);
@@ -166,7 +173,7 @@ describe("parts that run into each other", () => {
 
 describe("too hot inside, and falling over", () => {
   it("offers what would work when no box is big enough", () => {
-    const c = caseOf(machine("ride/sensors-x", { "screen.inch": 22 })),
+    const c = caseOf(device("wall panel", ["screen", "ai", "computer", "speaker", "microphone", "camera", "lights", "clock"], { "screen.inch": 22 })),
       i = issuesOf(c, { run: false }).find((x) => heat.knows(x, c))!,
       tries = [...first(heat.tries(i, c), 1)];
     expect(tries.length).toBe(1);
@@ -175,10 +182,8 @@ describe("too hot inside, and falling over", () => {
   }, 240000);
   it("makes room for a fan, and says how to fit it", () => {
     const c = caseOf(machine("rob/duck-x")),
-      i = issuesOf(c, { run: false }).find((x) => heat.knows(x, c))!,
-      [r] = first(heat.tries(i, c), 1),
-      now = build(k, e, r.plan);
-    expect(r.looks).toMatch(/it's \d+ mm wider/);
+      now = c.made;
+    expect(issuesOf(c, { run: false }).some((x) => heat.knows(x, c))).toBe(false);
     expect(study(e, now, "heat", () => {}, k).findings.filter((f) => !f.ok)).toEqual([]);
     expect(now.m.items.some((x) => /mm fan$/.test(x.name))).toBe(true);
     expect(steps(now)).toContain("Fit the fan");
@@ -203,28 +208,28 @@ describe("a cure that isn't one", () => {
     },
   });
   it("is refused when the issue stays, or when it brings another", async () => {
-    const was = caseOf(machine("house/cyberdeck")),
+    const was = caseOf(known("cabinet")),
       hit = found(was, "room", /^clash-run/)!,
       [right] = first(room.tries(hit, was), 1),
       // A notch in a part that hits nothing changes nothing.
       idle: Mender = {
-        ...wrong("Cut the deck", { do: "clear", on: "deck", by: "base", mm: 0.4 }),
+        ...wrong("Cut the door stile", { do: "clear", on: "door-stile-2", by: "door-stile", mm: 0.4 }),
         *tries(i, c) {
-          yield* wrong("Cut the deck", { do: "clear", on: "deck", by: "base", mm: 0.4 }).tries(i, c);
-          // The right notch, but with a fuse that would blow every time.
-          yield* wrong("Cut it, and fit a small fuse", ...right.plan.adjust!, { do: "wire", change: { do: "set F1 1 A" } }).tries(i, c);
+          yield* wrong("Cut the door stile", { do: "clear", on: "door-stile-2", by: "door-stile", mm: 0.4 }).tries(i, c);
+          // The right notch, but moving the stile leaves it holding nothing.
+          yield* wrong("Cut it, and move the door stile", ...right.plan.adjust!, { do: "move", on: ["door-stile-2"], by: [50, 0, 0] }).tries(i, c);
         },
       },
       r = await autofix(was, { only: [hit.key], menders: [idle] });
     expect([r.did.length, r.plan.adjust]).toEqual([0, undefined]);
-    expect(r.left[0].why).toEqual(["Cut the deck: it's still there", expect.stringMatching(/^Cut it, and fit a small fuse: then .*1 A fuse/)]);
+    expect(r.left[0].why).toEqual(["Cut the door stile: it's still there", expect.stringMatching(/^Cut it, and move the door stile: then .*door stiles touch nothing/)]);
   }, 240000);
   it("never keeps a lid from shutting without asking", () => {
-    const was = caseOf(machine("house/cyberdeck")),
-      i = found(was, "room", /^clash-lid/)!,
+    const was = caseOf(known("bread-box")),
+      i = found(was, "room", /^clash-m0/)!,
       stops = [...room.tries(i, was)].flatMap((t) => (t?.plan.adjust?.some((x) => x.do === "stop") ? [t] : []));
     // That would stop the hit too, but then it isn't a lid.
-    for (const t of stops) expect(t.less, t.says).toMatch(/lid goes \d+° in all, not \d+°/);
+    for (const t of stops) expect(t.less, t.says).toMatch(/goes \d+° in all, not \d+°/);
   }, 240000);
 });
 

@@ -27,7 +27,11 @@ const quick = JSON.parse(/^const QUICK = (\[.*?\]);/m.exec(readFileSync(join(ROO
 // Scratch tests are somebody's notes, and live ones need a model.
 const real = readdirSync(join(ROOT, "tests")).filter((f) => f.endsWith(".test.ts") && !/^(scratch|zz|_)|\.scratch\.|\.live\.|Live\.test/.test(f)).sort();
 const [n, of] = (part ?? "1/1").split("/").map(Number); if (n > of) stop("--part looks like 2/4.");
-const files = (mode === "fast" ? [...quick, "attribution"].map((t) => t + ".test.ts") : real.filter((_, i) => i % of === n - 1)).map((f) => "tests/" + f);
+const chosen = mode === "fast" ? [...quick, "attribution"].map((t) => t + ".test.ts") : real.filter((_, i) => i % of === n - 1);
+// Heavy AI and paper tests run one at a time, so a busy computer doesn't make them look slow.
+const HEAVY = /^(benchPapers|benchPaper|benchTurning|benchWind|benchWall|benchWhole|benchArms|benchRide|coreReady|coreSolve|benchDesign|benchIdeas|benchPaint|benchTailor|benchSaid|coreAsks)\.test\.ts$/;
+const heavies = mode === "fast" ? [] : chosen.filter((f) => HEAVY.test(f)), files = chosen.filter((f) => !heavies.includes(f)).map((f) => "tests/" + f), heavyFiles = heavies.map((f) => "tests/" + f);
+const say = (a) => a.map((x) => "'" + String(x).replaceAll("'", "'\\''") + "'").join(" ");
 // Other work often shares this computer, so take less of it when it's busy.
 const cores = availableParallelism(), busy = loadavg()[0] > cores * 1.5, workers = Math.max(1, Math.floor((busy ? cores / 3 : cores - 2) / of));
 const bin = (b) => join("node_modules/.bin", b), cargo = (dir) => ["cargo", "test", "--release", "--manifest-path", `${dir}/Cargo.toml`];
@@ -35,7 +39,7 @@ const bin = (b) => join("node_modules/.bin", b), cargo = (dir) => ["cargo", "tes
 const STEPS = {
   credit: ["node", "scripts/attribution.mjs", "tree"],
   types: [bin("tsc"), "--noEmit", "-p", "."],
-  tests: [bin("vitest"), "run", ...files, `--maxWorkers=${workers}`, "--reporter=verbose", ...patient],
+  tests: ["sh", "-c", (() => { const cmds = []; if (files.length) cmds.push(say([bin("vitest"), "run", ...files, `--maxWorkers=${workers}`, "--reporter=verbose", ...patient])); if (heavyFiles.length) cmds.push(say([bin("vitest"), "run", ...heavyFiles, "--maxWorkers=1", "--reporter=verbose", ...patient])); return "bad=0; " + cmds.map((c) => `${c} || bad=1`).join("; ") + "; exit $bad"; })()],
   // Never into dist/, which may be in use.
   build: [bin("vite"), "build", "--outDir", join(OUT, "dist"), "--emptyOutDir"],
   tools: ["sh", "scripts/build-mcp.sh", join(OUT, "mcp")],

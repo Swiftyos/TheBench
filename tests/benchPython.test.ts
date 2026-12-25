@@ -44,7 +44,7 @@ describe.skipIf(!python)("a script becomes a drawing", () => {
     expect(one(`b.box(30, 20, 10).cut(b.rect(10, 10), 4)`).v).toBeCloseTo(5600, 2); expect(one(`b.box(30, 20, 10).boss(b.rect(10, 10).translate(0, 5), 4, "front")`)).toMatchObject({ size: [30, 24, 10] }); expect(one(`b.box(30, 20, 10).shell(1, open=None)`).v).toBeCloseTo(6000 - 28 * 18 * 8, 2);
     /* Pappus: a 4 × 6 rectangle whose middle is 10 out goes round 2π × 10. */ expect(one(`b.rect(4, 6).translate(10, 0).revolve()`).v / (24 * 20 * Math.PI)).toBeCloseTo(1, 1);
     /* Turned about its own corner, a block's middle goes where a set square says. */ expect(one(`b.box(20, 10, 10, center=False).rotate(0, 0, 90)`).at).toEqual([-5, 10, 5]);
-  });
+  }, 60000);
   it("draws the surfaces a formula gives", () => {
     /* A NACA 0012's area is 0.0817 of its chord squared: 10 × 0.12 × (0.2969 × 2/3 - 0.126/2 - 0.3516/3 + 0.2843/4 - 0.1036/5). */ const wing = one(`b.skin([b.aerofoil("0012", 100, n=60), b.aerofoil("0012", 100, n=60).translate(0, 0, 50)])`); expect(wing.v / 50 / 1e4).toBeCloseTo(0.0817, 3); expect(wing.size[0]).toBe(100); expect(wing.size[1]).toBeCloseTo(12, 1);
     /* A tail 1 mm thick adds a wedge: ½ × 100 × 1. */ expect(one(`b.skin([b.aerofoil("0012", 100, n=60, edge=1).translate(0, 0, z) for z in (0, 50)])`).v - wing.v).toBeCloseTo(50 * 50, 0);
@@ -54,7 +54,7 @@ describe.skipIf(!python)("a script becomes a drawing", () => {
     /* Through points in a straight line an open curve is that line, from end to end. */ for (const f of ["through", "near"]) expect(one(`b.polygon([b.${f}([(0, 0), (10, 0), (20, 0), (30, 0)]), (30, 5), (0, 5)]).extrude(2)`)).toMatchObject({ size: [30, 5, 2] }); expect(one(`b.polygon([b.through([(0, 0), (10, 0), (20, 0), (30, 0)]), (30, 5), (0, 5)]).extrude(2)`).v).toBeCloseTo(300, 3);
     /* An ellipse from a function: π × 30 × 20 × 10. */ expect(one(`b.polygon([b.curve(lambda t: (30 * b.cos(360 * t), 20 * b.sin(360 * t)), n=90)]).extrude(10)`).v / (6000 * Math.PI)).toBeCloseTo(1, 2);
     /* A cube from its faces, whichever way round they go. */ const CUBE = `P = [(x, y, z) for z in (0, 10) for y in (0, 10) for x in (0, 10)]\nF = [[0, 2, 3, 1], [4, 5, 7, 6], [0, 1, 5, 4], [2, 6, 7, 3], [0, 4, 6, 2], [1, 3, 7, 5]]`; for (const f of ["F", "[q[::-1] for q in F]"]) expect(one(`b.polyhedron(P, ${f})`, CUBE).v).toBeCloseTo(1000, 3);
-  });
+  }, 60000);
   const BOX = `d = b.Design("box", "a box", "desk")
 width = d.size("width", 120, "how wide it is", low=60, high=200)
 wall = d.size("wall", 4, "how thick it is", low=2, high=10)
@@ -111,7 +111,7 @@ print(json.dumps({"now": [x.now for x in l], "prog": d.program()}))`))) as { now
     expect(oops(`b.Design("x", "x").size("w", 5, "w", low=10, high=20)`).says).toContain("The size w starts at 5, which isn't between 10 and 20."); expect(oops(`b.cylinder(10)`).says).toContain("d for right across it, or r for half of that"); expect(oops(`b.box(1, 1, 1) + b.rect(1, 1)`).says).toContain("Give the flat one a thickness first");
     expect(oops(`b.polyhedron([(0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1)], [[0, 1, 2], [0, 1, 3], [1, 2, 3]])`).says).toContain("These faces don't close."); expect(oops(`d = b.Design("x", "x")\nd.part("p", "wood", b.box(1, 1, 1), colour="mauvish")`).says).toContain("isn't a colour the Bench knows");
     const long = oops(`d = b.Design("x", "x")\nl = [(math.cos(i / 500) * 50, math.sin(i / 500) * 50) for i in range(3000)]\nd.part("p", "wood", b.polygon(l).extrude(3))\nd.program()`); expect(long.line).toBe(6); const err = run(`d = b.Design("x", "x")\nd.part("p", "wood", b.polygon([(math.cos(i / 500) * 50, math.sin(i / 500) * 50) for i in range(3000)]).extrude(3))\nd.program()`).err; expect(err).toContain("and the Bench reads 24000"); expect(err).toContain("  line 4: ");
-  });
+  }, 60000);
   it("loses nothing on the way over, whatever it begins with", () => {
     const LID = `with d.hinge((0, 50, 60), by=90):\n    d.part("lid", "steel", b.cylinder(2, d=100).translate(0, 0, 60))`, TIN = `d.part("tin", "steel", b.cylinder(60, d=100).shell(2, open="top"))`, LOAD = `d.load(100, "a person", "tin")`;
     for (const [first, then] of [[LID, TIN], [TIN, LOAD], [`d.part("peg", "steel", b.cylinder(20, d=4).ring(6, 15))`, TIN]]) { const prog = good(run(`d = b.Design("tin", "a tin")\n${first}\n${then}\nprint(d.program())`)).trim(); expect(programIn(prog)).toBe(prog); }

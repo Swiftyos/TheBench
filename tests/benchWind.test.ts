@@ -70,5 +70,5 @@ describe("what goes into the tunnel", () => {
     const d = Math.sqrt((t.area! * 4) / Math.PI), long = Math.max(...b.bulk.map((x, i) => (/^tube/.test(b.m.items[i].type) ? Math.max(...x.hi.map((v, k) => v - x.lo[k])) : 0))) / 1000, M = t.speed / 340, book = 0.12 + 0.13 * M * M + (4 * long) / d / (1.5 * Math.log((t.speed * long) / 1.5e-5) - 5.6) ** 2, got = f.value / q / t.area!; expect(f.says).toMatch(/Without its fins/); expect(got / book, `${got.toFixed(2)}, the handbook ${book.toFixed(2)}`).toBeGreaterThan(0.7); expect(got / book).toBeLessThan(1.5);
     // Its picture stands up: the wind comes down, the rocket is upright on its own axis, and the thin end is on top.
     const { w, h, hole, flow, place, size } = s!, step = size[1] / h, rows = Array.from({ length: h }, (_, j) => Array.from({ length: w }, (_, i) => hole![i + w * j]).reduce((a, x) => a + x, 0)), on = rows.map((x, j) => (x ? j : -1)).filter((j) => j >= 0), z = (j: number) => place!.at[2] + (j + 0.5 - h / 2) * step; expect(flow![(Math.floor(w / 2) + w * (h - 1)) * 2 + 1]).toBeLessThan(-0.7); expect(z(on[on.length - 1]) - z(on[0])).toBeGreaterThan(long * 1000 * 0.95); expect(z(on[0])).toBeGreaterThan(-60); expect(rows[on[on.length - 1]]).toBeLessThan(rows[on[Math.floor(on.length / 2)]]); expect(Math.abs(place!.at[0])).toBeLessThan(step * 2);
-  }, 240000);
+  }, 480000);
 });

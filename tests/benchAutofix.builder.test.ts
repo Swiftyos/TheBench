@@ -40,8 +40,8 @@ const plain = (way: string): Plan => ({
 const caseOf = (plan: Plan): Case => ({ k, e, plan, made: build(k, e, plan) });
 const planFor = (name: string) => (name.includes("/") ? find(...(name.split("/") as [string, string])) : plain(name));
 /** The design with every issue of this kind fixed by the button. */
-async function pressed(name: string, kind: RegExp) {
-  const was = caseOf(planFor(name)),
+async function pressed(name: string | Plan, kind: RegExp) {
+  const was = caseOf(typeof name === "string" ? planFor(name) : name),
     mine = issuesOf(was).filter((i) => kind.test(i.id));
   expect(mine.length, "the design has the issue to begin with").toBeGreaterThan(0);
   const r = await autofix(was, { only: mine.map((i) => i.key), wall: 200000 }),
@@ -126,7 +126,8 @@ it("a lid is taped once there's a lid", async () => {
 }, 120000);
 
 it("a servo can be got into the room that's cut for it", async () => {
-  const { was, now, shapes } = await pressed("air/heli", /^same-servo/),
+  const fit: Plan = { ...find("air", "heli"), reshape: [{ do: "thick", on: "servo-block", mm: 1, side: "out" }] },
+    { was, now, shapes } = await pressed(fit, /^same-servo/),
     { items } = now.made.m,
     room = shapes.find((x) => x.do === "room" && /servo/.test(x.by)) as { on: string; by: string };
   // A round hole the size of its boss would be no good: the servo goes in sideways.
@@ -138,7 +139,8 @@ it("a servo can be got into the room that's cut for it", async () => {
 }, 240000);
 
 it("a mended print doesn't need a heap of supports it never did", async () => {
-  const { was, now } = await pressed("air/heli", /^same-canopy/),
+  const fit: Plan = { ...find("air", "heli"), reshape: [{ do: "thick", on: "canopy", mm: 1, side: "in" }] },
+    { was, now } = await pressed(fit, /^same-canopy/),
     props = (c: Case) => {
       const n = c.made.m.items.findIndex((x) => x.type === "canopy");
       return printed(e, c.made.shapes[n][0], asked(c.made.m.items[n].note)).prop;

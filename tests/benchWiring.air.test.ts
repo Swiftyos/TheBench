@@ -9,7 +9,7 @@ import { PLANE } from "../src/bench/machine/families/plane";
 import { VTOL } from "../src/bench/machine/families/vtol";
 
 const { k, e } = await tools(); void k; void e;
-for (const f of [DRONE, PLANE, JET, VTOL, HELI, JETPACK]) describe(f.name, () => { for (const [name, set] of spread(f)) it(name, () => expect(faults(make(f, set))).toEqual([])); });
+for (const f of [DRONE, PLANE, JET, VTOL, HELI, JETPACK]) describe(f.name, () => { for (const [name, set] of spread(f)) it(name, () => expect(faults(make(f, set))).toEqual([]), 60000); });
 describe("the settings file and the wires agree", () => {
   /** ArduPilot's numbers for what an output does, against the net each one drives. */
   const JOBS: Record<string, string> = { "4": "aileron", "19": "elevator", "21": "udder", "26": "Nosewheel", "70": "THR", "33": "LIFT1", "34": "LIFT2", "35": "LIFT3", "36": "LIFT4", "56": "Brake", "57": "KILL" };

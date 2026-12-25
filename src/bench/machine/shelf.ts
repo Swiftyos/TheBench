@@ -5,7 +5,7 @@ import type { Sees } from "./eyes";
 import type { Bit, Shine } from "./model";
 import { ball, both, box, cone, cut, disc, hull, join, oval, plate, put, rect, rod, slot, spin, tube, type Axis, type Solid, type V2 } from "./solid";
 
-export type Bought = { type: string; name: string; bits: Bit[]; kg: number; price: number; /** Its price is set by the supplier, so it stays out of totals. */ varies?: true; search?: string; note?: string; size?: string; /** What holds it, when that isn't screws: "its own nut". */ fix?: string; /** How many it stands for, when it's a set of screws. */ count?: number; mounts?: Mount[]; sees?: Sees };
+export type Bought = { type: string; name: string; bits: Bit[]; kg: number; price: number; /** Its price is set by the supplier, so it stays out of totals. */ varies?: true; search?: string; note?: string; size?: string; /** Gives way, like cork or foam, so running into it does no harm. */ soft?: boolean; /** What holds it, when that isn't screws: "its own nut". */ fix?: string; /** How many it stands for, when it's a set of screws. */ count?: number; mounts?: Mount[]; sees?: Sees };
 /** Where a part's own screws go. `at` is on the face that meets whatever holds it, `into` points out of the part and into that. */
 export type Hole = { at: Vec; into: Vec };
 export type Mount = {

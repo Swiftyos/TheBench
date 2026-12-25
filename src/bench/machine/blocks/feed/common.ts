@@ -66,7 +66,8 @@ export const PILLS: Slot[] = [{ id: "pills", name: "Pills a dose", says: "how ma
 export const BUZZER = () => part("buzzer-12", "Passive piezo buzzer, 12 mm", 0.002, 1, [bit(cut(rod(6, 9, "z", [0, 0, -4.5]), rod(1.2, 4, "z", [0, 0, -9])), DARK)]), /* its two halves look at each other, each this far from the middle */ BEAM = (y: number) => part("beam-pair", "Infrared beam, sender and receiver, 3 mm", 0.003, 2, [bit(join(...[1, -1].map((e) => box(8, 9, 8, [0, e * y, 0], 1))), DARK)]);
 export function pillSums(v: Set, least = 72) {
   const pills = num(v, "pills"), doses = num(v, "doses"), asked = num(v, "days"), days = Math.min(asked, Math.floor(28 / doses)), n = Math.max(8, doses * days + 1), mid = Math.max(41, (n * 17.6) / (2 * Math.PI)), rin = mid - 17, rout = mid + 17, /* Pots just deep enough for the dose, so you can see into them. Three pills lie side by side in a layer. */ dp = [13, 22, 26][Math.ceil(pills / 3) - 1], sp = Math.max(0, 20.5 - dp), zf = -(dp + 1.5), D = 2 * Math.max(Math.ceil(rout + 14), least) /* room outside the well for the lid's tabs */, R = D / 2, T = Math.tan(36 * DEG), wc = 2 * rout * Math.sin(Math.PI / n) + 3, z0 = zf - 4, ramp = (x: number) => z0 - (x - rin + 2) * T, lip = ramp(R + 14), H = Math.ceil(46 - lip);
-  return { pills, doses, days, asked, n, mid, rin, rout, dp, sp, zf, D, R, wc, z0, ramp, lip, H, xc: R + 39.5, step: (2 * Math.PI) / n };
+  /* The cup sits far enough out that its rim clears the end of the slide (at R + 14) when it lifts straight up to be taken. */
+  return { pills, doses, days, asked, n, mid, rin, rout, dp, sp, zf, D, R, wc, z0, ramp, lip, H, xc: R + 44.5, step: (2 * Math.PI) / n };
 }
 // ---- two wheels that throw a ball ----
 /** Radius mm, weight kg, how far the wheels squeeze it, bounce and drag. Tennis balls are 65.4 to 68.6 mm and 56 to 59.4 g by their rules. The rest are nominal. */

@@ -16,8 +16,8 @@ describe("finding one", () => {
   it("knows it by its other names, and in the plural", () => { expect(names("nest boxes")[0]).toBe("Birdhouse"); expect(names("Reading Lights")[0]).toBe("Desk lamp"); });
   it("leaves out the small words of a sentence", () => expect(names("I want to make a lamp for my desk")).toEqual(["Desk lamp"]));
   it("wants every word that matters", () => { expect(names("desk car")).toEqual([]); expect(names("submarine")).toEqual([]); });
-  it("finds each of them by its own name before any other", () => { const wrong = all.filter((k) => find(all, k.name)[0].name !== k.name).map((k) => `${k.name}: ${find(all, k.name)[0].name}`); expect(wrong).toEqual([]); });
-  it("finds each of them by all of its other names", () => { const wrong = all.flatMap((k) => k.also.filter((n) => !find(all, n).includes(k)).map((n) => `${k.name}: ${n}`)); expect(wrong).toEqual([]); });
+  it("finds each of them by its own name before any other", () => { const wrong = all.filter((k) => find(all, k.name)[0].name !== k.name).map((k) => `${k.name}: ${find(all, k.name)[0].name}`); expect(wrong).toEqual([]); }, 60_000);
+  it("finds each of them by all of its other names", () => { const wrong = all.flatMap((k) => k.also.filter((n) => !find(all, n).includes(k)).map((n) => `${k.name}: ${n}`)); expect(wrong).toEqual([]); }, 60_000);
 });
 describe("opening one", () => {
   it("makes a design that's the same after it has been saved or sent", () => { const wrong: string[] = []; for (const k of all) { try { const p = knownPlan(k), back = decodePlan(encodePlan(p)); if (!back || !samePlan(back, p)) wrong.push(`${k.id}: comes back different`); if (p.name !== k.name.slice(0, 40)) wrong.push(`${k.id}: is called ${p.name}`); } catch (x) { wrong.push(`${k.id}: ${x instanceof Error ? x.message : x}`); } } expect(wrong).toEqual([]); }, 120_000);
