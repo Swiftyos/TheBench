@@ -14,8 +14,9 @@ export const list = (l: string[]) => (l.length < 2 ? (l[0] ?? "") : `${l.slice(0
 export const instead = (a: number, b: number, unit: string) => {
   const [q, u] = unit === "kg" && Math.max(Math.abs(a), Math.abs(b)) < 1 ? [1000, "g"] : [1, unit],
     [x, y] = [a, b].map((v) => say(Number((v * q).toPrecision(3)), u));
-  // Too close to tell apart that way, so with every figure there is.
-  return x === y ? `${Number(a.toPrecision(3))}, not ${Number(b.toPrecision(3))}${unit ? ` ${unit}` : ""}` : `${x}, not ${y}`;
+  // Too close to tell apart that way, or too small to be anything but "0 mm", so with every figure there is.
+  const none = [a, b].some((v, n) => v !== 0 && !/[1-9]/.test([x, y][n]));
+  return x === y || none ? `${Number(a.toPrecision(3))}, not ${Number(b.toPrecision(3))}${unit ? ` ${unit}` : ""}` : `${x}, not ${y}`;
 };
 /** A setting's value as somebody would say it. */
 export const shown = (k: Knob, v: Value) => ("pick" in k ? (k.pick[String(v)] ?? String(v)).split(/[:,(]|\. /)[0].trim() : typeof v === "number" ? say(v, (k as { unit?: string }).unit ?? "") : v ? "yes" : "no");

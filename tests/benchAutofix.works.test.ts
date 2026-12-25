@@ -258,6 +258,16 @@ describe("checks that cried wolf", () => {
         .map((f) => f.says),
     ).toEqual([]);
   }, 120000);
+  it("a machine lying in a heap isn't told that its parts are too close", () => {
+    // It's down after 1.15 s, and the first two parts to touch do so at 1.40 s, on the floor.
+    const { made } = caseOf(machine("rob/duck-b"));
+    expect(trial(e, made, { starts: 1 }).check).toMatchObject({ state: "stop", says: expect.stringContaining("fell over") });
+    expect(
+      clashes(k, made, recorded(e, made))
+        .filter((f) => !f.ok)
+        .map((f) => f.says),
+    ).toEqual([]);
+  }, 120000);
   it("a hand on a crank has no motor to hum", () => {
     const { made } = caseOf(thing("mechanism"));
     expect(made.m.comps).toEqual([]);

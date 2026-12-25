@@ -50,18 +50,19 @@ export const heat: Mender = {
     for (const g of good) yield { key: `cool-${g.t.knob.key}`, says: `${g.t.says}${g.fan ? ", which leaves room for a small fan" : ", so its heat gets out"}`, looks: differs(g.t), plan: g.t.plan };
     if (good.length) return;
     // Less of something that isn't the box: a smaller screen may do with a smaller computer.
-    const enough = patience(40000, 10);
-    const cooler = (p: Plan) => {
-      const b = enough() ? undefined : made(() => build(c.k, c.e, p, rough));
-      return !!b && hottest(b, id) < 0.96;
-    };
+    const coolFor = (late: () => boolean) => (p: Plan) => {
+        const b = late() ? undefined : made(() => build(c.k, c.e, p, rough));
+        return !!b && hottest(b, id) < 0.96;
+      },
+      cooler = coolFor(patience(40000, 10));
     for (const u of takenBack(c.plan, cooler)) yield { key: `back-${u.key}`, says: u.says, plan: u.plan, less: u.less };
     for (const k of numbersOf(c.plan, /./)) {
       if (k.key in c.plan.tune || l.some((x) => x.key === k.key)) continue;
       const g = [0.75, 0.5].map((x) => turned(c.plan, k, Number(k.now) * x)).find((t) => t && cooler(t.plan));
       if (g) yield { key: `less-${k.key}`, says: `${g.says}, which needs less inside`, plan: g.plan, less: differs(g) };
     }
-    // Nothing else will do: whatever makes the heat has to go.
-    for (const w of without(c.plan)) if (cooler(w.plan)) yield { key: `without-${w.part}`, says: w.says, plan: w.plan, less: w.less };
+    // Or whatever makes the heat has to go. However long the others took, there's time left for this.
+    const bare = coolFor(patience(40000, 8));
+    for (const w of without(c.plan)) if (bare(w.plan)) yield { key: `without-${w.part}`, says: w.says, plan: w.plan, less: w.less };
   },
 };

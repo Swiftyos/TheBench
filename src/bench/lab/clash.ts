@@ -154,7 +154,7 @@ export function film(b: Built, every = 0.05): { step: number; poses: Pose[]; /**
 }
 /** Runs the machine at its own job and keeps every pose that matters. After six seconds of waiting it may stop, but only once it has shown eight: a busy Mac gets longer, so the answer doesn't change with how busy it is. */
 export function recorded(e: Engine, b: Built, secs = 14, every = 0.05): Pose[] {
-  const s = new Sim(e, b), f = film(b, every), t0 = Date.now(), late = () => { const t = Date.now() - t0; return t > 24000 || (t > 6000 && s.w.t >= Math.min(secs, 8)); }; try { s.run(b.m.play.self); while (s.w.t < secs && !s.broke && !late()) { s.go(f.step); f.look(s); } } finally { s.free(); } return f.poses;
+  const s = new Sim(e, b), f = film(b, every), t0 = Date.now(), late = () => { const t = Date.now() - t0; return t > 24000 || (t > 6000 && s.w.t >= Math.min(secs, 8)); }; try { s.run(b.m.play.self); while (s.w.t < secs && !s.broke && !late() && /* Once it lies on the floor it has stopped doing its job, and in a heap everything touches. The trial stops there too, and says that it fell. */ !s.brain.down?.()) { s.go(f.step); f.look(s); } } finally { s.free(); } return f.poses;
 }
 /** What each link stands on: its joint's other half, or the machine itself for whatever is loose. */ const under = (b: Built) => b.m.links.map((l, i) => (l.parent >= 0 ? l.parent : i ? 0 : -1));
 /** The moments between two looks as well, wherever something moved so far that it could have gone past a thin edge unseen. Each joint is taken to turn or slide evenly from one to the next, and things that spin fast are left out: they've been all the way round already. `lost` has the joints that turned too far for that. */

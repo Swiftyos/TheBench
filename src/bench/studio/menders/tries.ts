@@ -49,8 +49,8 @@ export function without(p: Plan): { plan: Plan; part: Extra; says: string; less:
     .filter((x) => hasPart(p, x))
     .map((x) => ({ plan: withPart(p, x, false), part: x, says: `Leave out the ${noun(p, x)}`, less: `it has no ${noun(p, x)}` }));
 }
-/** Each setting that somebody changed, taken back only as far as it has to be for `works` to say yes. They asked for it, so it's only ever offered, and that goes for one they've locked too: it's theirs to change, and this says what to. Tries with the same key are the same offer, a little further each time. */
-export function* takenBack(p: Plan, works: (p: Plan) => boolean): Generator<{ plan: Plan; key: string; says: string; less: string }> {
+/** Each setting that somebody changed, taken back only as far as it has to be for `works` to say yes. They asked for it, so it's only ever offered, and that goes for one they've locked too: it's theirs to change, and this says what to. Tries with the same key are the same offer, a little further each time: `marks` says how much of the change to leave. */
+export function* takenBack(p: Plan, works: (p: Plan) => boolean, marks = [0.75, 0.5, 0.25]): Generator<{ plan: Plan; key: string; says: string; less: string }> {
   const now = knobs(p);
   for (const key of Object.keys(p.tune)) {
     const plain: Plan = { ...p, tune: Object.fromEntries(Object.entries(p.tune).filter(([k]) => k !== key)) },
@@ -59,12 +59,12 @@ export function* takenBack(p: Plan, works: (p: Plan) => boolean): Generator<{ pl
     if (!a || !b || a.now === b.now) continue;
     const word = (k: Knob) => ("pick" in k ? k.pick[String(k.now)] : "yes" in k ? (k.now ? "on" : "off") : `${k.now}${k.unit ? ` ${k.unit}` : ""}`),
       name = named(b),
-      far = "min" in a ? [0.75, 0.5, 0.25].flatMap((s) => turned(p, a, Number(b.now) + (Number(a.now) - Number(b.now)) * s) ?? []) : [],
-      ok = far.filter((t) => t.to !== b.now && works(t.plan));
-    // The nearest first. The others are for when that upsets something else.
-    for (const t of ok) {
-      const to = `${t.to}${"unit" in b && b.unit ? ` ${b.unit}` : ""}`;
-      yield { plan: t.plan, key, says: `Set ${name} to ${to}`, less: `${name} is ${to}, not ${word(a)}` };
+      far = "min" in a ? marks.flatMap((s) => turned(p, a, Number(b.now) + (Number(a.now) - Number(b.now)) * s) ?? []) : [],
+      near = far.find((t) => t.to !== b.now && works(t.plan));
+    // The nearest first. All the way back is for when that upsets something else.
+    if (near) {
+      const to = `${near.to}${"unit" in b && b.unit ? ` ${b.unit}` : ""}`;
+      yield { plan: near.plan, key, says: `Set ${name} to ${to}`, less: `${name} is ${to}, not ${word(a)}` };
     }
     if (works(plain)) yield { plan: plain, key, says: `Set ${name} back to ${word(b)}`, less: `${name} is ${word(b)}, not ${word(a)}` };
   }

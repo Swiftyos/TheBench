@@ -321,7 +321,7 @@ export const room: Mender = {
         const t = turned(c.plan, k, Number(k.now) * share);
         if (t) yield { key: `room-${k.key}-${share}`, says: `${t.says}, so they keep clear of each other`, plan: t.plan, looks: differs(t) };
       }
-    for (const u of takenBack(c.plan, () => true)) yield { key: `back-${u.key}`, says: u.says, plan: u.plan, less: u.less };
+    for (const u of takenBack(c.plan, () => true, [0.5])) yield { key: `back-${u.key}`, says: u.says, plan: u.plan, less: u.less };
   },
 };
 /** How far each joint goes on the job. */
@@ -347,7 +347,7 @@ export const stands: Mender = {
     // The smallest change of one size that does it.
     for (const share of [0.9, 1.1, 0.8, 1.2, 0.7, 1.35])
       for (const k of numbersOf(c.plan, SIZES)) {
-        const t = n < 3 ? turned(c.plan, k, Number(k.now) * share) : undefined;
+        const t = n < 2 ? turned(c.plan, k, Number(k.now) * share) : undefined;
         if (!t || !stays(t.plan)) continue;
         n++;
         yield { key: `stand-${k.key}-${share}`, says: `${t.says}, ${why}`, plan: t.plan, looks: differs(t) };
@@ -360,6 +360,8 @@ export const stands: Mender = {
       const t = [0.75, 0.5].map((x) => turned(c.plan, k, Number(k.now) * x)).find((x) => x && eased(x.plan));
       if (t) yield { key: `stand-${k.key}`, says: `${t.says}, ${why}`, plan: t.plan, less: differs(t) };
     }
-    for (const w of without(c.plan)) if (eased(w.plan)) yield { key: `without-${w.part}`, says: w.says, plan: w.plan, less: w.less };
+    // However long that took, there's time left for these.
+    const lighter = stood(patience(45000, 8));
+    for (const w of without(c.plan)) if (lighter(w.plan)) yield { key: `without-${w.part}`, says: w.says, plan: w.plan, less: w.less };
   },
 };

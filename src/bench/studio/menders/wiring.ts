@@ -46,13 +46,13 @@ export const wiring: Mender = {
       yield { key: `wire-${i.id}-${n++}`, says: said(f.says), plan: adjusted(c.plan, { do: "wire", change }) };
     }
     // Nothing on the shelf does it, so something has to ask for less. With a change that may do it, these wait until it has been tried.
-    const enough = patience(40000, 10),
-      works = (p: Plan) => {
-        if (n) return true;
-        const b = enough() ? undefined : made(() => build(c.k, c.e, p));
-        return !!b && !wired(b).some((x) => x.id === i.id && x.state !== "ok");
-      };
-    for (const u of takenBack(c.plan, works)) yield { key: `back-${u.key}`, says: u.says, plan: u.plan, less: u.less };
-    for (const w of without(c.plan)) if (works(w.plan)) yield { key: `without-${w.part}`, says: w.says, plan: w.plan, less: w.less };
+    const works = (late: () => boolean) => (p: Plan) => {
+      if (n) return true;
+      const b = late() ? undefined : made(() => build(c.k, c.e, p));
+      return !!b && !wired(b).some((x) => x.id === i.id && x.state !== "ok");
+    };
+    for (const u of takenBack(c.plan, works(patience(40000, 10)))) yield { key: `back-${u.key}`, says: u.says, plan: u.plan, less: u.less };
+    const bare = works(patience(40000, 8));
+    for (const w of without(c.plan)) if (bare(w.plan)) yield { key: `without-${w.part}`, says: w.says, plan: w.plan, less: w.less };
   },
 };
