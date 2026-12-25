@@ -240,4 +240,7 @@ it("calls the converter it adds by its own name in the list of wires", async () 
   expect(added.value).toMatch(/11 V 2 A step-down converter/);
   // It said "U4, 5 V 5 A step-down converter", so somebody would have wired a 12 V fan to the 5 V one.
   expect(row).toContain("11 V 2 A step-down converter");
+  // Nobody sells one set to 11 V, so somebody has to be told to set it, before the fan's on it.
+  expect(buys({ ...was, made: r.made }).join("\n")).toMatch(/11 V 2 A step-down converter, adjustable board/);
+  expect(steps({ ...was, made: r.made }).join("\n")).toMatch(/turn the little screw on it until a multimeter reads 11 V/);
 }, 240000);
