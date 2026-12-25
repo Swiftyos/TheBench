@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { applySafetyChange, defaultEstops, plrFor, safetyFindings, shopSafety, type SafetyResult } from "../src/bench/lab/shop/safety";
 import { defaultUtilities, type PowerModule, type ShopPlan } from "../src/bench/shop/plan";
 import { safetyT6Shop } from "../src/bench/shop/safety-fixture";
+import { t6Shop } from "../src/bench/shop/t6";
 import { safetyPack } from "../src/bench/shop/safety-pack";
 import { shopStudies, shopStudy } from "../src/bench/shop/studies";
 import type { SafetyFunctionRecord } from "../src/bench/shop/safety-plan";
@@ -714,5 +715,14 @@ describe("§8 — tools, pack and evidence rules", () => {
     expect(saved).toBe(0);
     expect(pack.say).toMatch(/No build pack was written/);
     expect(pack.say).toMatch(/evidence/i);
+  });
+});
+
+describe("T6 layout fixture safety input", () => {
+  it("every module has an equipment type the safety study knows, so the study runs instead of stopping on a missing type", () => {
+    const p = t6Shop();
+    const r = shopSafety(p);
+    expect(r.stopBudget.length).toBe(3 * p.modules.length);
+    expect(r.findings.some((f) => f.id === "shop-safety.stop")).toBe(true);
   });
 });

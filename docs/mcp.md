@@ -253,7 +253,15 @@ A small model has little room to think in, so give it less to read. A big one do
 
 Without a level it gets every tool and 16000 characters. These set one thing each, and win over the level:
 
-For shops, a small model can go: `start_shop` with the person's words, `check_design`, `find_fixes`, `change_design` with the chosen fix, `schedule_run` with another job list, then `make_files` for the whole pack. The ledger in each answer lists the seven budgets, and a budget with no value yet says so in grey words rather than passing.
+For shops, a small model can lay out the space first:
+
+1. `start_shop` with the person's words. Add `basedOn: "t6"` for the dimensioned 51-module container chopshop that can be checked for reach as well as power, air, run, safety and cost. Give `room` (length, width, height in metres), `supply` (type, volts, amps), `doors`, `windows`, `sockets` and `modules` if known; they replace the starter's values.
+2. `read_design` to see the room, supply, doors, windows, sockets, every module block with its size, bay, mass and power, and every layout setting with its range.
+3. `change_design` with `room`, `supply`, `doors`, `windows`, `sockets` (each list sent in full, leaving an entry out removes it), `modules` (add a block by id, or change fields of one already there) and `remove_modules`, or `set` for any layout, power, air, run, safety or cost setting. New blocks need `id`, `type`, `w`, `d`, `h`, `kg`; other fields default.
+4. `check_design` runs the six studies, including reach when the engine is loaded, and lists what blocks the design.
+5. `find_fixes`, `change_design` with the chosen fix, `schedule_run` with another job list, then `make_files` for the whole pack.
+
+Walls are `north`, `east`, `south` or `west`; positions `at` are metres along the wall. Socket kinds are `single`, `commando16`, `commando32` and `commando63`, with phases `L1`, `L2`, `L3` or `3ph`. Supply types are `3ph-400`, `3ph-230` and `custom`. The ledger in each answer lists the seven budgets, and a budget with no value yet says so in grey words rather than passing.
 
 | Option | What it does |
 | --- | --- |

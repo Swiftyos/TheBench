@@ -6,7 +6,7 @@ import type { ShopPlan } from "../shop/plan";
 
 const fmt = (x: number, d = 1) => (Number.isFinite(x) ? x.toFixed(d) : "—");
 const short = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1) + "…" : s);
-const JOB_COLOURS = ["#3b82f6", "#0ea5e9", "#10b981", "#8b5cf6", "#f59e0b", "#ef4444", "#14b8a6", "#64748b", "#ec4899", "#6366f1"];
+const JOB_COLOURS = ["#3b82f6", "#0ea5e9", "#10b981", "#8b5cf6", "#f59e0b", "#ef4444", "#14b8a6", "#8f938b", "#ec4899", "#6366f1"];
 
 /** Station timeline strip with the shift limit mark and changeover blocks. */
 export function RunTimeline({ result, width = 1040 }: { result: RunResult; width?: number }) {
@@ -28,20 +28,20 @@ export function RunTimeline({ result, width = 1040 }: { result: RunResult; width
   const tickMarks = Array.from({ length: ticks + 1 }, (_, i) => (i / ticks) * xMax);
 
   return (
-    <div className="u-run-timeline" style={{ overflow: "auto", border: "1px solid #d8dee6", borderRadius: 8, background: "#fbfcfe" }}>
+    <div className="u-run-timeline" style={{ overflow: "auto", border: "1px solid #3a3d41", borderRadius: 8, background: "#17191b" }}>
       <svg viewBox={`0 0 ${width} ${height}`} width="100%" role="img" aria-label="Production run station timeline" style={{ minWidth: 720, display: "block" }}>
         <title>Production run station timeline</title>
         <desc>Each station row shows processing blocks by job and changeover stops, against the {fmt(p.deadlineMin, 0)} min shift limit.</desc>
-        <text x={left} y={16} fontSize={12} fontWeight={700} fill="#1f2937">
+        <text x={left} y={16} fontSize={12} fontWeight={700} fill="#eceae2">
           Station timeline (min)
         </text>
-        <text x={width - right} y={16} textAnchor="end" fontSize={10} fill="#7a5b14">
+        <text x={width - right} y={16} textAnchor="end" fontSize={10} fill="#f0c36a">
           Illustrative schedule — not a measured production guarantee
         </text>
         {tickMarks.map((t, i) => (
           <g key={`tick-${i}`}>
-            <line x1={xOf(t)} y1={top - 4} x2={xOf(t)} y2={top + rows * rowH} stroke="#e8edf3" strokeWidth={1} />
-            <text x={xOf(t)} y={top + rows * rowH + 14} textAnchor="middle" fontSize={9} fill="#64748b">
+            <line x1={xOf(t)} y1={top - 4} x2={xOf(t)} y2={top + rows * rowH} stroke="#2a2d30" strokeWidth={1} />
+            <text x={xOf(t)} y={top + rows * rowH + 14} textAnchor="middle" fontSize={9} fill="#8f938b">
               {fmt(t, 0)}
             </text>
           </g>
@@ -51,10 +51,10 @@ export function RunTimeline({ result, width = 1040 }: { result: RunResult; width
           const blocks = p.blocks.filter((b) => b.station === st);
           return (
             <g key={st}>
-              <text x={left - 7} y={y + rowH / 2 + 3} textAnchor="end" fontSize={10} fill="#334155" fontWeight={600}>
+              <text x={left - 7} y={y + rowH / 2 + 3} textAnchor="end" fontSize={10} fill="#cfd0c9" fontWeight={600}>
                 {short(st, 12)}
               </text>
-              <rect x={left} y={y + 3} width={plotW} height={stripH} rx={2} fill="#f1f5f9" />
+              <rect x={left} y={y + 3} width={plotW} height={stripH} rx={2} fill="#1d2023" />
               {blocks.map((b, i) => {
                 const x0 = xOf(b.startMin);
                 const x1 = xOf(Number.isFinite(b.endMin) ? b.endMin : xMax);
@@ -67,8 +67,8 @@ export function RunTimeline({ result, width = 1040 }: { result: RunResult; width
             </g>
           );
         })}
-        <line x1={deadlineX} y1={top - 5} x2={deadlineX} y2={top + rows * rowH + 2} stroke="#dc2626" strokeWidth={1.6} strokeDasharray="4 3" />
-        <text x={Math.min(deadlineX + 4, width - right - 76)} y={top - 8} fontSize={9.5} fill="#b91c1c" fontWeight={700}>
+        <line x1={deadlineX} y1={top - 5} x2={deadlineX} y2={top + rows * rowH + 2} stroke="#f87171" strokeWidth={1.6} strokeDasharray="4 3" />
+        <text x={Math.min(deadlineX + 4, width - right - 76)} y={top - 8} fontSize={9.5} fill="#f87171" fontWeight={700}>
           {fmt(p.deadlineMin, 0)} min limit
         </text>
       </svg>
@@ -87,11 +87,11 @@ export function RunUtilisation({ result, width = 1040 }: { result: RunResult; wi
   const height = 28 + Math.max(1, rows.length) * (barH + gap) + 8;
   const barW = Math.max(100, width - labelW - valueW - 36);
   return (
-    <div className="u-run-utilisation" style={{ overflow: "auto", border: "1px solid #d8dee6", borderRadius: 8, background: "#fbfcfe", marginTop: 10 }}>
+    <div className="u-run-utilisation" style={{ overflow: "auto", border: "1px solid #3a3d41", borderRadius: 8, background: "#17191b", marginTop: 10 }}>
       <svg viewBox={`0 0 ${width} ${height}`} width="100%" role="img" aria-label="Station utilisation bar chart" style={{ minWidth: 620, display: "block" }}>
         <title>Station utilisation bar chart</title>
         <desc>Percentage of the measured run each station is busy; the bottleneck station is highlighted.</desc>
-        <text x={16} y={18} fontSize={12} fontWeight={700} fill="#1f2937">
+        <text x={16} y={18} fontSize={12} fontWeight={700} fill="#eceae2">
           Station utilisation (% of run)
         </text>
         {rows.map((r, i) => {
@@ -100,12 +100,12 @@ export function RunUtilisation({ result, width = 1040 }: { result: RunResult; wi
           const w = Math.max(1, (Math.max(0, Math.min(100, r.sharePct)) / 100) * barW);
           return (
             <g key={r.station}>
-              <text x={labelW - 7} y={y + barH - 4} textAnchor="end" fontSize={10} fill={hot ? "#b91c1c" : "#334155"} fontWeight={hot ? 700 : 500}>
+              <text x={labelW - 7} y={y + barH - 4} textAnchor="end" fontSize={10} fill={hot ? "#f87171" : "#cfd0c9"} fontWeight={hot ? 700 : 500}>
                 {short(r.station, 14)}
               </text>
-              <rect x={labelW} y={y} width={barW} height={barH} rx={3} fill="#eef2f7" />
-              <rect x={labelW} y={y} width={w} height={barH} rx={3} fill={hot ? "#dc2626" : "#3b82f6"} />
-              <text x={labelW + barW + 7} y={y + barH - 4} fontSize={10} fill={hot ? "#b91c1c" : "#334155"} fontWeight={hot ? 700 : 500}>
+              <rect x={labelW} y={y} width={barW} height={barH} rx={3} fill="#202326" />
+              <rect x={labelW} y={y} width={w} height={barH} rx={3} fill={hot ? "#f87171" : "#3b82f6"} />
+              <text x={labelW + barW + 7} y={y + barH - 4} fontSize={10} fill={hot ? "#f87171" : "#cfd0c9"} fontWeight={hot ? 700 : 500}>
                 {fmt(r.sharePct)}%{hot ? " bottleneck" : ""}
               </text>
             </g>
@@ -142,9 +142,9 @@ export function RunPanel({ result, plan, overrides, title = "Production run" }: 
   const finish = got.findings.find((f) => f.id === "shop-run.finish");
   const bottleneck = got.plot.utilisation.reduce((best, r) => (r.sharePct > best.sharePct ? r : best), got.plot.utilisation[0]);
   return (
-    <section className="u-run" aria-label={title} style={{ fontFamily: "inherit", color: "#1f2937" }}>
+    <section className="u-run" aria-label={title} style={{ fontFamily: "inherit", color: "#eceae2" }}>
       <h3 style={{ fontSize: 14, margin: "0 0 8px" }}>{title}</h3>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 12, fontSize: 11.5, marginBottom: 8, color: "#334155" }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 12, fontSize: 11.5, marginBottom: 8, color: "#cfd0c9" }}>
         <span>
           <strong>Finish:</strong> {got.finishMin === null ? "not finished" : `${fmt(got.finishMin)} min`}
         </span>
@@ -158,7 +158,7 @@ export function RunPanel({ result, plan, overrides, title = "Production run" }: 
           <strong>Bottleneck:</strong> {bottleneck ? `${bottleneck.station} (${fmt(bottleneck.sharePct)}%)` : "—"}
         </span>
       </div>
-      {finish && <p style={{ fontSize: 11.5, margin: "0 0 8px", color: finish.ok ? "#166534" : "#b91c1c" }}>{finish.says}</p>}
+      {finish && <p style={{ fontSize: 11.5, margin: "0 0 8px", color: finish.ok ? "#86efac" : "#f87171" }}>{finish.says}</p>}
       <RunChart result={got} />
     </section>
   );

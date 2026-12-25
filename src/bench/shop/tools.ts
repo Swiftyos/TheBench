@@ -9,7 +9,10 @@ import { isShop, type ShopPlan } from "./plan";
 import { shopStudies, shopStudy } from "./studies";
 import { referenceShop } from "./reference";
 import { ledger, ledgerLines } from "./ledger";
-import { applyShopChange } from "./change";
+import { applyShopChange, applyShopEdits } from "./change";
+import { KNOBS, readLayout } from "./layout";
+import { readRoom, readSite, readSupply, SUPPLY_TYPES } from "./site";
+import { t6Shop } from "./t6";
 import { layoutPack } from "./layout-pack";
 import { powerPack } from "./pack";
 import { runPack } from "./run-pack";
@@ -68,7 +71,13 @@ export type ReadShopData = {
   name: string;
   kind: "shop";
   asked: string;
-  modules: { id: string; name: string; group: string }[];
+  room: ReturnType<typeof readRoom>;
+  supply: ReturnType<typeof readSupply>;
+  doors: ReturnType<typeof readSite>["doors"];
+  windows: ReturnType<typeof readSite>["windows"];
+  sockets: ReturnType<typeof readSite>["sockets"];
+  modules: Record<string, unknown>[];
+  layoutSettings: { key: string; name: string; now: number; unit: string; min: number; max: number }[];
   utilities: ShopPlan["utilities"];
   settings: CostKnobView[];
   safetySettings: string[];
@@ -78,30 +87,87 @@ export type ReadShopData = {
 /** read_design for a shop: modules, site limits, the costing knobs with their allowed ranges, and the study list. */
 export function readShopDesign(id: string, p: ShopPlan): Said & { data: ReadShopData } {
   const views = costKnobsView(p),
-    prices = Array.isArray((p.costing as { prices?: unknown } | undefined)?.prices) ? (p.costing as { prices: unknown[] }).prices.length : 0;
-  const names =
-    p.modules
-      .slice(0, 12)
-      .map((m) => m.name || m.id)
-      .join(", ") + (p.modules.length > 12 ? ` and ${p.modules.length - 12} more` : "");
-  const studies = shopStudies(p)
+    prices = Array.isArray((p.costing as { prices?: unknown } | undefined)?.prices) ? (p.costing as { prices: unknown[] }).prices.length : 0,
+    room = readRoom(p),
+    site = readSite(p),
+    supply = readSupply(p, site),
+    L = readLayout(p),
+    layoutRows = (Object.keys(KNOBS) as (keyof typeof KNOBS)[]).map((key) => ({
+      key,
+      name: KNOBS[key].says,
+      now: L[key],
+      unit: KNOBS[key].unit,
+      min: KNOBS[key].min,
+      max: KNOBS[key].max,
+    })),
+    modLines = p.modules.map((m) => {
+      const x = m as unknown as Record<string, unknown>;
+      const size = ["w", "d", "h"].every((k) => typeof x[k] === "number") ? ` ${x.w}×${x.d}×${x.h} m` : "";
+      const mass = typeof x.kg === "number" ? `, ${x.kg} kg` : "";
+      const bay = x.bay !== undefined ? `, bay ${Array.isArray(x.bay) ? x.bay.join("+") : x.bay}` : ", no bay";
+      const type = x.type !== undefined ? `, ${x.type}` : "";
+      const kw = typeof x.connectedKw === "number" ? `, ${x.connectedKw} kW` : "";
+      return `- ${m.id}: ${m.name || m.id}${type}${bay}${size}${mass}${kw}`;
+    }),
+    doorLines = site.doors.map((d) => `- ${d.id}: ${d.name}, ${d.wall} wall, at ${d.at} m, ${d.width} wide × ${d.height} high m`),
+    windowLines = site.windows.map((w) => `- ${w.id}: ${w.name}, ${w.wall} wall, at ${w.at} m, ${w.width} × ${w.height} m, sill ${w.sill} m`),
+    socketLines = site.sockets.map((s) => `- ${s.id}: ${s.name}, ${s.wall} wall, at ${s.at} m, ${s.kind}, ${s.amps} A, ${s.phase}`),
+    studies = shopStudies(p)
       .map((s) => `${s.id} (${s.name.toLowerCase()})`)
       .join(", "),
     safetyLines = safetyKnobLines(p);
+  const say = `${p.name} (id: ${id}).
+Asked for: "${p.ask}"
+
+Room: ${room.length} long × ${room.width} wide × ${room.height} high m
+Supply: ${supply.type}, ${supply.volts} V, ${supply.amps} A, ${supply.phases} phase(s)
+Doors (${site.doors.length}):
+${doorLines.join("\n") || "- none"}
+Windows (${site.windows.length}):
+${windowLines.join("\n") || "- none"}
+Sockets (${site.sockets.length}):
+${socketLines.join("\n") || "- none"}
+
+Modules (${p.modules.length}):
+${modLines.join("\n") || "- none"}
+
+Room and rack settings (change_design with set, or room for the three room sizes)
+${layoutRows.map((k) => `- ${k.key}: ${k.name} (${k.now} ${k.unit}, ${k.min} to ${k.max})`).join("\n")}
+
+To block in or change a machine, send change_design with modules: [{id, name, type, bay, w, d, h, kg, connectedKw, diversifiedKw, phase, starter, cableMm2, lengthM}]. Walls are north, east, south and west; socket kinds are ${readSocketKinds()}. Supply types are ${SUPPLY_TYPES.map((x) => x.id).join(", ")}.
+Priced lines: ${prices}
+
+Cost settings
+${views.map((k) => `- ${line(k)}`).join("\n")}
+
+Safety settings
+${safetyLines.map((k) => `- ${k}`).join("\n")}
+
+Studies: ${studies}`;
   return {
-    say: `${p.name} (id: ${id}).\nAsked for: "${p.ask}"\n\nModules (${p.modules.length}): ${names || "none"}\nPriced lines: ${prices}\n\nSettings\n${views.map((k) => `- ${line(k)}`).join("\n")}\n\nSafety settings\n${safetyLines.map((k) => `- ${k}`).join("\n")}\n\nStudies: ${studies}`,
+    say,
     data: {
       id,
       name: p.name,
       kind: "shop",
       asked: p.ask,
-      modules: p.modules.map((m) => ({ id: m.id, name: m.name, group: m.group })),
+      room,
+      supply,
+      doors: site.doors,
+      windows: site.windows,
+      sockets: site.sockets,
+      modules: p.modules.map((m) => ({ ...(m as unknown as Record<string, unknown>) })),
+      layoutSettings: layoutRows,
       utilities: p.utilities,
       settings: views.map((k) => ({ ...k })),
       safetySettings: safetyLines,
       studies: shopStudies(p).map((s) => ({ id: s.id, name: s.name, says: s.says })),
     },
   };
+}
+
+function readSocketKinds(): string {
+  return "single, commando16, commando32, commando63";
 }
 
 function readKnobValue(view: CostKnobView, raw: unknown): { value?: number | string | null; wrong?: string } {
@@ -121,13 +187,15 @@ function readKnobValue(view: CostKnobView, raw: unknown): { value?: number | str
 }
 
 /** change_design for a shop: applies costing knobs or price-book line fields and re-runs the cost roll-up. Never saves; the caller writes the returned plan. */
-export function changeShop(id: string, p: ShopPlan, args: { set?: unknown; name?: unknown }): { plan?: ShopPlan; said: Said } {
+export function changeShop(id: string, p: ShopPlan, args: { set?: unknown; name?: unknown; room?: unknown; supply?: unknown; doors?: unknown; windows?: unknown; sockets?: unknown; modules?: unknown; remove_modules?: unknown }): { plan?: ShopPlan; said: Said } {
   const rawSet = args.set;
   const hasSet = rawSet !== undefined && rawSet !== null;
   if (hasSet && (typeof rawSet !== "object" || Array.isArray(rawSet))) return { said: no('Send settings for a shop in set, as an object such as {"buildCeilingUsd": 600000}. read_design lists them.') };
   const set = hasSet ? (rawSet as Record<string, unknown>) : {};
   const name = typeof args.name === "string" && args.name.trim() ? args.name.trim().slice(0, 80) : undefined;
-  if (!Object.keys(set).length && !name) return { said: no(`Send the settings to change in set, such as {"maturity": "L2"} or {"buildCeilingUsd": 600000}. read_design lists the settings for ${p.name}.`) };
+  const edits = { room: args.room, supply: args.supply, doors: args.doors, windows: args.windows, sockets: args.sockets, modules: args.modules, remove_modules: args.remove_modules };
+  const hasEdits = Object.values(edits).some((v) => v !== undefined);
+  if (!Object.keys(set).length && !name && !hasEdits) return { said: no(`Send the settings to change in set, such as {"maturity": "L2"} or {"buildCeilingUsd": 600000}, or change the room, supply, doors, windows, sockets or modules. read_design lists the settings for ${p.name}.`) };
   const views = new Map(costKnobsView(p).map((k) => [k.key as string, k]));
   const changes: Record<string, number | string | null> = {},
     safetyChanges: Record<string, unknown> = {},
@@ -173,7 +241,8 @@ export function changeShop(id: string, p: ShopPlan, args: { set?: unknown; name?
   if (wrong.length) return { said: no(`${wrong.join("\n")}\nNothing was changed.`) };
   let next: ShopPlan;
   try {
-    next = Object.keys(studyChanges).length ? applyShopChange(p, studyChanges) : p;
+    next = hasEdits ? applyShopEdits(p, edits) : p;
+    if (Object.keys(studyChanges).length) next = applyShopChange(next, studyChanges);
     if (Object.keys(changes).length) next = applyCostChange(next, changes);
     if (Object.keys(safetyChanges).length) {
       next = applySafetyChange(next, safetyChanges as Record<string, number | string>);
@@ -182,6 +251,18 @@ export function changeShop(id: string, p: ShopPlan, args: { set?: unknown; name?
     }
   } catch (e) {
     return { said: no(`${(e as Error).message} Nothing was changed.`) };
+  }
+  if (hasEdits) {
+    const site = readSite(next),
+      room = readRoom(next),
+      sup = readSupply(next, site);
+    if (edits.room !== undefined) did.push(`room = ${room.length} × ${room.width} × ${room.height} m`);
+    if (edits.supply !== undefined) did.push(`supply = ${sup.type}, ${sup.volts} V, ${sup.amps} A`);
+    if (edits.doors !== undefined) did.push(`doors = ${site.doors.length}`);
+    if (edits.windows !== undefined) did.push(`windows = ${site.windows.length}`);
+    if (edits.sockets !== undefined) did.push(`sockets = ${site.sockets.length}`);
+    if (edits.modules !== undefined) did.push(`modules changed or added: ${(edits.modules as { id?: unknown }[]).map((m) => String(m?.id ?? "?")).join(", ")}`);
+    if (edits.remove_modules !== undefined) did.push(`modules removed: ${(edits.remove_modules as unknown[]).map(String).join(", ")}`);
   }
   if (name && name !== p.name) {
     next = { ...next, name };
@@ -196,7 +277,7 @@ export function changeShop(id: string, p: ShopPlan, args: { set?: unknown; name?
     safety = Object.keys(safetyChanges).length ? shopSafety(next) : null;
   } catch (e) {
     // A study fix may land on a plan whose other studies cannot run yet. Keep the change; say what could not be rolled up.
-    if (!Object.keys(studyChanges).length) return { said: no(`${(e as Error).message} Nothing was changed.`) };
+    if (!Object.keys(studyChanges).length && !hasEdits) return { said: no(`${(e as Error).message} Nothing was changed.`) };
     costNote = `The cost roll-up could not run after this change: ${(e as Error).message}`;
   }
   if (Object.keys(studyChanges).length) {
@@ -211,7 +292,15 @@ export function changeShop(id: string, p: ShopPlan, args: { set?: unknown; name?
     plan: next,
     said: {
       say: `${heading}\n\n${r ? `${summary(r)}\n\n${findingLines(r.findings, false).join("\n")}` : costNote}${safety ? `\n\nSafety case after change:\n${findingLines(safety.findings, false).join("\n")}` : ""}`,
-      data: { id, name: next.name, changed: { ...changes, ...safetyChanges, ...studyChanges }, ...(r ? { ...resultData(r), complete: r.complete } : {}), ...(safety ? { safetyFindings: safety.findings } : {}) },
+      data: {
+        id,
+        name: next.name,
+        changed: { ...changes, ...safetyChanges, ...studyChanges },
+        ...(hasEdits ? { edited: Object.keys(edits).filter((k) => (edits as Record<string, unknown>)[k] !== undefined) } : {}),
+        ...(hasEdits ? { room: readRoom(next), supply: readSupply(next) } : {}),
+        ...(r ? { ...resultData(r), complete: r.complete } : {}),
+        ...(safety ? { safetyFindings: safety.findings } : {}),
+      },
     },
   };
 }
@@ -428,8 +517,20 @@ export function makeShopPack(p: ShopPlan, e: unknown, folder: string | undefined
 export function startShop(args: Record<string, unknown>): { plan?: ShopPlan; id: string; said: Said } {
   const id = "chopshop";
   const words = typeof args.words === "string" ? args.words.trim() : "";
-  if (!words) return { id, said: no("Say what the shop is for in words, such as a 40 ft container chopshop for drone kits.") };
-  let p: ShopPlan = { ...referenceShop(), ask: words.slice(0, 400) };
+  if (!words) return { id, said: no("Say what the shop is for in words, such as a 52-bay workshop for drone kits.") };
+  const basedOn = args.basedOn === undefined ? "reference" : String(args.basedOn);
+  if (basedOn !== "reference" && basedOn !== "t6") return { id, said: no('basedOn can be "reference" (the 37-module power schedule) or "t6" (the dimensioned 51-module workshop with bays, safety types and costing).') };
+  let p: ShopPlan = { ...(basedOn === "t6" ? t6Shop() : referenceShop()), ask: words.slice(0, 400) };
+  try {
+    if (args.modules !== undefined) {
+      if (!Array.isArray(args.modules)) return { id, said: no("modules must be a list of machine blocks, each with an id, type, w, d, h and kg.") };
+      p = applyShopEdits({ ...p, modules: [] }, { modules: args.modules });
+    }
+    const edits = { room: args.room, supply: args.supply, doors: args.doors, windows: args.windows, sockets: args.sockets };
+    if (Object.values(edits).some((v) => v !== undefined)) p = applyShopEdits(p, edits);
+  } catch (err) {
+    return { id, said: no(`${(err as Error).message} Nothing was started.`) };
+  }
   const set: Record<string, number | string> = {};
   if (args.serviceAmps !== undefined) {
     const n = Number(args.serviceAmps);
@@ -439,10 +540,6 @@ export function startShop(args: Record<string, unknown>): { plan?: ShopPlan; id:
   if (args.container !== undefined) {
     const c = String(args.container).trim();
     if (c) set.container = c;
-  }
-  if (args.modules !== undefined) {
-    if (!Array.isArray(args.modules)) return { id, said: no("modules must be a list of modules in the shop plan's shape.") };
-    p = { ...p, modules: args.modules as ShopPlan["modules"] };
   }
   if (args.jobs !== undefined) {
     if (!Array.isArray(args.jobs)) return { id, said: no("jobs must be a list of jobs in the run study's shape.") };
@@ -459,11 +556,14 @@ export function startShop(args: Record<string, unknown>): { plan?: ShopPlan; id:
   } catch (err) {
     return { id, said: no(`${(err as Error).message} Nothing was started.`) };
   }
-  const led = ledger(p, null);
-  const started: Said = {
-    say: `Started ${p.name} (id: ${id}) from: "${p.ask}". ${p.modules.length} modules, service ${(p.utilities as { service_amps?: number } | undefined)?.service_amps ?? "default"} A.\n\nLedger\n${ledgerLines(led).join("\n")}\n\nLayout needs the engine loaded before its checks can run.`,
-    data: { id, name: p.name, kind: "shop", ledger: led },
-  };
+  const led = ledger(p, null),
+    room = readRoom(p),
+    site = readSite(p),
+    supply = readSupply(p, site),
+    started: Said = {
+      say: `Started ${p.name} (id: ${id}) from: "${p.ask}". ${p.modules.length} modules, room ${room.length} long × ${room.width} wide × ${room.height} high m, supply ${supply.type} ${supply.volts} V ${supply.amps} A, ${site.doors.length} ${site.doors.length === 1 ? "door" : "doors"}, ${site.windows.length} ${site.windows.length === 1 ? "window" : "windows"}, ${site.sockets.length} ${site.sockets.length === 1 ? "socket" : "sockets"}.\n\nLedger\n${ledgerLines(led).join("\n")}\n\nNext: read_design lists the room, supply, openings, sockets, modules and settings. change_design can edit them. check_design runs the six studies, including reach when the engine is loaded.`,
+      data: { id, name: p.name, kind: "shop", ledger: led, room, supply, doors: site.doors, windows: site.windows, sockets: site.sockets },
+    };
   return { plan: p, id, said: started };
 }
 

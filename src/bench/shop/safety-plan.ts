@@ -33,6 +33,7 @@ export const MODULE_TYPES = [
   "lighting",
   "sockets",
   "controls",
+  "rack",
   "battery",
   "dust-extractor",
   "fume-extractor",

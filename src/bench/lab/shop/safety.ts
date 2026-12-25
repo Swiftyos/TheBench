@@ -123,6 +123,7 @@ export const TYPE_DEFAULTS: Record<string, TypeDefault> = {
   lighting: { motion: "none" },
   sockets: { motion: "none" },
   controls: { motion: "none" },
+  rack: { motion: "none" },
   battery: { motion: "none" },
   "dust-extractor": { motion: "enclosed" },
   "fume-extractor": { motion: "enclosed" },

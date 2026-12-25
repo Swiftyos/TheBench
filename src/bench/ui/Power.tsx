@@ -37,20 +37,20 @@ export function PowerSingleLine({ singleLine, width = 1040 }: { singleLine: Sing
   const boxW = (width - pad * 2 - gap * (Math.max(1, chain.length) - 1)) / Math.max(1, chain.length);
 
   return (
-    <div className="u-power-svg" style={{ overflow: "auto", maxHeight: 480, border: "1px solid #d8dee6", borderRadius: 8, background: "#fbfcfe" }}>
+    <div className="u-power-svg" style={{ overflow: "auto", maxHeight: 480, border: "1px solid #3a3d41", borderRadius: 8, background: "#17191b" }}>
       <svg viewBox={`0 0 ${width} ${height}`} width="100%" role="img" aria-label="Power single-line diagram" style={{ minWidth: 760, display: "block" }}>
         <title>Power single-line diagram</title>
         <desc>Supply, main switch, meter, door disconnect, distribution board, protected branches, 24 V control and safety trees, and maintained supplies.</desc>
         <defs>
           <marker id="u-power-arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
-            <path d="M0,0 L7,3.5 L0,7 z" fill="#516074" />
+            <path d="M0,0 L7,3.5 L0,7 z" fill="#6b7075" />
           </marker>
         </defs>
 
-        <text x={pad} y={top + 12} fontSize="12" fontWeight="700" fill="#1f2937">
+        <text x={pad} y={top + 12} fontSize="12" fontWeight="700" fill="#eceae2">
           Single-line diagram
         </text>
-        <text x={width - pad} y={top + 12} textAnchor="end" fontSize="10" fill="#7a5b14">
+        <text x={width - pad} y={top + 12} textAnchor="end" fontSize="10" fill="#f0c36a">
           Design screen only — not wiring instructions or permission to energise
         </text>
 
@@ -62,23 +62,23 @@ export function PowerSingleLine({ singleLine, width = 1040 }: { singleLine: Sing
             <g key={n.id}>
               {next ? (
                 <>
-                  <line x1={x + boxW} y1={chainY + chainH / 2} x2={x + boxW + gap - 2} y2={chainY + chainH / 2} stroke="#516074" strokeWidth="1.4" markerEnd="url(#u-power-arrow)" />
+                  <line x1={x + boxW} y1={chainY + chainH / 2} x2={x + boxW + gap - 2} y2={chainY + chainH / 2} stroke="#6b7075" strokeWidth="1.4" markerEnd="url(#u-power-arrow)" />
                   <title>{edge?.label ?? edge?.fn ?? ""}</title>
                 </>
               ) : null}
-              <rect x={x} y={chainY} width={boxW} height={chainH} rx="6" fill="#ffffff" stroke="#516074" strokeWidth="1.2" />
+              <rect x={x} y={chainY} width={boxW} height={chainH} rx="6" fill="#1d2023" stroke="#6b7075" strokeWidth="1.2" />
               <title>{n.label + (n.detail ? " — " + n.detail : "")}</title>
-              <text x={x + 8} y={chainY + 18} fontSize="10.5" fontWeight="700" fill="#172033">
+              <text x={x + 8} y={chainY + 18} fontSize="10.5" fontWeight="700" fill="#eceae2">
                 {cut(n.label, Math.max(12, Math.floor(boxW / 6.2)))}
               </text>
-              <text x={x + 8} y={chainY + 34} fontSize="9.5" fill="#5b6778">
+              <text x={x + 8} y={chainY + 34} fontSize="9.5" fill="#8f938b">
                 {cut(n.detail ?? n.kind.replace(/-/g, " "), Math.max(12, Math.floor(boxW / 5.6)))}
               </text>
             </g>
           );
         })}
 
-        <text x={pad} y={branchY - 10} fontSize="11" fontWeight="700" fill="#1f2937">
+        <text x={pad} y={branchY - 10} fontSize="11" fontWeight="700" fill="#eceae2">
           Protected branches ({branchIds.length})
         </text>
         {branchIds.map((id, idx) => {
@@ -100,16 +100,16 @@ export function PowerSingleLine({ singleLine, width = 1040 }: { singleLine: Sing
           const rowTitle = edges.map((e) => e.label).join(" | ");
           return (
             <g key={id}>
-              <text x={pad} y={cy + 4} fontSize="10.5" fontWeight="600" fill="#263244">
+              <text x={pad} y={cy + 4} fontSize="10.5" fontWeight="600" fill="#eceae2">
                 {cut(id, 22)}
               </text>
-              <line x1={pad + 148} y1={cy} x2={cells[0].x - 2} y2={cy} stroke="#8a97a8" strokeWidth="1" />
+              <line x1={pad + 148} y1={cy} x2={cells[0].x - 2} y2={cy} stroke="#a3a49d" strokeWidth="1" />
               {cells.map((c, j) => (
                 <g key={j}>
-                  {j > 0 ? <line x1={cells[j - 1].x + cells[j - 1].w} y1={cy} x2={c.x - 2} y2={cy} stroke="#8a97a8" strokeWidth="1" markerEnd="url(#u-power-arrow)" /> : null}
-                  <rect x={c.x} y={y} width={c.w} height={18} rx="3" fill={j === 0 ? "#eef4fa" : "#ffffff"} stroke="#9aa8b8" strokeWidth="1" />
+                  {j > 0 ? <line x1={cells[j - 1].x + cells[j - 1].w} y1={cy} x2={c.x - 2} y2={cy} stroke="#a3a49d" strokeWidth="1" markerEnd="url(#u-power-arrow)" /> : null}
+                  <rect x={c.x} y={y} width={c.w} height={18} rx="3" fill={j === 0 ? "#23272b" : "#1d2023"} stroke="#5a6066" strokeWidth="1" />
                   <title>{(c.node?.label ?? c.label) + (c.node?.detail ? " — " + c.node.detail : "")}</title>
-                  <text x={c.x + 5} y={cy + 3.5} fontSize="9.5" fill="#253244">
+                  <text x={c.x + 5} y={cy + 3.5} fontSize="9.5" fill="#eceae2">
                     {cut(c.label, Math.floor(c.w / 5.4))}
                   </text>
                 </g>
@@ -119,28 +119,28 @@ export function PowerSingleLine({ singleLine, width = 1040 }: { singleLine: Sing
           );
         })}
 
-        <line x1={pad} y1={safetyY - 8} x2={width - pad} y2={safetyY - 8} stroke="#d8dee6" strokeWidth="1" />
-        <text x={pad} y={safetyY + 8} fontSize="11" fontWeight="700" fill="#1f2937">
+        <line x1={pad} y1={safetyY - 8} x2={width - pad} y2={safetyY - 8} stroke="#3a3d41" strokeWidth="1" />
+        <text x={pad} y={safetyY + 8} fontSize="11" fontWeight="700" fill="#eceae2">
           24 V trees and safety chain
         </text>
         {[
-          { x: pad, y: safetyY + 18, w: 230, h: 54, title: psuControl?.label ?? "24 V control supply", lines: controlLoads.map((n) => n.label), color: "#f4f9f4" },
-          { x: pad + 250, y: safetyY + 18, w: 230, h: 54, title: psuSafety?.label ?? "24 V safety supply", lines: safetyLoads.map((n) => n.label), color: "#fff8ec" },
-          { x: pad + 500, y: safetyY + 18, w: 250, h: 54, title: relay?.label ?? "Safety relay", lines: [`${estops.length} E-stop inputs`, `${safeOuts.length} safe outputs with feedback`], color: "#f4f8fb" },
-          { x: pad + 770, y: safetyY + 18, w: Math.max(170, width - pad - 770), h: 54, title: "Maintained supplies", lines: maintained.map((n) => n.label.replace(/^Maintained /, "")), color: "#f7f5fb" },
+          { x: pad, y: safetyY + 18, w: 230, h: 54, title: psuControl?.label ?? "24 V control supply", lines: controlLoads.map((n) => n.label), color: "#1d2a22" },
+          { x: pad + 250, y: safetyY + 18, w: 230, h: 54, title: psuSafety?.label ?? "24 V safety supply", lines: safetyLoads.map((n) => n.label), color: "#2d2618" },
+          { x: pad + 500, y: safetyY + 18, w: 250, h: 54, title: relay?.label ?? "Safety relay", lines: [`${estops.length} E-stop inputs`, `${safeOuts.length} safe outputs with feedback`], color: "#1d2329" },
+          { x: pad + 770, y: safetyY + 18, w: Math.max(170, width - pad - 770), h: 54, title: "Maintained supplies", lines: maintained.map((n) => n.label.replace(/^Maintained /, "")), color: "#25212d" },
         ].map((b) => (
           <g key={b.title}>
-            <rect x={b.x} y={b.y} width={b.w} height={b.h} rx="5" fill={b.color} stroke="#9aa8b8" strokeWidth="1" />
-            <text x={b.x + 7} y={b.y + 15} fontSize="10" fontWeight="700" fill="#1f2937">
+            <rect x={b.x} y={b.y} width={b.w} height={b.h} rx="5" fill={b.color} stroke="#5a6066" strokeWidth="1" />
+            <text x={b.x + 7} y={b.y + 15} fontSize="10" fontWeight="700" fill="#eceae2">
               {cut(b.title, Math.floor(b.w / 5.8))}
             </text>
             {b.lines.slice(0, 3).map((l, i) => (
-              <text key={i} x={b.x + 7} y={b.y + 28 + i * 11} fontSize="8.8" fill="#445264">
+              <text key={i} x={b.x + 7} y={b.y + 28 + i * 11} fontSize="8.8" fill="#cfd0c9">
                 {cut(l, Math.floor(b.w / 4.9))}
               </text>
             ))}
             {b.lines.length > 3 ? (
-              <text x={b.x + 7} y={b.y + 28 + 3 * 11} fontSize="8.8" fill="#6b7787">
+              <text x={b.x + 7} y={b.y + 28 + 3 * 11} fontSize="8.8" fill="#8f938b">
                 +{b.lines.length - 3} more
               </text>
             ) : null}
@@ -148,9 +148,9 @@ export function PowerSingleLine({ singleLine, width = 1040 }: { singleLine: Sing
           </g>
         ))}
         <g>
-          <line x1={pad} y1={safetyY + 100} x2={width - pad} y2={safetyY + 100} stroke="#e4e9ef" strokeWidth="1" />
+          <line x1={pad} y1={safetyY + 100} x2={width - pad} y2={safetyY + 100} stroke="#2d3033" strokeWidth="1" />
           {singleLine.notes.map((note, i) => (
-            <text key={i} x={pad} y={safetyY + 116 + i * 13} fontSize="9.2" fill="#5b6778">
+            <text key={i} x={pad} y={safetyY + 116 + i * 13} fontSize="9.2" fill="#8f938b">
               {cut(note, Math.floor((width - pad * 2) / 5.1))}
             </text>
           ))}
@@ -165,18 +165,18 @@ export function LoadScheduleTable({ schedule }: { schedule: LoadSchedule }) {
   const t = schedule.totals;
   return (
     <div className="u-power-schedule" style={{ overflow: "auto", marginTop: 12 }}>
-      <div style={{ fontSize: 12, color: "#334155", marginBottom: 6 }}>
+      <div style={{ fontSize: 12, color: "#cfd0c9", marginBottom: 6 }}>
         <strong>{fmt(t.connectedKw, 1)} kW connected</strong> · {fmt(t.diversifiedKw, 1)} kW diversified ({fmt(t.kva, 1)} kVA) · busiest phase {fmt(t.maxDemandA)} A · line {fmt(t.lineCurrentA)} A · imbalance {fmt(t.phaseImbalancePct)} % · heat to air study {fmt(schedule.heatKw.low, 1)}–{fmt(schedule.heatKw.high, 1)} kW
         · {schedule.start ? `worst start ${schedule.start.module} ${fmt(schedule.start.totalA)} A (${schedule.start.factor}×)` : "no starter modelled"}
       </div>
       <table style={{ borderCollapse: "collapse", width: "100%", fontSize: 11 }}>
-        <caption style={{ textAlign: "left", fontSize: 12, fontWeight: 700, padding: "4px 0", color: "#1f2937" }}>
+        <caption style={{ textAlign: "left", fontSize: 12, fontWeight: 700, padding: "4px 0", color: "#eceae2" }}>
           Load schedule ({schedule.rows.length} circuits, protection {schedule.service.amps} A at {schedule.service.volts} V)
         </caption>
         <thead>
           <tr>
             {["Module", "Name", "Group", "Phase", "Connected kW", "Diversified kW", "I_b A", "Breaker A", "Cable mm²", "Length m", "I_z A", "Drop %"].map((h) => (
-              <th key={h} scope="col" style={{ textAlign: "left", borderBottom: "1px solid #b8c2cf", padding: "4px 6px", whiteSpace: "nowrap", color: "#334155" }}>
+              <th key={h} scope="col" style={{ textAlign: "left", borderBottom: "1px solid #4b4f54", padding: "4px 6px", whiteSpace: "nowrap", color: "#cfd0c9" }}>
                 {h}
               </th>
             ))}
@@ -185,30 +185,30 @@ export function LoadScheduleTable({ schedule }: { schedule: LoadSchedule }) {
         <tbody>
           {schedule.rows.map((r) => (
             <tr key={r.module}>
-              <td style={{ padding: "3px 6px", borderBottom: "1px solid #edf0f4", fontWeight: 600 }}>{r.module}</td>
-              <td style={{ padding: "3px 6px", borderBottom: "1px solid #edf0f4" }}>{r.name}</td>
-              <td style={{ padding: "3px 6px", borderBottom: "1px solid #edf0f4" }}>{r.group}</td>
-              <td style={{ padding: "3px 6px", borderBottom: "1px solid #edf0f4" }}>{r.phase}</td>
-              <td style={{ padding: "3px 6px", borderBottom: "1px solid #edf0f4", textAlign: "right" }}>{fmt(r.connectedKw, 2)}</td>
-              <td style={{ padding: "3px 6px", borderBottom: "1px solid #edf0f4", textAlign: "right" }}>{fmt(r.diversifiedKw, 2)}</td>
-              <td style={{ padding: "3px 6px", borderBottom: "1px solid #edf0f4", textAlign: "right" }}>{fmt(r.currentA)}</td>
-              <td style={{ padding: "3px 6px", borderBottom: "1px solid #edf0f4", textAlign: "right" }}>{r.breakerA}</td>
-              <td style={{ padding: "3px 6px", borderBottom: "1px solid #edf0f4", textAlign: "right" }}>{r.cableMm2}</td>
-              <td style={{ padding: "3px 6px", borderBottom: "1px solid #edf0f4", textAlign: "right" }}>{r.lengthM}</td>
-              <td style={{ padding: "3px 6px", borderBottom: "1px solid #edf0f4", textAlign: "right" }}>{fmt(r.ampacityA)}</td>
-              <td style={{ padding: "3px 6px", borderBottom: "1px solid #edf0f4", textAlign: "right" }}>{fmt(r.dropPct)}</td>
+              <td style={{ padding: "3px 6px", borderBottom: "1px solid #2a2d30", fontWeight: 600 }}>{r.module}</td>
+              <td style={{ padding: "3px 6px", borderBottom: "1px solid #2a2d30" }}>{r.name}</td>
+              <td style={{ padding: "3px 6px", borderBottom: "1px solid #2a2d30" }}>{r.group}</td>
+              <td style={{ padding: "3px 6px", borderBottom: "1px solid #2a2d30" }}>{r.phase}</td>
+              <td style={{ padding: "3px 6px", borderBottom: "1px solid #2a2d30", textAlign: "right" }}>{fmt(r.connectedKw, 2)}</td>
+              <td style={{ padding: "3px 6px", borderBottom: "1px solid #2a2d30", textAlign: "right" }}>{fmt(r.diversifiedKw, 2)}</td>
+              <td style={{ padding: "3px 6px", borderBottom: "1px solid #2a2d30", textAlign: "right" }}>{fmt(r.currentA)}</td>
+              <td style={{ padding: "3px 6px", borderBottom: "1px solid #2a2d30", textAlign: "right" }}>{r.breakerA}</td>
+              <td style={{ padding: "3px 6px", borderBottom: "1px solid #2a2d30", textAlign: "right" }}>{r.cableMm2}</td>
+              <td style={{ padding: "3px 6px", borderBottom: "1px solid #2a2d30", textAlign: "right" }}>{r.lengthM}</td>
+              <td style={{ padding: "3px 6px", borderBottom: "1px solid #2a2d30", textAlign: "right" }}>{fmt(r.ampacityA)}</td>
+              <td style={{ padding: "3px 6px", borderBottom: "1px solid #2a2d30", textAlign: "right" }}>{fmt(r.dropPct)}</td>
             </tr>
           ))}
         </tbody>
       </table>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
         {schedule.groups.map((g) => (
-          <span key={g.group} style={{ fontSize: 10.5, padding: "3px 7px", border: "1px solid #d8dee6", borderRadius: 999, color: "#334155", background: "#f8fafc" }}>
+          <span key={g.group} style={{ fontSize: 10.5, padding: "3px 7px", border: "1px solid #3a3d41", borderRadius: 999, color: "#cfd0c9", background: "#202326" }}>
             {g.label}: {g.modules} circuits · {fmt(g.connectedKw)} / {fmt(g.diversifiedKw)} kW · {fmt(g.kva)} kVA
           </span>
         ))}
       </div>
-      <p style={{ fontSize: 10.5, color: "#7a5b14", margin: "8px 0 0" }}>Design screen only. Ampacity and derating are placeholders to confirm with a qualified electrician; not wiring instructions or permission to energise.</p>
+      <p style={{ fontSize: 10.5, color: "#f0c36a", margin: "8px 0 0" }}>Design screen only. Ampacity and derating are placeholders to confirm with a qualified electrician; not wiring instructions or permission to energise.</p>
     </div>
   );
 }
@@ -226,7 +226,7 @@ export function PowerPanel({ result, plan, title = "Power distribution" }: Power
   const got = useMemo(() => result ?? (plan ? shopPower(plan) : null), [result, plan]);
   if (!got) return null;
   return (
-    <section className="u-power" aria-label={title} style={{ fontFamily: "inherit", color: "#1f2937" }}>
+    <section className="u-power" aria-label={title} style={{ fontFamily: "inherit", color: "#eceae2" }}>
       <h3 style={{ fontSize: 14, margin: "0 0 8px" }}>{title}</h3>
       <PowerSingleLine singleLine={got.singleLine} />
       <LoadScheduleTable schedule={got.schedule} />
