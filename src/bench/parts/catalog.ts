@@ -1,7 +1,9 @@
 // Real parts people can buy, each with a STEP file of the real thing. The Bench uses these in designs, so a motor or a servo is drawn as the part it really is, at its real size, weight and price.
+// The list is made by scripts/parts-catalog.mjs from Adafruit's CAD Parts repository and shop pages.
 // Sizes are the bounding box measured from the STEP file: deep (front to back), wide (left to right), tall (up), in mm.
-// Prices are USD from the maker's shop page, December 2026. Licences are those of the CAD files.
 import type { Vec } from "../sim/engine";
+import data from "./catalog.json";
+import mechanical from "./mechanical.json";
 
 export type RealPart = {
   /** How the Bench names it, such as "adafruit-324". */
@@ -17,79 +19,131 @@ export type RealPart = {
   licence: string;
   tags: string[];
   about: string;
-  /** Deep, wide, tall in mm, measured from its STEP file. */
-  size: Vec;
+  /** Deep, wide, tall in mm, measured from its STEP file. Missing when the file couldn't be read. */
+  size?: Vec;
   /** Colour in the 3D view. */
   colour: string;
-  price: number;
+  /** What a shop charges. Missing for standard hardware, whose price depends on where it is bought. */
+  price?: number;
   /** Kilograms, when the maker gives it. */
   kg?: number;
 };
 
-const BASE = "https://raw.githubusercontent.com/adafruit/Adafruit_CAD_Parts/main/";
+type Row = { sku: string; name: string; price: number; kg?: number; size?: number[]; colour: string; kinds?: string[]; about: string; path: string };
+type MechRow = { id: string; name: string; maker: string; sku: string; kinds?: string[]; about: string; path: string; colour: string; size?: number[] };
+
+const BASE = `https://raw.githubusercontent.com/${data.repo}/${data.commit}/`;
 const LICENCE = "MIT (Adafruit CAD Parts)";
-
-type Row = readonly [sku: string, name: string, path: string, size: readonly [number, number, number], colour: string, tags: string, about: string, price: number, kg?: number];
-
-const ROWS: readonly Row[] = [
-  ["324", "NEMA-17 stepper motor", "324 NEMA-17 Stepper Motor/324 NEMA-17 Stepper Motor.step", [55, 42.3, 42.3], "#3b3f45", "stepper motor nema 17 motion robot", "A 200-step stepper motor with a 5 mm shaft, 42 mm square frame.", 14],
-  ["1143", "Micro servo, metal gears", "1143 Micro Servo - High Torque Metal Gear/1143 Micro Servo High Torque Metal Gear.step", [31.3, 12, 30.7], "#2f5fa8", "servo motor motion robot arm", "A small geared servo that turns to an angle, with a horn.", 9.95, 0.0134],
-  ["2201", "Sub-micro servo SG51R", "2201 Submicro servo/2201 Submicro Servo SG51R.step", [11.8, 30.1, 24.9], "#2f5fa8", "servo motor motion micro", "A very small servo, 5 g, for light things like eyes or tiny arms.", 5.95, 0.005],
-  ["3777", "TT gear motor", "3777 TT Motor/3777 TT Motor.step", [36.6, 22.4, 70.6], "#e0b21a", "motor geared wheel drive robot car", "The yellow gearbox motor that drives a small wheeled robot.", 2.95, 0.0306],
-  ["711", "DC toy motor", "711 DC Toy Motor/711 DC Toy Motor.step", [20, 17, 38], "#b9bec4", "motor dc spin fan", "A plain 3 V toy motor with a 2 mm shaft that spins fast.", 1.95, 0.0175],
-  ["413", "Large solenoid", "413 Large Solenoid/413 Large Solenoid.step", [24, 29, 69.7], "#8a8f96", "solenoid push pull latch linear motion", "A push-pull solenoid that pulls or pushes when powered.", 14.95],
-  ["805", "Slide switch", "805 slide switch/805 slide switch.step", [4, 11.7, 8], "#2b2b2b", "switch slide on off power", "A small slide switch for turning a circuit on and off.", 0.95],
-  ["562", "10K potentiometer", "562 10K Potentiometer/562 10K Potentiometer.step", [25.3, 17.5, 24.8], "#2f6f4e", "knob dial rotary volume input", "A twist knob that gives a changing resistance, for a dial.", 0.95],
-  ["931", "OLED display 128x32", "931 OLED 128x32 I2C/931 OLED 128x32 I2C.step", [20.6, 34, 2.6], "#1b2a5e", "display screen oled i2c text", "A small flat OLED screen that connects by I2C.", 9.95],
-  ["4440", "OLED display 0.91 inch", "4440 0.91 OLED I2C Display/4440 0.91 OLED I2C Display.step", [21.6, 34.1, 5.5], "#1b2a5e", "display screen oled i2c text", "A tiny 0.91 inch OLED screen on a purple board.", 12.5],
-  ["2652", "BME280 sensor board", "2652 Adafruit BME280/Adafruit BME280.step", [19.1, 17.8, 3], "#7a3ea8", "sensor temperature humidity pressure weather", "A small sensor board that reads temperature, humidity and air pressure.", 14.95],
-  ["3191", "Power relay FeatherWing", "3191 Power Relay FeatherWing/3191 Power Relay FeatherWing.step", [22.9, 50.8, 22.5], "#2f7d4a", "relay switch power board feather", "A board with a relay for switching a lamp, pump or other big load.", 9.95, 0.0168],
-  ["3221", "Toggle switch", "3221 Toggle Switch/3221 Toggle Switch.step", [13.2, 10, 33.3], "#b9bec4", "switch toggle on off lever power", "A metal lever switch that stays where it's flipped.", 0.95, 0.005],
-  ["916", "Metal push button", "916 metal button/916 Metal Button.step", [19, 21.9, 37.2], "#b9bec4", "button push switch metal momentary", "A round metal push button that springs back.", 4.95],
-  ["471", "Arcade button 30 mm", "471 Arcade Button 30mm/471 Arcade Button 30mm.step", [33.9, 34.4, 42.4], "#d24a3a", "button push arcade big red", "A big bright push button for a game or a control panel.", 5.95, 0.012],
-];
-
-export const PARTS: readonly RealPart[] = ROWS.map(([sku, name, path, size, colour, tags, about, price, kg]) => ({
-  id: `adafruit-${sku}`,
-  name,
+const ADA: RealPart[] = (data.parts as Row[]).map((r) => ({
+  id: `adafruit-${r.sku}`,
+  name: r.name,
   maker: "Adafruit",
-  sku,
-  url: `https://www.adafruit.com/product/${sku}`,
-  step: BASE + path.split("/").map(encodeURIComponent).join("/"),
+  sku: r.sku,
+  url: `https://www.adafruit.com/product/${r.sku}`,
+  step: BASE + r.path.split("/").map(encodeURIComponent).join("/"),
   licence: LICENCE,
-  tags: tags.split(" "),
-  about,
-  size: [size[0], size[1], size[2]],
-  colour,
-  price,
-  ...(kg === undefined ? {} : { kg }),
+  tags: r.kinds ?? [],
+  about: r.about,
+  ...(r.size ? { size: [r.size[0], r.size[1], r.size[2]] as Vec } : {}),
+  colour: r.colour,
+  price: r.price,
+  ...(r.kg === undefined ? {} : { kg: r.kg }),
+}));
+const mech = mechanical as { repo: string; commit: string; parts: MechRow[] };
+const MECH: RealPart[] = mech.parts.map((r) => ({
+  id: r.id,
+  name: r.name,
+  maker: r.maker || "Standard",
+  sku: r.sku || "",
+  url: `https://www.step.parts/parts/${r.id}`,
+  step: `https://media.githubusercontent.com/media/${mech.repo}/${mech.commit}/${r.path.split("/").map(encodeURIComponent).join("/")}`,
+  licence: "step.parts (see part page for licence)",
+  tags: r.kinds ?? [],
+  about: r.about,
+  ...(r.size ? { size: [r.size[0], r.size[1], r.size[2]] as Vec } : {}),
+  colour: r.colour,
 }));
 
-const wordsOf = (s: string) =>
-  s
-    .toLowerCase()
-    .split(/[^a-z0-9]+/)
-    .filter(Boolean)
-    .map((w) => w.replace(/s$/, ""));
+export const PARTS: readonly RealPart[] = [...ADA, ...MECH];
+
+const BY_ID = new Map<string, RealPart>();
+for (const p of PARTS) {
+  BY_ID.set(p.id, p);
+  if (p.id.startsWith("adafruit-")) BY_ID.set(p.sku, p);
+}
 
 /** One part by its id, its number, or its number with the maker in front. */
 export function partById(id: string): RealPart | undefined {
   const k = id.trim().toLowerCase();
-  if (!k) return undefined;
-  return PARTS.find((p) => p.id === k || p.sku === k || `${p.maker.toLowerCase()}-${p.sku}` === k);
+  return k ? BY_ID.get(k) : undefined;
 }
 
-/** The parts that best match some words, the nearest first. No words gives the first few. */
+const stem = (w: string) => w.replace(/([^s])s$/, "$1"),
+  // Words that say nothing about a part, so "a stool for the kitchen" doesn't match parts that just happen to say "for".
+  STOP = new Set(
+    "a an the and or of for with to in on at by from is are be as it its this that these those your you my me our we they them their there here can could should would will just make made makes want wants need needs need have has had do does did put get got use using used add adds into than then so if but not no yes any some all also very more most less few many much".split(
+      " ",
+    ),
+  ),
+  wordsOf = (s: string) =>
+    s
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .filter((w) => w.length > 1 && !STOP.has(w))
+      .map(stem);
+
+type Indexed = { p: RealPart; i: number; name: string; nameWords: Set<string>; tagWords: Set<string>; rest: string };
+let INDEX: Indexed[] | undefined;
+const indexed = (): Indexed[] =>
+  (INDEX ??= PARTS.map((p, i) => {
+    const name = p.name.toLowerCase();
+    return { p, i, name, nameWords: new Set(wordsOf(name)), tagWords: new Set(wordsOf(p.tags.join(" "))), rest: `${p.tags.join(" ")} ${p.about}`.toLowerCase() };
+  }));
+
+/** The real parts a sentence names outright: by id ("adafruit-324", "din912_socket_head_cap_screw_m3x12"), or by its whole name. */
+export function partsInText(text: string): RealPart[] {
+  const t = text.toLowerCase(),
+    out: RealPart[] = [],
+    add = (p: RealPart | undefined) => {
+      if (p && !out.includes(p)) out.push(p);
+    };
+  for (const m of t.matchAll(/\badafruit[- ](\d+)\b/g)) add(partById(`adafruit-${m[1]}`));
+  for (const m of t.matchAll(/\bpart\s+([a-z0-9][a-z0-9_-]{2,})\b/g)) add(partById(m[1]));
+  for (const p of PARTS) if (p.name.length > 4 && t.includes(p.name.toLowerCase())) add(p);
+  return out;
+}
+
+/** The kinds of part in the catalogue that have the most, such as "servo" or "sensor", commonest first. */
+export function partKinds(most = 16): { kind: string; count: number }[] {
+  const n = new Map<string, number>();
+  for (const p of PARTS)
+    for (const k of p.tags) {
+      const one = k.trim().replace(/\s+/g, " ").toLowerCase();
+      if (one.length > 2 && one !== "components & parts") n.set(one, (n.get(one) ?? 0) + 1);
+    }
+  return [...n]
+    .map(([kind, count]) => ({ kind, count }))
+    .sort((a, b) => b.count - a.count || a.kind.localeCompare(b.kind))
+    .slice(0, most);
+}
+
+/** The parts that best match some words, the nearest first. No words gives none. */
 export function findParts(query: string, most = 8): RealPart[] {
   const q = query.trim().toLowerCase(),
-    want = wordsOf(q);
-  if (!want.length) return PARTS.slice(0, most);
-  const scored = PARTS.map((p, i) => {
-    const hay = `${p.id} ${p.name} ${p.tags.join(" ")} ${p.about}`.toLowerCase(),
-      got = new Set(wordsOf(hay));
-    const hits = want.filter((w) => got.has(w) || hay.includes(w)).length;
-    return { p, i, score: hits + (hay.includes(q) ? 2 : 0) + (p.name.toLowerCase().includes(q) ? 1 : 0) };
-  }).filter((x) => x.score > 0);
-  scored.sort((a, b) => b.score - a.score || a.i - b.i);
-  return scored.slice(0, most).map((x) => x.p);
+    want = [...new Set(wordsOf(q))];
+  if (!want.length) return [];
+  const scored: { x: Indexed; score: number }[] = [];
+  for (const x of indexed()) {
+    const inName = want.filter((w) => x.nameWords.has(w)).length,
+      inTags = want.filter((w) => x.tagWords.has(w)).length,
+      anywhere = want.filter((w) => x.name.includes(w) || x.rest.includes(w)).length;
+    let score = inName * 4 + inTags * 2 + anywhere;
+    if (x.name.includes(q)) score += 6;
+    if (x.name.startsWith(q)) score += 6;
+    if (inName === want.length) score += 4;
+    if (/^\d+$/.test(q) && x.p.sku === q) score += 20;
+    if (score > 0) scored.push({ x, score });
+  }
+  scored.sort((a, b) => b.score - a.score || a.x.name.length - b.x.name.length || a.x.i - b.x.i);
+  return scored.slice(0, most).map((s) => s.x.p);
 }

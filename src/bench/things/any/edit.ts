@@ -1,4 +1,5 @@
 // Changes to one piece of a design: another size, another material, out, or one more in. Only what somebody asked for is written into the idea, and everything else is worked out from that again. What's said about it comes from laying the thing out before and after, so it's what really happened. Buttons, the change job and the tool server all call these.
+import { partById } from "../../parts/catalog";
 import type { Vec } from "../../sim/engine";
 import { lay, swept } from "../lay";
 import { STOCK } from "../parts";
@@ -152,6 +153,18 @@ export function putIn(from: Idea, part: Omit<Named, "id">): Edited & { id: strin
     const q = now.get(id); if (!q) return { idea: from, says: `${up(part.name)} isn't something that's part of the design itself.` }; const plain = !part.shape && wholeOf(next).unknown.some((n) => n.toLowerCase() === part.name.trim().toLowerCase());
     return [`Put in ${q.n > 1 ? `${q.n} ${more(call(q))}` : many(q) ? call(q) : an(call(q))}, ${place(q, now)}.${plain ? " Nobody here knows what that looks like, so it's a plain shape for now." : ""}`, ...knock(was, now, new Set([id]))].join(" ");
   }), id };
+}
+
+/** The same piece as a real part people can buy: the real part's shape and size take over, and with them its weight and price. */
+export function repart(from: Idea, id: string, partId: string): Edited {
+  const real = partById(partId), idea = numbered(from), was = look(idea), p = was.get(id);
+  if (!real) return { idea: from, says: `There's no real part called "${partId}".` }; if (!p) return lost(from); if (p.circuit) return circuits(from, p);
+  if (idea.parts.find((x) => x.id === id)?.part === real.id) return { idea: from, says: `${up(named(p))} ${are(p)} the ${real.name} already.` };
+  const next = write(idea, was, id, ({ shape: _shape, size: _size, like: _like, ...n }) => ({ ...n, part: real.id }));
+  return done(from, next, (now) => {
+    const q = now.get(id); if (!q) return lost(from); const s = change(q.shape, p.size, q.size);
+    return [`${up(named(q))} ${are(q)} ${an(low(real.name))} now${q.shape === "bought" ? ", bought ready made" : ""}${s ? `, ${s}` : ""}. Its real size, weight and price are used.`, ...knock(was, now, new Set([id]))].join(" ");
+  });
 }
 
 /** Which part each one stands on, by its place in the list. The first stands on nothing, and one nobody gave a place goes on the first. */

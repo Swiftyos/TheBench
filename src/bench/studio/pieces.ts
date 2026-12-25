@@ -2,7 +2,7 @@
 import { drawnOf, slotId } from "../draw/idea";
 import { isMaterial, MATERIALS, type Material } from "../materials";
 import { chosen } from "../things/any/family";
-import { are, became, couldBe, howMany, knock, look, move, named, nudge, numbered, putIn, reform, resize, restuff, sizeSays, stickOn, takeOut, type Edited, type Seen, type Size } from "../things/any/edit";
+import { are, became, couldBe, howMany, knock, look, move, named, nudge, numbered, putIn, reform, repart, resize, restuff, sizeSays, stickOn, takeOut, type Edited, type Seen, type Size } from "../things/any/edit";
 import type { Stuck } from "../things/any/stuck";
 import type { Idea } from "../things/any/way";
 import type { Vec } from "../sim/engine";
@@ -47,6 +47,8 @@ export function stuffPiece(p: Plan, id: string, of: Of): Turned {
   const d = drewOf(p); if (!d) return onIdea(p, (i) => restuff(i, id, of)); const s = piecesOf(p).get(id); if (!s) return { plan: p, says: GONE }; const who = up(named(s)); if (s.shape === "bought") return { plan: p, says: `${who} ${are(s) === "are" ? "come" : "comes"} ready made.` }; if (s.of === of) return { plan: p, says: `${who} ${are(s)} ${s.stuff ?? of} already.` }; const first = drawnStuff(d, id) === of; if (!first && !couldBe(s).includes(of)) return { plan: p, says: `${who} can't be ${of}.` };
   const said = first && (p.tune.of === undefined || p.tune.of === p.made!.of); return { plan: beside(p, id, ({ of: _, ...o }) => (said ? o : { ...o, of })), says: `${who} ${are(s)} ${of} now.` };
 }
+/** The piece as a real part people can buy, by its catalogue id. */
+export function repartPiece(p: Plan, id: string, part: string): Turned { return onIdea(p, (i) => repart(i, id, part)); }
 export function dropPiece(p: Plan, id: string): Turned {
   if (!drewOf(p)) return onIdea(p, (i) => takeOut(i, id)); const all = piecesOf(p), s = all.get(id); if (!s) return { plan: p, says: GONE }; if (all.size < 2) return { plan: p, says: `${up(named(s))} ${are(s)} all there is.` }; return { plan: beside(p, id, (o) => ({ ...o, out: true })), says: `Took out ${named(s)}.` };
 }

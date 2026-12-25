@@ -3,7 +3,7 @@ import type { Row } from "../docs";
 import { say } from "../studio/plan";
 
 /** `no` is its number on the drawings, `n` how many or how much. */
-export type Line = { no: string; n: string; what: string; notes: string[]; price: number; /** Where the price is from, if it's a shop's or worked out from one. */ from?: { says: string; why?: string; page?: string } };
+export type Line = { no: string; n: string; what: string; notes: string[]; price: number; /** Its price is set by the supplier, so it stays out of totals. */ varies?: true; /** Where the price is from, if it's a shop's or worked out from one. */ from?: { says: string; why?: string; page?: string } };
 export type List = { /** Boards, lengths, cloth and filament for the parts made at home. */ stuff: Line[]; buy: Line[]; /** On top of the total, because it isn't needed for it to work. */ paint: Line[]; /** What it comes to, paint left out. */ sum: number; /** Months the shops' prices were seen in, as 2026-12. */ seen: string[] };
 const num = (v: unknown) => Number(v) || 0, text = (v: unknown) => String(v ?? ""), stop = (t: string) => t.replace(/\.?$/, "."), and = (l: string[]) => (l.length < 2 ? l.join("") : `${l.slice(0, -1).join(", ")} and ${l.at(-1)}`), low = (t: string) => (/^[A-Z][a-z]/.test(t) ? t[0].toLowerCase() + t.slice(1) : t);
 const WHY: Record<string, string> = { "worked out": "Worked out from another size", "by weight": "Reckoned by weight" };
@@ -27,7 +27,7 @@ export function shopping(parts: Row[], mats: Row[]): List {
   // What's cut from the same length of something is one line: a whole one, and what comes out of it.
   const cut = new Map<string, Row[]>(); for (const r of parts) if (r.how === "Buy" && r.cut_from) cut.set(text(r.cut_from), [...(cut.get(text(r.cut_from)) ?? []), r]);
   const off = [...cut].map(([from, l]): Line => { const m = /^(\d+)(?: ×|( m) of) (.+)$/.exec(from), what = m?.[3] ?? from; return { no: l.map((r) => text(r.item)).join(", "), n: `${m?.[1] ?? 1}${m?.[2] ?? ""}`, what: what[0].toUpperCase() + what.slice(1), notes: [`Search for ${text(l[0].search_for)}`, `Cut ${and(l.map((r) => `the ${low(text(r.part).split(/[,:]/)[0])} (${text(r.size)})`))} from it`], price: l.reduce((a, r) => a + num(r.usd_total_nominal), 0) }; });
-  const buy = [...off, ...parts.filter((r) => r.how === "Buy" && !r.cut_from).map((r): Line => ({ no: text(r.item), n: text(r.qty), what: text(r.part), notes: [r.search_for && r.search_for !== r.part ? `Search for ${text(r.search_for)}` : "", text(r.note).replace(/^./, (c) => c.toUpperCase())].filter(Boolean), price: num(r.usd_total_nominal) }))].sort((p, q) => q.price - p.price);
+  const buy = [...off, ...parts.filter((r) => r.how === "Buy" && !r.cut_from).map((r): Line => { const varies = /varies/i.test(text(r.usd_total_nominal)) || /price varies/i.test(text(r.note)); return { no: text(r.item), n: text(r.qty), what: text(r.part), notes: [r.search_for && r.search_for !== r.part ? `Search for ${text(r.search_for)}` : "", text(r.note).replace(/^./, (c) => c.toUpperCase())].filter(Boolean), price: varies ? 0 : num(r.usd_total_nominal), ...(varies ? { varies: true } : {}) }; })].sort((p, q) => q.price - p.price);
   return { stuff, buy, paint: paints.map((r) => ({ ...line(r), notes: [stop(text(r.note).replace(/^./, (c) => c.toUpperCase()))] })), sum: [...stuff, ...buy].reduce((a, r) => a + r.price, 0), seen: [...new Set(rest.map((r) => text(r.seen)).filter(Boolean))].sort() };
 }
 /** "December 2026", or the first and the last of several. */

@@ -8,7 +8,7 @@ import { readStep, type StepMesh } from "./step";
 
 export type LoadedPart = { part: RealPart; mesh: StepMesh /** This call fetched the file instead of finding it saved. */; downloaded: boolean };
 /** What the designer needs to draw a catalogue part as a bought thing. */
-export type PartLook = { name: string; bits: Bit[]; kg: number; price: number; search: string };
+export type PartLook = { name: string; bits: Bit[]; kg: number; price: number /** The supplier sets the price, so it stays out of totals. */; varies?: true; search: string };
 
 const meshes = new Map<string, StepMesh>();
 const memory = new Map<string, Uint8Array>();
@@ -131,5 +131,5 @@ export function partLook(id: string, size: Vec, open = false): PartLook | undefi
   const mesh = meshes.get(part.id),
     guess = lookalike(part.name, size, open);
   const bits: Bit[] = mesh ? [{ s: { k: "mesh", p: mesh.positions, t: mesh.triangles }, c: part.colour }] : guess.bits;
-  return { name: part.name, bits, kg: part.kg ?? guess.kg ?? 0.05, price: part.price, search: `${part.name} — ${part.url}` };
+  return { name: part.name, bits, kg: part.kg ?? guess.kg ?? 0.05, price: part.price ?? 0, ...(part.price === undefined ? { varies: true } : {}), search: `${part.name} — ${part.url}` };
 }

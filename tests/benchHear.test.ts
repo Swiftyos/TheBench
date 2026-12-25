@@ -12,6 +12,27 @@ const BENCH = plan({ name: "Custom wooden bench", ask: "a bench for the hall", t
 const id = (p: Plan, name: string) => [...piecesOf(p).values()].find((s) => s.name.toLowerCase() === name)!.id, at = (p: Plan, name: string) => [...piecesOf(p).values()].find((s) => s.name.toLowerCase() === name);
 const did = (p: Plan, words: string, about?: string) => { const t = hear(p, words, about); expect(t, `"${words}" wasn't understood`).not.toBeNull(); return t!; }, thin = (p: Plan, name: string) => Math.min(...at(p, name)!.size), vol = (p: Plan, name: string) => at(p, name)!.size.reduce((a, v) => a * v, 1);
 
+describe("a real part", () => {
+  it("turns a piece into a catalogue part the person named, and puts one in when no piece is named", () => {
+    const finial = id(COAT, "finial"),
+      said = did(COAT, "use the Breadboard-friendly SPDT Slide Switch (part adafruit-805)", finial);
+    expect(said.plan).not.toBe(COAT);
+    expect(ideaOf(said.plan).parts.find((x) => x.id === finial)?.part).toBe("adafruit-805");
+    expect(at(said.plan, "finial")!.shape).toBe("bought");
+    const added = did(COAT, "Use the Breadboard-friendly SPDT Slide Switch (part adafruit-805)");
+    expect(ideaOf(added.plan).parts.some((x) => x.part === "adafruit-805")).toBe(true);
+    expect(hear(COAT, "use the thing that does the thing")).toBeNull();
+  });
+  it("hears a standard mechanical part by its name and id", () => {
+    const finial = id(COAT, "finial"),
+      said = did(COAT, "use the ISO 4762 socket head cap screw, M3 x 12 (part iso4762_socket_head_cap_screw_m3x12)", finial);
+    expect(ideaOf(said.plan).parts.find((x) => x.id === finial)?.part).toBe("iso4762_socket_head_cap_screw_m3x12");
+    expect(at(said.plan, "finial")!.shape).toBe("bought");
+    const added = did(COAT, "Use the DIN 125 flat washer, M3 (part din125_flat_washer_m3)");
+    expect(ideaOf(added.plan).parts.some((x) => x.part === "din125_flat_washer_m3")).toBe(true);
+  });
+});
+
 describe("a size", () => {
   it("goes the way the word says", () => {
     for (const w of ["make the hooks thicker", "the hooks are too thin", "thicker hooks please", "could you make the hooks a bit thicker?"]) expect(thin(did(COAT, w).plan, "hook"), w).toBeGreaterThan(thin(COAT, "hook"));

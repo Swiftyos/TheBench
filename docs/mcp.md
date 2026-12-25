@@ -24,7 +24,7 @@ Contents:
 | Tool | What it does |
 | --- | --- |
 | `catalogue` | Lists every kind of thing the Bench can design, and the parts each kind can have. |
-| `find_parts` | Searches real parts you can buy, each with a STEP file of its real shape, and gives their id, size and price. Given an id it downloads and saves that STEP file, so a design named after that part uses the real thing. |
+| `find_parts` | Searches a catalogue of thousands of real parts and standard hardware, each with a STEP file of its real shape: Adafruit products with prices, weights and shop pages, and standard screws, washers, bearings, gears, pulleys, spacers, servos and motors from step.parts (sizes measured from the files; standard prices vary by supplier). Gives their id, size and price when known. Given an id it downloads and saves that STEP file, so a design named after that part uses the real thing. `node scripts/parts-catalog.mjs` rebuilds the Adafruit list from the maker's CAD repository and shop pages; `node scripts/parts-mechanical.mjs` rebuilds the mechanical list from step.parts. |
 | `start_design` | Turns a person's own words into a first design: every size, motor, battery, board and wire, built in 3D and checked. |
 | `read_design` | Shows what a design measures, every setting with the values it allows, and who decided what. |
 | `change_design` | Changes settings, parts, colours, or the numbers it's held to. Everything else is worked out again. |

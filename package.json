@@ -8,6 +8,8 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
+    "catalog:parts": "node scripts/parts-catalog.mjs",
+    "catalog:mechanical": "node scripts/parts-mechanical.mjs",
     "test": "node scripts/check.mjs fast",
     "format": "biome format --write",
     "lint": "biome lint",

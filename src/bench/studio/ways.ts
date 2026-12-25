@@ -1,5 +1,5 @@
 // How a thing is put together, out of twenty ways. The model is asked up to three times, as a word and as a letter, forwards and backwards, because each form leans its own way. Words that say it outright count beside that. Code adds it up, stops as soon as it's plain, and says when it isn't sure.
-import { PARTS, partById } from "../parts/catalog";
+import { findParts, partById, partsInText } from "../parts/catalog";
 import type { ChatTurn } from "../../lib/localModel";
 import type { Question } from "../machine/blocks/interview";
 import { LAID, roleOf } from "../things/any";
@@ -124,14 +124,19 @@ const LISTS: Shown[] = [
 ];
 /** What the first question said it is. `how` is the kind of making. */
 type Thing = { thing: string; works?: string; how?: string };
-const told = (ask: string, says: string) => `Someone wants to make: "${ask}"\nIt is: ${says}`, PART = { type: "object", additionalProperties: false, required: ["name", "count", "on", "side", "does"], properties: { name: { type: "string", maxLength: 32 }, count: { type: "integer", minimum: 1, maximum: 24 }, on: { type: "string", maxLength: 32 }, side: { type: "string", enum: LIST_SIDES }, does: { type: "string", maxLength: 60 }, part: { type: "string", enum: PARTS.map((p) => p.id), description: `Only when this piece is a real part the person asked for, one that can be bought: the catalogue id, one of ${PARTS.map((p) => `${p.id} (${p.name})`).join(", ")}. Leave it out for every other piece.` } } };
+const told = (ask: string, says: string) => `Someone wants to make: "${ask}"\nIt is: ${says}`, PART = { type: "object", additionalProperties: false, required: ["name", "count", "on", "side", "does"], properties: { name: { type: "string", maxLength: 32 }, count: { type: "integer", minimum: 1, maximum: 24 }, on: { type: "string", maxLength: 32 }, side: { type: "string", enum: LIST_SIDES }, does: { type: "string", maxLength: 60 }, part: { type: "string", maxLength: 40, description: "Only when this piece is a real part the person asked for, one that can be bought: its id from the real parts listed in the message. Leave it out for every other piece." } } };
 /** Its parts, how many, what each is on, and roughly how big it all is. No shapes and no sizes of parts: a small model is good at naming and poor at measuring. This is for things nobody knows: what's near one the bench knows starts from that instead. */
-export const askParts = (ask: string, w: Thing): Question => ({ id: "parts", messages: [{ role: "system", content: `You design things people can build at home. List the parts of the finished thing. Reply with JSON.
+export const askParts = (ask: string, w: Thing): Question => {
+  // The catalogue holds hundreds of parts, so the planner only sees the few nearest the words, not all of them.
+  const named = partsInText(ask), real = [...named, ...findParts(ask, 10).filter((p) => !named.includes(p))].slice(0, 10),
+    picked = real.length ? `\nReal parts the Bench has that may fit, each with a STEP file: ${real.map((p) => `${p.id} = ${p.name}`).join("; ")}.${named.length ? ` The person named ${named.length > 1 ? "these" : "this"}: ${named.map((p) => p.id).join(", ")}. The piece that is ${named.length > 1 ? "each one" : "it"} must have that id as part.` : ""} If a part is one of these, give it that id as part.` : "";
+  return { id: "parts", messages: [{ role: "system", content: `You design things people can build at home. List the parts of the finished thing. Reply with JSON.
 of: what most of it is made of.
 wide, deep, tall: the size of the whole finished thing in millimetres. Wide is left to right, deep is front to back, tall is up. A coffee mug is 120 wide, 85 deep, 95 tall. A chair is 450 wide, 500 deep, 850 tall. A phone is 75 wide, 8 deep, 150 tall.
 parts: every part it has, starting with the one that carries the rest. Give each part a plain name of one to three words that says what it is: leg, lid, axle, stem, shade, hinge. count is how many there are. on is the earlier part it is fixed to, and side is where on that part it goes.
-Only parts of the finished thing. No tools, screws, glue or paint.` }, ...LISTS.flatMap(([q, says, of, wide, deep, tall, parts]): ChatTurn[] => [{ role: "user", content: told(q, says) }, { role: "assistant", content: JSON.stringify({ of, wide, deep, tall, parts }) }]), { role: "user", content: told(ask.replace(/\s+/g, " ").trim().slice(0, 300), `${w.thing}.${w.works ? ` ${w.works}` : ""}`) }],
-  schema: { type: "object", additionalProperties: false, required: ["of", "wide", "deep", "tall", "parts"], properties: { of: { type: "string", enum: LIST_OF }, ...Object.fromEntries(["wide", "deep", "tall"].map((k) => [k, { type: "integer", minimum: 5, maximum: 6000 }])), parts: { type: "array", minItems: 1, maxItems: 12, items: PART } } } });
+Only parts of the finished thing. No tools, screws, glue or paint.` }, ...LISTS.flatMap(([q, says, of, wide, deep, tall, parts]): ChatTurn[] => [{ role: "user", content: told(q, says) }, { role: "assistant", content: JSON.stringify({ of, wide, deep, tall, parts }) }]), { role: "user", content: told(ask.replace(/\s+/g, " ").trim().slice(0, 300), `${w.thing}.${w.works ? ` ${w.works}` : ""}`) + picked }],
+  schema: { type: "object", additionalProperties: false, required: ["of", "wide", "deep", "tall", "parts"], properties: { of: { type: "string", enum: LIST_OF }, ...Object.fromEntries(["wide", "deep", "tall"].map((k) => [k, { type: "integer", minimum: 5, maximum: 6000 }])), parts: { type: "array", minItems: 1, maxItems: 12, items: PART } } } };
+};
 const lean = (p: Named): Named => Object.fromEntries(Object.entries(p).filter(([, v]) => v !== undefined && v !== "")) as Named;
 /** The list, if there's a thing to build in it. */
 export function readParts(a: Record<string, unknown>): Rough | null {

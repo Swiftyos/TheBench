@@ -1,16 +1,17 @@
 // What somebody says about the pieces of a design made from scratch, read by plain rules and done at once: "make the hooks thicker", "take the dividers out", "add a drawer under the top". Nothing is guessed. If any of it isn't plain, all of it is left for the model.
+import { partById, partsInText } from "../parts/catalog";
 import { wholeOf } from "../things/any";
 import { became, change, dims, knock, named, nextSold, nudged, resize, restuff, sizeSays, soldBy, STEP, type Dim, type Seen } from "../things/any/edit";
 import type { Of, Side, Spot } from "../things/pieces";
 import { figures } from "./brief";
-import { addPiece, countPiece, dropPiece, drewOf, ideaOf, movePiece, numbers, piecesOf, sizePiece, stuffPiece, type Turned } from "./pieces";
+import { addPiece, countPiece, dropPiece, drewOf, ideaOf, movePiece, numbers, piecesOf, repartPiece, sizePiece, stuffPiece, type Turned } from "./pieces";
 import { fromScratch, knobs, say, turn, type Knob, type Plan } from "./plan";
 import { solve, spanOf } from "./redraw";
 
 /** Which way a size goes. `all` is every way at once. */
 type Way = "all" | "wide" | "deep" | "tall" | "long" | "thick" | "across";
 type Place = { on?: string; side?: Side; spot?: Spot; /** Worked out from which side it's on now. */ to?: "left" | "right" | "front" | "back" };
-type Do = { k: "out" } | { k: "count"; to?: number; by?: number; times?: number } | { k: "size"; way?: Way; to?: number; by?: number; times?: number; /** Only if it isn't at least that, or at most. */ if?: "least" | "most" } | { k: "stuff"; of: Of; loose?: boolean } | ({ k: "move" } & Place) | ({ k: "in"; name: string; n: number } & Place) | { /** A number in the drawing, by its own name. */ k: "set"; key: string; to?: number; times?: number } | { k: "cant"; says: string };
+type Do = { k: "out" } | { k: "count"; to?: number; by?: number; times?: number } | { k: "size"; way?: Way; to?: number; by?: number; times?: number; /** Only if it isn't at least that, or at most. */ if?: "least" | "most" } | { k: "stuff"; of: Of; loose?: boolean } | ({ k: "move" } & Place) | ({ k: "in"; name: string; n: number } & Place) | { /** A number in the drawing, by its own name. */ k: "set"; key: string; to?: number; times?: number } | { k: "cant"; says: string } | { /** A real part from the catalogue, by its id. */ k: "part"; id: string };
 type Op = { ids: string[]; /** They said "the whole thing", or its name. */ whole?: boolean; do: Do };
 
 const STUFFS: [RegExp, Of][] = [[/\b(?:acrylic|perspex|plexiglass|(?:clear|transparent|see-through) plastic)\b/, "clear plastic"], [/\bglass\b/, "glass"], [/\bmirror(?:ed)?\b/, "mirror"], [/\b(?:plywood|ply)\b/, "plywood"], [/\b(?:oak|walnut|maple|beech|mahogany|teak|hardwood)\b/, "hardwood"], [/\bbamboo\b/, "bamboo"], [/\bcork\b/, "cork"], [/\b(?:softwood|wooden|wood|timber|pine|cedar|spruce|birch)\b/, "wood"], [/\b(?:steel|iron|metal)\b/, "steel"], [/\balumini?um\b/, "aluminium"], [/\bcopper\b/, "copper"], [/\bbrass\b/, "brass"], [/\bpvc(?: pipe)?\b/, "PVC pipe"], [/\b(?:3d[- ])?printed(?: plastic)?\b|\bplastic\b|\bpla\b/, "printed plastic"],
@@ -64,6 +65,7 @@ const ALONG = "Pieces go to a place, not so many millimetres along. Say which: n
 function read(t: string): Op | null {
   const own = /\[(s-[^\]]+)\]/.exec(t); if (own) { const set = (d: { to?: number; times?: number }, ...had: (RegExp | string)[]): Op | null => (rest(t, own[0], ...had) ? null : { ids: [], do: { k: "set", key: own[1], ...d } }), v = re(LEN).exec(t) ?? /\b(\d+(?:\.\d+)?)\b/.exec(t); if (/\{/.test(t)) return null; if (v) return set({ to: v[2] ? mm(v[1], v[2]) : Number(v[1]) }, v[0]); const up = /\b(?:bigger|larger|higher|taller|longer|wider|deeper|thicker|more|up)\b/.exec(t), down = /\b(?:smaller|lower|shorter|narrower|shallower|thinner|less|fewer|down)\b/.exec(t); return up && !down ? set({ times: STEP }, up[0]) : down && !up ? set({ times: 1 / STEP }, down[0]) : null; }
   const ids = whose(t), whole = /\{\}/.test(t) && !ids.length, op = (d: Do, who = ids): Op => ({ ids: who, ...(whole ? { whole } : {}), do: d }); let m: RegExpExecArray | null; if (/\{[^{}]*\|/.test(t)) return op({ k: "cant", says: /\{([^{}]*\|[^{}]*)\}/.exec(t)![1] });
+  const namedPart = partsInText(t)[0]; if (namedPart && !/\{\}/.test(t)) { const gone = t.replace(new RegExp(namedPart.name.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).join("[^a-z0-9]*"), "g"), " ").replace(/\badafruit[- ]\d+\b/g, " ").replace(/\bpart\s+[a-z0-9][a-z0-9_-]*\b/g, " ").replace(/\b(?:adafruit|replace|swap)\b/g, " "); if (!rest(gone)) return op({ k: "part", id: namedPart.id }); }
   // ---- out ----
   const OUT = [/\b(?:remove|delete|drop|lose|scrap|ditch|omit|skip|bin|get rid of|do(?:es)? without|(?:leave|take|cut|pull|strip) (?:out|off|away)|without|no more|no)\b/, /\b(?:don't|do not|doesn't|does not|no longer) (?:want|need|like|have)\b/, /\b(?:can|should|must|has to|have to) go(?: away)?$/, /\b(?:isn't|aren't|is not|are not) needed\b/, /\b(?:take|pull|leave|strip|get)\b(?=.*\b(?:out|off|away)$)/];
   for (const o of OUT) if (o.test(t)) { if ((m = re(`\\b(\\d+|one|an?) (?:of )?(?:the )?${T}`).exec(t))) { if (!rest(t, o, m[0], /\b(?:out|off|away)\b/)) return op({ k: "count", by: -(Number(m[1]) || 1) }); } if (ids.length && !rest(t, o, /\b(?:out|off|away|altogether|completely)\b/)) return op({ k: "out" }); }
@@ -149,6 +151,15 @@ export function hear(p: Plan, words: string, about?: string): Turned | null {
   if (!fromScratch(p) || !words.trim()) return null; const all = piecesOf(p), here = about && all.has(about) ? about : undefined, drawn = !!drewOf(p), /* The numbers in a drawing have names of their own. A short one, "width", is a piece's when there's a piece in the sentence. */ own = drawn ? knobs(p).filter((k) => k.key.startsWith("s-")) : [], keyed = (t: string, l: Knob[]) => [...l].sort((a, b) => b.name.length - a.name.length).reduce((s, k) => s.replace(new RegExp(`\\b(?:the )?${k.name.toLowerCase().replace(/[^a-z0-9 ]/g, ".")}\\b`), `[${k.key}]`), t), long = own.filter((k) => k.name.includes(" ")), bare = (t: string) => (/\{[^}]/.test(t) || /\[/.test(t) ? t : keyed(t, own.filter((k) => !long.includes(k)))), list = jobs(bare(marked(keyed(figures(words.replace(/[’‘]/g, "'")).t, long), [...all.values()], [p.name, p.made!.thing, p.made!.name], here))); if (!list) return null; let plan = p, last: { ids: string[]; whole?: boolean } | undefined; const says: string[] = [], because = `You said "${words.length > 60 ? `${words.slice(0, 57)}…` : words}"`, note = (what: string, pick: string) => { plan = { ...plan, log: [...plan.log, { who: "you", what, pick, because }] }; };
   for (const { ids, whole, do: o } of list) {
     if (drawn && (o.k === "in" || o.k === "move" || (o.k === "cant" && o.says === ALONG))) return null; if (o.k === "set") { const t = setTo(plan, knobs(plan).find((k) => k.key === o.key), o); if (!t) return null; says.push(t.says); if (t.plan !== plan) { plan = t.plan; note(t.what, t.pick); } continue; }
+    if (o.k === "part") {
+      const real = partById(o.id); if (!real) return null;
+      if (!ids.length && !whole && !here && !last) { const t = addPiece(plan, { name: real.name, part: real.id }); if (t.redraw) return null; says.push(t.says); if (t.plan !== plan) { plan = t.plan; note(cap(real.name), real.name); if (t.id) last = { ids: [t.id] }; } continue; }
+      const who = ids.length ? { ids } : (last ?? (here ? { ids: [here] } : { ids: [], whole: true }));
+      if (!who.ids.length) return null;
+      for (const id of who.ids) { const s = piecesOf(plan).get(id); if (!s) continue; const t = repartPiece(plan, id, real.id); if (t.redraw) return null; says.push(t.says); if (t.plan !== plan) { plan = t.plan; note(cap(s.name), real.name); } }
+      last = who;
+      continue;
+    }
     if (o.k === "cant") { const l = o.says.includes("|") ? o.says.split("|").flatMap((i) => { const s = all.get(i); return s ? [named(s)] : []; }) : undefined; return { plan: p, says: l ? `Which one: ${and(l, "or")}?` : o.says }; }
     if (o.k === "in") { const on = o.on ? piecesOf(plan).get(o.on)?.name : undefined, made = { name: o.name, ...(o.n > 1 ? { count: o.n } : {}), ...(on ? { on } : {}), ...(o.side || o.to ? { side: o.side ?? o.to } : {}), ...(o.spot ? { spot: o.spot } : {}) }; if (wholeOf({ ...ideaOf(plan), parts: [...ideaOf(plan).parts, made] }).unknown.some((x) => x.toLowerCase() === o.name)) return null; const t = addPiece(plan, made); says.push(t.says); if (t.plan !== plan) { plan = t.plan; note(cap(o.name), "Put in"); if (t.id) last = { ids: [t.id] }; } continue; }
     const who = ids.length ? { ids } : whole ? { ids: [], whole } : (last ?? (here ? { ids: [here] } : { ids: [], whole: true })); last = who;
