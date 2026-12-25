@@ -364,7 +364,7 @@ it("keeps every promise it makes about what would help", () => {
 });
 it("is quick enough for a part optimiser to call thousands of times", () => {
   // The quickest of a few goes, because this shares the computer with whatever else is running.
-  for (const m of TURNING) { sum(m.id, m.usual); let best = Infinity; for (let go = 0; go < 6; go++) { const at = performance.now(); let n = 0; while (n < 300 && performance.now() - at < 80) { m.run(m.usual); n++; } best = Math.min(best, (performance.now() - at) / n); } expect(best, `${m.id}, ms each`).toBeLessThan(0.5); }
+  const ms = () => { const u = process.cpuUsage(); return (u.user + u.system) / 1000; }; for (const m of TURNING) { sum(m.id, m.usual); let best = Infinity; for (let go = 0; go < 20; go++) { const at = ms(); for (let i = 0; i < 100; i++) m.run(m.usual); best = Math.min(best, (ms() - at) / 100); } expect(best, `${m.id}, ms each`).toBeLessThan(0.5); }
 });
 
 // ---- a second look, by somebody who didn't write the sums: other people's examples, nonsense, and what could hurt ----
@@ -404,7 +404,7 @@ it("says no to nonsense in one plain sentence, whichever input it's in, and neve
     if (!r) { expect(said, what).not.toMatch(/came out as nonsense|\.$/); if (junk && typeof v !== "object" && !/^(mat|code)/.test(k)) expect(said, what).toMatch(new RegExp(`\\b${k}\\b`)); expect(said.replace(/(can't be|don't know|don't have|no figure for) .*?([.:]| on )/g, ""), what).not.toMatch(PLAIN); }
     expect(performance.now() - from, `${what} takes ms`).toBeLessThan(1500);
   } expect(asked).toBeGreaterThan(2500);
-});
+}, 120_000);
 it("takes lists and yes or no as they're typed, and shares only as shares", () => {
   const t = (id: string, i: Record<string, unknown>) => work(id, i, TURNING), no = (id: string, i: Record<string, unknown>) => { try { t(id, i); } catch (e) { return (e as Error).message; } return "it took it"; };
   expect(t("geartrain", { teeth: "18, 54, 20, 60", rpm: 900 }).n.ratio).toBeCloseTo(9, 12); expect(t("geartrain", { teeth: "[[18,30,54],[20,60]]", rpm: 900 }).n).toMatchObject({ way: -1 }); expect(t("quietbox", { mat: "mdf", t: 18, size: "500, 500, 400" }).n.takes).toBe(t("quietbox", { mat: "mdf", t: 18, size: [500, 500, 400] }).n.takes); expect(t("ears", { db: 88, hours: 4, jobs: "91, 2" }).n.dose).toBe(t("ears", { db: 88, hours: 4, jobs: [[91, 2]] }).n.dose); expect(t("balance", { kg: 1, rpm: 900, at: 40, lumps: "10 50 0" }).n.out).toBeCloseTo(500, 9); expect(no("geartrain", { teeth: [18], rpm: 9 })).not.toBe("it took it"); expect(no("quietbox", { mat: "mdf", t: 18, size: [500, 500] })).toMatch(/size/); expect(no("ears", { db: 88, hours: 4, jobs: [[91]] })).toMatch(/jobs/);

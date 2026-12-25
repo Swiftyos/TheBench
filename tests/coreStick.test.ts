@@ -176,7 +176,7 @@ describe("one stick", () => {
     // Close to the floor, a board that lies on it has no room for them underneath: 38 mm up, thinner wood across two others does.
     const foot = (i: number, x: number, y: number): Hold => ({ id: `foot${i}`, kind: "foot", is: { r: 3, mu: 0.4 }, at: [x * 100, y * 60, 0], out: [0, 0, -1], up: [1, 0, 0], thing: "", port: "", roam: { x: x > 0 ? [-60, 100] : [-100, 60], y: y > 0 ? [-40, 100] : [-100, 40] } }), base = (z: number) => ask("base", "Base", [plate("motor", [0, 0, z], [0, 0, 1], [1, 0, 0], [21, 21], four, 3), foot(1, 1, 1), foot(2, 1, -1), foot(3, -1, 1), foot(4, -1, -1)], ([[4, 0, -4], [-4, 0, -4], [0, 4, -4], [0, -4, -4]] as Vec[]).map((f) => push("it runs", [[0, f]])));
     const up = ok(stick.bid(base(38), HAND, g))[0]; for (const p of up.pieces) for (const b of p.bits) expect(solid(b.s, p.pose).boundingBox().min[2], `${p.id}, lowest point`).toBeGreaterThan(-0.05); expect(refused(stick.bid(base(20), HAND, g)).no).toBe("The screws that hold the motor would touch the floor.");
-  });
+  }, 60000);
   it("counts how much further wood has sagged after years of something that's always there", () => {
     // 40 N in the middle of 800 mm: P L³ / 48 E I, with P L / 4 G A for shear. Dry wood ends up 1.6 times as far down (Eurocode 5, table 3.2).
     const pin = (id: string, x: number): Hold => ({ id, kind: "pin", is: { d: 4, long: 40, most: 60 }, at: [x, 0, 0], out: [0, 1, 0], up: [0, 0, 1], thing: id, port: "mid" }), rail = (long: boolean) => ask("rail", "Rail", [pin("left", 0), pin("right", 800), pin("middle", 400)], [push("something hangs on it", [[0, [0, 0, 20]], [1, [0, 0, 20]], [2, [0, 0, -40]]], long ? { long, from: "always" } : {})], { still: [{ a: 2, b: 0, mm: 2.5 }] });

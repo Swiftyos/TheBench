@@ -25,8 +25,9 @@ const go = (p: Part, how: Grown, o = {}, by = grow) => by(e, k, p.s, p.mat, p.lo
 /** A closed skin with the right way out, all in one piece, as heavy as it says and under the limit it was given. */
 const sound = (g: Growth, p: Part, pieces = 1) => { const m = solid(g.shape); expect(m.status()).toBe("NoError"); expect(m.volume() * STUFF[p.mat].rho * 1e-9).toBeCloseTo(g.kg, 6); expect(m.decompose().filter((b: any) => b.volume() > 0)).toHaveLength(pieces); expect(g.ok, g.says).toBe(true); expect(g.now.worst).toBeLessThanOrEqual(STUFF[p.mat].ok); expect(g.kg).toBeLessThan(g.was.kg); return m; };
 
-it.each([["an L-bracket", () => bracket], ["a drone arm", () => arm], ["a robot's leg", leg], ["a shelf bracket", () => shelf]])("takes half the weight out of %s, and it still holds", (_, part) => {
-  const p = part(), g = go(p, { how: "lighten", keep: 0.5 }), m = sound(g, p); expect(g.kg / g.was.kg).toBeLessThan(0.52); expect(g.says).toMatch(/^(49|50|51)% lighter than solid and (still [\d.]+ times stronger than it needs to be|just strong enough)/); expect(m.genus()).toBeGreaterThan(0);
+it.each<[string, () => Part, number]>([["an L-bracket", () => bracket, 0.52], ["a drone arm", () => arm, 0.77], ["a robot's leg", leg, 0.52], ["a shelf bracket", () => shelf, 0.52]])("takes as much weight out of %s as its material allows, and it still holds", (_, part, most) => {
+  // The drone arm is PA-CF nylon: a quarter of a damp printed bar's strength is 13.7 MPa (materials/rules.ts nylonprint), so half of the arm works at 46 MPa and fails. grow falls back to three quarters, 24% lighter at 10.7 MPa. The others still lose about half.
+  const p = part(), g = go(p, { how: "lighten", keep: 0.5 }), m = sound(g, p); expect(g.kg / g.was.kg).toBeLessThan(most); expect(g.says).toMatch(most === 0.52 ? /^(49|50|51)% lighter than solid and (still [\d.]+ times stronger than it needs to be|just strong enough)/ : /^24% lighter than solid and still 1\.3 times stronger than it needs to be\.$/); expect(m.genus()).toBeGreaterThan(0);
   const drawn = shapeOf(k, p.s), a = e.bulk(drawn), b = e.bulk(g.shape); expect(m.subtract(solid(drawn)).volume()).toBeLessThan(1e-3); for (let q = 0; q < 3; q++) { expect(b.lo[q]).toBeGreaterThanOrEqual(a.lo[q]); expect(b.hi[q]).toBeLessThanOrEqual(a.hi[q]); } // nothing sticks out of the part as it was drawn
 }, LONG);
 

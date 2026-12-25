@@ -110,7 +110,7 @@ describe("a bigger fuse", () => {
 
 describe("a cure that only looks like one", () => {
   it("is put through its job even while a number is still missed", async () => {
-    // Taller, it meets the pipe it stands on. As long as it's also too short, nothing else would have said so.
+    // Taller and shifted sideways, it meets the pipe it stands on. As long as it's also too short, nothing else would have said so.
     const p: Plan = {
       ...thing("airrocket"),
       brief: {
@@ -122,7 +122,15 @@ describe("a cure that only looks like one", () => {
         loose: [],
       },
     };
-    const r = await autofix(caseOf(p), { only: ["card|ask-tall"], menders: [only((c) => ({ plan: turn(c.plan, { high: 26 }), looks: "it's taller" }))] });
+    const r = await autofix(caseOf(p), {
+      only: ["card|ask-tall"],
+      menders: [
+        only((c) => ({
+          plan: { ...turn(c.plan, { high: 26 }), adjust: [{ do: "move", on: ["tube", "band", "fin", "cap", "foam-ball-40"], by: [2, 0, 0] }] },
+          looks: "it's taller",
+        })),
+      ],
+    });
     expect(r.did).toEqual([]);
     expect(r.left[0].why).toEqual([expect.stringMatching(/in the simulator: .*ran into each other/)]);
   }, 240000);
