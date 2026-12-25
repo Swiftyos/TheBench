@@ -226,7 +226,14 @@ export function seatsIn(b: Built, i: number, by: string): Bore[] {
             return deep < 0.2 || stood < 6 ? [] : [{ ...lined(turned(back, sub(add(face, mul(out, -len / 2)), here.t)), turned(back, out)), len: near(len), mm: near(r.r * 2 + 1) }];
           }),
         );
-      return rods
+      // A coach bolt's round head is a turned shape and not a bar, but it sits crooked just the same.
+      const domes = it.bits
+        .flatMap((q) => boltsIn(q.s, d, spotOf(b, it)))
+        .flatMap((q) => {
+          const stem = rods.find((r) => r.r <= d * 0.56 && Math.abs(len(sub(r.spot.t, q.from)) - r.len / 2) < 0.1);
+          return stem && q.head.tall > 0 && !rods.some((r) => r.r > d * 0.56 && len(sub(r.spot.t, q.from)) < r.len / 2 + 2) ? [{ r: q.head.r, len: q.head.tall, spot: { R: stem.spot.R, t: sub(q.from, mul(q.way, q.head.tall / 2)) } }] : [];
+        });
+      return [...rods, ...domes]
         .filter((r) => r.r > d * 0.56 && r.r < d * 1.6 && r.len < d * 1.6)
         .flatMap((r): Bore[] => {
           const way = col(r.spot.R, 2),
@@ -797,9 +804,11 @@ function tellAll(b: Built, told: Told[]) {
       if (!byHand(on) || known) continue;
       const now = wide ? size(wide[1]) : sides?.length ? sides.map((q) => size(q[1])).join(" × ") : "",
         // More room, and yet it got smaller: it's the one that goes in.
-        goesIn = (wide ?? sides?.[0] ?? [0, x.mm]).reduce((p, q) => q - p) * x.mm < 0;
+        goesIn = (wide ?? sides?.[0] ?? [0, x.mm]).reduce((p, q) => q - p) * x.mm < 0,
+        // Nobody can saw or snip to a tenth of a millimetre. They can take a little off and try it.
+        fine = Math.abs(x.mm) >= 0.5 ? "" : goesIn ? ". Cut it a little big, then file or sand it down until it just goes in" : `. Cut it a little small, then file or sand it out until the ${plain(by)} just goes through`;
       if (!now) say(on, `the opening for the ${plain(by)} has to be exactly the size on its drawing`);
-      else say(on, goesIn ? `${now} mm across where it goes into the ${plain(by)}` : `${wide && wide[1] <= 25 ? "the hole" : "the opening"} for the ${plain(by)} ${now} mm across`);
+      else say(on, `${goesIn ? `${now} mm across where it goes into the ${plain(by)}` : `${wide && wide[1] <= 25 ? "the hole" : "the opening"} for the ${plain(by)} ${now} mm across`}${fine}`);
     } else if (x.do === "room" && by && isFoam(on)) say(on, `a hollow for the ${plain(by)}, cut from the back with a sharp knife`);
     else if (x.do === "room" && by && byHand(on) && cordOf(by)) say(on, `a hole or a groove ${size(Math.ceil((cordOf(by) + x.mm * 2) * 2) / 2)} mm wide for the ${plain(by)}, where its drawing shows it`);
     else if (x.do === "room" && by && byHand(on)) say(on, `cut away what's in the way of the ${plain(by)}, ${size(x.mm)} mm clear all round${x.way ? ", right out to the side it goes in from" : ""}, as its drawing shows`);

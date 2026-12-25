@@ -4,7 +4,7 @@ import type { Kernel } from "../src/bench/geometry";
 import { fits } from "../src/bench/lab/stack";
 import { asked } from "../src/bench/machine/inside";
 import { printed } from "../src/bench/machine/papers/bed";
-import { barrelsIn } from "../src/bench/machine/reshape";
+import { barrelsIn, seatsIn } from "../src/bench/machine/reshape";
 import { solidOf } from "../src/bench/machine/solid";
 import { wayIn } from "../src/bench/machine/wayin";
 import type { Engine } from "../src/bench/sim/engine";
@@ -144,3 +144,18 @@ it("a mended print doesn't need a heap of supports it never did", async () => {
   // It went from 12 cm³ to 99 when it tipped over to lie another way.
   expect(props(now)).toBeLessThan(props(was) * 1.5 + 5000);
 }, 240000);
+
+it("a coach bolt's round head gets a flat on a sloping leg, and not only its washer", async () => {
+  const { was, now, shapes } = await pressed("trestle", /^fit-/),
+    seat = shapes.find((x) => x.do === "seat") as { on: string; by: string },
+    { items } = was.made.m;
+  // Two bolts a leg. One leg of each pair takes the heads and the other the nuts, and both slope.
+  for (const [i, x] of items.entries()) if (x.type === seat.on) expect(seatsIn(was.made, i, seat.by).length, `leg ${i}`).toBe(2);
+  for (const [i, x] of now.made.m.items.entries()) if (x.type === seat.on) expect(seatsIn(now.made, i, seat.by)).toEqual([]);
+}, 240000);
+
+it("says to file down to a size nobody could cut to", async () => {
+  const { now } = await pressed("campstove", /^fit-/);
+  // 0.2 mm off a tin lid is out of reach for a pair of snips.
+  expect(steps(now).join("\n")).toMatch(/Cut it a little big, then file or sand it down until it just goes in/);
+}, 120000);
