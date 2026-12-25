@@ -218,6 +218,17 @@ The tables come from `src/bench/lab/book/covers.ts`. After a change there, run `
 | What the words of metalworking mean | Missing | Nothing | Nothing | No. |
 <!-- /tables -->
 
+## Shops
+
+| Topic | How sure | What works it out | What it's held to | Does every design get it? |
+| --- | --- | --- | --- | --- |
+| Layout and reach across bays | Tested | `src/bench/lab/shop/layout.ts`, `engine/src/reach.rs` | The 4 × 13 bay grid, the reach kernel's known answers in `engine/tests/reach.rs`, and the brief's clearances. In `tests/shopLayout.test.ts` | Only when asked: shop designs, through `start_shop` and `check_design`. |
+| Power distribution | Tested | `src/bench/lab/shop/power.ts` | The reference 37-circuit chopshop schedule and the brief's supply limits. In `tests/shopPower.test.ts` | Only when asked: shop designs. |
+| Room air and heat | Tested | `src/bench/lab/shop/air.ts`, `engine/src/room.rs` | The room-air kernel's known answers in `engine/tests/room_air.rs` and the heat balance from the brief. In `tests/shopAir.test.ts` | Only when asked: shop designs. |
+| Production run | One design only | `src/bench/lab/shop/run.ts` | The reference shift and its fixtures; cycle times are illustrative. In `tests/shopRun.test.ts` | Only when asked: shop designs, through `schedule_run`. |
+| Industrial safety case | Words only | `src/bench/lab/shop/safety.ts` | The stop budget arithmetic and the brief's limits; missing evidence fails by name. In `tests/shopSafety.test.ts` | Only when asked: shop designs. A design screen, not a certification. |
+| Facility cost | Words only | `src/bench/lab/shop/cost.ts` | Price placeholders until quotes arrive; `record_quote` marks quoted lines. In `tests/shopCost.test.ts` | Only when asked: shop designs. |
+
 ## What's missing
 
 Nothing works these out:

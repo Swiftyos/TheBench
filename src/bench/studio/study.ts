@@ -22,7 +22,7 @@ import type { Kernel } from "../geometry";
 import { ChipTunnel, lately } from "../sim/chip";
 import { euler, Tunnel, type Cubes, type Engine, type Vec } from "../sim/engine";
 
-export type Group = "strength" | "air" | "heat" | "making" | "life" | "power" | "control" | "risk";
+export type Group = "strength" | "air" | "heat" | "making" | "life" | "power" | "control" | "risk" | "space" | "cost";
 export type Study = { id: string; group: Group; name: string; says: string; /** Rough seconds. */ takes: number; /** Things to do before or while building it, not something that gives way. */ advice?: boolean };
 export type { Sheet };
 export type Plot = { name: string; x: string; y: string; lines: { name: string; pts: [number, number][] }[] };

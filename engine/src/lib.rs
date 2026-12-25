@@ -30,4 +30,6 @@ pub mod apart;
 pub mod shake;
 pub mod pipes;
 pub mod place;
+pub mod reach;
+pub mod room;
 pub mod abi;

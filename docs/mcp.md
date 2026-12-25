@@ -253,6 +253,8 @@ A small model has little room to think in, so give it less to read. A big one do
 
 Without a level it gets every tool and 16000 characters. These set one thing each, and win over the level:
 
+For shops, a small model can go: `start_shop` with the person's words, `check_design`, `find_fixes`, `change_design` with the chosen fix, `schedule_run` with another job list, then `make_files` for the whole pack. The ledger in each answer lists the seven budgets, and a budget with no value yet says so in grey words rather than passing.
+
 | Option | What it does |
 | --- | --- |
 | `--room 3000` | The most characters in one answer. The rest is kept for `more`. It's 16000 unless you say, and 0 means no limit. |
