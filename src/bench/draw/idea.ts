@@ -9,15 +9,36 @@ import { draw, type Drawn, type Placed } from "./shape";
 /** What somebody changed about one kind of piece. */
 export type Over = { of?: Of; color?: string; out?: true };
 export type Drawing = { prog: string; /** Numbers in it that aren't what the drawing says any more. */ set?: Record<string, number>; /** By the piece's own number. */ over?: Record<string, Over> };
+/** What it holds, with what only a drawn one needs to know. */
+export type Bears = NonNullable<Idea["bears"]> & { /** Which part it's on, when that isn't the one with the heaviest load in the drawing. */ on?: string; /** What the person said it holds, kept while the drawing asks for more. */ said?: { kg: number; says: string; always?: boolean } };
 type Drew = Idea & { draw: Drawing };
 export const isDrawn = (i: Idea): i is Drew => !!i.draw;
+
+/** The heaviest load the Bench works with, as things/any/family.ts keeps it, kg. */
+export const HEAVIEST = 5000;
+/** What rests on one part. `of` is how many parts share that name, when there's more than one load for them. */
+export type Load = Drawn["holds"][number] & { of?: number };
+/** A name without its capitals and its s. */
+export const root = (t: string) => t.toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim().split(" ").map((w) => w.replace(/(?:sses|shes|ches|xes)$/, (x) => x.slice(0, -2)).replace(/ves$/, "f").replace(/ies$/, "y").replace(/([^s])s$/, "$1")).join(" ");
+/** The part a load names, found the way build.ts finds it. */
+const named = (names: string[], on: string): string | undefined => { const n = root(on), at = (f: (x: string) => boolean) => names.find((x) => f(root(x))); return at((x) => x === n) ?? at((x) => x.split(" ").at(-1) === n.split(" ").at(-1)) ?? at((x) => ` ${x} `.includes(` ${n} `) || ` ${n} `.includes(` ${x} `)); };
+/** Parts that lie side by side and take what's on them together, as in real.ts. */
+const SIDE = /\b(?:slats?|planks?|battens?|laths?|(?:top|seat|deck|bed|floor) ?boards?)$/;
+/** Every load, with the ones on the same part added up: two on one shelf weigh on it together. The heaviest comes first. Where several parts share a name, nothing says which of them each load is on, so they're shared out as evenly as they go. */
+export function loadsOf(d: Pick<Drawn, "holds" | "pieces">): Load[] {
+  const names = [...new Set(d.pieces.map((p) => p.name))], by = new Map<string, Load[]>(); for (const h of d.holds) { const on = h.on === undefined ? undefined : named(names, h.on) ?? h.on, k = on === undefined ? "" : root(on), l = by.get(k); if (l) l.push({ ...h, on: l[0].on }); else by.set(k, [{ ...h, ...(on === undefined ? {} : { on }) }]); }
+  return [...by.values()].map((l): Load => {
+    if (l.length < 2) return l[0]; const n = l[0].on === undefined || SIDE.test(l[0].on.toLowerCase().trim()) ? 1 : Math.max(1, d.pieces.filter((p) => root(p.name) === root(l[0].on!)).length), piles = Array.from({ length: n }, () => ({ kg: 0, says: [] as string[] })); for (const h of [...l].sort((a, b) => b.kg - a.kg)) { const to = piles.reduce((a, b) => (b.kg < a.kg ? b : a)); to.kg += h.kg; if (!to.says.includes(h.says)) to.says.push(h.says); }
+    const { kg, says } = piles.reduce((a, b) => (b.kg > a.kg ? b : a)), all = says.length < 2 ? says[0] : `${says.slice(0, -1).join(", ")} and ${says.at(-1)}`; return { kg: Math.round(kg * 1000) / 1000, says: all.length > 60 ? `${says[0]} and ${says.length - 1} more`.slice(0, 60) : all, ...(l[0].on === undefined ? {} : { on: l[0].on }), ...(n > 1 ? { of: n } : {}) };
+  }).sort((a, b) => b.kg - a.kg);
+}
 
 const last = new Map<string, Drawn>();
 /** The pieces as they are now, with everything somebody changed. */
 export function drawnOf(i: Drew): Drawn {
   const { prog, set = {}, over = {} } = i.draw, load = i.bears, was = draw(prog, set), key = `${was.key}\n${JSON.stringify([over, load ?? 0])}`, had = last.get(key); if (had) return had;
-  const biggest = [...was.holds].sort((a, b) => b.kg - a.kg)[0], pieces = was.pieces.flatMap((p): Placed[] => { const o = over[p.id]; if (!o) return [p]; if (o.out) return []; const { stuff, ...rest } = p; return [{ ...rest, ...(stuff && !o.of ? { stuff } : {}), ...(o.of && p.of !== "bought" ? { of: o.of } : {}), ...(o.color ? { color: o.color } : {}) }]; });
-  const out: Drawn = { ...was, key, pieces: pieces.length ? pieces : was.pieces, holds: load ? [{ kg: load.kg, says: load.says, ...(biggest?.on ? { on: biggest.on } : {}) }] : [] }; if (last.size > 40) last.clear(); last.set(key, out); return out;
+  const on = (load as Bears | undefined)?.on ?? loadsOf(was)[0]?.on, pieces = was.pieces.flatMap((p): Placed[] => { const o = over[p.id]; if (!o) return [p]; if (o.out) return []; const { stuff, ...rest } = p; return [{ ...rest, ...(stuff && !o.of ? { stuff } : {}), ...(o.of && p.of !== "bought" ? { of: o.of } : {}), ...(o.color ? { color: o.color } : {}) }]; });
+  const out: Drawn = { ...was, key, pieces: pieces.length ? pieces : was.pieces, holds: load ? [{ kg: load.kg, says: load.says, ...(on ? { on } : {}) }] : [] }; if (last.size > 40) last.clear(); last.set(key, out); return out;
 }
 /** Roughly how much stuff is in a piece: enough to tell what most of it is made of. */
 const bulk = (p: Placed) => p.size[0] * p.size[1] * p.size[2];
@@ -29,7 +50,7 @@ export function reach(d: Drawn): Vec { const lo = [Infinity, Infinity, Infinity]
 const PLACES: Record<string, Where> = { desk: "desk", table: "desk", bench: "desk", shelf: "desk", floor: "floor", ground: "outside", wall: "wall", hung: "hung", hanging: "hung", ceiling: "hung", hand: "hand", held: "hand", body: "body", worn: "body", outside: "outside", outdoors: "outside", garden: "outside", water: "water" };
 /** A new design from a drawing. */
 export function ideaFrom(prog: string, o: { ask?: string; name?: string; thing: string; works?: string; shows?: string; set?: Record<string, number>; over?: Record<string, Over>; size?: Vec } & Partial<Pick<Idea, "hot" | "out" | "wet" | "food" | "child">>): Drew {
-  const d = draw(prog, o.set ?? {}), load = [...d.holds].sort((a, b) => b.kg - a.kg)[0], { ask = o.thing, name, thing, works = "", shows, set, over, size, ...rest } = o;
+  const d = draw(prog, o.set ?? {}), big = loadsOf(d)[0], load = big && { ...big, kg: Math.min(HEAVIEST, big.kg) }, { ask = o.thing, name, thing, works = "", shows, set, over, size, ...rest } = o;
   return { name: name || thing.charAt(0).toUpperCase() + thing.slice(1), ask, thing, works, ...(shows ? { shows } : {}), way: "case", of: mainly(d), W: size ?? reach(d), where: PLACES[d.where ?? ""] ?? "desk", parts: [], ...(load ? { bears: { kg: load.kg, says: load.says, guess: true } } : {}), ...rest, draw: { prog, ...(set && Object.keys(set).length ? { set } : {}), ...(over && Object.keys(over).length ? { over } : {}) } };
 }
 

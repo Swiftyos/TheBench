@@ -31,7 +31,7 @@ _abs, _min, _max, _pow, _sum = abs, min, max, pow, sum
 MOST = 24000
 #: How many sizes can be turned on the page.
 DIALS = 14
-#: How much of a design's name the Bench keeps, in characters.
+#: How much of a design's name the Bench keeps, in characters. An emoji counts as two.
 NAME = 24
 
 
@@ -1025,7 +1025,7 @@ class Design:
         return self._joint("turns", [_vec(at, 0, 0), _vec(axis, 0, 0)], None)
 
     def load(self, kg, what, on=None):
-        """Weight that rests, sits or hangs on it, what it is, and the part that takes it. The Bench works out with simple sums whether that part is strong and stiff enough, and says so when it can't tell. It doesn't work out whether what holds that part up is."""
+        """Weight that rests, sits or hangs on it, what it is, and the part that takes it. Loads on the same part are added up. The Bench works out with simple sums whether each part with a load is strong and stiff enough, and says so when it can't tell. It doesn't work out whether what holds that part up is."""
         _over("A load", kg=kg)
         self._holds.append(((kg, on.name if isinstance(on, Part) else on), what, _where()))
 
@@ -1072,11 +1072,13 @@ class Design:
             if was and n in was and _abs(was[n] - v) > 1e-6 * _max(1, _abs(v)):
                 notes.append(f"{n} was {_num(was[n])} in the design, and the script has made it {_num(v)}.")
         self._built = Build(a, problems, notes)
-        if self._holds and self._built.together:
-            most = float(_now(_max((kg for (kg, _), _, _ in self._holds), key=_now)))
-            held = next((s["now"] for s in call("read_design", id=self.id).data.get("settings") or [] if s["key"] == "load"), most)
-            if _abs(held - most) > 1e-6 * most:
-                notes.append(f"It's held to {_num(held)} kg, not the {_num(most)} kg in the script, because that's what the person's words or the page say. To go by the script: d.call(\"change_design\", set={{\"load\": {_num(most)}}})")
+        load = a.data.get("load") or {}  # The heaviest on any one part, with what rests on the same part added up.
+        kg, held = load.get("drawing"), load.get("held")
+        if self._built.together and kg and held is not None and _abs(held - kg) > 1e-6 * kg:
+            if held >= load["most"]:
+                notes.append(f"It's held to {_num(held)} kg, not the {_num(kg)} kg in the script: {_num(load['most'])} kg is the most the Bench can work with.")
+            else:
+                notes.append(f"It's held to {_num(held)} kg, not the {_num(kg)} kg in the script, because that's what the person's words or the page say." + (f" To go by the script: d.call(\"change_design\", set={{\"load\": {_num(kg)}}})" if kg <= load["most"] else ""))
         return self._built
 
     def _title(self):
@@ -1085,15 +1087,17 @@ class Design:
 
     def _kept(self):
         """The design an earlier run made, if there is one."""
-        same = lambda t: re.sub(r"\s+", " ", str(t)).strip().lower()
+        js = lambda t, n=None: str(t).encode("utf-16-le", "surrogatepass")[:n].decode("utf-16-le", "ignore")  # The Bench counts as JavaScript does, where an emoji is two. Half of one is left out.
+        same = lambda t: re.sub(r"\s+", " ", js(t)).strip().lower()
+        short = js(self.name, 2 * NAME)
         for x in call("list_designs").data.get("designs") or []:
-            if same(x.get("name")) == same(self.name[:NAME]) and same(x.get("says")) == same(self.words):
+            if same(x.get("name")) == same(short) and same(x.get("says")) == same(self.words):
                 try:
                     was = call("draw_design", id=x["id"]).text
                 except Refused:  # It's there, but it wasn't drawn.
                     continue
                 whole = re.search(r"(?m)^\s*1[:.]?\s+// (.+)$", was)
-                if len(self.name) > NAME and whole and same(whole[1]) != same(self._title()):  # Another long name that begins the same.
+                if short != self.name and whole and same(whole[1]) != same(self._title()):  # Another long name that begins the same.
                     continue
                 self.id = x["id"]
                 return self._sizes_in(was)

@@ -1,5 +1,5 @@
 // Changes to a design that was drawn. The drawing decides every size and place, so a piece gets bigger through the numbers in it that reach that piece. What it's made of, and whether it's there at all, is kept beside the drawing under the piece's own number.
-import { drawnOf, ideaFrom, isDrawn, slotsOf, type Drawing, type Over } from "../draw/idea";
+import { drawnOf, HEAVIEST, ideaFrom, isDrawn, loadsOf, slotsOf, type Bears, type Drawing, type Over } from "../draw/idea";
 import { Wrong } from "../draw/read";
 import { draw, type Drawn, type Placed } from "../draw/shape";
 import type { Slot } from "../machine/family";
@@ -82,12 +82,13 @@ export function scaled(i: Drew, id: string | null, by: number): Record<string, n
 // ---- the program itself ----
 /** The program with its numbers as they are now, so that what somebody reads is what they see. */
 export function written(d: Drawing): string { const set = d.set ?? {}; if (!Object.keys(set).length) return d.prog; const lines = d.prog.split("\n"); for (const k of draw(d.prog).knobs) { const v = set[k.name]; if (v === undefined) continue; const n = k.line - 1; lines[n] = lines[n].replace(new RegExp(`(^|[^\\w$])(${k.name.replace(/\$/g, "\\$")}\\s*=\\s*)-?(?:\\d+\\.?\\d*|\\.\\d+)(?:[eE][+-]?\\d+)?`), (_, a, b) => `${a}${b}${Math.round(v * 1000) / 1000}`); } return lines.join("\n"); }
-/** The most the program itself says rests on it. Null when it can't be read. */
-const carries = (prog: string, set?: Record<string, number>): { kg: number; says: string } | null => { try { const [h] = [...draw(prog, set ?? {}).holds].sort((a, b) => b.kg - a.kg); return h ? { kg: h.kg, says: h.says } : { kg: 0, says: "" }; } catch { return null; } };
-/** The same design with another program. Its numbers are in there now, so the ones set by hand are done with. What it holds goes by the new program too when that says something else, but a load the person gave is never taken down, only up. */
+/** The heaviest load the program itself says a part has on it. Null when it can't be read. */
+const carries = (prog: string, set?: Record<string, number>): { kg: number; says: string } | null => { try { const [h] = loadsOf(draw(prog, set ?? {})); return h ? { kg: Math.min(HEAVIEST, h.kg), says: h.says } : { kg: 0, says: "" }; } catch { return null; } };
+/** The same design with another program. Its numbers are in there now, so the ones set by hand are done with. What it holds goes by the new program too when that says something else. A load the person gave is never taken down, only up, and it's remembered while the program asks for more, so it comes back as soon as the program asks for less. */
 export function reprogrammed(p: Plan, prog: string): Plan {
-  const { bears, ...made } = p.made as Drew, { set, ...rest } = made.draw, was = carries(rest.prog, set), now = carries(prog), theirs = typeof p.tune.load === "number" ? p.tune.load : bears && !bears.guess ? bears.kg : 0, load = !!was && !!now && (now.kg !== was.kg || now.says !== was.says) && (!theirs || now.kg > theirs);
-  const mine = (k: string) => k.startsWith("s-") || (load && k === "load"), holds = !load ? bears : now.kg ? { ...now, guess: true } : undefined; return { ...p, made: { ...made, ...(holds ? { bears: holds } : {}), draw: { ...rest, prog } }, tune: Object.fromEntries(Object.entries(p.tune).filter(([k]) => !mine(k))), locked: p.locked.filter((k) => !mine(k)) };
+  const { bears, ...made } = p.made as Drew & { bears?: Bears }, { set, ...rest } = made.draw, was = carries(rest.prog, set), now = carries(prog), onPage = typeof p.tune.load === "number" ? p.tune.load : undefined;
+  const said: Bears["said"] = bears && (onPage !== undefined || !bears.guess ? { kg: onPage ?? bears.kg, says: bears.says, ...(bears.always ? { always: true } : {}) } : bears.said), more = !!now && now.kg > (said?.kg ?? 0), load = !!was && !!now && (now.kg !== was.kg || now.says !== was.says) && (!said || more || (onPage === undefined && !!bears?.guess)), holds = !load ? bears : more ? { kg: now.kg, says: now.says, guess: true, ...(said ? { said } : {}) } : said;
+  const mine = (k: string) => k.startsWith("s-") || (load && k === "load"); return { ...p, made: { ...made, ...(holds ? { bears: holds } : {}), draw: { ...rest, prog } }, tune: Object.fromEntries(Object.entries(p.tune).filter(([k]) => !mine(k))), locked: p.locked.filter((k) => !mine(k)) };
 }
 /** What stops a program from being read at all, if anything does. Whether its pieces fit takes building it. */
 export function unread(prog: string): { says: string; line?: number } | undefined {

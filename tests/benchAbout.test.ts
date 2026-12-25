@@ -16,7 +16,9 @@ import { tools } from "./machineKit";
 
 type Asked = { id: string; said: string; pick: string[] };
 let t: Awaited<ReturnType<typeof tools>>; beforeAll(async () => { t = await tools(); });
-const on = () => ({ kernel: t.k, e: t.e }), ready = (id: string) => structuredClone(READY.find((r) => r.id === `ready:${id}`)!.plan) as Plan;
+/** Kinds of thing that aren't one of the ready designs, as they're drawn with nothing chosen. */
+const USUAL: Record<string, string> = { table: "furniture", cabinet: "furniture", box: "thing", planter: "thing", plane: "aircraft", "four wheels": "robot" };
+const on = () => ({ kernel: t.k, e: t.e }), ready = (id: string) => (USUAL[id] ? ({ v: 1, ask: `a ${id}`, name: "Mine", blurb: "", sort: USUAL[id], way: id, extras: [], works: "", tune: {}, locked: [], look: { color: "#e9e2cc", accent: "#ff501d", label: "" }, brief: { musts: [], goals: [], loose: [] }, log: [] } as unknown as Plan) : (structuredClone(READY.find((r) => r.id === `ready:${id}`)!.plan) as Plan));
 const had = new Map<string, Made>(), made = (id: string) => { if (!had.has(id)) had.set(id, build(t.k, t.e, ready(id))); return had.get(id)!; };
 const at = (b: Made, type: string) => { const i = b.m.items.findIndex((x) => stem(x.type).startsWith(type)); expect(i, type).toBeGreaterThanOrEqual(0); return { i, x: b.m.items[i], key: b.m.items[i].key, long: Math.max(...b.bulk[i].hi.map((v, k) => v - b.bulk[i].lo[k])), kg: b.bulk[i].kg }; }, now = (p: Plan, key: string) => knobs(p).find((k) => k.key === key)?.now;
 /** Says something about a part. The model is a script: what it answers to each question, and nothing at all to the rest. */
@@ -81,7 +83,7 @@ describe("the way people say it", () => {
   it("front, back, upper and lower are which part, and not a size", async () => {
     const back = await hears("drone", "arm-front", "make the back arm stronger"); expect(Object.keys(back.prints)).toEqual(["arm-back"]); expect(back.plan!.tune).toEqual(back.p.tune);
     for (const [w, k] of [["make the back arms red", "arm-back"], ["make the rear one red", "arm-back"], ["make the other arm red", "arm-back"], ["make the front arm red", "arm-front"], ["make it red, like the back arm", "arm-front"]]) expect((await hears("drone", "arm-front", w)).parts, w).toEqual([k]);
-    for (const [w, why] of [["make both arms red", /front arm and the back arm.*which one/], ["make the left arm red", /made the same/], ["make this red and the hood blue", /more than the front arm/]] as const) { const r = await hears("drone", "arm-front", w); expect(r.plan, w).toBeNull(); expect(r.no, w).toMatch(why); }
+    for (const [w, why] of [["make both arms stronger", /front arm and the back arm.*which one/], ["make the left arm red", /made the same/], ["make this red and the hood blue", /more than the front arm/]] as const) { const r = await hears("drone", "arm-front", w); expect(r.plan, w).toBeNull(); expect(r.no, w).toMatch(why); }
   }, 60000);
   it("a number belongs to the word beside it", async () => {
     const tall = (await hears("insulated-bottle", "shell", "make it red")).size(2), to = async (w: string) => { const r = await hears("insulated-bottle", "shell", w); expect(r.no, w).toBe(""); return r.size(2); };
@@ -103,6 +105,58 @@ describe("the way people say it", () => {
     const red = await hears("insulated-bottle", "cap", "make it red, and don't make it any heavier"); expect(red.parts).toEqual(["cap"]); expect(red.prints).toEqual({}); expect(red.plan!.log.map((x) => x.what)).not.toContain("Left off");
     /* But these ask for something. */ expect((await hears("insulated-bottle", "shell", "it isn't tall enough")).size(2)).toBeGreaterThan(290); for (const w of ["it's not strong enough", "make sure it won't break"]) expect((await hears("insulated-bottle", "cap", w)).prints, w).toHaveProperty("cap");
   }, 60000);
+});
+describe("a limit or a reason beside what they want", () => {
+  const less = async (id: string, type: string, w: string) => { const r = await hears(id, type, w), y = factsOf(on(), ready(id), made(id), at(made(id), type).key).inside!, [walls, fill] = Object.values(r.prints)[0] ?? []; expect(r.no, w).toBe(""); expect(Object.keys(r.prints), w).toEqual([type]); expect(walls, `${w}: ${y}`).toBeLessThanOrEqual(Number(/^(\d+) walls/.exec(y)![1])); return { ...r, walls, fill, log: r.plan!.log.slice(r.p.log.length) }; };
+  it("lighter without it breaking is lighter, and not stronger", async () => {
+    for (const w of ["make it lighter without it breaking", "make it lighter without breaking", "make it cheaper without it snapping", "lighter but still strong enough", "lighter, but it still has to hold"]) expect((await less("drone", "arm-front", w)).log[0].pick, w).toMatch(/^Lighter/);
+    /* An arm's strength is tested, and a cap's isn't, so that's said. */ expect((await less("drone", "arm-front", "make it lighter without it breaking")).log.map((x) => x.what)).not.toContain("Not checked"); expect((await less("insulated-bottle", "cap", "make it lighter without it breaking")).log.find((x) => x.what === "Not checked")).toMatchObject({ who: "bench", pick: "\"without it breaking\"" });
+    /* Said by itself, it's what they want. */ expect((await hears("insulated-bottle", "cap", "it mustn't break")).plan!.log.at(-1)!.pick).toMatch(/^Stronger/);
+  }, 60000);
+  it("the others keep their colour, and that stops nothing", async () => {
+    for (const [id, type, w] of [["tote-bag", "pocket", "make it red but don't change the colour of the handles"], ["tote-bag", "pocket", "make the pocket red but leave the bag the same colour"], ["tote-bag", "pocket", "make it red but don't change any other colours"], ["drone", "arm-front", "make it red but keep the back arms the same colour"], ["insulated-bottle", "cap", "make it red but don't change the colour of the bottle"]]) { const r = await hears(id, type, w); expect(r.no, w).toBe(""); expect(r.parts, w).toEqual([type]); expect(r.plan!.log.slice(r.p.log.length).map((x) => x.what), w).toEqual(["Colours"]); }
+    /* Its own is another matter. */ expect((await hears("tote-bag", "pocket", "make it red but don't change its colour")).no).toMatch(/would change its colour/);
+  }, 60000);
+  it("why it's to come off doesn't keep it on", async () => {
+    for (const [id, type, w] of [["tote-bag", "pocket", "leave the pocket out"], ["tote-bag", "pocket", "leave the pocket off"], ["tote-bag", "pocket", "take the pocket off to make it cheaper"], ["tote-bag", "pocket", "take the pocket off but keep the handles"], ["drone", "gps", "take it off to save weight"], ["drone", "gps", "lose the gps to save weight"], ["drone", "gps", "take out the gps unit"], ["box", "felt-lining", "take the lining out"]]) { const r = await hears(id, type, w); expect(r.no, w).toBe(""); expect(r.plan!.log.slice(r.p.log.length).map((x) => x.what), w).toEqual(["Taken off"]); expect(build(t.k, t.e, r.plan!).m.items.some((x) => stem(x.type) === type), w).toBe(false); expect(r.prints, w).toEqual({}); }
+    for (const w of ["leave the pocket on", "leave the pocket as it is"]) expect((await hears("tote-bag", "pocket", w)).no, w).toMatch(/^The pocket stays as it is\./);
+  }, 60000);
+  it("what's only said isn't something to do", async () => { for (const w of ["it looks boring, make it red", "I can't see it, make it red", "make it red, the rest is fine"]) { const r = await hears("insulated-bottle", "cap", w); expect(r.parts, w).toEqual(["cap"]); expect(r.asked, w).toEqual([]); expect(r.plan!.log.slice(r.p.log.length).map((x) => x.what), w).toEqual(["Colours"]); } });
+  it("what can't be done beside it is said", async () => { const r = await hears("insulated-bottle", "cap", "make it red and make it sing"); expect(r.parts).toEqual(["cap"]); expect(r.plan!.log.find((x) => x.what === "Left off")!.because).toMatch(/"make it sing" as well, and nothing about the cap does that/); });
+});
+describe("which part they mean", () => {
+  it("is found past an ordinary word before its name", async () => { for (const [id, type, w] of [["table", "leg", "make the table legs red"], ["table", "top", "make the table top red"], ["tote-bag", "handle", "make the bag handles red"], ["insulated-bottle", "shell", "make the bottle shell red"], ["table", "leg", "make the table's legs red"]]) { const r = await hears(id, type, w); expect(r.no, w).toBe(""); expect(r.parts, w).toEqual([type]); } expect(Object.keys((await hears("drone", "arm-front", "make the propeller arms stronger")).prints)).toEqual(["arm-front"]); expect(now((await hears("insulated-bottle", "shell", "make the bottle walls thicker")).plan!, "wall")).toBeGreaterThan(Number(now(ready("insulated-bottle"), "wall"))); /* But half a name isn't enough to go by. */ const cone = await hears("plane", "spinner", "make the nose cone yellow"); expect(cone.plan).toBeNull(); expect(cone.no).toMatch(/^Nothing here is called "nose cone"/); }, 60000);
+  it("can be the left one, the right one or both", async () => {
+    for (const [id, type, w, to] of [["robot-dog", "side-panel-r", "make the other side panel red", ["side-panel-l"]], ["robot-dog", "side-panel-r", "make the left side panel red", ["side-panel-l"]], ["cabinet", "side-left", "make both sides red", ["side-left", "side-right"]], ["cabinet", "side-right", "make the cabinet sides red", ["side-left", "side-right"]], ["drone", "arm-front", "make both arms red", ["arm-back", "arm-front"]]] as const) { const r = await hears(id, type, w); expect(r.no, w).toBe(""); expect(r.parts.sort(), w).toEqual(to); }
+    expect((await hears("robot-dog", "side-panel-l", "make the left side panel red")).plan!.log.at(-1)!.pick).toBe("Left side panel red"); expect((await hears("table", "leg", "make the left leg red")).no).toMatch(/made the same/);
+  }, 60000);
+  it("can be the long one or the short one", async () => {
+    for (const [type, w, to] of [["rail-long", "make the short rail red", "rail-short"], ["rail-short", "paint the long rails black", "rail-long"], ["rail-long", "make the long rail red", "rail-long"]]) { const r = await hears("table", type, w); expect(r.parts, w).toEqual([to]); }
+    const r = await hears("table", "rail-long", "make the short rails 500 mm long"), b = build(t.k, t.e, r.plan!); expect(Math.abs(at(b, "rail-short").long - 500)).toBeLessThan(5);
+  }, 60000);
+});
+describe("a size said another way", () => {
+  it("is the one a bought part comes in", async () => {
+    for (const w of ["make it 9 inch", "9 inch propellers", "make the propellers 9 inch", "propeller size 9 inch", "make the propeller size 9 inch", "make the propeller size bigger", "I'd like 9 inch ones", "9 inch props to carry more"]) { const r = await hears("drone", "prop", w); expect(r.no, w).toBe(""); expect(now(r.plan!, "prop"), w).toBe("9"); expect(r.asked, w).toEqual([]); }
+    expect((await hears("drone", "prop", "make them 7 inch")).no).toMatch(/^Propeller size can only be 6 inch or 9 inch here, and it's 6 inch now\./);
+  }, 60000);
+  it("from one to another is the second, and a colon or a comma changes nothing", async () => {
+    for (const [w, mm] of [["change the height from 280 to 250 mm", 250], ["go from 280 mm tall to 300 mm", 300], ["make it taller: 300 mm", 300], ["make it taller, about 300 mm", 300], ["make it taller but no more than 300 mm", 300], ["make it 10 mm taller", 290], ["it's too tall, make it 25 cm", 250]] as const) { const r = await hears("insulated-bottle", "shell", w); expect(r.no, w).toBe(""); expect(Math.abs(r.size(2) - mm), w).toBeLessThan(3); }
+  }, 60000);
+  it("is found even where the setting for it does nothing for a while", async () => {
+    const r = await hears("planter", "end", "make the ends 50 cm long"); expect(Math.abs(at(build(t.k, t.e, r.plan!), "end").long - 500)).toBeLessThan(10);
+    /* And when it can't get that far, it says how far it can. */ expect((await hears("planter", "side", "raise the sides to 400 mm")).no).toMatch(/^The long side can't be 400 mm high here\. Say just "taller" and it would be 1\d\d mm\./);
+  }, 60000);
+});
+describe("words that were heard the wrong way round", () => {
+  it("a number in the reason is the number they get", async () => { for (const [w, v] of [["make it bigger to hold 1 litre", 1000], ["make it taller so it holds a litre", 1000], ["make it bigger to hold 900 ml", 900]] as const) expect(now((await hears("insulated-bottle", "shell", w)).plan!, "holds"), w).toBe(v); }, 30000);
+  it("how wide a wheel is isn't how far across it is", async () => { const r = await hears("four wheels", "wheel", "make the wheels 50 mm wide"), was = at(made("four wheels"), "wheel"), all = (b: Made, i: number) => [0, 1, 2].map((x) => b.bulk[i].hi[x] - b.bulk[i].lo[x]).sort((x, y) => x - y), old = all(made("four wheels"), was.i), is = [0, 1, 2].map(r.size).sort((x, y) => x - y); expect(old[0]).toBeLessThan(45); expect(is[0]).toBeCloseTo(50, 0); /* On this one a wider wheel is a bigger one. It mustn't come out smaller. */ expect(is[2]).toBeGreaterThanOrEqual(old[2]); }, 30000);
+  it("deep is how deep it is, and not how tall", async () => {
+    const whole = (b: Made) => b.hi.map((v, i) => v - b.lo[i]), was = whole(made("cabinet")); for (const [part, w] of [["side", "make the sides 40 cm deep"], ["shelf", "make the shelves 40 cm deep"]]) { const is = whole(build(t.k, t.e, (await hears("cabinet", part, w)).plan!)); expect(is[2], w).toBeCloseTo(was[2], 0); expect(Math.min(is[0], is[1]), w).toBeGreaterThan(385); expect(Math.min(is[0], is[1]), w).toBeLessThan(425); }
+  }, 30000);
+  it("what the rest needs can't come off, and that's the reason they get", async () => { const r = await hears("drone", "hood", "take the hood off"); expect(r.plan).toBeNull(); expect(r.no).toMatch(/can't come off/); expect(r.no).not.toMatch(/set to stay/); }, 30000);
+  it("the colour it is now isn't the one they want", async () => { const r = await hears("insulated-bottle", "cap", "the cap is grey, I want it blue"), blue = await hears("insulated-bottle", "cap", "make the cap blue"); expect(r.plan!.look.parts).toEqual(blue.plan!.look.parts); }, 30000);
+  it("where to put it isn't which one it is", async () => { const r = await hears("tote-bag", "pocket", "put the pocket on the inside"); expect(r.plan).toBeNull(); expect(r.no).not.toMatch(/There's no pocket/); }, 30000);
 });
 describe("words about something else", () => {
   it("still go there", async () => {
