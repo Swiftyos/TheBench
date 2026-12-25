@@ -33,7 +33,15 @@ export const MENDERS: Mender[] = [holes, openings, fillers, moves, pegs, clearin
 /** Every part of an aircraft worked out from its job follows from that job, so nothing is changed on its own. */
 const CRAFT: Mender[] = [craft];
 /** What was done, what couldn't be, and for those what would work if they gave something up. */
-export type Mended = { plan: Plan; made: Made; did: { issue: Issue; fix: Remedy }[]; left: { issue: Issue; near: Remedy[] /** Why each thing tried was no good. */; why: string[] }[]; tried: number /** How many issues there were, and how many are gone. */; had: number; gone: number };
+export type Mended = {
+  plan: Plan;
+  made: Made;
+  did: { issue: Issue; fix: Remedy }[];
+  left: { issue: Issue; near: Remedy[] /** Why each thing tried was no good. */; why: string[] /** Its time was up before everything had been tried, so nobody can say that nothing works. */; short?: true }[];
+  tried: number /** How many issues there were, and how many are gone. */;
+  had: number;
+  gone: number;
+};
 
 /** Studies the page runs by itself. The slow ones only when somebody opens them. */
 const QUICK = 6;
@@ -112,7 +120,10 @@ function behind(c: Case): Issue[] {
 export const noWorse = (was: Issue[], now: Issue[]) => now.every((n) => was.some((w) => w.key === n.key && n.bad <= w.bad * 1.02 + 0.01));
 
 /** Puts right what it can, worst first, and carries on until there's nothing left that anybody knows a cure for. */
-export async function autofix(start: Case, o: { /** Only these, by key. */ only?: string[]; tell?: (share: number, says: string) => void; stop?: () => boolean; wall?: number; menders?: Mender[] /** Slower studies somebody has opened. */; also?: string[]; build?: (p: Plan) => Made; /** It has to go on looking the same. */ same?: true } = {}): Promise<Mended> {
+export async function autofix(
+  start: Case,
+  o: { /** Only these, by key. */ only?: string[]; tell?: (share: number, says: string) => void; stop?: () => boolean; wall?: number; menders?: Mender[] /** Slower studies somebody has opened. */; also?: string[]; build?: (p: Plan) => Made /** It has to go on looking the same. */; same?: true } = {},
+): Promise<Mended> {
   const t0 = Date.now(),
     wall = o.wall ?? 60000,
     make = o.build ?? ((p: Plan) => build(start.k, start.e, p)),
@@ -121,6 +132,7 @@ export async function autofix(start: Case, o: { /** Only these, by key. */ only?
     did: Mended["did"] = [],
     left: Mended["left"] = [],
     given = new Set<string>(),
+    short = new Set<string>(),
     breath = () => new Promise<void>((go) => setTimeout(go));
   let c = start,
     now = issuesOf(c, { also: o.also });
@@ -133,7 +145,8 @@ export async function autofix(start: Case, o: { /** Only these, by key. */ only?
     const t1 = Date.now();
     let cured = false,
       goes = 0;
-    const done = () => cured || near.length >= 3 || !!o.stop?.() || spent(t1, share, goes, 6);
+    const slow = () => !!o.stop?.() || spent(t1, share, goes, 6),
+      done = () => cured || near.length >= 3 || slow();
     /** Builds it and puts it through everything. */
     const attempt = async (r: Remedy) => {
       if (near.some((x) => x.key === r.key)) return;
@@ -183,6 +196,8 @@ export async function autofix(start: Case, o: { /** Only these, by key. */ only?
             break;
           } else if (levels.includes(is)) await attempt(r);
         }
+    if (!cured && slow()) short.add(i.key);
+    else short.delete(i.key);
     return cured;
   };
   /** A fair share of the time that's left, so one stubborn issue can't use up everybody's. */
@@ -190,7 +205,15 @@ export async function autofix(start: Case, o: { /** Only these, by key. */ only?
     open = () => now.filter((x) => !given.has(x.key) && (!only || only.includes(x.key)));
   // What keeps both its looks and what was asked for comes first, from everybody, then what changes its looks.
   let stuck: { issue: Issue; asked: Asked; at: Case; why: string[] }[] = [];
-  for (let l = open(); l.length && !o.stop?.() && !spent(t0, wall, tried, 14); l = open()) {
+  const late = () => !!o.stop?.() || spent(t0, wall, tried, 14);
+  /** What couldn't be put right while something else was still wrong may go now that it isn't. */
+  const again = () => {
+    const l = late() ? [] : stuck.filter((s) => s.at !== c && now.some((x) => x.key === s.issue.key));
+    for (const s of l) given.delete(s.issue.key);
+    stuck = stuck.filter((s) => !l.includes(s));
+    return open();
+  };
+  for (let l = open(); l.length && !late(); l = open().length ? open() : again()) {
     const [issue] = l,
       asked = ask(issue),
       why: string[] = [];
@@ -207,10 +230,11 @@ export async function autofix(start: Case, o: { /** Only these, by key. */ only?
     const issue = now.find((x) => x.key === s.issue.key),
       near: Remedy[] = [];
     if (!issue) continue;
+    const cut = short.has(issue.key);
     if (!o.stop?.()) await work(issue, s.at === c ? s.asked : ask(issue), [2], near, s.why, share(stuck.length - n));
-    left.push({ issue, near, why: s.why });
+    left.push({ issue, near, why: s.why, ...(cut || short.has(issue.key) ? { short: true as const } : {}) });
   }
-  for (const issue of open()) left.push({ issue, near: [], why: ["There was no time left to look"] });
+  for (const issue of open()) left.push({ issue, near: [], why: ["There was no time left to look"], short: true });
   // Curing one thing can take another with it that nobody had a cure for.
   const wanted = first.filter((x) => !only || only.includes(x.key));
   return { plan: c.plan, made: c.made, did, left: left.filter((l) => now.some((n) => n.key === l.issue.key)), tried, had: wanted.length, gone: wanted.filter((x) => !now.some((y) => y.key === x.key)).length };

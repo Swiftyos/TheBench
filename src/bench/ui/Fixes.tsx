@@ -6,7 +6,7 @@ import type { Cured, Which } from "../studio/work";
 
 const low = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 type Going = { plan: Plan; quit: AbortController; answer: Promise<Cured>; hear?: (share: number, says: string) => void };
-export type Fixes = { /** Undefined while it's still looking, null if that went wrong. */ got: Cured | null | undefined; ask: (signal: AbortSignal, only?: Which[], hear?: Going["hear"]) => Promise<Cured> };
+export type Fixes = { /** Undefined while it's still looking, null if that went wrong. */ got: Cured | null | undefined; ask: (signal: AbortSignal, only?: Which[], hear?: Going["hear"], /** It ran out of time before, so it gets four times as long. */ long?: boolean) => Promise<Cured> };
 /** `ready` once it's known what's wrong with this design. */
 export function useFixes(studio: Studio, plan: Plan | null, ready: boolean): Fixes {
   const now = useRef<Going | null>(null),
@@ -36,9 +36,13 @@ export function useFixes(studio: Studio, plan: Plan | null, ready: boolean): Fix
     if (plan && ready && now.current?.plan !== plan) begin(plan);
   }, [plan, ready, begin]);
   const ask = useCallback<Fixes["ask"]>(
-    async (signal, only, hear) => {
+    async (signal, only, hear, long) => {
       if (!plan) throw new Error("There's no design yet.");
-      if (only) return (await studio.run<{ mended: Cured }>({ do: "fix", plan, only }, { signal, tell: hear })).mended;
+      if (only || long) {
+        const r = (await studio.run<{ mended: Cured }>({ do: "fix", plan, ...(only ? { only } : {}), ...(long ? { long: true as const } : {}) }, { signal, tell: hear })).mended;
+        if (!only && !signal.aborted) setHad({ plan, r });
+        return r;
+      }
       const go = now.current?.plan === plan ? now.current : begin(plan);
       go.hear = hear;
       return await go.answer;
@@ -48,17 +52,23 @@ export function useFixes(studio: Studio, plan: Plan | null, ready: boolean): Fix
   return { got: had && had.plan === plan ? had.r : undefined, ask };
 }
 /** What pressing the button does, or plain words when nothing can be done. `n` is how many issues are showing. */
-export function FixAll({ f, n, go, near, main = true }: { f: Fixes; n: number; go: () => void /** Shows what would work if something gave. */; near: (c: Cured) => void; main?: boolean }) {
+export function FixAll({ f, n, go, near, more, main = true }: { f: Fixes; n: number; go: () => void /** Shows what would work if something gave. */; near: (c: Cured) => void /** Looks for longer. */; more: () => void; main?: boolean }) {
   const r = f.got,
     look = main ? "u-go" : "b-alt";
   if (r && !r.did.length) {
-    const some = r.left.some((x) => x.near.length);
+    const some = r.left.some((x) => x.near.length),
+      short = !some && r.left.some((x) => x.short);
     return (
       <>
-        <p className="u-dim">{some ? "Nothing fixes this without giving something up." : "The Bench can't fix this one by itself. It needs a different way of doing it, or a smaller ask."}</p>
+        <p className="u-dim">{some ? "Nothing fixes this without giving something up." : short ? "Nothing yet. There are more things to try, and that takes longer." : "The Bench can't fix this one by itself. It needs a different way of doing it, or a smaller ask."}</p>
         {some && (
           <button type="button" className={look} onClick={() => near(r)}>
             See what would work
+          </button>
+        )}
+        {short && (
+          <button type="button" className={look} onClick={more}>
+            Keep trying
           </button>
         )}
       </>
