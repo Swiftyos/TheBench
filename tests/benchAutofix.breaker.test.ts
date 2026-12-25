@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import type { Kernel } from "../src/bench/geometry";
 import { wireAmps } from "../src/bench/lab/board/common";
 import type { Engine } from "../src/bench/sim/engine";
-import { autofix, outLoud } from "../src/bench/studio/autofix";
+import { autofix, issuesOf, outLoud } from "../src/bench/studio/autofix";
 import { wired } from "../src/bench/studio/checks";
 import type { Case, Issue, Mender, Remedy } from "../src/bench/studio/menders/kinds";
 import { stop } from "../src/bench/studio/menders/motion";
@@ -27,6 +27,10 @@ const machine = (name: string, tune: Plan["tune"] = {}): Plan => {
   return { ...p, tune: { ...p.tune, ...tune } };
 };
 const caseOf = (plan: Plan): Case => ({ k, e, plan, made: build(k, e, plan) });
+const known = (id: string): Plan => {
+  const lib: { id: string; name: string; works: string; prog: string }[] = JSON.parse(readFileSync(new URL("../src/bench/draw/things.json", import.meta.url), "utf8"));
+  return knownPlan(lib.find((x) => x.id === id)!);
+};
 /** The first thing a mender would try. */
 const first = (l: Iterable<Remedy | null>): Remedy | undefined => {
   for (const x of l) if (x) return x;
@@ -48,7 +52,7 @@ describe("nothing is changed without saying so", () => {
     const was = caseOf(board()),
       r = await autofix(was, { menders: [only((c) => ({ plan: turn(c.plan, { size: 295 }) }))] });
     expect(r.did.map((d) => d.fix.looks)).toEqual([expect.stringMatching(/mm long, not 400 mm/)]);
-    expect(outLoud(r.did[0].fix)).toMatch(/^Do it, which changes how it looks: .*not 400 mm/);
+    expect(outLoud(r.did[0].fix)).toMatch(/^Do it, with the size 295 mm, not 400 mm, which changes how it looks: .*not 400 mm/);
     // And it's left alone where it has to go on looking the same.
     const same = await autofix(was, { same: true, menders: [only((c) => ({ plan: turn(c.plan, { size: 295 }) }))] });
     expect([same.did.length, same.plan]).toEqual([0, was.plan]);
@@ -57,6 +61,20 @@ describe("nothing is changed without saying so", () => {
     const r = await autofix(caseOf(board({ size: 400 }, ["size"])), { menders: [only((c) => ({ plan: turn(c.plan, { size: 295 }) }))] });
     expect(r.did).toEqual([]);
     expect(r.left[0].near.map((n) => n.less)).toEqual([expect.stringMatching(/size 295 mm, not 400 mm/)]);
+  }, 240000);
+});
+
+describe("what a fix turned on the way", () => {
+  it("is said, with what it costs, and isn't locked as if they'd set it", async () => {
+    // The leg can only get deeper if the whole bench does.
+    const was = caseOf(turn(known("bench"), { "s-length": 3000, "s-depth": 100, "s-leg": 81 })),
+      r = await autofix(was);
+    expect(r.did.map((d) => d.fix.says)).toEqual([expect.stringMatching(/^Make the leg 1\d\d mm deep, not 60 mm, with the seat depth 1\d\d mm, not 100 mm, though its parts cost \$\d+, not \$\d+$/)]);
+    expect(r.plan.locked).toEqual([]);
+  }, 240000);
+  it("isn't hidden by electronics that are still to come: a radio that falls over still falls over", () => {
+    const l = issuesOf(caseOf(known("portable-radio")));
+    expect(l.map((i) => i.key)).toContain("card|works");
   }, 240000);
 });
 
@@ -104,8 +122,7 @@ describe("a cure that only looks like one", () => {
     expect(r.left[0].why).toEqual([expect.stringMatching(/in the simulator: .*ran into each other/)]);
   }, 240000);
   it("never needs a board that no shop sells", async () => {
-    const lib: { id: string; name: string; works: string; prog: string }[] = JSON.parse(readFileSync(new URL("../src/bench/draw/things.json", import.meta.url), "utf8")),
-      was = caseOf(knownPlan(lib.find((x) => x.id === "camp-kitchen-box")!)),
+    const was = caseOf(known("camp-kitchen-box")),
       go = (t: number) => autofix(was, { only: ["room|clash-still"], menders: [only((c) => ({ plan: turn(c.plan, { "s-ply": t }) }))] }),
       r = await go(11);
     expect(r.did).toEqual([]);

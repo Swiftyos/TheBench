@@ -1,5 +1,5 @@
 // The fix button. Every issue goes to the menders who know its kind. Whatever they suggest is built and put through the same checks the issue came from, and it only counts as a fix when the issue is gone and nothing else is new or worse.
-import { quick, strong, trial, type Check, worst } from "./checks";
+import { quick, sofar, strong, trial, type Check } from "./checks";
 import { isCraft } from "./crafting";
 import { spent, unfinished } from "./fixes";
 import { loadStudies, loadStudy } from "./grown";
@@ -23,7 +23,7 @@ import { scratch } from "./menders/scratch";
 import { settings } from "./menders/settings";
 import { thicker } from "./menders/thicker";
 import { tooLate, waitTill } from "./menders/tries";
-import { low, swap, toll } from "./menders/toll";
+import { list, low, swap, toll } from "./menders/toll";
 import { unfit } from "./menders/unfit";
 import { walls } from "./menders/walls";
 import { wiring } from "./menders/wiring";
@@ -77,7 +77,7 @@ export function issuesOf(c: Case, o: { run?: boolean; also?: string[] } = {}): I
       if (!had || i.bad > had.bad) out.set(i.key, { ...had, ...i });
     };
   const list = [...quick(plan, made, measures(made)), ...unfinished(k, plan), ...strong(e, made)];
-  if (o.run !== false && worst(list) !== "stop") {
+  if (o.run !== false && sofar(list) !== "stop") {
     const x = trial(e, made).check;
     list.push(x);
     unseen.set(made, failed(x));
@@ -130,8 +130,12 @@ function costs(first: Case, c: Case, next: Case, r: Remedy): Remedy {
     all = had ? toll(c.plan, next.plan, b, z) : toll(first.plan, next.plan, a, z),
     looks = r.looks ?? toll(c.plan, next.plan, b, z).looks,
     less = locked.length ? locked.map(({ k, to }) => low(swap(k, to).replace(":", ""))).join(", ") : all.less;
-  if (less && r.told && !locked.length) return { ...r, looks: [looks, less].filter(Boolean).join(", and ") };
-  return { ...r, ...(looks ? { looks } : {}), ...(less ? { less } : {}) };
+  // "Make the leg deeper" may turn how deep the whole seat is. Then that's said as well.
+  const more = turned(c.plan, next.plan).flatMap(({ k, to }) => (`${r.says} ${looks ?? ""} ${less ?? ""}`.toLowerCase().includes(k.name.toLowerCase()) ? [] : [low(swap(k, to).replace(":", ""))])),
+    says = `${r.says}${more.length ? `, with the ${list(more)}` : ""}`;
+  // Needed for it to be safe, so it isn't held back for what it costs.
+  if (less && r.told && !locked.length) return { ...r, says: `${says}, though ${less}`, ...(looks ? { looks } : {}) };
+  return { ...r, says, ...(looks ? { looks } : {}), ...(less ? { less } : {}) };
 }
 
 /** Puts right what it can, worst first, and carries on until there's nothing left that anybody knows a cure for. */
@@ -164,8 +168,10 @@ export async function autofix(
       goes = 0;
     const done = () => cured || (levels.includes(2) && near.length >= 3) || !!o.stop?.() || tooLate() || spent(t1, share, goes, 6);
     /** Builds it and puts it through everything. */
-    const attempt = async (r: Remedy) => {
-      if (near.some((x) => x.key === r.key)) return;
+    const attempt = async (of: Remedy) => {
+      if (near.some((x) => x.key === of.key)) return;
+      // Only somebody who sets a number by hand locks it. A fix that turns one hasn't been told to keep it.
+      const r = { ...of, plan: { ...of.plan, locked: of.plan.locked.filter((x) => c.plan.locked.includes(x)) } };
       o.tell?.(0, r.says);
       await breath();
       tried++;
