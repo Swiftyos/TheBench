@@ -293,7 +293,7 @@ export async function* settleDown(b: Bench, start: Plan, first?: Made, o: { roun
     if (found.tried) yield put("bench", "Searched", `${found.tried} versions built, ${found.worked} worked`, found.list.length ? found.matters.length ? `What matters most is ${list(found.matters.slice(0, 2).map((m) => m.name.charAt(0).toLowerCase() + m.name.slice(1)))}` : "These came out best" : "None is clearly better than this one"); yield { kind: "draft", plan, made, checks };
   }
   // What the closer look would find gets put right before anybody sees it. The fix button does the same for what turns up later.
-  if (worst(checks) !== "stop" && !plan.mix) {
+  /* Somebody who decides everything presses for it themselves. */ if (worst(checks) !== "stop" && !plan.mix && !b.only) {
     yield { kind: "busy", says: "Putting the last things right" }; await pause(); const r = await autofix({ k: b.kernel, e: b.e, plan, made }, { wall: 15000, stop: () => !!b.signal?.aborted, ...(o.fresh ? {} : { same: true as const }) }); b.signal?.throwIfAborted();
     if (r.did.length) { plan = { ...r.plan, log: plan.log }; made = r.made; checks = [...look(plan, made), ran(made)]; for (const d of r.did) yield put("bench", "Fixed", d.fix.says, d.issue.name); yield { kind: "draft", plan, made, checks }; }
   }
