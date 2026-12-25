@@ -5,6 +5,8 @@ import { byWords, goesBy, isBot, NOUNS, plainly, route, weigh, stills } from "..
 import { thingOf } from "../src/bench/things";
 import type { How } from "../src/bench/things/thing";
 import { heardFor, place } from "../src/bench/studio/studio";
+import { SCRATCH } from "../src/bench/things/any/family";
+import { tools } from "./machineKit";
 
 const nobody = async () => { throw new Error("It shouldn't have asked"); };
 /** Things people ask for by one plain name, and the recipe that says in its own words that it makes them. */
@@ -15,6 +17,33 @@ describe("plain nouns", () => {
     for (const x of SAID[id].split(",")) { expect(own, x).toContain(x.toLowerCase().replace(/s$/, "")); if (x !== "picket") { expect(x.toLowerCase(), "not in the list").toMatch(new RegExp(`(?:${ws})(?:e?s)?$`)); expect(goesBy(t, `a ${x.toLowerCase()}`), x).toBeGreaterThanOrEqual(2); } }
   });
   it("only counts where the name ends in one", () => { const t = thingOf("strings")!; expect(goesBy(t, "ukulele stand")).toBeLessThan(2); expect(goesBy(t, "a cake pan ukulele kit")).toBe(2); expect(goesBy(thingOf("mechanism")!, "fishing gear")).toBeLessThan(2); });
+});
+describe("a lamp", () => {
+  const ways = async (ask: string, thing: string) => {
+    const mind = {
+        name: "m",
+        ask: async (q: { id: string }) => {
+          if (q.id === "what") return { thing, works: "LEDs light the desk.", how: "gadget" };
+          throw new Error("no answer");
+        },
+      },
+      { k, e } = await tools(),
+      run = place({ kernel: k, e, mind } as never, ask, (() => ({ kind: "busy", says: "" })) as never);
+    for (;;) {
+      const r = await run.next();
+      if (r.done) return "is" in r.value ? r.value.is.way : "no";
+    }
+  };
+  // It came out as a strip of lights under a shelf, and then as an electronic box, both times with "It checks out".
+  it.each([
+    ["a desk lamp with a bendy arm that runs on USB", "desk lamp"],
+    ["a desk lamp with a bendy arm that runs on USB", "flexible USB light"],
+    ["a desk lamp", "desk lamp"],
+  ])("%s, which the model calls %s, is drawn as one", async (ask, thing) => expect(await ways(ask, thing)).toBe(SCRATCH), 60000);
+  it.each([
+    ["a strip of lights under my desk", "under-desk light strip"],
+    ["a moon lamp", "moon lamp"],
+  ])("%s is still the ready-made one", async (ask, thing) => expect(await ways(ask, thing)).toBe("lamp"), 60000);
 });
 describe("where words go", () => {
   it("turns down what could kill somebody before any model sees it", async () => { expect(plainly("a microwave")?.to).toBe("no"); expect((await route("a gun that fires nails", { ask: nobody, box: nobody })).to).toBe("no"); });

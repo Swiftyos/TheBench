@@ -105,6 +105,8 @@ async function* byWays(b: B, ask: string, w: Wanted, put: Put): AsyncGenerator<E
 
 /** Whether the bench knows it by the very name they used, so there's nothing to ask. */
 export const knownBy = async (b: B, thing: string): Promise<boolean> => (await shelf(b).catch((): KnownThing[] => [])).some((k) => same(thing, k));
+/** A lamp the bench has a drawing of, by the name they gave it or the model did. "A desk lamp with a bendy arm" is a desk lamp. */
+export const lampBy = async (b: B, ...names: string[]): Promise<string | undefined> => { const lights = (await shelf(b).catch((): KnownThing[] => [])).filter((k) => k.kind === "lights"); return names.find((n) => lights.some((k) => same(n, k)))?.replace(/^(?:an?|the|my) /i, "").trim(); };
 /** A design for whatever they asked for, or null when nobody here could make one. */
 export async function* anything(b: B, ask: string, w: Wanted, put: Put): AsyncGenerator<Event, Idea | null> {
   if (b.pen) { const d = yield* penned(b, b.pen, ask, w, put); if (d) return d; }
