@@ -15,7 +15,7 @@ import { usePictures } from "./Options";
 /** Looking for a change that puts one finding right. */
 type Mend = { state: "run" | "done" | "failed"; says?: string; share?: number; list?: Fix[]; /** How far it got before its time was up. */ tally?: Tally };
 type Row = { state: "wait" | "run" | "done" | "failed"; result?: Result; says?: string; share?: number };
-const GROUPS: Record<Study["group"], string> = { strength: "Strength", life: "Wear", air: "Air", heat: "Heat", power: "Electrics", control: "Control", making: "Making", risk: "Risk" };
+const GROUPS: Record<Study["group"], string> = { strength: "Strength", life: "Wear", air: "Air", heat: "Heat", power: "Electrics", control: "Control", making: "Making", risk: "Risk", space: "Space", cost: "Cost" };
 /** What counts for or against a design. A piece of advice among the checks is only worth knowing. */
 const real = (x: Study, l: Finding[] = []) => (x.advice ? l : l.filter((f) => !f.advice));
 const worst = (l: Finding[]) => l.reduce<Finding | undefined>((p, q) => (!p || (exact(p) && q.ok && !exact(q)) || (q.margin < p.margin && !(exact(q) && !exact(p) && p.ok)) ? q : p), undefined);

@@ -15,10 +15,10 @@ import { hands, type Pilot } from "./pilot";
 import "./shell.css";
 import { short } from "../machine/short";
 
-type Group = "life" | "making" | "power" | "control" | "risk";
+type Group = "life" | "making" | "power" | "control" | "risk" | "space" | "cost";
 /** Everything at once, one of the engine's own, or one kind of check. */
 export type LensId = "all" | Lens | Group;
-const OWN = new Set<string>(LENSES.map((l) => l.id)), isLens = (x: LensId): x is Lens => OWN.has(x), KINDS: [Group, string][] = [["life", "Wear"], ["making", "Making"], ["power", "Electrics"], ["control", "Control"], ["risk", "Risk"]];
+const OWN = new Set<string>(LENSES.map((l) => l.id)), isLens = (x: LensId): x is Lens => OWN.has(x), KINDS: [Group, string][] = [["life", "Wear"], ["making", "Making"], ["power", "Electrics"], ["control", "Control"], ["risk", "Risk"], ["space", "Space"], ["cost", "Cost"]];
 /** The checks that look closer at the same thing. */ const CLOSER: Record<Lens, Study["group"][]> = { stress: ["strength"], air: ["air"], heat: ["heat"], radio: [] };
 /** How near its limit a part is, in four steps. Orange is only ever for trouble. */
 export const STEPS: { under: number; c: string; name: string }[] = [{ under: 1, c: "#ff6b3d", name: "Falls short" }, { under: 1.25, c: "#f2bd3f", name: "Only just" }, { under: 2.5, c: "#46a99a", name: "Some to spare" }, { under: Infinity, c: "#3f6f96", name: "Plenty to spare" }];
@@ -64,6 +64,7 @@ export type Lensing = ReturnType<typeof useLenses>;
 const ICON: Record<LensId, ReactNode> = {
   all: <path d="M10 2.6 16.6 6v8L10 17.4 3.4 14V6zM3.4 6 10 9.6 16.6 6M10 9.6v7.8" />, stress: <path d="M3 13.5c4.5 0 4.5-5 7-5s2.5 5 7 5M10 2.5v4M8 4.8l2 2 2-2M4.5 17h11" />, air: <path d="M2.5 7.5h9a2.3 2.3 0 1 0-2.2-3M2.5 10.5h13a2.2 2.2 0 1 1-2 3.1M2.5 13.5h6a1.9 1.9 0 1 1-1.8 2.5" />, heat: <path d="M8 11.5V4.3a2 2 0 0 1 4 0v7.2a3.7 3.7 0 1 1-4 0zM10 8v6.5" />,
   radio: <path d="M10 10.5V17M6.8 13a4.5 4.5 0 0 1 0-6M13.2 7a4.5 4.5 0 0 1 0 6M4.3 15.3a7.8 7.8 0 0 1 0-10.6M15.7 4.7a7.8 7.8 0 0 1 0 10.6M10 10h.01" />, life: <path d="M10 5.5V10l3 2M10 2.8a7.2 7.2 0 1 0 7.2 7.2" />, making: <path d="M3.5 16.5h13M6 13.5h8M7 10.5h6M10 3v4.5M8 5.5l2 2 2-2" />, power: <path d="M11 2.5 4.5 11.5H10L9 17.5l6.5-9H10z" />, control: <path d="M4 6h7M15 6h1M4 14h1M9 14h7M13 4v4M7 12v4" />, risk: <path d="M10 3 17.5 16.5h-15zM10 8v4M10 14.3h.01" />,
+  space: <path d="M3 6.5 10 3l7 3.5v7L10 17l-7-3.5zM3 6.5 10 10l7-3.5M10 10v7" />, cost: <path d="M10 2.5v15M7 5.5h5a2.5 2.5 0 0 1 0 5H8a2.5 2.5 0 0 0 0 5h5" />,
 };
 const Icon = ({ id }: { id: LensId }) => <svg viewBox="0 0 20 20" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{ICON[id]}</svg>;
 

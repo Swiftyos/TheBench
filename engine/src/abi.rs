@@ -298,6 +298,14 @@ fn round(o: &mut Vec<f64>, far: impl Fn(f64, f64) -> [crate::cx::Cx; 2], half: b
 /// For each sheet of metal its height and then amps a metre in every box across it, -1 where there's no metal.
 #[no_mangle] pub extern "C" fn waves_skins(w: &crate::waves::Waves) -> usize { let l = w.skins(); let mut o = vec![l.len() as f64]; for (z, a) in l { o.push(z); o.extend(a); } give(o) }
 
+// ---- container chop shop ----
+/// Reaching, carrying trays and the times for one layout of a container shop. See reach.rs.
+#[no_mangle] pub extern "C" fn shop_reach_run(p: *const f64, n: usize) -> usize { match crate::reach::shop_reach(list(p, n)) { Ok(v) => give(v), Err(e) => oops(e) } }
+
+#[no_mangle] pub extern "C" fn room_new(p: *const f64, n: usize) -> *mut crate::room::Room { match crate::room::Room::new(list(p, n)) { Ok(r) => own(r), Err(e) => { oops(e); std::ptr::null_mut() } } }
+#[no_mangle] pub extern "C" fn room_run(r: &mut crate::room::Room) -> usize { match r.run() { Ok(v) => give(v), Err(e) => oops(e) } }
+#[no_mangle] pub extern "C" fn room_free(r: *mut crate::room::Room) { if !r.is_null() { unsafe { drop(Box::from_raw(r)) } } }
+
 #[cfg(test)]
 mod put_ {
     use super::*;

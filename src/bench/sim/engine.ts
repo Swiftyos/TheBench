@@ -56,6 +56,17 @@ export class Engine {
   ways(s: Tris, h: number, span = 10) { return this.shape(s, (m) => { const o = this.out(this.x.mesh_print(m, h, span)); return Array.from({ length: 6 }, (_, i) => { const w = o.subarray(i * 6, i * 6 + 6); return { up: w[0], tall: w[1], foot: w[2], prop: w[3], hang: w[4], cost: w[5] }; }); }); }
   /** How much of each cube of a block the shape fills, 0 to 1. Exact up each line, `sub` by `sub` lines to a cube. */
   share(s: Tris, r: Room, sub = 3): Float32Array { return this.shape(s, (m) => this.floats(this.x.mesh_share(m, ...r.n, r.h, ...r.lo, sub) as number)); }
+  /** Reaches, carries and times the moves for one container chop shop layout (engine/src/reach.rs). */
+  shopReach(job: ReachJob): ReachAnswer {
+    const t = reachTape(job), o = this.lend([t], (p) => this.out(this.x.shop_reach_run(p, t.length)));
+    const [np, nu, nt, nb, no, ntight] = o; let i = 6;
+    const BY: ReachPoint["by"][] = ["ok", "reach", "Z top", "Z bottom", "inner", "opening"], PART: ReachTransfer["part"][] = ["load", "upper", "forearm", "path"];
+    const points: ReachPoint[] = []; for (let k = 0; k < np; k++, i += 6) points.push({ index: o[i], dist: o[i + 1], margin: o[i + 2], reachable: o[i + 3] > 0.5, by: BY[o[i + 4]] ?? "reach", info: o[i + 5] });
+    const transfers: ReachTransfer[] = []; for (let k = 0; k < nt; k++, i += 13) transfers.push({ index: o[i], time: o[i + 1], tx: o[i + 2], tz: o[i + 3], tr: o[i + 4], handling: o[i + 5], tool: o[i + 6], clear: o[i + 7], blocked: o[i + 8] > 0.5, verified: o[i + 9] > 0.5, part: PART[o[i + 10]] ?? "path", obstacle: o[i + 11], at: o[i + 12] });
+    const tightest = Array.from({ length: ntight }, (_, k) => o[i + k]); i += ntight;
+    const r = o.subarray(i, i + 7);
+    return { points, transfers, tightest, counts: { points: np, unreachable: nu, transfers: nt, blocked: nb, over: no }, reference: { time: r[0], toolTime: r[1], tx: r[2], tz: r[3], tr: r[4], handling: r[5], travel: r[6] } };
+  }
   floats(n: number): Float32Array { if (!n) throw new Error(this.why()); return new Float32Array(this.bytes(n * 4).buffer); }
   /** Lends a triangle shape to the engine for one call. */
   hand<T>(s: Tris, f: (m: number) => T): T { return this.shape(s, f); }
@@ -74,6 +85,8 @@ export class Engine {
   }
   /** Degrees above the room for every cell, once settled. */
   warm(n: Vec, h: number, skin: number, k: ArrayLike<number>, watts: ArrayLike<number>, sink?: ArrayLike<number>): Float64Array { const s = sink ?? new Float64Array(k.length); return this.lend([Float64Array.from(k), Float64Array.from(watts), Float64Array.from(s)], (a, b, c) => this.out(this.x.warm_run(n[0], n[1], n[2], h, skin, a, b, c))); }
+  /** Steady room air: the `room_air` problem tape in, its answer tape out (engine/src/room.rs). */
+  room(problem: ArrayLike<number>): Float64Array { const p = Float64Array.from(problem); return this.lend([p], (at) => { const r = this.x.room_new(at, p.length) as number; if (!r) throw new Error(this.why()); try { return this.guard(() => this.out(this.x.room_run(r))); } finally { this.x.room_free(r); } }); }
 }
 export type Tris = { positions: ArrayLike<number>; triangles: ArrayLike<number> };
 export type Cubes = { n: Vec; h: number; lo: Vec; count: number; on: Uint8Array };
@@ -335,3 +348,45 @@ export const euler = ([a, b, c]: Vec): Mat => { const r = Math.PI / 180, [ca, sa
 export const yawOf = (m: Mat) => Math.atan2(m[3], m[0]), rollOf = (m: Mat) => Math.atan2(m[7], m[8]), pitchOf = (m: Mat) => Math.asin(Math.max(-1, Math.min(1, -m[6])));
 export const wrapAngle = (a: number) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
 export const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+
+// ---- the container chop shop: reaches, transfers and their times (engine/src/reach.rs) ----
+/** One layout's reach problem, as src/bench/shop/job.ts builds it. Metres, seconds, degrees. */
+export type ReachJob = {
+  gantry: { railX0: number; railX1: number; railV: number; railA: number; liftZ0: number; liftZ1: number; liftV: number; liftA: number; yawMax: number; yawV: number; yawA: number };
+  arm: { reach: number; minReach: number; upper: number; lower: number };
+  box: { x0: number; x1: number; y0: number; y1: number; z0: number; z1: number };
+  clearance: number; toolInset: number;
+  times: { pick: number; stow: number; deploy: number; place: number; tool: number };
+  reference: { dx: number; dz: number; yaw: number };
+  /** Longest straight step between checks, m. Half of it is swept off every clearance. */
+  step: number; cycleMax: number;
+  bays: { x0: number; x1: number; y0: number; y1: number; z0: number; z1: number; side: 1 | -1; tier: 0 | 1; merged: boolean }[];
+  obstacles: { name: string; lo: Vec; hi: Vec }[];
+  points: { bay: number; x: number; y: number; z: number; role: "pick" | "place" | "tool" | "handoff" | "corner" }[];
+  loads: { name: string; w: number; d: number; h: number; kg: number }[];
+  transfers: { from: number; to: number; load: number; toolChange?: boolean }[];
+};
+export type ReachPoint = { index: number; dist: number; margin: number; reachable: boolean; by: "ok" | "reach" | "Z top" | "Z bottom" | "inner" | "opening"; info: number };
+export type ReachTransfer = { index: number; time: number; tx: number; tz: number; tr: number; handling: number; tool: number; clear: number; blocked: boolean; verified: boolean; part: "load" | "upper" | "forearm" | "path"; obstacle: number; at: number };
+export type ReachAnswer = {
+  /** Worst first. */
+  points: ReachPoint[]; transfers: ReachTransfer[]; /** Transfer indices, tightest first, up to 20. */ tightest: number[];
+  counts: { points: number; unreachable: number; transfers: number; blocked: number; over: number };
+  reference: { time: number; toolTime: number; tx: number; tz: number; tr: number; handling: number; travel: number };
+};
+const ROLE_CODE = { pick: 0, place: 1, tool: 2, handoff: 3, corner: 4 } as const;
+/** Lays a ReachJob out as the flat list of numbers engine/src/reach.rs reads. */
+export function reachTape(j: ReachJob): number[] {
+  const g = j.gantry, a = j.arm, b = j.box, t = j.times, r = j.reference;
+  const t0 = [g.railX0, g.railX1, g.railV, g.railA, g.liftZ0, g.liftZ1, g.liftV, g.liftA, g.yawMax, g.yawV, g.yawA, a.reach, a.minReach, a.upper, a.lower,
+    b.x0, b.x1, b.y0, b.y1, b.z0, b.z1, j.clearance, j.toolInset, t.pick, t.stow, t.deploy, t.place, t.tool, r.dx, r.dz, r.yaw,
+    j.bays.length, j.obstacles.length, j.points.length, j.loads.length, j.transfers.length, j.step, j.cycleMax];
+  for (const v of t0) if (typeof v !== "number" || !Number.isFinite(v)) throw new Error("The shop job has a value that isn't a number.");
+  const out = [...t0];
+  for (const y of j.bays) out.push(y.x0, y.x1, y.y0, y.y1, y.z0, y.z1, y.side, y.tier, y.merged ? 1 : 0);
+  for (const o of j.obstacles) out.push(o.lo[0], o.lo[1], o.lo[2], o.hi[0], o.hi[1], o.hi[2]);
+  for (const p of j.points) out.push(p.bay, p.x, p.y, p.z, ROLE_CODE[p.role]);
+  for (const l of j.loads) out.push(l.w, l.d, l.h, l.kg);
+  for (const m of j.transfers) out.push(m.from, m.to, m.load, m.toolChange ? 1 : 0);
+  return out;
+}

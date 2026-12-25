@@ -25,8 +25,25 @@ const WHO: Partial<Record<Process | WayId, (g: string) => string>> = { print: ()
 export const WORTH = 190;
 export type Can = { can: "yes" | "buy" | "send" | "no"; /** One plain line. */ why: string; way?: Way; /** Their own tools it takes. */ with: ToolId[]; /** What they'd have to buy or borrow. */ get: ToolId[]; /** What that costs, in dollars. */ cost: number };
 const and = (l: string[]) => (l.length < 2 ? l.join("") : `${l.slice(0, -1).join(", ")} and ${l[l.length - 1]}`), low = (t: string) => (/^[A-Z][a-z ]/.test(t) && !/^(Allen|Stanley|Dremel|Philips)/.test(t) ? t[0].toLowerCase() + t.slice(1) : t), many = (t: string) => /s$/.test(t), a = (t: string) => (many(t) ? t : `${/^[aeiou]|^FFP/.test(t) ? "an" : "a"} ${t}`), about = (v: number) => `$${v >= 100 ? Math.round(v / 10) * 10 : Math.round(v)}`;
+/** Larger or specialised tools that can do the job of one on the Bench's core list. */
+const COVERS: Partial<Record<ToolId, readonly ToolId[]>> = {
+  migwelder: ["welder"], tigwelder: ["welder"], laserwelder: ["welder"],
+  chopsaw: ["hacksaw"], plasmacutter: ["snips"], metalbandsaw: ["hacksaw"], metalbandsawswivel: ["hacksaw"], metalshear: ["snips"],
+  benchgrinder: ["grinder"], beltgrinder: ["grinder"],
+  benchdrillheavy: ["drillpress"], floordrill: ["drillpress"],
+  mill16: ["mill"], cncmill: ["mill"],
+  metallathe: ["lathe"], woodlathepro: ["woodlathe"],
+  bandsawpro: ["bandsaw"], planerthicknesser: ["planer"], drumsander: ["sander"], scrollsaw: ["copingsaw", "jigsaw"],
+  shaperorigin: ["cncrouter"],
+  dustextractor: ["vacuum"], compressor90: ["compressor"],
+  curingoven: ["oven"], reflowoven: ["oven"],
+  co2laser80: ["co2laser"],
+  lockstitchmachine: ["sewingmachine"], walkingfootmachine: ["heavysewing", "sewingmachine"],
+  industrialvacuumpump: ["vacuumpump"],
+};
+const covers = (tool: ToolId, options: readonly ToolId[]) => options.includes(tool) || (COVERS[tool]?.some((id) => options.includes(id)) ?? false);
 /** What it would take to do one way with these tools: which of theirs, and the cheapest they lack. */
-export function takes(w: Way, tools: readonly ToolId[]): { with: ToolId[]; get: ToolId[]; cost: number } { const mine: ToolId[] = [], get: ToolId[] = []; for (const any of w.need) { const have = any.find((t) => tools.includes(t)) ?? any.find((t) => get.includes(t)); if (have) { if (!get.includes(have)) mine.push(have); } else get.push([...any].sort((x, y) => toolCost(x) - toolCost(y))[0]); } return { with: [...new Set(mine)], get: [...new Set(get)], cost: get.reduce((s, t) => s + toolCost(t), 0) }; }
+export function takes(w: Way, tools: readonly ToolId[]): { with: ToolId[]; get: ToolId[]; cost: number } { const mine: ToolId[] = [], get: ToolId[] = []; for (const any of w.need) { const have = tools.find((t) => covers(t, any)) ?? any.find((t) => get.includes(t)); if (have) { if (!get.includes(have)) mine.push(have); } else get.push([...any].sort((x, y) => toolCost(x) - toolCost(y))[0]); } return { with: [...new Set(mine)], get: [...new Set(get)], cost: get.reduce((s, t) => s + toolCost(t), 0) }; }
 /** Hand tools that do a machine's job: what a way says when it's about them, and what it says when it's about the machine. */
 const BYHAND: Partial<Record<ToolId, [RegExp, RegExp]>> = { hacksaw: [/hacksaw/i, /band ?saw|chop saw/i], copingsaw: [/coping|fret/i, /band ?saw|jigsaw/i], handsaw: [/panel saw|hand ?saw/i, /table saw|circular|mitre saw|band ?saw/i] };
 /** The hand tool they'd use, when the settings are for a machine that does the same job faster. */
