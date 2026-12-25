@@ -26,7 +26,7 @@ export const MIXES: How[] = ["food", "mix", "garden"];
 export const MIXTURE = "mixture";
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1), FEELS = Object.keys(FEEL) as (keyof typeof FEEL)[], SWEETS = Object.keys(SWEET) as (keyof typeof SWEET)[], RICHES = Object.keys(RICH) as (keyof typeof RICH)[];
 /** A plan for one, the way `planOf` makes one for a drawn design. */
-export const mixPlan = (ask: string, mix: MixIdea, o: { works?: string; log?: Plan["log"]; by?: string } = {}): Plan & { mix: MixIdea } => ({ v: 1, ask, name: mix.name.length > 26 ? cap(mix.name.slice(0, 27).replace(/\s+\S*$/, "")) : mix.name, blurb: o.works ?? "", sort: "thing", way: MIXTURE, mix, extras: [], works: o.works ?? "", tune: {}, locked: [], look: { color: "#ece5d0", accent: "#ff501e", label: "" }, brief: { musts: [], goals: [], loose: [] }, log: o.log ?? [], ...(o.by ? { by: o.by } : {}) });
+export const mixPlan = (ask: string, mix: MixIdea, o: { works?: string; log?: Plan["log"]; by?: string; shop?: import("../../materials/shop").Shop } = {}): Plan & { mix: MixIdea } => ({ v: 1, ask, name: mix.name.length > 26 ? cap(mix.name.slice(0, 27).replace(/\s+\S*$/, "")) : mix.name, blurb: o.works ?? "", sort: "thing", way: MIXTURE, mix, extras: [], works: o.works ?? "", tune: {}, locked: [], look: { color: "#ece5d0", accent: "#ff501e", label: "" }, brief: { musts: [], goals: [], loose: [] }, log: o.log ?? [], ...(o.by ? { by: o.by } : {}), ...(o.shop ? { shop: o.shop } : {}) });
 
 // ---- the big half ----
 let sums: ((idea: MixIdea) => Family) | undefined;
