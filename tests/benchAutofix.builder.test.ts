@@ -2,7 +2,8 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import type { Kernel } from "../src/bench/geometry";
 import { fits } from "../src/bench/lab/stack";
-import { asked } from "../src/bench/machine/inside";
+import { asked, reprint } from "../src/bench/machine/inside";
+import { papersOf } from "../src/bench/machine/papers";
 import { printed } from "../src/bench/machine/papers/bed";
 import { barrelsIn, seatsIn } from "../src/bench/machine/reshape";
 import { solidOf } from "../src/bench/machine/solid";
@@ -159,3 +160,26 @@ it("says to file down to a size nobody could cut to", async () => {
   // 0.2 mm off a tin lid is out of reach for a pair of snips.
   expect(steps(now).join("\n")).toMatch(/Cut it a little big, then file or sand it down until it just goes in/);
 }, 120000);
+
+it("leaves some wood beside a recess for a bolt's head", async () => {
+  const { now, shapes } = await pressed("cart", /./);
+  for (const x of shapes) {
+    if (x.do !== "flush") continue;
+    for (const [i, it] of now.made.m.items.entries()) {
+      if (it.type !== x.on) continue;
+      const sheet = papersOf(now.made, { kernel: k, engine: e })
+          .drawings()
+          .find((d) => d.id === `part-${it.type}`)!
+          .draw().svg,
+        { lo, hi } = now.made.bulk[i],
+        narrow = Math.min(...[0, 1, 2].map((q) => hi[q] - lo[q]));
+      // The king bolt's was 35 mm across in a beam 38 mm wide.
+      const wide = [...sheet.matchAll(/⌀([\d.]+)/g)].map((m) => Number(m[1]));
+      expect(Math.max(...wide)).toBeLessThanOrEqual(narrow - 5);
+    }
+  }
+}, 240000);
+
+it("ends one sentence in a part's note before it starts the next", () => {
+  expect(reprint("The holes in its top let the screwdriver through", 6, 1)).toBe("The holes in its top let the screwdriver through. Print it with 6 walls, solid.");
+});

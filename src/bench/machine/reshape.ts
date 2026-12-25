@@ -177,6 +177,8 @@ function clipped(h: Bore, { lo, hi }: { lo: Vec; hi: Vec }): Bore | undefined {
 }
 /** A bar's middle and the turn that lays it along a line. */
 const lined = (at: Vec, way: Vec) => ({ at: flat(at), way: flat(way), turn: flat([(-Math.asin(Math.max(-1, Math.min(1, way[1]))) * 180) / Math.PI, (Math.atan2(near(way[0]), near(way[2])) * 180) / Math.PI, 0]) });
+/** The least wood beside a recess, mm. */
+const BESIDE = 2.5;
 /** The round recesses that the nuts or heads of one kind of bolt sit in, in the part's own frame. */
 function recesses(b: Built, i: number, x: { do: "sink" | "flush"; by: string; mm: number; head?: boolean }): Bore[] {
   const { items } = b.m,
@@ -185,14 +187,22 @@ function recesses(b: Built, i: number, x: { do: "sink" | "flush"; by: string; mm
   return items
     .filter((q) => q.type === x.by && q.link === items[i].link)
     .flatMap((by) => by.bits.flatMap((q) => boltsIn(q.s, threadOf(by).d, spotOf(b, by))))
-    .map((q): Bore => {
+    .flatMap((q): Bore[] => {
       const top = x.do === "flush" || x.head,
         lump = top ? q.head : q.nut,
         // From the face it pulls on, out past where the part ends.
         face = add(q.from, mul(q.way, top ? 0 : q.grip)),
         out = mul(q.way, top ? -1 : 1),
-        deep = Math.max(x.mm, lump.tall) + 2;
-      return { ...lined(turned(back, sub(add(face, mul(out, deep / 2)), here.t)), turned(back, out)), len: deep, mm: bitFor(lump.r * 2 + 4) };
+        deep = Math.max(x.mm, lump.tall) + 2,
+        at = turned(back, sub(add(face, mul(out, deep / 2)), here.t)),
+        way = turned(back, out),
+        // From the middle of it to the nearest side of the part.
+        side = Math.min(...[0, 1, 2].flatMap((k) => (Math.abs(way[k]) > 0.5 ? [] : [at[k] - b.bulk[i].lo[k], b.bulk[i].hi[k] - at[k]]))),
+        // A nut has to have room for a socket. A head only has to drop in, so in a narrow part it gets no more than that.
+        [easy, tight] = [bitFor(lump.r * 2 + 4), bitFor(lump.r * 2 + 1)],
+        mm = top && side - easy / 2 < BESIDE * 2 ? tight : easy;
+      // With only a skin left beside it, the bit would break out.
+      return side - mm / 2 < BESIDE ? [] : [{ ...lined(at, way), len: deep, mm }];
     })
     .flatMap((h) => clipped(h, b.bulk[i]) ?? []);
 }
