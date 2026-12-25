@@ -12,7 +12,7 @@ const how = (walls: number, fill: number) => madeWith({ walls, skin: walls * LIN
 /** The change a finding asks for, when all it takes is printing the part more solidly. */
 export function firmer(p: Plan, f: Finding): Fix | null {
   const x = f.fixes?.find((y) => typeof y.change.walls === "number"); if (!x) return null; const { print, walls, fill, part, was, grams } = x.change as Record<string, number & string>;
-  return { key: `print.${print}`, from: was, to: how(walls, fill), says: `Print the ${part}: ${how(walls, fill)}`, gives: `It's ${was} now. ${x.margin >= 1.05 ? `That makes it ${x.margin.toFixed(1)} times stronger than it has to be` : "That's just strong enough"}, adds ${grams} g to each, and looks the same.`, cures: true, left: 0, plan: printed(p, print, walls, fill), costs: [] };
+  return { key: `print.${print}`, from: was, to: how(walls, fill), says: `Print the ${part} ${/^solid/.test(how(walls, fill)) ? "" : "with "}${how(walls, fill)}`, gives: `It's ${was} now. ${x.margin >= 1.05 ? `That makes it ${x.margin.toFixed(1)} times stronger than it has to be` : "That's just strong enough"}, adds ${grams} g to each, and looks the same.`, cures: true, left: 0, plan: printed(p, print, walls, fill), costs: [] };
 }
 /** Every printed part that isn't strong enough, printed so that it is. Null when there's none, or when plastic alone won't do it. */
 export function firmed(e: Engine, p: Plan, b: Made): { plan: Plan; did: { what: string; pick: string; because: string }[]; margin: number } | null {

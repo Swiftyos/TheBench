@@ -116,6 +116,7 @@ export async function autofix(start: Case, o: { /** Only these, by key. */ only?
   const t0 = Date.now(),
     wall = o.wall ?? 60000,
     make = o.build ?? ((p: Plan) => build(start.k, start.e, p)),
+    only = o.only?.map(kinned(start.made)),
     menders = o.menders ?? (isCraft(start.plan) ? CRAFT : MENDERS),
     did: Mended["did"] = [],
     left: Mended["left"] = [],
@@ -186,7 +187,7 @@ export async function autofix(start: Case, o: { /** Only these, by key. */ only?
   };
   /** A fair share of the time that's left, so one stubborn issue can't use up everybody's. */
   const share = (n: number) => Math.max(6000, (t0 + wall - Date.now()) / Math.max(1, n)),
-    open = () => now.filter((x) => !given.has(x.key) && (!o.only || o.only.includes(x.key)));
+    open = () => now.filter((x) => !given.has(x.key) && (!only || only.includes(x.key)));
   // What keeps both its looks and what was asked for comes first, from everybody, then what changes its looks.
   let stuck: { issue: Issue; asked: Asked; at: Case; why: string[] }[] = [];
   for (let l = open(); l.length && !o.stop?.() && !spent(t0, wall, tried, 14); l = open()) {
@@ -211,6 +212,6 @@ export async function autofix(start: Case, o: { /** Only these, by key. */ only?
   }
   for (const issue of open()) left.push({ issue, near: [], why: ["There was no time left to look"] });
   // Curing one thing can take another with it that nobody had a cure for.
-  const wanted = first.filter((x) => !o.only || o.only.includes(x.key));
+  const wanted = first.filter((x) => !only || only.includes(x.key));
   return { plan: c.plan, made: c.made, did, left: left.filter((l) => now.some((n) => n.key === l.issue.key)), tried, had: wanted.length, gone: wanted.filter((x) => !now.some((y) => y.key === x.key)).length };
 }
