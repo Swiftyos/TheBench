@@ -79,11 +79,19 @@ export function volumeOf(kernel: Kernel, i: Item): number {
   }
   return Math.abs(v);
 }
+/** When whoever pressed the button has waited long enough for all of it, whoever is still looking. */
+let until = Number.POSITIVE_INFINITY;
+export const waitTill = (t: number): number => {
+  const was = until;
+  until = t;
+  return was;
+};
+export const tooLate = () => Date.now() > until;
 /** Says when it's been long enough: after `wall` ms, though never before `least` goes, so a busy computer finds the same as a quiet one. */
 export function patience(wall: number, least: number): () => boolean {
   const t0 = Date.now();
   let goes = 0;
-  return () => spent(t0, wall, goes++, least);
+  return () => tooLate() || spent(t0, wall, goes++, least);
 }
 /** Tries to build it, and says nothing if it can't be. */
 export const made = (go: () => Made): Made | undefined => {

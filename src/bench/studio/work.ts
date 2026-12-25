@@ -1,5 +1,5 @@
 // The jobs that take a while, the same whether they run in a page's worker, a test or the local server.
-import { autofix, keyOf as issueKey } from "./autofix";
+import { autofix, keyOf as issueKey, outLoud } from "./autofix";
 import { off, quick, strong, trial, worst, type Check, type State } from "./checks";
 import { change } from "./change";
 import { changeChip, chipChecks, designChip, layout, settleChip, type ChipEvent, type ChipPlan } from "./chips";
@@ -170,7 +170,7 @@ export async function answerJob(b: Bench, w: MachineWork, on: (e: Bare | Paper |
   if (w.do === "fix") {
     const only = w.only?.map((x) => issueKey(x.on, x.id, x.name)), also = w.only?.map((x) => x.on).filter((x) => x !== "card"), dress = (p: Plan) => { const plain = build(b.kernel, b.e, p); return Object.keys(grownIn(p)).length ? dressed(plain, b.e, p).b : plain; };
     const r = await autofix({ k: b.kernel, e: b.e, plan: w.plan, made: dress(w.plan) }, { only, also, build: dress, stop: () => heard() === "stop", tell, ...(w.long ? { wall: 240000 } : {}) });
-    return { mended: { plan: r.did.length ? r.plan : null, had: r.had, gone: r.gone, tried: r.tried, did: r.did.map((d) => ({ name: d.issue.name, says: d.fix.says })), left: r.left.map((l) => ({ name: l.issue.name, says: l.issue.says, near: l.near.map(({ key, says, less, plan }) => ({ key, says, less: less ?? "", plan })), ...(l.short ? { short: true as const } : {}) })) } };
+    return { mended: { plan: r.did.length ? r.plan : null, had: r.had, gone: r.gone, tried: r.tried, did: r.did.map((d) => ({ name: d.issue.name, says: outLoud(d.fix) })), left: r.left.map((l) => ({ name: l.issue.name, says: l.issue.says, near: l.near.map(({ key, says, less, plan }) => ({ key, says, less: less ?? "", plan })), ...(l.short ? { short: true as const } : {}) })) } };
   }
   if (w.do === "papers") return { papers: await drawAll(b, w, on, heard) };
   if (w.do === "beds") { const k = kept(b, w.plan, tell); tell(0.6, "Setting them out"); await breath(); /* Not kept: the real papers want their picture and findings, which this has none of. */ return { beds: (k.papers?.all ?? papersOf(k.made, { kernel: b.kernel, engine: b.e, ask: w.plan.ask })).beds() }; }

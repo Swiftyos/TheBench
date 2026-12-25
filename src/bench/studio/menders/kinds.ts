@@ -25,10 +25,13 @@ export type Remedy = {
   plan: Plan;
   /** It changes how the design looks, in a few words. Tried only when nothing gentler works. */ looks?: string;
   /** It gives up some of what was asked for, in a few words: "holds 8 kg, not 12". Never done without asking. */ less?: string;
+  /** What it does to the price and the weight, when that's enough to matter. */ costs?: string;
+  /** The finding itself asks for this very change, because without it the thing isn't safe. What it costs is said, but it isn't held back for it. */ told?: true;
 };
 export type Mender = {
   id: string;
   /** Whether it knows about this kind of issue. Cheap: it's asked about every one. */ knows: (i: Issue, c: Case) => boolean;
+  /** Only its own cure will do, so nobody else is asked: how fast a child may go isn't put right with a longer wheelbase. */ alone?: true;
   /** What to try, gentlest first: what changes nothing anybody sees, then what does, then what gives something up. Work out sizes from the finding and the shapes, don't guess. Each is asked for only when the one before was no good, so a search belongs here. While it's searching it can hand back null now and then, so the page stays awake. */ tries: (
     i: Issue,
     c: Case,

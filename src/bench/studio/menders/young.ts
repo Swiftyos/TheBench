@@ -5,6 +5,7 @@ import { turned } from "./tries";
 
 export const young: Mender = {
   id: "young",
+  alone: true,
   knows: (i) => i.id === "young-fast",
   *tries(_, c) {
     const r = rideOf(c.plan),
