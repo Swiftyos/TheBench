@@ -52,7 +52,7 @@ describe("nothing is changed without saying so", () => {
     const was = caseOf(board()),
       r = await autofix(was, { menders: [only((c) => ({ plan: turn(c.plan, { size: 295 }) }))] });
     expect(r.did.map((d) => d.fix.looks)).toEqual([expect.stringMatching(/mm long, not 400 mm/)]);
-    expect(outLoud(r.did[0].fix)).toMatch(/^Do it, with the size 295 mm, not 400 mm, which changes how it looks: .*not 400 mm/);
+    expect(outLoud(r.did[0].fix)).toMatch(/^Do it, which changes how it looks: .*not 400 mm/);
     // And it's left alone where it has to go on looking the same.
     const same = await autofix(was, { same: true, menders: [only((c) => ({ plan: turn(c.plan, { size: 295 }) }))] });
     expect([same.did.length, same.plan]).toEqual([0, was.plan]);

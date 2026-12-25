@@ -143,8 +143,15 @@ function costs(first: Case, c: Case, next: Case, r: Remedy): Remedy {
     all = had ? toll(c.plan, next.plan, b, z) : toll(first.plan, next.plan, a, z),
     looks = r.looks ?? toll(c.plan, next.plan, b, z).looks,
     less = locked.length ? locked.map(({ k, to }) => low(swap(k, to).replace(":", ""))).join(", ") : all.less;
-  // "Make the leg deeper" may turn how deep the whole seat is. Then that's said as well.
-  const more = turned(c.plan, next.plan).flatMap(({ k, to }) => (`${r.says} ${looks ?? ""} ${less ?? ""}`.toLowerCase().includes(k.name.toLowerCase()) ? [] : [low(swap(k, to).replace(":", ""))])),
+  // "Make the leg deeper" may turn how deep the whole seat is. Then that's said as well, unless it's the same number and only another name for it.
+  const words = `${r.says} ${looks ?? ""} ${less ?? ""}`.toLowerCase(),
+    figures = (t: string) => t.match(/\d[\d.,]*\d|\d/g) ?? [],
+    there = new Set(figures(words)),
+    more = turned(c.plan, next.plan).flatMap(({ k, to }) => {
+      const t = low(swap(k, to).replace(":", "")),
+        n = figures(t);
+      return words.includes(k.name.toLowerCase()) || (n.length > 0 && n.every((x) => there.has(x))) ? [] : [t];
+    }),
     says = `${r.says}${more.length ? `, with the ${list(more)}` : ""}`,
     is = { ...r, says, ...(looks ? { looks } : {}) };
   // What it needs to be safe isn't held back for what it costs.
@@ -181,7 +188,8 @@ export async function autofix(
     const t1 = Date.now();
     let cured = false,
       goes = 0;
-    const done = () => cured || (levels.includes(2) && near.length >= 3) || !!o.stop?.() || tooLate() || spent(t1, share, goes, 6);
+    // One hard one can't have all the time there is, or the easy ones after it are never looked at.
+    const done = () => cured || (levels.includes(2) && near.length >= 3) || !!o.stop?.() || tooLate() || Date.now() - t1 > share * 2 || spent(t1, share, goes, 6);
     /** Builds it and puts it through everything. */
     const attempt = async (of: Remedy) => {
       if (near.some((x) => x.key === of.key)) return;
