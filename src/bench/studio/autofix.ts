@@ -23,12 +23,12 @@ import { scratch } from "./menders/scratch";
 import { settings } from "./menders/settings";
 import { thicker } from "./menders/thicker";
 import { tooLate, waitTill } from "./menders/tries";
-import { list, low, swap, toll } from "./menders/toll";
+import { instead, list, low, swap, toll } from "./menders/toll";
 import { unfit } from "./menders/unfit";
 import { walls } from "./menders/walls";
 import { wiring } from "./menders/wiring";
 import { worn } from "./menders/worn";
-import { build, measures, type Made, type Plan } from "./plan";
+import { build, type Made, type Measure, measures, type Plan, say } from "./plan";
 import { studies, study } from "./study";
 
 export type { Case, Issue, Mender, Remedy } from "./menders/kinds";
@@ -119,23 +119,38 @@ function behind(c: Case): Issue[] {
 /** Nothing new, and nothing that was there already got worse. */
 export const noWorse = (was: Issue[], now: Issue[]) => now.every((n) => was.some((w) => w.key === n.key && n.bad <= w.bad * 1.02 + 0.01));
 
-/** What a fix does, in one line. If it changes how the design looks, it says so there: nobody should find that out from the picture. */
-export const outLoud = (r: Pick<Remedy, "says" | "looks">) => (r.looks && !r.says.toLowerCase().includes(r.looks.toLowerCase()) ? `${r.says}, which changes how it looks: ${r.looks}` : r.says);
+/** What a fix does, in one line. If it changes how the design looks, or what it costs, it says so there: nobody should find that out from the picture or in the shop. */
+export const outLoud = (r: Pick<Remedy, "says" | "looks" | "costs">) => `${r.says}${r.looks && !r.says.toLowerCase().includes(r.looks.toLowerCase()) ? `, which changes how it looks: ${r.looks}` : ""}${r.costs ? `. ${cap(r.costs)}` : ""}`;
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+/** Dearer or heavier by enough to matter to somebody, if not by so much that they have to be asked. */
+function dearer(was: Measure[], now: Measure[]): string {
+  const up = (id: string, least: number) => {
+    const [a, b] = [was, now].map((l) => l.find((m) => m.id === id)?.value ?? 0);
+    return a > 0 && b - a > Math.max(least, a * 0.15) ? [b, a] : undefined;
+  };
+  const price = up("price", 5),
+    kg = up("kg", 0.2);
+  return list([...(price ? [`its parts cost ${say(price[0], "$")}, not ${say(price[1], "$")}`] : []), ...(kg ? [`it weighs ${instead(kg[0], kg[1], "kg")}`] : [])]);
+}
 /** What a change comes to for whoever asked for the design, whoever thought of it. Several small ones add up, so what's lost is counted from the design they pressed the button on. A setting they locked is theirs, so turning one is always giving something up. */
 function costs(first: Case, c: Case, next: Case, r: Remedy): Remedy {
-  if (r.less) return r;
+  const [a, b, z] = [first, c, next].map((x) => measures(x.made)),
+    dear = dearer(b, z),
+    /* An offer says all it costs as well. */ also = (t: string) => (dear && !/ cost | weighs /.test(` ${t} `) ? `${t}, and ${dear}` : t);
+  if (r.less) return { ...r, less: also(r.less) };
   const locked = turned(first.plan, next.plan).filter(({ k }) => first.plan.locked.includes(k.key)),
-    [a, b, z] = [first, c, next].map((x) => measures(x.made)),
     /* It was said already, when it was done. */ had = c === first ? undefined : toll(first.plan, c.plan, a, b).less,
     all = had ? toll(c.plan, next.plan, b, z) : toll(first.plan, next.plan, a, z),
     looks = r.looks ?? toll(c.plan, next.plan, b, z).looks,
     less = locked.length ? locked.map(({ k, to }) => low(swap(k, to).replace(":", ""))).join(", ") : all.less;
   // "Make the leg deeper" may turn how deep the whole seat is. Then that's said as well.
   const more = turned(c.plan, next.plan).flatMap(({ k, to }) => (`${r.says} ${looks ?? ""} ${less ?? ""}`.toLowerCase().includes(k.name.toLowerCase()) ? [] : [low(swap(k, to).replace(":", ""))])),
-    says = `${r.says}${more.length ? `, with the ${list(more)}` : ""}`;
-  // Needed for it to be safe, so it isn't held back for what it costs.
-  if (less && r.told && !locked.length) return { ...r, says: `${says}, though ${less}`, ...(looks ? { looks } : {}) };
-  return { ...r, says, ...(looks ? { looks } : {}), ...(less ? { less } : {}) };
+    says = `${r.says}${more.length ? `, with the ${list(more)}` : ""}`,
+    is = { ...r, says, ...(looks ? { looks } : {}) };
+  // What it needs to be safe isn't held back for what it costs.
+  if (less && (!r.told || locked.length)) return { ...is, less: also(less) };
+  const paid = less ? also(less) : dear;
+  return { ...is, ...(paid ? { costs: paid } : {}) };
 }
 
 /** Puts right what it can, worst first, and carries on until there's nothing left that anybody knows a cure for. */

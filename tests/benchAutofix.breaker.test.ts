@@ -69,8 +69,13 @@ describe("what a fix turned on the way", () => {
     // The leg can only get deeper if the whole bench does.
     const was = caseOf(turn(known("bench"), { "s-length": 3000, "s-depth": 100, "s-leg": 81 })),
       r = await autofix(was);
-    expect(r.did.map((d) => d.fix.says)).toEqual([expect.stringMatching(/^Make the leg 1\d\d mm deep, not 60 mm, with the seat depth 1\d\d mm, not 100 mm, though its parts cost \$\d+, not \$\d+$/)]);
+    expect(r.did.map((d) => outLoud(d.fix))).toEqual([expect.stringMatching(/^Make the leg 1\d\d mm deep, not 60 mm, with the seat depth 1\d\d mm, not 100 mm\. Its parts cost \$\d+, not \$\d+/)]);
     expect(r.plan.locked).toEqual([]);
+  }, 240000);
+  it("says it's heavier, though not by enough to ask first", async () => {
+    const plan: Plan = { ...known("bench"), brief: { musts: [{ id: "wide", label: "Width", op: ">=", value: 1400, unit: "mm", words: "1.4 m" }], goals: [], loose: [] } },
+      r = await autofix(caseOf(turn(plan, { "s-length": 1200 })), { only: ["card|ask-wide"], menders: [only((c) => ({ plan: turn(c.plan, { "s-length": 1500 }) }))] });
+    expect(r.did.map((d) => outLoud(d.fix))).toEqual([expect.stringMatching(/\. It weighs [\d.]+ kg, not [\d.]+ kg$/)]);
   }, 240000);
   it("isn't hidden by electronics that are still to come: a radio that falls over still falls over", () => {
     const l = issuesOf(caseOf(known("portable-radio")));

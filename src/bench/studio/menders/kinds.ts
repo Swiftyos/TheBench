@@ -25,6 +25,7 @@ export type Remedy = {
   plan: Plan;
   /** It changes how the design looks, in a few words. Tried only when nothing gentler works. */ looks?: string;
   /** It gives up some of what was asked for, in a few words: "holds 8 kg, not 12". Never done without asking. */ less?: string;
+  /** What it does to the price and the weight, when that's enough to matter. */ costs?: string;
   /** The finding itself asks for this very change, because without it the thing isn't safe. What it costs is said, but it isn't held back for it. */ told?: true;
 };
 export type Mender = {
