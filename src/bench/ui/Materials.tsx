@@ -7,8 +7,9 @@ import { holes, inFew, type Table } from "../materials/holes";
 import { needsFor, type NeedTool, type Step, type Stock } from "../materials/needs";
 import { droop, fits, sample } from "../materials/pick";
 import { swatch } from "../materials/swatch";
-import { byHand, canMake, flip, loadTools, storeTools, takes, toolCost } from "../materials/workshop";
+import { byHand, canMake, takes, toolCost } from "../materials/workshop";
 import { cap, Fold } from "./bits";
+import { useTools } from "./useTools";
 import "./materials.css";
 
 // ---- small things ----
@@ -23,8 +24,6 @@ export function Swatch({ id, w = 64, h = 64, closer = 0.6 }: { id: MaterialId; w
   return <canvas ref={box} width={w} height={h} aria-hidden="true" style={{ background: MATERIALS[id].color }} />;
 }
 /** The tools they own, the same everywhere on the page and kept in this browser. */
-let mine: ToolId[] | null = null; const ears = new Set<() => void>(), own = () => (mine ??= loadTools(localStorage)), hear = (f: () => void) => { ears.add(f); return () => { ears.delete(f); }; };
-export const useTools = (): [ToolId[], (to: ToolId[]) => void] => [useSyncExternalStore(hear, own), (to) => { mine = to; storeTools(to, localStorage); ears.forEach((f) => f()); }];
 
 const three = (v: number) => { const a = Math.abs(v); return a >= 100 ? Number(v.toPrecision(2)).toLocaleString("en-GB") : a >= 10 ? String(Math.round(v)) : a >= 1 ? String(Math.round(v * 10) / 10) : String(Number(v.toPrecision(2))); };
 const kilos = (v: number) => (v >= 1000 ? (v < 1050 ? "1 tonne" : `${three(v / 1000)} tonnes`) : v >= 0.995 ? `${three(v)} kg` : v <= 0 ? "nothing" : `${Math.max(1, Math.round(v * 1000))} g`), usd = (v: number) => (v >= 10 ? `$${Math.round(v).toLocaleString("en-GB")}` : `$${v.toFixed(2)}`), exact = (v: number) => (Math.abs(v) >= 1000 ? v.toLocaleString("en-GB") : String(v)), /** Rubber and cloth are too soft for gigapascals: nobody should have to count noughts. */ gpa = (v: number) => (v >= 0.1 ? `${exact(v)} GPa` : v >= 0.0001 ? `${Number((v * 1e3).toPrecision(4))} MPa` : `${Number((v * 1e6).toPrecision(4))} kPa`);
@@ -72,7 +71,7 @@ const SMALL_WAYS = new Set(["glue", "screw", "rivet", "sand", "paint", "end", "t
 function Work({ m, tools, shed, refs }: { m: Material; tools: readonly ToolId[]; shed: () => void; refs: Refs }) {
   /* Few people have a lathe, but anybody can saw a bar to length. */ const best = canMake(m.id, m.how, tools), cut = m.how === "turn" && best.can === "send" ? canMake(m.id, "saw", tools) : null, can = cut?.can === "yes" ? { ...cut, why: `${cut.why} For turning, ${best.why[0].toLowerCase()}${best.why.slice(1)}` } : best, scored = m.ways.map((w) => ({ w, t: takes(w, tools) })), order = (x: { w: Way; t: { cost: number } }) => (x.w === can.way ? -9 : 0) + (SMALL_WAYS.has(x.w.way) ? 4 : 0) + (x.w.way === "tip" ? 4 : 0) + (x.w.away || x.w.way === "order" ? 3 : 0) + (x.t.cost ? 1 : 0), list = scored.sort((a, b) => order(a) - order(b)), kinds = new Map<string, typeof list>();
   for (const x of list) { const name = cap(x.w.name ?? WAYS[x.w.way]); kinds.set(name, [...(kinds.get(name) ?? []), x]); }
-  return <section className="m-work"><h2>How to work it</h2><p className="m-can">{can.why} <button className="u-quiet" onClick={shed}>Your tools</button></p>{[...kinds].map(([name, l], i) => <details className="m-way" key={m.id + name} open={i === 0}><summary>{name}<small>{l[0].w.away || l[0].w.way === "order" ? "send it out" : l[0].t.get.length ? `needs ${usd(l[0].t.cost)} of tools` : ""}</small></summary>{l.map(({ w, t }, j) => { const hand = byHand(w, [...t.with, ...t.get]); return <div key={j}>
+  return <section className="m-work"><h2>How to work it</h2><p className="m-can">{can.why} <button className="u-quiet" onClick={shed}>Your workshop</button></p>{[...kinds].map(([name, l], i) => <details className="m-way" key={m.id + name} open={i === 0}><summary>{name}<small>{l[0].w.away || l[0].w.way === "order" ? "send it out" : l[0].t.get.length ? `needs ${usd(l[0].t.cost)} of tools` : ""}</small></summary>{l.map(({ w, t }, j) => { const hand = byHand(w, [...t.with, ...t.get]); return <div key={j}>
     <p>{stop(w.with)}{hand && ` ${slow(TOOLS[hand].name)}`} {[w.from, ...(w.also ?? [])].map((s, k) => <Ref key={k} id={s} refs={refs} />)}</p>{[...t.with, ...t.get].length > 0 && (j === 0 || String([...t.with, ...t.get]) !== String([...l[0].t.with, ...l[0].t.get])) && <Kit ids={[...t.with, ...t.get]} tools={tools} />}
     <dl className="m-pairs">{Object.entries(w.set ?? {}).map(([k, v]) => <div key={k}><dt>{cap(k.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase())}</dt><dd>{v}</dd></div>)}{w.exact && <div><dt>How exact</dt><dd>{cap(w.exact)}</dd></div>}{w.small && <div><dt>Smallest</dt><dd>{cap(w.small)}</dd></div>}{w.bend && <div><dt>Tightest bend</dt><dd>{cap(w.bend)}</dd></div>}{w.wrong && <div className="bad"><dt>Goes wrong</dt><dd>{stop(w.wrong)}</dd></div>}</dl></div>; })}</details>)}</section>;
 }
@@ -141,21 +140,11 @@ function Side({ ids, put, open, tools, done }: { ids: MaterialId[]; put: (l: Mat
   </article>;
 }
 
-// ---- your tools ----
-/** Which tool they lack would open up the most materials. */
-const nextBuy = (tools: readonly ToolId[]) => { const all = Object.values(MATERIALS), now = all.filter((m) => canMake(m.id, m.how, tools).can === "yes").length; let best: { id: ToolId; more: number; each: number } | null = null; const wanted = new Set(all.flatMap((m) => canMake(m.id, m.how, tools).get)); for (const id of wanted) { const more = all.filter((m) => canMake(m.id, m.how, [...tools, id]).can === "yes").length - now, each = more / Math.sqrt(toolCost(id) + 5); if (more > 0 && (!best || each > best.each)) best = { id, more, each }; } return { now, all: all.length, best }; };
-function Shed({ tools, set, done }: { tools: ToolId[]; set: (l: ToolId[]) => void; done: () => void }) {
-  const kinds = useMemo(() => { const k = new Map<string, ToolId[]>(); for (const id of Object.keys(TOOLS) as ToolId[]) k.set(TOOLS[id].kind, [...(k.get(TOOLS[id].kind) ?? []), id]); return [...k]; }, []), next = useMemo(() => nextBuy(tools), [tools]);
-  return <article className="m-one"><header><div><h1>Your tools</h1><p>Tick what you have or can borrow. It stays in this browser.</p></div><button className="b-alt" onClick={done}>Done</button></header>
-    <p className="m-can" role="status">You can work {next.now} of the {next.all} with these.{next.best && ` ${cap(TOOLS[next.best.id].name)}, about ${usd(toolCost(next.best.id))}, would add ${next.best.more} more.`}</p>
-    <div className="m-shed">{kinds.map(([kind, l]) => <fieldset key={kind}><legend>{kind}</legend>{l.map((id) => <label key={id}><input type="checkbox" checked={tools.includes(id)} onChange={() => set(flip(tools, id))} /><span>{TOOLS[id].name}<small>{TOOLS[id].does}</small></span><small><a href={source(TOOLS[id].from)!.url} target="_blank" rel="noreferrer" title={`${TOOLS[id].eg}, ${when(TOOLS[id].month)}`}>{usd(toolCost(id))}</a></small></label>)}</fieldset>)}</div></article>;
-}
-
 // ---- the page ----
-type View = { at: "one" } | { at: "side"; ids: MaterialId[] } | { at: "shed" };
+type View = { at: "one" } | { at: "side"; ids: MaterialId[] };
 /** The whole library, under the frame's top bar. `at` opens one, `go` tells the frame which one is open, and neither is needed. */
-export function Materials({ at, go }: { at?: string | null; go?: (id: MaterialId | null) => void }) {
-  const [id, setId] = useState<MaterialId | null>(at && isMaterial(at) ? at : null), [view, setView] = useState<View>({ at: "one" }), [words, setWords] = useState(""), [kg, setKg] = useState(0), [out, setOut] = useState(false), [can, setCan] = useState(false), [tools, setTools] = useTools(), [kind, setKind] = useState<GroupId | null>(id ? MATERIALS[id].in : null);
+export function Materials({ at, go, workshop }: { at?: string | null; go?: (id: MaterialId | null) => void; workshop?: () => void }) {
+  const [id, setId] = useState<MaterialId | null>(at && isMaterial(at) ? at : null), [view, setView] = useState<View>({ at: "one" }), [words, setWords] = useState(""), [kg, setKg] = useState(0), [out, setOut] = useState(false), [can, setCan] = useState(false), [tools] = useTools(), [kind, setKind] = useState<GroupId | null>(id ? MATERIALS[id].in : null);
   useEffect(() => { if (at !== undefined) { const to = at && isMaterial(at) ? at : null; setId(to); if (to) { setKind(MATERIALS[to].in); setView({ at: "one" }); } } }, [at]);
   const open = (to: MaterialId | null) => { setId(to); setView({ at: "one" }); go?.(to); };
   const flat = useMemo((): Row[] | null => { const named = words.trim() ? find(words) : null; if (!kg && !out && !can) return named && named.map((m) => ({ m, line: m.what })); const list = (named ?? Object.values(MATERIALS)).filter((m) => !kg || (sample(m).kg ?? 0) >= kg); return fits({ among: list.map((m) => m.id), ...(out ? { outdoors: true } : {}), ...(can ? { tools } : {}) }).map((f) => ({ m: f.m, line: out ? f.why : f.m.what })); }, [words, kg, out, can, tools]);
@@ -169,9 +158,9 @@ export function Materials({ at, go }: { at?: string | null; go?: (id: MaterialId
       <div className="m-list">{flat ? <><p className="m-count">{flat.length ? `${flat.length} of ${Object.keys(MATERIALS).length}` : "Nothing does all that."}{!flat.length && off.map(([t, f]) => <button key={t} className="u-quiet" onClick={f}>Try without {t}</button>)}{!flat.length && words.trim() !== "" && <button className="u-quiet" onClick={() => setWords("")}>Clear the words</button>}</p>{flat.map(line)}</>
         : groups.map((g) => <div key={g.id} className={kind === g.id ? "m-kind on" : "m-kind"}><button aria-expanded={kind === g.id} onClick={() => setKind(kind === g.id ? null : g.id)}><strong>{g.name}</strong><span>{g.list.slice(0, 4).map((m) => <Swatch key={m.id} id={m.id} w={44} h={44} />)}</span><small>{kind !== g.id ? g.list.length : 2 * g.list.filter((m) => sample(m).piece === BAR).length > g.list.length ? "a 10 mm bar holds" : "holds"}</small></button>{kind === g.id && <div>{g.list.map((m) => line({ m, line: m.what }))}</div>}</div>)}
         <p className="m-count">The weights are what a bar 10 mm square may hold now and then, unless it says another size. Left on for good, some hold far less.</p></div>
-      <button className="u-quiet m-mine" onClick={() => setView({ at: "shed" })}>Your tools: {tools.length} ticked</button></nav>
-    {view.at === "shed" ? <Shed tools={tools} set={setTools} done={() => setView({ at: "one" })} /> : view.at === "side" ? <Side ids={view.ids} put={(ids) => setView({ at: "side", ids })} open={open} tools={tools} done={() => { const first = view.ids[0]; open(first); }} />
-      : shown ? <One m={MATERIALS[shown]} tools={tools} shed={() => setView({ at: "shed" })} versus={() => setView({ at: "side", ids: [shown] })} back={() => open(null)} /> : <p className="m-empty">Pick one on the left.</p>}
+      <button className="u-quiet m-mine" onClick={() => workshop?.()}>Your workshop: {tools.length} tools</button></nav>
+    {view.at === "side" ? <Side ids={view.ids} put={(ids) => setView({ at: "side", ids })} open={open} tools={tools} done={() => { const first = view.ids[0]; open(first); }} />
+      : shown ? <One m={MATERIALS[shown]} tools={tools} shed={() => workshop?.()} versus={() => setView({ at: "side", ids: [shown] })} back={() => open(null)} /> : <p className="m-empty">Pick one on the left.</p>}
   </main>;
 }
 const useWide900 = () => useSyncExternalStore((f) => { const q = matchMedia("(min-width:901px)"); q.addEventListener("change", f); return () => q.removeEventListener("change", f); }, () => matchMedia("(min-width:901px)").matches);
@@ -191,10 +180,9 @@ const GRAVE: readonly HazardId[] = ["sawblade", "mains", "rotating", "swarf", "s
 /** Sold by the bag, the spool or the hide, so one pack is what they'd buy. Sheets and bars come in many sizes, and only the shopping list knows which ones this takes. */
 const loose = ({ id, piece: p }: Stock) => p?.price !== undefined && !p.mm && !["metal", "plastic", "foam", "fibre"].includes(MATERIALS[id].in);
 /** In Make: every tool, setting, piece of safety gear and thing that gets used up, step by step. */
-export function WhatYouNeed({ b, open }: { b: Pick<Built, "m" | "bulk">; open?: (id: MaterialId) => void }) {
-  const [tools, setTools] = useTools(), [shed, setShed] = useState(false), n = useMemo(() => needsFor(b, tools), [b, tools]), { cost } = n, bill = [cost.tools && `${usd(cost.tools)} for tools you don't have`, cost.wear && `${usd(cost.wear)} for safety gear`, cost.bits && `${usd(cost.bits)} for things that get used up`].filter(Boolean);
-  if (shed) return <Shed tools={tools} set={setTools} done={() => setShed(false)} />;
-  return <div className="m-needs"><p>{bill.length ? `About ${bill.length > 1 ? `${bill.slice(0, -1).join(", ")} and ${bill.at(-1)}` : bill[0]}, on top of the shopping list. Rough shop prices, not quotes.` : "You have everything it takes."} <button className="u-quiet" onClick={() => setShed(true)}>Your tools</button></p>
+export function WhatYouNeed({ b, open, workshop }: { b: Pick<Built, "m" | "bulk">; open?: (id: MaterialId) => void; workshop?: () => void }) {
+  const [tools] = useTools(), n = useMemo(() => needsFor(b, tools), [b, tools]), { cost } = n, bill = [cost.tools && `${usd(cost.tools)} for tools you don't have`, cost.wear && `${usd(cost.wear)} for safety gear`, cost.bits && `${usd(cost.bits)} for things that get used up`].filter(Boolean);
+  return <div className="m-needs"><p>{bill.length ? `About ${bill.length > 1 ? `${bill.slice(0, -1).join(", ")} and ${bill.at(-1)}` : bill[0]}, on top of the shopping list. Rough shop prices, not quotes.` : "You have everything it takes."} <button className="u-quiet" onClick={() => workshop?.()}>Your workshop</button></p>
     {n.stock.length > 0 && <section className="u-bit"><h2>What it's made of</h2><ul className="m-stock">{n.stock.map((s) => <li key={s.id}><button onClick={() => open?.(s.id)} disabled={!open}><Swatch id={s.id} /><span><strong>{s.name}</strong><small>{kilos(s.kg)}{!s.piece ? "" : loose(s) ? `${(s.packs ?? 1) > 1 ? `, so buy ${s.packs}` : ""}. Sold as: ${s.piece.buys ?? s.piece.size}, ${usd(dollars(s.piece.price!, s.piece.cur ?? "GBP", s.piece.noTax))}${(s.packs ?? 1) > 1 ? " each" : ""}` : ". The sizes to buy are on the shopping list."}{s.blocks ? ". The blocks come ready made" : ""}</small></span></button></li>)}</ul></section>}
     {n.steps.map((s, i) => { const grave = s.watch.filter((w) => GRAVE.includes(w.id)), rest = s.watch.filter((w) => !GRAVE.includes(w.id)); return <section key={s.id} className="u-bit"><h2>{s.name}</h2>
       {grave.length > 0 && <ul className="m-never">{grave.map((w) => <li key={w.id}><strong>{w.name}.</strong> {n.steps.slice(0, i).some((p) => p.watch.some((x) => x.id === w.id)) ? w.never : `${HAZARDS[w.id].harm} ${w.never} ${w.do}`}</li>)}</ul>}{s.send.map((t) => <p key={t} className="u-note fine">{t}</p>)}{s.tools.length > 0 && <ul className="m-kit">{[...s.tools].sort((a, b) => Number(a.have) - Number(b.have)).map((t) => <Tool key={t.id} t={t} again={before(n.steps, i, t.id)} />)}</ul>}

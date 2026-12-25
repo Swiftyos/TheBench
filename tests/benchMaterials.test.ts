@@ -16,6 +16,7 @@ import { MOST, askMaterial, readMaterial, shortlist } from "../src/bench/materia
 import { needsFor } from "../src/bench/materials/needs";
 import { SHED, canMake, flip, loadTools, storeTools, toolCost } from "../src/bench/materials/workshop";
 import { START, TOOL_IDS, type ToolId } from "../src/bench/materials/tools";
+import { INVENTORY, RECOMMENDED, addOwn, cleanInventory, isListed, loadInventory, ownedKind, recommendedTools, roomTools, searchTools, storeInventory, withLike, withModel, withTool, withoutTool } from "../src/bench/materials/owned";
 import { basket, stock } from "../src/bench/materials/buy";
 import { holes, nailHolds, screwHolds } from "../src/bench/materials/holes";
 import { JOBS, usual } from "../src/bench/materials/usual";
@@ -116,7 +117,33 @@ describe("the question for a small model", () => {
 describe("a workshop", () => {
   it("is kept, and starts with hand tools, a drill and a printer", () => { let kept: string | null = null; const store = { getItem: () => kept, setItem: (_k: string, v: string) => { kept = v; } }; expect(new Set(loadTools(store))).toEqual(new Set(START)); expect(START).toContain("drill"); expect(START).toContain("printer"); const more = flip(START, "jigsaw"); expect(storeTools(more, store)).toBe(true); expect(loadTools(store)).toContain("jigsaw"); kept = "{broken"; expect(new Set(loadTools(store))).toEqual(new Set(START)); expect(SHED).toMatch(/^palware\.bench/); });
   it("answers yes, buy or borrow, or send it out", () => { expect(canMake("pla", "print", START).can).toBe("yes"); expect(canMake("pla", "print", START.filter((t) => t !== "printer")).can).not.toBe("yes"); expect(["buy", "send"]).toContain(canMake("steel", "weld", START).can); expect(canMake("steel", "print", START).can).toBe("no"); for (const id of IDS) for (const p of ["print", "cut", "saw", "turn", "weld", "sew", "fold", "cast", "shape", "knit"] as const) { const c = canMake(id, p, START); expect(c.why, `${id} ${p}`).toMatch(/\.$/); expect(c.why, `${id} ${p}`).not.toMatch(/undefined|NaN/); expect(Number.isFinite(c.cost)).toBe(true); } });
-  it("prices every tool", () => { expect(TOOL_IDS.length).toBeGreaterThanOrEqual(60); for (const t of TOOL_IDS) { expect(toolCost(t), t).toBeGreaterThan(0.5); expect(TOOLS[t].from in SOURCES, t).toBe(true); expect(TOOLS[t].does, t).toBeTruthy(); } });
+  it("prices every tool", () => { expect(TOOL_IDS.length).toBeGreaterThanOrEqual(60); const names = TOOL_IDS.map((t) => TOOLS[t].name), examples = TOOL_IDS.map((t) => TOOLS[t].eg); expect(new Set(names).size, "no two tools share a name").toBe(names.length); expect(new Set(examples).size, "no product is listed twice").toBe(examples.length); for (const t of TOOL_IDS) { expect(toolCost(t), t).toBeGreaterThan(0.5); expect(TOOLS[t].from in SOURCES, t).toBe(true); expect(TOOLS[t].does, t).toBeTruthy(); } });
+  it("counts professional equipment as the tool that does its job", () => {
+    expect(TOOL_IDS.length).toBeGreaterThanOrEqual(140); expect(canMake("steel", "weld", ["migwelder"])).toMatchObject({ can: "yes", with: ["migwelder"] }); expect(canMake("steel", "weld", ["tigwelder"]).with).toEqual(["tigwelder"]);
+    for (const t of ["metallathe", "mill16", "cncmill", "benchdrillheavy", "floordrill", "bandsawpro", "metalbandsaw", "metalbandsawswivel", "benchgrinder", "beltgrinder", "dustextractor", "compressor90", "curingoven", "co2laser80", "slsprinter", "pickplace", "cobotlarge", "lockstitchmachine", "walkingfootmachine"] as const) expect(TOOLS[t], t).toBeTruthy();
+    expect(canMake("ply", "route", ["shaperorigin"])).toMatchObject({ can: "yes", with: ["shaperorigin"] }); expect(canMake("mdf", "laser", ["co2laser80"])).toMatchObject({ can: "yes", with: ["co2laser80"] });
+  });
+});
+
+describe("your workshop list", () => {
+  it("starts from the tools already ticked, and remembers make and model", () => {
+    const kept: Record<string, string> = {}, store = { getItem: (k: string) => kept[k] ?? null, setItem: (k: string, v: string) => { kept[k] = v; } }; expect(loadInventory(store, ["rule", "drill"]).items).toEqual([{ id: "rule" }, { id: "drill" }]);
+    let room = withModel(loadInventory(store, ["drill"]), 0, "  Makita  DHP484  "); room = withTool(withModel(room, 0, room.items[0].model!), "printer"); room = addOwn(room, "Multifunction workbench", "Sjöbergs", "tablesaw"); room = withLike(room, room.items.length - 1, "tablesaw");
+    expect(room.items[0]).toEqual({ id: "drill", model: "Makita DHP484" }); expect(room.items[2]).toEqual({ name: "Multifunction workbench", model: "Sjöbergs", like: "tablesaw" }); expect(roomTools(room)).toEqual(["drill", "tablesaw", "printer"]); expect(ownedKind(room.items[2])).toBe("Machines");
+    expect(storeInventory(room, store)).toBe(true); expect(loadInventory(store).items).toEqual(room.items); expect(roomTools(loadInventory({ getItem: () => kept[INVENTORY] }))).toEqual(roomTools(room));
+    expect(roomTools(withoutTool(room, 2))).toEqual(["drill", "printer"]); expect(roomTools(withLike(room, 2, undefined))).toEqual(["drill", "printer"]); expect(isListed(room.items[0])).toBe(true);
+  });
+  it("throws away anything that isn't a workshop", () => {
+    expect(cleanInventory("{oh no")).toBeUndefined(); expect(cleanInventory({ items: "no" })).toBeUndefined(); expect(cleanInventory({ place: "moon", items: [{ id: "drill", model: "x".repeat(200) }, { id: "drill" }, { id: "nonsense" }, { name: "\u0000My jig", model: 4, like: "notatool" }, "what"] })).toEqual({ v: 1, items: [{ id: "drill", model: "x".repeat(80) }, { name: "My jig" }] });
+  });
+  it("finds a tool by its name, what it does, or a make of it", () => {
+    expect(searchTools("")).toEqual([]); expect(searchTools("drill")[0]).toBe("drill"); expect(searchTools("jigsaw")).toContain("jigsaw"); expect(searchTools("stanley")).toContain("tape"); expect(searchTools("zzzz")).toEqual([]); for (const id of searchTools("makita")) expect(TOOLS[id].name, id).toBeTruthy();
+  });
+  it("recommends useful tools they don't have yet", () => {
+    expect(RECOMMENDED).toContain("drill"); expect(RECOMMENDED).toContain("printer"); for (const id of RECOMMENDED) expect(TOOL_IDS, id).toContain(id);
+    const empty = { v: 1 as const, items: [] }; expect(recommendedTools(empty, 3)).toEqual(RECOMMENDED.slice(0, 3));
+    const hasDrill = { v: 1 as const, items: [{ id: "drill" as const }] }; expect(recommendedTools(hasDrill, 1)).toEqual([RECOMMENDED[1]]); expect(recommendedTools(hasDrill)).not.toContain("drill");
+  });
 });
 
 describe("shopping", () => {

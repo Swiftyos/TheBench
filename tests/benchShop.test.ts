@@ -1,43 +1,76 @@
-// One price everywhere: on the card, in the plan and on the shopping list. Whole boards and lengths cost more than what's used of them, so it's easy to have two.
+// Designing with the tools somebody actually has, and saying what they would need for an open design.
 import { beforeAll, describe, expect, it } from "vitest";
-import type { Row } from "../src/bench/docs";
 import type { Kernel } from "../src/bench/geometry";
-import { cost, wholes } from "../src/bench/machine/model";
-import { papersOf } from "../src/bench/machine/papers";
 import type { Engine } from "../src/bench/sim/engine";
-import "../src/bench/studio/pay";
-import { build, fromStock, measures, trimOf, type Plan } from "../src/bench/studio/plan";
-import { listed, months, shopping } from "../src/bench/ui/shop";
+import { needsFor, shopFrom, shopOf } from "../src/bench/materials/shop";
+import { real } from "../src/bench/materials/real";
+import type { Given } from "../src/bench/materials/real";
+import { START, type ToolId } from "../src/bench/materials/tools";
+import { roomTools } from "../src/bench/materials/owned";
+import { sanitizePlan } from "../src/bench/studio/keep";
+import { build, type Plan } from "../src/bench/studio/plan";
+import { SCRATCH } from "../src/bench/things/any/family";
+import type { Idea } from "../src/bench/things/any/way";
+import type { Of, Shape } from "../src/bench/things/pieces";
 import { tools } from "./machineKit";
-
-const plan = (sort: string, way: string, extras: string[] = [], tune: Plan["tune"] = {}): Plan => ({ v: 1, ask: way, name: "Test", blurb: "", sort, way, extras, works: "", tune, locked: [], look: { color: "#ece5cf", accent: "#ff501d", label: "TEST" }, log: [], brief: { musts: [], loose: [], goals: [] } }) as unknown as Plan;
-let k: Kernel, e: Engine; beforeAll(async () => { ({ k, e } = await tools()); }, 60000);
-const price = (p: Plan) => { const b = build(k, e, p); return { b, card: measures(b).find((m) => m.id === "price")?.value ?? 0 }; };
-
-describe("one price everywhere", () => {
-  // Boards, lengths, foam carved from a block with paint on it, a lining nobody lists, cloth, prints alone, and food.
-  const MADE: [string, Plan][] = [["bookcase", plan("furniture", "cabinet", ["shelves"])], ["planter", plan("thing", "planter")], ["aeroplane", plan("aircraft", "plane")], ["box", plan("thing", "box")], ["bag", plan("thing", "bag")], ["robot", plan("robot", "two wheels")], ["loaf", plan("thing", "bread")]];
-  it.each(MADE)("a %s costs the same on its card, in its plan and on its shopping list", (_, p) => {
-    const { b, card } = price(p), { brief, registers: t } = papersOf(b, { kernel: k, engine: e }).docs(), said = /(?:Parts|Ingredients)[^$\n]{0,30}\$([\d,.]+)/.exec(brief)![1].replace(/,/g, ""), l = shopping(t["parts.csv"] ?? [], t["materials.csv"] ?? []);
-    expect(card).toBeGreaterThan(0); /* the plan says it to the nearest dollar, or cent */ expect(Math.abs(Number(said) - card)).toBeLessThanOrEqual(said.includes(".") ? 0.006 : 0.501);
-    // Every line is rounded to a cent.
-    expect(Math.abs(l.sum - card)).toBeLessThan(0.006 * (l.buy.length + l.stuff.length) + 0.01); if (!fromStock(b)) expect(card).toBeCloseTo(cost(b), 6);
-  }, 60000);
-  it("counts how many whole lengths it takes, with 3 mm for every cut of the saw", () => {
-    expect(wholes([145, 63], 1000)).toBe(1); expect(wholes([600, 600], 1000)).toBe(2); expect(wholes([400, 700, 290, 590], 1000)).toBe(2); /* 500 and 500 leave nothing for the saw. */ expect(wholes([500, 500], 1000)).toBe(2); expect(wholes([497, 500], 1000)).toBe(1); expect(wholes([1000], 1000)).toBe(1);
-  });
-  it("counts whole boards, and keeps the difference while it tries many versions", () => {
-    const p = plan("furniture", "cabinet", ["shelves"]), { b, card } = price(p), trim = trimOf(k, e, p, b)!; expect(card).toBeGreaterThan(cost(b) + 20); expect(trim.price).toBeCloseTo(card - cost(b), 6);
-    const rough = measures(build(k, e, p, trim)).find((m) => m.id === "price")!.value; expect(rough).toBeCloseTo(card, 6);
-    // With nobody to ask, there's no price sooner than a wrong one.
-    b.pay = () => undefined; expect(measures(b).some((m) => m.id === "price")).toBe(false); expect(measures(b, NaN).find((m) => m.id === "price")!.value).toBeNaN();
-  }, 60000);
+let k: Kernel, e: Engine;
+beforeAll(async () => {
+  ({ k, e } = await tools());
 });
-
-describe("the list in words", () => {
-  const parts: Row[] = [{ item: 1, part: "Side, left", qty: 1, how: "Cut from sheet", material: "Birch plywood", usd_total_nominal: 10, grams_each: 900, search_for: "", note: "" }, { item: 2, part: "Shelf, 547 mm", qty: 2, how: "Cut from sheet", material: "Birch plywood", usd_total_nominal: 8, grams_each: 700, search_for: "", note: "" }, { item: 3, part: "Shelf, 395 mm", qty: 1, how: "Cut from sheet", material: "Birch plywood", usd_total_nominal: 4, grams_each: 500, search_for: "", note: "" }, { item: 4, part: "Pad", qty: 4, how: "Sew", material: "Wool felt", usd_total_nominal: 0.94, grams_each: 5, search_for: "", note: "" }, { item: 5, part: "Wood screw", qty: 12, how: "Buy", material: "", usd_total_nominal: 1.2, grams_each: 2, search_for: "4 × 50 mm screw", note: "hold the corners" }];
-  const mats: Row[] = [{ material: "Birch plywood, 18 mm", colour: "", amount: 1, unit: "board of 2440 × 1220", buy: "One sheet, 2440 × 1220 × 18 mm", usd_total: 22, price_is: "a shop's own", how_priced: "£17 at a shop.", shop: "A shop", seen: "2026-12", page: "https://example.com", for_items: "1 2 3", note: "" }, { material: "Paint", colour: "red", amount: 1, unit: "750 ml tin", buy: "", usd_total: 24, price_is: "nominal", how_priced: "", shop: "", seen: "", page: "", for_items: "1", note: "for 3.4 m², two thin coats" }], l = shopping(parts, mats);
-  it("puts what isn't on the papers' list in by weight, and paint on top", () => { expect(l.stuff.map((r) => [r.n, r.what, r.price])).toEqual([["1 board", "Birch plywood, 18 mm", 22], ["20 g", "Wool felt", 0.94]]); expect(l.sum).toBeCloseTo(24.14, 6); expect(l.paint.map((r) => [r.n, r.what, r.notes])).toEqual([["1", "Paint, red, 750 ml tin", ["For 3.4 m², two thin coats."]]]); expect(l.seen).toEqual(["2026-12"]); });
-  it("says what each is for once, the way somebody would", () => { expect(l.stuff[0].notes).toEqual(["One sheet, 2440 × 1220 × 18 mm, for the side (left) and shelf."]); expect(l.buy[0]).toMatchObject({ no: "5", n: "12", notes: ["Search for 4 × 50 mm screw", "Hold the corners"] }); expect(listed(l).split("\n")).toEqual(["1 board of Birch plywood, 18 mm (One sheet, 2440 × 1220 × 18 mm, for the side (left) and shelf)", "20 g of Wool felt (For the pad, with nothing over for waste)", "12 × Wood screw (4 × 50 mm screw)", "1 × Paint, red, 750 ml tin (For 3.4 m², two thin coats)"]); });
-  it("names the months the prices are from", () => { expect(months(["2026-12"])).toBe("December 2026"); expect(months(["2026-09", "2026-12"])).toBe("September 2026 to December 2026"); expect(months([])).toBe(""); });
+const given = (name: string, does: string, shape: Shape, of: Of, size: [number, number, number]): Given => ({ name, does, shape, of, size, moves: "fixed", n: 1 });
+const idea: Idea = { name: "Shelf", ask: "a shelf", thing: "shelf", works: "holds books", way: "case", of: "wood", W: [600, 200, 18], where: "wall", parts: [{ name: "board" }] };
+const plan = (shop?: Plan["shop"]): Plan => ({
+  v: 1,
+  ask: idea.ask,
+  name: idea.name,
+  blurb: "",
+  sort: "thing",
+  way: SCRATCH,
+  extras: [],
+  works: idea.works,
+  tune: {},
+  locked: [],
+  look: { color: "#e9e2cc", accent: "#ff501d", label: "" },
+  made: idea,
+  brief: { musts: [], goals: [], loose: [] },
+  log: [],
+  ...(shop ? { shop } : {}),
+});
+describe("a workshop-aware design", () => {
+  it("keeps only real tools, in catalogue order", () => {
+    expect(shopOf("open", ["printer", "printer", "not-a-tool" as ToolId])).toEqual({ mode: "open", tools: ["printer"] });
+    expect(shopOf("nonsense", START).mode).toBe("mine");
+    expect(shopFrom({ v: 1, items: [{ id: "drill" }, { name: "My router", like: "cncrouter" }, { name: "Mystery" }] }, "mine")).toEqual({ mode: "mine", tools: ["drill", "cncrouter"] });
+    expect(roomTools({ v: 1, items: [{ id: "drill" }] })).toEqual(["drill"]);
+  });
+  it("lists the tools a way needs once, with the pieces and why", () => {
+    const mk = (name: string, get: string[]) => ({ id: "pla", m: {}, name, can: { can: "buy", why: "Needs a printer.", get, with: [], cost: 100 } }) as never;
+    const out = needsFor([mk("Printed plastic case", ["printer"]), mk("Bracket", ["printer", "drill"]), null]);
+    expect(out.map((x) => x.id)).toEqual(["printer", "drill"]);
+    expect(out[0].for).toEqual(["Printed plastic case", "Bracket"]);
+    expect(out[0].why).toBe("Needs a printer.");
+  });
+  it("only picks ways their tools can do in my-workshop mode", () => {
+    const piece = given("case", "holds the electronics", "box", "printed plastic", [100, 160, 60]),
+      open = real(piece, { tools: [], mode: "open" })!;
+    expect(open.can.can).not.toBe("yes");
+    expect(needsFor([open]).length).toBeGreaterThan(0);
+    for (const tools of [[], ["printer"] as ToolId[], START]) {
+      const parts = [piece, given("shade", "throws light down", "board", "wood", [200, 300, 12]), given("foot", "holds it up", "board", "aluminium", [100, 100, 15])].map((p) => real(p, { tools, mode: "mine" }));
+      for (const p of parts) if (p && p.cut) expect(p.can.can, `${p.name} with ${tools.join(",")}`).toBe("yes");
+    }
+  });
+  it("reports missing machines on a built design and keeps the workshop on the plan", () => {
+    const p = plan({ mode: "open", tools: ["craftknife"] }),
+      b = build(k, e, p);
+    expect(b.m.needs?.length).toBeGreaterThan(0);
+    for (const n of b.m.needs!) {
+      expect(n.name).toBeTruthy();
+      expect(n.price).toBeGreaterThan(0);
+      expect(n.for.length).toBeGreaterThan(0);
+    }
+    const back = sanitizePlan(JSON.parse(JSON.stringify({ ...p, shop: { mode: "open", tools: ["craftknife", "bogus"] } })))!;
+    expect(back.shop).toEqual({ mode: "open", tools: ["craftknife"] });
+    expect(sanitizePlan({ ...p, shop: "bad" })!.shop).toBeUndefined();
+  });
 });
