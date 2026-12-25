@@ -223,7 +223,10 @@ it("draws a hole the size it's reamed to", async () => {
 }, 120000);
 
 it("gives the room for knees it says most people want, and not only enough to hide the note", async () => {
-  const was = caseOf(planFor("house/table")),
+  // The usual table has the room from the start, so this one is a little lower.
+  const usual = planFor("house/table");
+  expect(issuesOf(caseOf(usual)).map((i) => i.name)).toEqual([]);
+  const was = caseOf({ ...usual, tune: { ...usual.tune, "body.tall": 630 } }),
     note = issuesOf(was).find((i) => /Tight for knees/.test(i.name))!,
     wants = Number(/want (\d+) mm or more/.exec(note.says)![1]),
     r = await autofix(was, { only: [note.key] });

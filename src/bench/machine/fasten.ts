@@ -264,13 +264,18 @@ class Fastener {
   }
   /** Good places for `n` screws on one face, with their heads on whichever side makes the better joint. */
   private spots(i: number, f: { j: number; d: Vec; pts: { o: Vec; a: number; b: number }[] }, n: number, m: number, light: boolean, fine: boolean): Fit[] { const score = (l: Fit[]) => (l.length >= Math.max(2, n - 1) ? 10 : l.length >= 2 ? 6 : l.length) + l.reduce((s, x) => s + (x.rank ?? 0), 0) / Math.max(1, l.length), [a, c] = ([1, -1] as const).map((way) => this.along(i, f, n, m, light, way, fine)); return score(c) > score(a) ? c : a; }
+  /** Is any of its screws so close to the side of a part, somewhere along its hole, that the part could split there? */
+  private edged(f: Fit, m: number): boolean { return f.drills.some((h) => { if (h.r > m * 0.75) return false; const all = this.rays.round(h.o, h.d, m * 1.025 + 0.25), some = Math.min(0.8, h.len * 0.6); return all.filter((o) => this.rays.through(h.i, o, h.d).some(([a, b]) => Math.min(b, h.len) - Math.max(a, 0) > some)).length < all.length * 0.7; }); }
   /** The same with the heads on one side: spreads them as far apart as they'll go. */
   private along(i: number, f: { j: number; d: Vec; pts: { o: Vec; a: number; b: number }[] }, n: number, m: number, light: boolean, way: 1 | -1, fine: boolean): Fit[] {
-    const mid = mul(f.pts.reduce<Vec>((s, p) => add(s, p.o), [0, 0, 0]), 1 / f.pts.length), skip = this.skip(i), other = this.skip(f.j), at: Vec[] = [], fits: Fit[] = [], /* used only when there's nowhere better */ spare: [Vec, Fit][] = [], bar = this.kind[f.j] === "ext" ? this.slots(f.j, i, f.d, f.pts[0].o) : this.kind[i] === "ext" ? this.slots(i, f.j, mul(f.d, -1), f.pts[0].o).map((p) => ({ ...p, a: 0, b: p.a })) : null; let left = bar ?? f.pts.slice(), tries = 0;
-    while (fits.length < n && left.length && tries++ < (fine ? 500 : 70)) {
-      const far = (p: { o: Vec }) => (at.length ? Math.min(...at.map((q) => Math.hypot(...sub(p.o, q)))) : Math.hypot(...sub(p.o, mid))), p = left.reduce((a, c) => (far(c) > far(a) + 1e-6 ? c : a)); if (at.length && far(p) < m * 3.4) break; left = left.filter((x) => x !== p);
-      const got = way > 0 ? this.through({ o: p.o, d: f.d }, i, f.j, p.a, m, light, skip) : this.through({ o: p.o, d: mul(f.d, -1) }, f.j, i, p.b, m, light, other); if (!got) continue; if (got.film) { spare.push([p.o, got]); continue; } fits.push(got); at.push(p.o);
-    } for (const [o, x] of spare) if (fits.length < n && at.every((q) => Math.hypot(...sub(o, q)) >= m * 3.4)) { fits.push(x); at.push(o); } return fits;
+    const mid = mul(f.pts.reduce<Vec>((s, p) => add(s, p.o), [0, 0, 0]), 1 / f.pts.length), skip = this.skip(i), other = this.skip(f.j), at: Vec[] = [], fits: Fit[] = [], /* what came of each place that was tried */ seen = new Map<Vec, Fit | null>(), bar = this.kind[f.j] === "ext" ? this.slots(f.j, i, f.d, f.pts[0].o) : this.kind[i] === "ext" ? this.slots(i, f.j, mul(f.d, -1), f.pts[0].o).map((p) => ({ ...p, a: 0, b: p.a })) : null; const all = bar ?? f.pts; let tries = 0;
+    /* First where it's good all round. If that's too few, where only a film of plastic is left beside the head, and last of all near an edge. */ for (const least of ["fine", "film", "edge"]) {
+      let left = all.slice(), no = false;
+      while (fits.length < n && left.length) {
+        const far = (p: { o: Vec }) => (at.length ? Math.min(...at.map((q) => Math.hypot(...sub(p.o, q)))) : Math.hypot(...sub(p.o, mid))), p = left.reduce((a, c) => (far(c) > far(a) + 1e-6 ? c : a)); if (at.length && far(p) < m * 3.4) break; left = left.filter((x) => x !== p);
+        let got = seen.get(p.o); if (got === undefined) { if (tries++ >= (fine ? 500 : 70)) break; got = way > 0 ? this.through({ o: p.o, d: f.d }, i, f.j, p.a, m, light, skip) : this.through({ o: p.o, d: mul(f.d, -1) }, f.j, i, p.b, m, light, other); seen.set(p.o, got); } if (!got) continue; if ((least === "fine" && got.film) || (least !== "edge" && this.edged(got, m))) { no = true; continue; } fits.push(got); at.push(p.o);
+      } if (!no || fits.length >= n) break;
+    } return fits;
   }
 }
 /** A gap between a flat side of a part and something `gap` mm away, on the side `way` along its axis `k`. `z` is where the part ends. */
