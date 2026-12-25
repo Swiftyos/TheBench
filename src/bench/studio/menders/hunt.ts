@@ -5,6 +5,7 @@ import { spent } from "../fixes";
 import { knobs, turn, type Knob, type Measure, type Plan } from "../plan";
 import { badness, type Gauge, type Seen } from "./gauge";
 import type { Issue } from "./kinds";
+import { tooLate } from "./tries";
 
 export type Num = Knob & { min: number; max: number; step: number; unit?: string };
 export const isNum = (k: Knob): k is Num => "min" in k;
@@ -13,7 +14,7 @@ export type Pass = { knob: (k: Knob) => boolean; pick?: (k: Knob, to: string) =>
 /** How long to look for. It counts what it has built, so a busy Mac gets as far as an idle one. */
 export type Purse = { t0: number; wall: number; goes: number; least: number };
 export const purse = (wall: number, least: number): Purse => ({ t0: Date.now(), wall, goes: 0, least });
-export const empty = (p: Purse) => spent(p.t0, p.wall, p.goes, p.least);
+export const empty = (p: Purse) => tooLate() || spent(p.t0, p.wall, p.goes, p.least);
 
 export const snap = (k: Num, v: number) => Math.round(Math.min(k.max, Math.max(k.min, Math.round((v - k.min) / k.step) * k.step + k.min)) * 1e6) / 1e6;
 /** A first step worth taking: about a sixth of what it is now. */

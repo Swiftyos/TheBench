@@ -7,6 +7,9 @@ import type { Engine } from "../src/bench/sim/engine";
 import { autofix, outLoud } from "../src/bench/studio/autofix";
 import { wired } from "../src/bench/studio/checks";
 import type { Case, Issue, Mender, Remedy } from "../src/bench/studio/menders/kinds";
+import { stop } from "../src/bench/studio/menders/motion";
+import { isGiven } from "../src/bench/studio/menders/settings";
+import { patience } from "../src/bench/studio/menders/tries";
 import { wiring } from "../src/bench/studio/menders/wiring";
 import { build, type Plan, turn } from "../src/bench/studio/plan";
 import { knownPlan } from "../src/bench/studio/redraw";
@@ -108,4 +111,53 @@ describe("a cure that only looks like one", () => {
     expect(r.did).toEqual([]);
     expect(r.left[0].why).toEqual([expect.stringMatching(/no birch plywood 11 mm thick to buy/)]);
   }, 240000);
+});
+
+describe("an offer that's worth nothing", () => {
+  it("isn't made: a lid that opens one degree doesn't open", () => {
+    const m = { links: [{ name: "base" }, { name: "lid", joint: "hinge", lo: 0, hi: 1.05 }], items: [] },
+      issue = (hi: number) => ({ key: "room|clash-lid", on: "room", id: "clash-lid", name: "Room for the lid to move", says: "", bad: 1, finding: { room: [{ joint: "lid", lo: 0, hi }] } }),
+      goes = (hi: number) => [...stop(issue(hi) as never, { made: { m }, plan: thing("box") } as never, [null, [0, 1.05]])];
+    expect(goes(0.02)).toEqual([]);
+    expect(goes(0.8)).toMatchObject([{ less: "the lid goes 46° in all, not 60°" }]);
+  });
+  it("isn't made by changing who or what it's for", () => {
+    const k = (name: string, says: string) => ({ key: "case.x", id: "x", name, says, unit: "mm", min: 0, max: 100, step: 1, now: 50, locked: false }) as never;
+    for (const [name, says] of [
+      ["Size of things", "longest side of what it carries"],
+      ["Wearer's height", "sets the size of the frame, belt and straps"],
+      ["Driver's height", "sets the length, the seat and the pedals"],
+      ["Print height", "tallest thing it can print"],
+      ["Tank edge", "how thick the glass or its rim is where it clips on"],
+    ])
+      expect(isGiven(k(name, says), new Set()), name).toBe(true);
+    for (const [name, says] of [
+      ["Belt width", "side to side"],
+      ["Wheel size", "across the wheel"],
+      ["Pole", "height of its top"],
+    ])
+      expect(isGiven(k(name, says), new Set()), name).toBe(false);
+  });
+});
+
+describe("how long the button takes", () => {
+  it("is never minutes, however slow each search is", async () => {
+    const slow = {
+        ...only(() => ({})),
+        *tries() {
+          const late = patience(60000, 1000);
+          while (!late()) {
+            const t = Date.now();
+            while (Date.now() - t < 50);
+            yield null;
+          }
+        },
+      } as unknown as Mender,
+      t0 = Date.now(),
+      p: Plan = { ...thing("box"), brief: { musts: [{ id: "tall", label: "Height", op: ">=", value: 5000, unit: "mm", words: "5 m" }], goals: [], loose: [] } },
+      r = await autofix(caseOf(p), { only: ["card|ask-tall"], menders: [slow], wall: 2000 });
+    expect(Date.now() - t0).toBeLessThan(12000);
+    expect(r.did).toEqual([]);
+    expect(r.left[0].why).toContain("There was no time left to look any further");
+  }, 60000);
 });

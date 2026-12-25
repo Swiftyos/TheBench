@@ -22,6 +22,7 @@ import { rooms } from "./menders/rooms";
 import { scratch } from "./menders/scratch";
 import { settings } from "./menders/settings";
 import { thicker } from "./menders/thicker";
+import { tooLate, waitTill } from "./menders/tries";
 import { low, swap, toll } from "./menders/toll";
 import { unfit } from "./menders/unfit";
 import { walls } from "./menders/walls";
@@ -148,6 +149,8 @@ export async function autofix(
     given = new Set<string>(),
     /** What looked free until it was built and priced. Then it's only an offer. */ dear = new Set<string>(),
     breath = () => new Promise<void>((go) => setTimeout(go));
+  // Each search has a time of its own, and a busy computer gets longer. All of it together may still not keep anybody waiting for minutes.
+  waitTill(t0 + wall * 1.5);
   let c = start,
     now = issuesOf(c, { also: o.also });
   const first = now;
@@ -159,7 +162,7 @@ export async function autofix(
     const t1 = Date.now();
     let cured = false,
       goes = 0;
-    const done = () => cured || (levels.includes(2) && near.length >= 3) || !!o.stop?.() || spent(t1, share, goes, 6);
+    const done = () => cured || (levels.includes(2) && near.length >= 3) || !!o.stop?.() || tooLate() || spent(t1, share, goes, 6);
     /** Builds it and puts it through everything. */
     const attempt = async (r: Remedy) => {
       if (near.some((x) => x.key === r.key)) return;
@@ -229,7 +232,7 @@ export async function autofix(
     open = () => now.filter((x) => !given.has(x.key) && (!only || only.includes(x.key)));
   // What keeps both its looks and what was asked for comes first, from everybody, then what changes its looks.
   let stuck: { issue: Issue; asked: Asked; at: Case; near: Remedy[]; why: string[] }[] = [];
-  for (let l = open(); l.length && !o.stop?.() && !spent(t0, wall, tried, 14); l = open()) {
+  for (let l = open(); l.length && !o.stop?.() && !tooLate() && !spent(t0, wall, tried, 14); l = open()) {
     const [issue] = l,
       asked = ask(issue),
       near: Remedy[] = [],
@@ -248,10 +251,12 @@ export async function autofix(
       // Offers found on the way still hold if nothing has changed since.
       near = s.at === c ? s.near.slice(0, 3) : [];
     if (!issue) continue;
-    if (!o.stop?.()) await work(issue, s.at === c ? s.asked : ask(issue), [2], near, s.why, share(stuck.length - n));
+    if (!o.stop?.() && !tooLate()) await work(issue, s.at === c ? s.asked : ask(issue), [2], near, s.why, share(stuck.length - n));
+    if (tooLate()) s.why.push("There was no time left to look any further");
     left.push({ issue, near, why: s.why });
   }
   for (const issue of open()) left.push({ issue, near: [], why: ["There was no time left to look"] });
+  waitTill(Number.POSITIVE_INFINITY);
   // Curing one thing can take another with it that nobody had a cure for.
   const wanted = first.filter((x) => !only || only.includes(x.key));
   return { plan: c.plan, made: c.made, did, left: left.filter((l) => now.some((n) => n.key === l.issue.key)), tried, had: wanted.length, gone: wanted.filter((x) => !now.some((y) => y.key === x.key)).length };

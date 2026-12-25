@@ -97,7 +97,7 @@ function clear(c: Case, pairs: [Item, Item][], far: boolean, span?: Span[], leas
   };
 }
 /** Keeps a joint from going as far as where it hits. Only where the job never takes it that far. */
-function* stop(i: Issue, c: Case, went: ([number, number] | null)[]): Generator<Remedy> {
+export function* stop(i: Issue, c: Case, went: ([number, number] | null)[]): Generator<Remedy> {
   const room = i.finding?.room ?? [];
   const set: Adjust[] = [],
     gives: string[] = [];
@@ -108,6 +108,8 @@ function* stop(i: Issue, c: Case, went: ([number, number] | null)[]): Generator<
     if (!l || !(r.hi > r.lo)) continue;
     set.push({ do: "stop", on: r.joint, lo: r.lo, hi: r.hi });
     if (w && (w[0] < r.lo - 0.01 || w[1] > r.hi + 0.01)) {
+      // A lid that opens one degree doesn't open. That isn't less of what was asked for, it's none of it.
+      if (r.hi - r.lo < (w[1] - w[0]) / 3) return;
       const k = l.joint === "hinge" ? 180 / Math.PI : 1000,
         u = l.joint === "hinge" ? "°" : " mm";
       gives.push(`the ${jointName(r.joint)} goes ${Math.round((r.hi - r.lo) * k)}${u} in all, not ${Math.round((l.hi - l.lo) * k)}${u}`);

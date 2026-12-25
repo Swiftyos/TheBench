@@ -14,7 +14,7 @@ import { sound, swaps, toll } from "./toll";
 /** What it looks like, and settings that are about which parts it's bought with. */
 const NEVER = /^(look|color)|(^|\.)limit$|^(eye|sense|kit)$|\.(shows|job|tint|hold|tool|eye|sockets|melts)$/;
 /** A number about somebody's own things or about who it's for: how wide their phone is, their shoe size, how heavy the rider. Turning one of these mends nothing. */
-const THEIRS = /\b(the thing|what it holds|shoe|ring size|lens|rider|heaviest|the most|how heavy|where it stands|your|has to hold|mattress|the paper|camera weighs|wall is|fingers go round)\b/i;
+const THEIRS = /\b(the thing|what it holds|shoe|ring size|lens|rider|heaviest|the most|how heavy|where it stands|your|has to hold|mattress|the paper|camera weighs|wall is|fingers go round|wearer|driver's|what it carries|it can print|measure your|the glass|folded shirt|blind width|door thickness|cuts, width|how deep it cuts)\b/i;
 /** Some extras are called by what they do: "sees people", not "camera". */
 const DOES = /^(sees|runs|makes|hears|weighs|notices|opens|knows|measures|remembers|feels|pumps|winds|sweeps)\b/;
 const SIZE = /^(mm|cm|m|°|%)?$/;
