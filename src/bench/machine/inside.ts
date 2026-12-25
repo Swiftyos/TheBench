@@ -23,7 +23,7 @@ export type Prints = Record<string, [walls: number, fill: number]>;
 const WALLS = /\b(?:one|two|three|four|five|six|seven|eight|\d+) walls?\b(?: thick\b)?/i, FULL = /\b(?:no|\d+%) infill\b/i, NEXT = /^(?:,| and|, and| with)? $/;
 /** The same note with other walls and filling in it. */
 export function reprint(note: string | undefined, walls: number, fill: number): string {
-  const how = fill >= 0.995 ? `${walled(walls)}, solid` : `${walled(walls)} and ${filled(fill)}`, say = note ?? "", w = WALLS.exec(say), f = FULL.exec(say); if (!w && !f) return `${say}${say ? " " : ""}Print it with ${how}.`; if (!w || !f) { const at = (w ?? f)!; return say.slice(0, at.index) + how + say.slice(at.index + at[0].length); }
+  const how = fill >= 0.995 ? `${walled(walls)}, solid` : `${walled(walls)} and ${filled(fill)}`, say = note ?? "", w = WALLS.exec(say), f = FULL.exec(say); if (!w && !f) return `${say}${!say ? "" : /[.!?]$/.test(say) ? " " : ". "}Print it with ${how}.`; if (!w || !f) { const at = (w ?? f)!; return say.slice(0, at.index) + how + say.slice(at.index + at[0].length); }
   const [p, q] = w.index < f.index ? [w, f] : [f, w], gap = say.slice(p.index + p[0].length, q.index), end = say.slice(q.index + q[0].length); return say.slice(0, p.index) + how + (NEXT.test(gap) ? "" : gap.replace(/(?:,| and| with)\s*$/, "")) + end;
 }
 export type Inside = { walls: number; /** Of the skin all round, mm. */ skin: number; /** How full the middle is, 0 to 1. */ fill: number };

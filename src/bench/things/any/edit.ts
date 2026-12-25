@@ -5,7 +5,7 @@ import { STOCK } from "../parts";
 import { AWAY, FILL, OF, ROUND, SHEETS, UP, axisOf, thin, type Given, type Of, type Shape, type Side, type Spot } from "../pieces";
 import { which, type Named } from "../words";
 import { wholeOf, type Idea } from "./index";
-import type { Stuck } from "./stuck";
+import { ALIKE, type Stuck } from "./stuck";
 
 /** `says` is for people: "Took out the gear hub. The drive gear sits on the base now." When nothing could be done the idea is the very same one, and it says why. */
 export type Edited = { idea: Idea; says: string };
@@ -186,7 +186,7 @@ export function reform(from: Idea, id: string, shape: Shape): Edited {
 /** Glued, or sewn, to what it touches. */
 export function stickOn(from: Idea, id: string, by: Stuck): Edited {
   const idea = numbered(from), was = look(idea), p = was.get(id); if (!p) return lost(from); if (p.circuit) return circuits(from, p); if (idea.parts.find((q) => q.id === id)?.stuck === by) return { idea: from, says: `${up(named(p))} ${are(p)} held that way already.` };
-  return done(from, write(idea, was, id, (n) => ({ ...n, stuck: by })), () => `${up(named(p))} ${are(p)} ${by === "sewn" ? "sewn on" : `stuck on with ${by}`} now.`);
+  return done(from, write(idea, was, id, (n) => ({ ...n, stuck: by })), () => `${up(named(p))} ${are(p)} ${by === "sewn" ? "sewn on" : by === ALIKE ? "all held the same way" : `stuck on with ${by}`} now.`);
 }
 /** That many of them, all told. None at all takes it out. */
 export function howMany(from: Idea, id: string, n: number): Edited {

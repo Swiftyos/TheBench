@@ -1,8 +1,9 @@
 // Something drawn into the side of a part that was made: cut room for it where there's enough to cut, or thicken the wall first so that enough is left.
-import { close, dots, inside, meshOf } from "../../lab/stack/shapes";
+import { close, dots, inside, meshOf, touching } from "../../lab/stack/shapes";
 import { whole } from "../../lab/whole";
 import type { Item } from "../../machine/model";
-import { seatsIn } from "../../machine/reshape";
+import { type Reshape, seatsIn } from "../../machine/reshape";
+import { type Way, wayIn } from "../../machine/wayin";
 import { add, mul } from "../../sim/engine";
 import type { Case, Mender, Remedy } from "./kinds";
 import { and, called, isMade, itemsOf, mm, pair, withShapes } from "./parts";
@@ -43,6 +44,23 @@ export function leftRound(c: Case, on: Item, by: Item, clear = CLEAR[0]): { shar
   });
   return { share: all ? bad / all : 0, short };
 }
+/** The most of a part that's cut away to let something in, as a share of the part. More than this and the part wants drawing again. */
+const LET_IN = 0.05;
+/** Room for `by` in `on`. If it couldn't be got in there, the room goes right out to the side that takes the least cutting. Nothing if that takes too much. Cloth and cable find their own way. */
+function roomFor(c: Case, on: Item, by: Item, mm: number): (Reshape & { do: "room" }) | undefined {
+  const { items } = c.made.m,
+    room = { do: "room", on: on.type, by: by.type, mm } as const;
+  if (by.soft || by.bits.every((q) => q.shine === "cloth") || /^(cable|wire|lead|rope|cord|pad|foam)/.test(by.type)) return room;
+  let worst: { way: Way; left: number } | undefined;
+  for (const [i, x] of items.entries())
+    for (const [n, y] of items.entries()) {
+      if (x.type !== on.type || y.type !== by.type || n === i || y.link !== x.link || !touching(meshOf(c.made, i), meshOf(c.made, n), 0)) continue;
+      const one = wayIn(c.k, c.made, i, n);
+      if (one.left > c.made.bulk[i].volume * LET_IN) return undefined;
+      if (!one.free && one.left > (worst?.left ?? 0)) worst = one;
+    }
+  return worst ? { ...room, way: worst.way } : room;
+}
 export const rooms: Mender = {
   id: "rooms",
   knows: (i) => /^same-.+-x-|^fit-.*(beyond-its-pocket|no-pocket-for-it|no-socket-between|no-hole-for-it|no-room-for|buried-in|nowhere-for)|^fit-(same-place|standoff-between)/.test(i.id),
@@ -72,7 +90,9 @@ export const rooms: Mender = {
         .sort((p, q) => size(q.on) - size(p.on));
     for (const { on, by } of ways) {
       const clear = CLEAR.find((v) => leftRound(c, on, by, v).share <= 0.05);
-      if (clear) yield { key: `room-${on.type}-${by.type}`, says: `Cut room for the ${called(by)} in the ${called(on)}`, plan: withShapes(c, { do: "room", on: on.type, by: by.type, mm: clear }) };
+      const room = clear && roomFor(c, on, by, clear);
+      if (!room) continue;
+      yield { key: `room-${on.type}-${by.type}`, says: `Cut room for the ${called(by)} in the ${called(on)}${room.way ? ", and a way in for it" : ""}`, plan: withShapes(c, room) };
     }
     // A thin wall has nothing to spare. It gets thicker on the outside, by enough to clear everything that's drawn into it.
     const met = whole(c.made, c.k).flatMap((f) => (!f.ok && f.id.startsWith("same-") ? [f.id.slice(5).split("-x-")] : [])),
@@ -84,6 +104,6 @@ export const rooms: Mender = {
         .sort((p, q) => q.all.length - p.all.length || p.more - q.more);
     for (const { on, all, more } of thin)
       if (more < 3)
-        yield { key: `thick-room-${on.type}`, says: `Make the ${called(on)} ${mm(more)} mm thicker outside, with room inside for the ${and(all.map(called))}`, plan: withShapes(c, { do: "thick", on: on.type, mm: more, side: "out" }, ...all.map((x) => ({ do: "room", on: on.type, by: x.type, mm: CLEAR[0] }) as const)) };
+        yield { key: `thick-room-${on.type}`, says: `Make the ${called(on)} ${mm(more)} mm thicker outside, with room inside for the ${and(all.map(called))}`, plan: withShapes(c, { do: "thick", on: on.type, mm: more, side: "out" }, ...all.map((x) => roomFor(c, on, x, CLEAR[0]) ?? ({ do: "room", on: on.type, by: x.type, mm: CLEAR[0] } as const))) };
   },
 };

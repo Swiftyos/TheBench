@@ -1,6 +1,7 @@
 // Changes to how a design is put together, made after it was worked out so that a fault goes away: how firmly a motor holds, how far a joint goes, a part moved out of the way, room cut where two parts swing past each other, a change to the wiring. They're kept with the design and made again every time it's built. Whatever somebody has to do or buy for them goes into the steps and on the shopping list, or it isn't made at all.
 import type { Kernel } from "../geometry";
 import { mend } from "../lab/board";
+import { wireAmps, wireFor } from "../lab/board/common";
 import { jointName } from "../lab/clash";
 import { spotOf } from "../lab/stack/shapes";
 import { add, cross, euler, flip, type Mat, mul, sub, times, turned, unit, unturned, type Vec } from "../sim/engine";
@@ -365,6 +366,8 @@ export function clearances(kernel: Kernel, b: Built, list: Adjust[]): number[] {
 }
 
 // ---- the wiring ----
+/** What small step-down boards are sold set to, V. */
+const SHELF = [3.3, 5, 6, 9, 12, 15, 24];
 /** A small thing that hangs in its own wires: what it's called in the shop, what it costs, and how it's put in. */
 const small = (kind: string, value: string): { name: string; price: number; how: string } | undefined => {
   if (kind === "R") return { name: `${value} resistor, 0.25 W`, price: 0.1, how: "Solder it into the wire and slide a sleeve over it" };
@@ -377,7 +380,9 @@ const small = (kind: string, value: string): { name: string; price: number; how:
       big = converter(value, amps);
     // One that doesn't say what it carries could burn out, so nobody's told to buy it.
     if (!(amps > 0) || amps > 10 || !big) return undefined;
-    return amps <= 3 ? { name: `${value}, small board`, price: 3, how: "Tape it up and tie it beside the boards it feeds" } : { name: value, price: big.price, how: `${big.size ? `About ${big.size}. ` : ""}Tape its underside and tie it down inside the case, with air round it` };
+    // Shops sell these set for a few volts only. Anything else comes from one with a screw to turn.
+    const volts = Number(/(\d+(?:\.\d+)?) ?V\b/.exec(value)?.[1]);
+    return amps <= 3 ? { name: `${value}, ${SHELF.includes(volts) ? "small board" : "adjustable board"}`, price: 3, how: "Tape it up and tie it beside the boards it feeds" } : { name: value, price: big.price, how: `${big.size ? `About ${big.size}. ` : ""}Tape its underside and tie it down inside the case, with air round it` };
   }
   if (kind === "module" && /level shifter/.test(value)) return { name: `Level shifter, ${value.replace(/ level shifter/, "")}`, price: 2, how: "Tape it up and tie it beside the computer" };
   return undefined;
@@ -426,16 +431,18 @@ function rewire(m: Machine, change: Record<string, string | number>) {
     told: string[] = [],
     ends = new Map<string, string[]>(),
     todo: (() => void)[] = [];
+  const lead = (g: number) => {
+    const at = m.extras.findIndex((x) => /wire, \d+ gauge/.test(x.name));
+    if (!m.wiring || at < 0) throw new Error("There's no battery wire on the list to change.");
+    todo.push(() => {
+      m.wiring!.awg = g;
+      m.extras[at] = { ...m.extras[at], name: m.extras[at].name.replace(/wire, \d+ gauge/, `wire, ${g} gauge`), price: Math.max(m.extras[at].price, g < 14 ? 6 : 3) };
+      told.push(`Use ${g} gauge wire from the battery.`);
+    });
+  };
   for (const [key, order] of Object.entries(change)) {
     if (key === "awg") {
-      const g = Number(order),
-        at = m.extras.findIndex((x) => /wire, \d+ gauge/.test(x.name));
-      if (!m.wiring || at < 0) throw new Error("There's no battery wire on the list to change.");
-      todo.push(() => {
-        m.wiring!.awg = g;
-        m.extras[at] = { ...m.extras[at], name: m.extras[at].name.replace(/wire, \d+ gauge/, `wire, ${g} gauge`), price: Math.max(m.extras[at].price, g < 14 ? 6 : 3) };
-        told.push(`Use ${g} gauge wire from the battery.`);
-      });
+      lead(Number(order));
       continue;
     }
     const [, what, rest] = /^(\w+) (.+)$/.exec(String(order))!;
@@ -451,6 +458,9 @@ function rewire(m: Machine, change: Record<string, string | number>) {
       else if (!item && bit) todo.push(() => m.extras.push({ name: bit.name, qty: 1, price: bit.price, why: bit.how }));
       else throw new Error(`There's no "${value}" on the shelf to put in.`);
       if (c.kind === "F" && m.wiring) todo.push(() => (m.wiring!.fuse = Number(/[\d.]+/.exec(value)?.[0])));
+      // A fuse is there to go before the wire gets hot, so a bigger one needs wire that carries as much.
+      const fuse = c.kind === "F" ? Number(/[\d.]+/.exec(value)?.[0]) : 0;
+      if (m.wiring?.awg && change.awg === undefined && wireAmps(m.wiring.awg) < fuse) lead(wireFor(fuse));
       told.push(c.kind === "F" ? `Fit a ${value} fuse, no bigger and no smaller.` : `Fit the ${value}, no smaller.`);
     } else if (what === "insert") {
       const [, kind, value, r, pin] = /^(\S+) (.+) at ([^.\s]+)\.(\S+)$/.exec(rest)!,
@@ -467,6 +477,7 @@ function rewire(m: Machine, change: Record<string, string | number>) {
       if (!bit) throw new Error(`There's no "${value}" on the shelf to put in.`);
       todo.push(() => m.extras.push({ name: bit.name, qty: 1, price: bit.price, why: bit.how }));
       told.push(`Add the ${lower(bit.name)}: ${and(pins.map(([p, n]) => `${p} to ${net(n)}`))}.`);
+      if (/adjustable/.test(bit.name)) told.push(`First set it: with only the battery's side joined up, turn the little screw on it until a multimeter reads ${/[\d.]+ ?V/.exec(value)?.[0]} between OUT+ and OUT-. Then join up the rest.`);
     } else if (what === "move") {
       const [, r, pin, to] = /^([^.\s]+)\.(\S+) to (\S+)$/.exec(rest)!;
       if (to === "nothing") told.push(`Leave ${pin.split(":")[0]} on the ${nice(ref(r), r)} with no wire.`);

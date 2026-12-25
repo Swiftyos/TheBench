@@ -1,7 +1,8 @@
 // A piece that nothing holds: brought up to what it should touch and stuck there, stood on something solid instead of over a hole, or swapped for one that comes with its own fixing.
 import { glueFor, slack } from "../../lab/any/hold";
 import { named, swap } from "../../things/any/edit";
-import { stuckBy } from "../../things/any/stuck";
+import { firm, read } from "../../lab/any/words";
+import { ALIKE, stuckBy } from "../../things/any/stuck";
 import { HOLLOW, type Shape } from "../../things/pieces";
 import { addPiece, drewOf, nudgePiece, onIdea, piecesOf, reformPiece, stickPiece, type Turned } from "../pieces";
 import { build, fromScratch, knobs, turn, type Plan } from "../plan";
@@ -27,6 +28,16 @@ export const held: Mender = {
       many = named(one),
       done = (t: Turned) => t.plan !== c.plan,
       l = slack(c.made).filter((s) => s.parts.some((n) => c.made.m.items[n].piece === id));
+    // Some of them are screwed on and the rest were missed. Screws hold a hook better than glue, and one way of doing it is easier than two.
+    const mine = c.made.m.items.filter((x) => x.piece === id),
+      good = mine.filter((x) => {
+        const h = read(x.fix);
+        return !!h && firm(h);
+      });
+    if (good[0]?.fix && good.length < mine.length && !l.some((s) => s.why === "floats")) {
+      const t = stickPiece(c.plan, id, ALIKE);
+      if (done(t)) yield { key: `alike-${id}`, says: `Fix ${many} on the same way: ${low(good[0].fix)}`, plan: logged(t.plan, one.name, `All fixed the same way: ${low(good[0].fix)}`) };
+    }
     const up: Remedy[] = [];
     if (l.some((s) => s.why === "floats")) {
       const n = nudge(c.made, id, (x) => all.get(x)?.n ?? 1);

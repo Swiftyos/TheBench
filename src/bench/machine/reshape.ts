@@ -5,19 +5,21 @@ import { close, col, dots, facing, holesIn, inside, type Mesh, meshOf, neck, rod
 import { add, cross, dot, flip, len, mul, sub, times, turned, unit, type Vec } from "../sim/engine";
 import { hung } from "./hang";
 import { asked, type Lay, pairOf } from "./inside";
-import { eulerOf } from "./limbs";
 import type { Built, Item, Link } from "./model";
 import { boltsIn, deeper, shorter } from "./bolts";
 import { nudged, type Wall } from "./nudge";
 import { type Axis, put, rod, type Solid, swell, trimmed, type V2 } from "./solid";
+import { seenFrom, swept, vecOf, WAYS, type Way, wayIn } from "./wayin";
 import { canThicken, thicker as stouter, thickens } from "./thicken";
 
-/** What closes a gap that no saw, laser or printer can hold: something in a tube, something on a roll, thin washers, measuring what you made before you cut the rest, or a tool that leaves a hole exactly the right size. */
-export type Filler = "compound" | "tape" | "measure" | "ream" | "shim";
+/** What closes a gap that no saw, laser or printer can hold: something in a tube (retaining compound in metal, epoxy in wood), something on a roll, thin washers, measuring what you made before you cut the rest, or a tool that leaves a hole exactly the right size. */
+export type Filler = "compound" | "epoxy" | "tape" | "measure" | "ream" | "shim";
 /** One change, to every part of the kind `on`, for every part of the kind `by` that goes through it, into it or beside it. */
 export type Reshape =
   /** A hole right through, `mm` across, for each straight stem of `by`. */
   | { do: "hole"; on: string; by: string; mm: number }
+  /** A hole from the side, `mm` across, for the barrel nut that lies across the end of each bolt `by`. */
+  | { do: "cross"; on: string; by: string; mm: number }
   /** The bolt `by` gets `mm` shorter, and its nut sits in a round recess in `on`, clear of whatever its end ran into. With `head` it goes in the other way up, and its head sits there. */
   | { do: "sink"; on: string; by: string; mm: number; head?: boolean }
   /** The head of the bolt `by` goes `mm` deeper, into a round recess in `on`, out of the way of what's on that side. */
@@ -30,8 +32,8 @@ export type Reshape =
   | { do: "match"; on: string; by: string; mm: number }
   /** The walls of `on` that stand round `by` move until there's `mm` more room from side to side, or less if it's under nought. `way` is the line `by` goes in along, in its own frame: the walls across its end stay put. */
   | { do: "gap"; on: string; by: string; mm: number; way: Axis }
-  /** Room cut in `on` for the whole of `by`, `mm` clear all round. */
-  | { do: "room"; on: string; by: string; mm: number }
+  /** Room cut in `on` for the whole of `by`, `mm` clear all round. With `way`, all the way out on that side as well, so it can be got in. */
+  | { do: "room"; on: string; by: string; mm: number; way?: Way }
   /** Each `on` that's drawn into a `by` moves `mm` straight away from it. */
   | { do: "away"; on: string; by: string; mm: number }
   /** Each `on` that's drawn into a `by` hangs from it, at right angles, like the links of a chain. */
@@ -43,14 +45,14 @@ export type Reshape =
   /** The part gets `mm` thicker all round to take its load, left hands and right hands alike, except where something else needs the room. */
   | { do: "thicken"; on: string; mm: number }
   /** It lies another way on the printer. It keeps its shape, and its layers run another way through it. */
-  | { do: "lay"; on: string; lay: Lie };
+  | { do: "lay"; on: string; lay: Lie /** It's for fewer supports, not for strength. */; why?: "supports" };
 /** The ways a print can be told to lie, in the words a part's own note uses for them. */
 export const LIES = { bottom: "the right way up", top: "upside down", front: "on its front", side: "on its side", bow: "with its nose up", ends: "standing on end", flat: "on its flat side" } as const satisfies Partial<Record<Lay, string>>;
 export type Lie = keyof typeof LIES;
 
 const KIND = /^[a-z0-9][a-z0-9_.×-]{0,60}$/i,
-  ORDER: Reshape["do"][] = ["thicken", "lay", "hang", "away", "sink", "flush", "thick", "gap", "room", "clear", "hole", "seat", "match", "fill"],
-  LEAST: Record<string, [number, number]> = { hole: [0.5, 80], match: [0.5, 20], sink: [0.5, 120], seat: [3, 120], flush: [0.5, 40], clear: [0.2, 12], gap: [-6, 40], room: [0.05, 5], away: [0.1, 60], thick: [0.01, 5], /* past this it's another part */ thicken: [0, 8.001] };
+  ORDER: Reshape["do"][] = ["thicken", "lay", "hang", "away", "sink", "flush", "thick", "gap", "room", "clear", "hole", "cross", "seat", "match", "fill"],
+  LEAST: Record<string, [number, number]> = { hole: [0.5, 80], cross: [3, 40], match: [0.5, 20], sink: [0.5, 120], seat: [3, 120], flush: [0.5, 40], clear: [0.2, 12], gap: [-6, 40], room: [0.05, 5], away: [0.1, 60], thick: [0.01, 5], /* past this it's another part */ thicken: [0, 8.001] };
 /** Only what this Bench knows how to do, from a link or a file that could hold anything. */
 export function cleanReshape(raw: unknown): Reshape[] | undefined {
   const l = (Array.isArray(raw) ? raw : []).flatMap((x): Reshape[] => {
@@ -61,13 +63,14 @@ export function cleanReshape(raw: unknown): Reshape[] | undefined {
       sized = Number.isFinite(x.mm) && mm > (LEAST[x.do]?.[0] ?? 1e9) && mm < (LEAST[x.do]?.[1] ?? 0);
     if (x.do === "thick") return sized && (x.side === "out" || x.side === "in") ? [{ do: "thick", on, mm, side: x.side }] : [];
     if (x.do === "thicken") return sized ? [{ do: "thicken", on, mm }] : [];
-    if (x.do === "lay") return Object.hasOwn(LIES, String(x.lay)) ? [{ do: "lay", on, lay: x.lay as Lie }] : [];
+    if (x.do === "lay") return Object.hasOwn(LIES, String(x.lay)) ? [{ do: "lay", on, lay: x.lay as Lie, ...(x.why === "supports" ? { why: "supports" as const } : {}) }] : [];
     if (!KIND.test(by)) return [];
-    if (x.do === "fill") return x.with === "compound" || x.with === "tape" || x.with === "measure" || x.with === "ream" || x.with === "shim" ? [{ do: "fill", on, by, with: x.with, ...(Number.isFinite(x.mm) && mm > 0 && mm < 100 ? { mm } : {}) }] : [];
+    if (x.do === "fill") return x.with === "compound" || x.with === "epoxy" || x.with === "tape" || x.with === "measure" || x.with === "ream" || x.with === "shim" ? [{ do: "fill", on, by, with: x.with, ...(Number.isFinite(x.mm) && mm > 0 && mm < 100 ? { mm } : {}) }] : [];
     if (x.do === "hang") return [{ do: "hang", on, by }];
     if (x.do === "gap") return sized && /^[xyz]$/.test(String(x.way)) ? [{ do: "gap", on, by, mm, way: x.way }] : [];
+    if (x.do === "room" && (WAYS as string[]).includes(x.way)) return sized ? [{ do: "room", on, by, mm, way: x.way }] : [];
     if (x.do === "sink") return sized ? [{ do: "sink", on, by, mm, ...(x.head ? { head: true } : {}) }] : [];
-    return sized && (x.do === "hole" || x.do === "seat" || x.do === "flush" || x.do === "clear" || x.do === "match" || x.do === "room" || x.do === "away") ? [{ do: x.do, on, by, mm }] : [];
+    return sized && (x.do === "hole" || x.do === "cross" || x.do === "seat" || x.do === "flush" || x.do === "clear" || x.do === "match" || x.do === "room" || x.do === "away") ? [{ do: x.do, on, by, mm }] : [];
   });
   return l.length ? l.slice(0, 60) : undefined;
 }
@@ -94,6 +97,37 @@ export function boresIn(b: Built, i: Item, x: Reshape & { do: "hole" }): Bore[] 
       const R = times(back, r.spot.R);
       return clipped({ ...lined(turned(back, sub(r.spot.t, here.t)), [R[2], R[5], R[8]]), len: r.len + 1, mm: x.mm }, b.bulk[b.m.items.indexOf(i)]) ?? [];
     });
+}
+/** The barrel nuts of a kind of bolt that lie in this part: round bars square to its stem, and thicker. */
+export function barrelsIn(b: Built, i: number, by: string): ReturnType<typeof rodsOf> {
+  const C = meshOf(b, i);
+  return b.m.items
+    .filter((q) => q.type === by && q.link === b.m.items[i].link && threadOf(q).d > 0)
+    .flatMap((q) => {
+      const l = q.bits.flatMap((x) => rodsOf(x.s, spotOf(b, q))),
+        stem = l.filter((r) => Math.abs(r.r * 2 - threadOf(q).d) < 0.6).sort((p, r) => r.len - p.len)[0];
+      return stem ? l.filter((r) => r.r > stem.r && r.len > r.r * 2 && Math.abs(dot(col(r.spot.R, 2), col(stem.spot.R, 2))) < 0.05 && inside(C, add(r.spot.t, mul(col(r.spot.R, 2), r.len * 0.45)))) : [];
+    });
+}
+/** The holes those nuts go in by: from the nearer side, and right through where only a skin would be left. */
+function crossesIn(b: Built, i: number, x: Reshape & { do: "cross" }): Bore[] {
+  const here = spotOf(b, b.m.items[i]),
+    back = flip(here.R);
+  return barrelsIn(b, i, x.by).flatMap((r) => {
+    const R = times(back, r.spot.R),
+      way: Vec = [R[2], R[5], R[8]],
+      at = turned(back, sub(r.spot.t, here.t)),
+      full = clipped({ ...lined(at, way), len: 1e4, mm: x.mm }, b.bulk[i]);
+    if (!full) return [];
+    // How far it is from the nut's middle to where the part ends, each way.
+    const off = dot(sub(full.at, at), way),
+      [up, down] = [full.len / 2 + off, full.len / 2 - off],
+      far = r.len / 2 + 0.5;
+    if (Math.max(up, down) - 1 - far < 5) return [full];
+    const s = up < down ? 1 : -1,
+      long = Math.min(up, down) + far;
+    return [{ ...lined(add(at, mul(way, (s * (Math.min(up, down) - far)) / 2)), way), len: near(long), mm: x.mm }];
+  });
 }
 /** Where the screw holes of the parts of one kind stop against this one, in its own frame, and how deep it is there. */
 function stopsOn(b: Built, i: number, by: string, mm: number): Bore[] {
@@ -124,13 +158,6 @@ function stopsOn(b: Built, i: number, by: string, mm: number): Bore[] {
   });
   return out;
 }
-/** Another part's shape, `mm` bigger all round, as this part sees it. */
-function seenFrom(b: Built, it: Item, by: Item, mm: number): Solid[] {
-  const here = spotOf(b, it),
-    back = flip(here.R),
-    at = spotOf(b, by);
-  return (by.how === "buy" ? by.bits : by.bits.slice(0, 1)).map((q) => put(swell(q.s, mm), flat(turned(back, sub(at.t, here.t))), flat(eulerOf(times(back, at.R)))));
-}
 /** The part of a hole that's inside the box round the part, with a little over at each end, or nothing if it misses. Every hole is given from its middle and in one direction, so that two that are alike come out alike. */
 function clipped(h: Bore, { lo, hi }: { lo: Vec; hi: Vec }): Bore | undefined {
   let from = -h.len / 2,
@@ -150,6 +177,8 @@ function clipped(h: Bore, { lo, hi }: { lo: Vec; hi: Vec }): Bore | undefined {
 }
 /** A bar's middle and the turn that lays it along a line. */
 const lined = (at: Vec, way: Vec) => ({ at: flat(at), way: flat(way), turn: flat([(-Math.asin(Math.max(-1, Math.min(1, way[1]))) * 180) / Math.PI, (Math.atan2(near(way[0]), near(way[2])) * 180) / Math.PI, 0]) });
+/** The least wood beside a recess, mm. */
+const BESIDE = 2.5;
 /** The round recesses that the nuts or heads of one kind of bolt sit in, in the part's own frame. */
 function recesses(b: Built, i: number, x: { do: "sink" | "flush"; by: string; mm: number; head?: boolean }): Bore[] {
   const { items } = b.m,
@@ -158,14 +187,22 @@ function recesses(b: Built, i: number, x: { do: "sink" | "flush"; by: string; mm
   return items
     .filter((q) => q.type === x.by && q.link === items[i].link)
     .flatMap((by) => by.bits.flatMap((q) => boltsIn(q.s, threadOf(by).d, spotOf(b, by))))
-    .map((q): Bore => {
+    .flatMap((q): Bore[] => {
       const top = x.do === "flush" || x.head,
         lump = top ? q.head : q.nut,
         // From the face it pulls on, out past where the part ends.
         face = add(q.from, mul(q.way, top ? 0 : q.grip)),
         out = mul(q.way, top ? -1 : 1),
-        deep = Math.max(x.mm, lump.tall) + 2;
-      return { ...lined(turned(back, sub(add(face, mul(out, deep / 2)), here.t)), turned(back, out)), len: deep, mm: bitFor(lump.r * 2 + 4) };
+        deep = Math.max(x.mm, lump.tall) + 2,
+        at = turned(back, sub(add(face, mul(out, deep / 2)), here.t)),
+        way = turned(back, out),
+        // From the middle of it to the nearest side of the part.
+        side = Math.min(...[0, 1, 2].flatMap((k) => (Math.abs(way[k]) > 0.5 ? [] : [at[k] - b.bulk[i].lo[k], b.bulk[i].hi[k] - at[k]]))),
+        // A nut has to have room for a socket. A head only has to drop in, so in a narrow part it gets no more than that.
+        [easy, tight] = [bitFor(lump.r * 2 + 4), bitFor(lump.r * 2 + 1)],
+        mm = top && side - easy / 2 < BESIDE * 2 ? tight : easy;
+      // With only a skin left beside it, the bit would break out.
+      return side - mm / 2 < BESIDE ? [] : [{ ...lined(at, way), len: deep, mm }];
     })
     .flatMap((h) => clipped(h, b.bulk[i]) ?? []);
 }
@@ -199,7 +236,14 @@ export function seatsIn(b: Built, i: number, by: string): Bore[] {
             return deep < 0.2 || stood < 6 ? [] : [{ ...lined(turned(back, sub(add(face, mul(out, -len / 2)), here.t)), turned(back, out)), len: near(len), mm: near(r.r * 2 + 1) }];
           }),
         );
-      return rods
+      // A coach bolt's round head is a turned shape and not a bar, but it sits crooked just the same.
+      const domes = it.bits
+        .flatMap((q) => boltsIn(q.s, d, spotOf(b, it)))
+        .flatMap((q) => {
+          const stem = rods.find((r) => r.r <= d * 0.56 && Math.abs(len(sub(r.spot.t, q.from)) - r.len / 2) < 0.1);
+          return stem && q.head.tall > 0 && !rods.some((r) => r.r > d * 0.56 && len(sub(r.spot.t, q.from)) < r.len / 2 + 2) ? [{ r: q.head.r, len: q.head.tall, spot: { R: stem.spot.R, t: sub(q.from, mul(q.way, q.head.tall / 2)) } }] : [];
+        });
+      return [...rods, ...domes]
         .filter((r) => r.r > d * 0.56 && r.r < d * 1.6 && r.len < d * 1.6)
         .flatMap((r): Bore[] => {
           const way = col(r.spot.R, 2),
@@ -352,7 +396,7 @@ export function reshape(kernel: Kernel, b: Built, list: Reshape[], restOf: (l: L
       done.add(i);
     });
   }
-  for (const x of list) if (x.do === "lay") for (const it of items) if (canLay(it, x.on)) it.note = `${ended(it.note)}Print it ${LIES[x.lay]}, so the pull runs along its layers and not between them.`;
+  for (const x of list) if (x.do === "lay") for (const it of items) if (canLay(it, x.on)) it.note = `${ended(it.note)}Print it ${LIES[x.lay]}, ${x.why ? "which takes the fewest supports" : "so the pull runs along its layers and not between them"}.`;
   // A shorter bolt first, once for each kind: what's cut for it goes by where its nut is now.
   const short = new Set<string>();
   for (const x of list)
@@ -375,11 +419,11 @@ export function reshape(kernel: Kernel, b: Built, list: Reshape[], restOf: (l: L
           if (!old.has(i)) old.set(i, was);
           it.bits[0] = { ...it.bits[0], s };
           done.add(i);
-          if (x.do === "hole" || x.do === "match" || x.do === "sink" || x.do === "flush" || x.do === "seat") bored.add(i);
+          if (x.do === "hole" || x.do === "cross" || x.do === "match" || x.do === "sink" || x.do === "flush" || x.do === "seat") bored.add(i);
           else other.add(i);
         };
-      if (x.do === "hole" || x.do === "match") {
-        const l = x.do === "hole" ? boresIn(b, it, x) : stopsOn(b, i, x.by, x.mm);
+      if (x.do === "hole" || x.do === "cross" || x.do === "match") {
+        const l = x.do === "hole" ? boresIn(b, it, x) : x.do === "cross" ? crossesIn(b, i, x) : stopsOn(b, i, x.by, x.mm);
         if (!l.length) return;
         bores.set(it.key, [...(bores.get(it.key) ?? []), ...l]);
         const cuts = l.map((r) => put(rod(r.mm / 2, r.len, "z", [0, 0, 0], 48), r.at, r.turn)),
@@ -387,7 +431,7 @@ export function reshape(kernel: Kernel, b: Built, list: Reshape[], restOf: (l: L
         set(trimmed(was, ...cuts));
         // A bought thing can be drawn in several pieces, and the drill goes through them all.
         if (it.how === "buy") it.bits = it.bits.map((q, n) => (n ? { ...q, s: trimmed(q.s, ...cuts) } : q));
-        told.push({ x, i, deep: x.do === "hole" && items.some((q) => q.type === x.by && threadOf(q).d) ? undefined : deep });
+        told.push({ x, i, run: Math.max(...l.map((h) => h.len)) - 2, deep: x.do === "hole" && items.some((q) => q.type === x.by && threadOf(q).d) ? undefined : deep });
       } else if (x.do === "sink" || x.do === "flush") {
         const l = recesses(b, i, x);
         if (!l.length) return;
@@ -409,7 +453,10 @@ export function reshape(kernel: Kernel, b: Built, list: Reshape[], restOf: (l: L
         set(got.s);
         told.push({ x, i, wide: got.wide, sides: got.sides });
       } else if (x.do === "room") {
-        const away = items.flatMap((by, n) => (by.type === x.by && by.link === it.link && n !== i ? seenFrom(b, it, by, x.mm) : []));
+        const long = len(sub(b.bulk[i].hi, b.bulk[i].lo)),
+          // One that comes out by itself needs no way cut for it.
+          stuck = (n: number) => touching(meshOf(b, i), meshOf(b, n), 0) && !wayIn(kernel, b, i, n).free,
+          away = items.flatMap((by, n) => (by.type === x.by && by.link === it.link && n !== i ? seenFrom(b, it, by, x.mm).map((q) => (x.way && stuck(n) ? swept(q, mul(vecOf(x.way), long)) : q)) : []));
         if (!away.length) return;
         set(trimmed(was, ...away));
         told.push({ x, i });
@@ -441,7 +488,15 @@ export function reshape(kernel: Kernel, b: Built, list: Reshape[], restOf: (l: L
           done.add(n);
         });
         told.push({ x, i });
-      } else if (items.some((by) => by.type === x.by)) told.push({ x, i });
+      } else if (items.some((by) => by.type === x.by)) {
+        // A hole that's going to be reamed is drawn the size of the reamer, or the drawing says one size and the step another.
+        const to = x.do === "fill" && x.with === "ream" && x.mm ? reamedTo(b, i, x.by, x.mm) : undefined;
+        if (to) {
+          set(to);
+          it.note = `${ended(it.note)}The ${size(x.mm!)} mm hole is finished with a reamer.`;
+        }
+        told.push({ x, i });
+      }
     });
   }
   if (told.length) {
@@ -457,6 +512,18 @@ export function reshape(kernel: Kernel, b: Built, list: Reshape[], restOf: (l: L
     apart(b, done, old, bores, bored, told);
   }
   return [...done];
+}
+/** This part's shape with the hole round `by`'s shaft exactly `mm` across. The part turns with the shaft, so the two are seldom on one link. Nothing if there's no such hole. */
+function reamedTo(b: Built, i: number, by: string, mm: number): Solid | undefined {
+  const { items } = b.m,
+    was = items[i].bits[0].s;
+  for (const way of ["z", "x", "y"] as const) {
+    const walls = items.flatMap((q, n) => (q.type === by && n !== i ? wallsRound(b, i, n, way) : [])),
+      // Moving it by next to nothing tells how wide it is.
+      wide = walls.length ? nudged(was, walls, -0.001).wide?.[0] : undefined;
+    if (wide && Math.abs(wide - mm) < mm * 0.15) return nudged(was, walls, (mm - wide) / 2).s;
+  }
+  return undefined;
 }
 /** An outline with every side `g` further out, or in if it's under nought. For one that's spun round, `spun`, what lies on the middle line stays there. */
 function widened(line: V2[], g: number, spun = false): V2[] {
@@ -618,8 +685,9 @@ function apart(b: Built, done: Set<number>, old: Map<number, Solid>, bores: Map<
 }
 
 // ---- what somebody has to do for it ----
-type Told = { x: Reshape; i: number /** How wide a round one was, and is now. */; wide?: [number, number]; sides?: [number, number][] /** A recess, how wide and how deep. */; bore?: Bore /** How deep a hole goes, if it stops inside. */; deep?: number };
+type Told = { x: Reshape; i: number /** How wide a round one was, and is now. */; wide?: [number, number]; sides?: [number, number][] /** A recess, how wide and how deep. */; bore?: Bore /** How deep a hole goes, if it stops inside. */; deep?: number /** The longest hole of its kind, mm. */; run?: number };
 const HOLES = "Make the holes and openings",
+  /** How deep an 11 to 13 mm bit from a usual set gets, mm (DIN 338: 142 to 151 long, 94 to 101 of it flute). */ REACH = 100,
   /** Steps that cut things out. The drilling comes after the last of them. */ CUTTING = /^(cut|print|saw|drill|order|buy|pick|choose|collect|rip|plane|bore|mill|rout|mark)\b/i,
   plain = (i: Item) => i.name.split(",")[0].replace(/^([A-Z])(?=[a-z])/, (c) => c.toLowerCase()),
   size = (v: number) => String(Math.round(v * 100) / 100),
@@ -634,6 +702,14 @@ const FILLERS: Record<Filler, { name: string; price: number; why: (by: string, o
     why: (by, on) => `holds the ${by} in the ${on}, where the hole is a hair too wide to grip`,
     title: "Set the bearings",
     text: (by, on) => `Before you push the ${by} into the ${on}, wipe the bearing and its hole clean with alcohol. Put a thin ring of retaining compound round the outside of the bearing, none near its balls. Push it in, wipe off what squeezes out and leave it a day.`,
+  },
+  epoxy: {
+    name: "Epoxy glue, two tubes, slow setting",
+    price: 6,
+    why: (by, on) => `holds the ${by} in the ${on}, where the hole is a hair too wide to grip`,
+    title: "Set the bearings",
+    text: (by, on) =>
+      `Before you push the ${by} into the ${on}, wipe the bearing's outside clean with alcohol. Rub a thin smear of epoxy round the inside of the hole, and none on the bearing's flat faces: glue in the balls ruins it. Push it in square, wipe off what squeezes out, and turn the middle ring to be sure it spins. Leave it a day.`,
   },
   ream: {
     name: "Hand reamer",
@@ -685,6 +761,7 @@ function cordOf(i: Item): number {
 /** Puts right the sizes the words already gave, and adds what they never said. */
 function tellAll(b: Built, told: Told[]) {
   const { items, steps, extras } = b.m,
+    spoken = new Map<string, Set<string>>(),
     lines = new Map<string, { on: Item; say: string[] }>(),
     say = (on: Item, t: string) => {
       const l = lines.get(on.type) ?? { on, say: [] };
@@ -694,8 +771,19 @@ function tellAll(b: Built, told: Told[]) {
     // A usual set of bits stops at 13 mm, and has no flat ones.
     bit = (name: string, why: string) => {
       if (!extras.some((q) => q.name === name)) extras.push({ name, qty: 1, price: 5, why });
+    },
+    // One for each size, long enough for the deepest hole.
+    longBit = (mm: number, far: number, why: string) => {
+      const name = `Long drill bit, ${size(mm)} mm`,
+        had = extras.find((q) => q.name.startsWith(name)),
+        short = extras.findIndex((q) => q.name === `Drill bit, ${size(mm)} mm`);
+      if (short >= 0) extras.splice(short, 1);
+      if (Number(/(\d+) mm deep/.exec(had?.name ?? "")?.[1] ?? 0) >= far) return;
+      const next = { name: `${name}, to drill ${far} mm deep`, qty: 1, price: 10, why };
+      if (had) Object.assign(had, next);
+      else extras.push(next);
     };
-  for (const { x, i, wide, sides, bore, deep: stops } of told) {
+  for (const { x, i, wide, sides, bore, run = 0, deep: stops } of told) {
     if (x.do === "away" || x.do === "hang") {
       place(b, items[i], x);
       continue;
@@ -705,9 +793,26 @@ function tellAll(b: Built, told: Told[]) {
     if (x.do === "hole" && by) {
       const d = Number(/\bM(\d+(?:\.\d+)?)/.exec(by.name)?.[1]) || 0,
         what = d ? `the M${d} ${/bolt/i.test(by.name) ? "bolt" : /hanger/i.test(by.name) ? "hanger" : "screw"}` : `the ${plain(by)}`,
-        known = retold(b, by, d, x.mm);
-      if (byHand(on) && x.mm > 13) bit(`Drill bit, ${size(x.mm)} mm`, `for the holes that ${what} goes through`);
+        // Its steps are put right once, for all the parts it goes through.
+        key = `${x.by} ${x.mm}`,
+        known =
+          spoken.get(key) ??
+          retold(
+            b,
+            by,
+            d,
+            x.mm,
+            told.flatMap((t) => (t.x.do === "hole" && t.x.by === x.by && t.x.mm === x.mm ? [items[t.i].type] : [])),
+          );
+      spoken.set(key, known);
+      // Parts that are clamped and drilled in one go need a bit that reaches through them all.
+      const far = d && known.has(on.type) ? Math.max(run, ...by.bits.flatMap((q) => boltsIn(q.s, d, spotOf(b, by))).map((q) => q.grip)) : run;
+      if (byHand(on) && far > REACH) longBit(x.mm, Math.ceil(far / 10) * 10, `for the holes that ${what} goes through. A usual one is too short`);
+      else if (byHand(on) && x.mm > 13 && !extras.some((q) => q.name.startsWith(`Long drill bit, ${size(x.mm)} mm`))) bit(`Drill bit, ${size(x.mm)} mm`, `for the holes that ${what} goes through`);
       if (byHand(on) && !known.has(on.type)) say(on, stops ? `${a(x.mm)} mm hole ${stops} mm deep for each ${plain(by)}` : `${a(x.mm)} mm hole right through for each place ${what} passes`);
+    } else if (x.do === "cross" && by) {
+      if (byHand(on)) say(on, `${a(x.mm)} mm hole ${stops ? `${stops} mm deep in from the side` : "right through from the side"} for each barrel nut. It has to meet the end of the hole for the ${plain(by).replace(/ and .*/, "")}, so mark both from the drawing`);
+      if (byHand(on) && x.mm > 13) bit(`Drill bit, ${size(x.mm)} mm`, "for the barrel nuts");
     } else if (x.do === "clear" && by && bore) {
       if (byHand(on)) say(on, `a round hollow ${size(bore.mm)} mm across beside the ${plain(by)}, ${size(x.mm)} mm clear of it all the way round, as its drawing shows`);
     } else if ((x.do === "sink" || x.do === "flush") && by && bore) {
@@ -730,12 +835,14 @@ function tellAll(b: Built, told: Told[]) {
       if (!byHand(on) || known) continue;
       const now = wide ? size(wide[1]) : sides?.length ? sides.map((q) => size(q[1])).join(" × ") : "",
         // More room, and yet it got smaller: it's the one that goes in.
-        goesIn = (wide ?? sides?.[0] ?? [0, x.mm]).reduce((p, q) => q - p) * x.mm < 0;
+        goesIn = (wide ?? sides?.[0] ?? [0, x.mm]).reduce((p, q) => q - p) * x.mm < 0,
+        // Nobody can saw or snip to a tenth of a millimetre. They can take a little off and try it.
+        fine = Math.abs(x.mm) >= 0.5 ? "" : goesIn ? ". Cut it a little big, then file or sand it down until it just goes in" : `. Cut it a little small, then file or sand it out until the ${plain(by)} just goes through`;
       if (!now) say(on, `the opening for the ${plain(by)} has to be exactly the size on its drawing`);
-      else say(on, goesIn ? `${now} mm across where it goes into the ${plain(by)}` : `${wide && wide[1] <= 25 ? "the hole" : "the opening"} for the ${plain(by)} ${now} mm across`);
+      else say(on, `${goesIn ? `${now} mm across where it goes into the ${plain(by)}` : `${wide && wide[1] <= 25 ? "the hole" : "the opening"} for the ${plain(by)} ${now} mm across`}${fine}`);
     } else if (x.do === "room" && by && isFoam(on)) say(on, `a hollow for the ${plain(by)}, cut from the back with a sharp knife`);
     else if (x.do === "room" && by && byHand(on) && cordOf(by)) say(on, `a hole or a groove ${size(Math.ceil((cordOf(by) + x.mm * 2) * 2) / 2)} mm wide for the ${plain(by)}, where its drawing shows it`);
-    else if (x.do === "room" && by && byHand(on)) say(on, `cut away what's in the way of the ${plain(by)}, ${size(x.mm)} mm clear all round, as its drawing shows`);
+    else if (x.do === "room" && by && byHand(on)) say(on, `cut away what's in the way of the ${plain(by)}, ${size(x.mm)} mm clear all round${x.way ? ", right out to the side it goes in from" : ""}, as its drawing shows`);
     else if (x.do === "fill" && by) {
       const f = FILLERS[x.with],
         // The same thing done to several parts is said once.
@@ -745,6 +852,11 @@ function tellAll(b: Built, told: Told[]) {
         thread = STANDS.test(by.type) ? /\bM\d+(\.\d+)?/.exec(by.name)?.[0] : undefined,
         name = x.with === "ream" && x.mm ? `${f.name}, ${size(x.mm)} mm, H7` : x.with === "shim" && thread ? f.name.replace("M3", thread) : f.name;
       if (name && !extras.some((q) => q.name === name)) extras.push({ name, qty: 1, price: f.price, why: f.why(...words) });
+      // The bit for it has to leave the reamer a little to take off, and a usual set goes up in halves.
+      if (x.with === "ream" && x.mm && Math.abs(x.mm * 2 - 0.4 - Math.round(x.mm * 2 - 0.4)) > 0.02) {
+        const bit = `Metal drill bit, ${size(x.mm - 0.2)} mm`;
+        if (!extras.some((q) => q.name === bit)) extras.push({ name: bit, qty: 1, price: 3, why: `for the hole you ream to ${size(x.mm)} mm. A usual set goes up in halves and hasn't got one` });
+      }
       if (!steps.some((q) => q.text.includes(f.text(...words, x.mm)))) {
         // Before the first step that puts the two together, but after they're cut out.
         const last = beforeJoining(steps, [by.type, on.type]) - 1,
@@ -754,8 +866,9 @@ function tellAll(b: Built, told: Told[]) {
           to = x.with === "shim" && !STANDS.test(by.type) ? after.findIndex((q) => q.items?.includes(on.type)) : x.with === "measure" ? after.findIndex(names) : after.findIndex((q) => names(q) || q.items?.includes(on.type)),
           first = to < 0 ? -1 : last + 1 + to;
         // A step that presses it in already gets this added. A step of its own before that one could come before the bearing's washed.
-        if ((x.with === "shim" && first >= 0) || (x.with === "compound" && first >= 0 && /\b(press|push|tap)\b/i.test(steps[first].text))) steps[first].text = `${steps[first].text} ${f.text(...words, x.mm)}`;
-        else steps.splice(first < 0 ? last + 1 : first, 0, { title: f.title, text: f.text(...words, x.mm), items: [by.type] });
+        if ((x.with === "shim" && first >= 0) || ((x.with === "compound" || x.with === "epoxy") && first >= 0 && /\b(press|push|tap)\b/i.test(steps[first].text))) steps[first].text = `${steps[first].text} ${f.text(...words, x.mm)}`;
+        // How loose a lid is can only be felt once it's made: that's after the step the two are built in.
+        else steps.splice(x.with === "tape" ? after.findIndex((q) => q.items?.includes(by.type)) + last + 2 : first < 0 ? last + 1 : first, 0, { title: f.title, text: f.text(...words, x.mm), items: [by.type] });
       }
     }
   }
@@ -826,20 +939,24 @@ function resized(b: Built, [was, now]: [number, number]): boolean {
   for (const q of b.m.items) if (isMade(q) && q.note && /\bdrill|\bholes?\b|\bbore/i.test(q.note)) q.note = fix(q.note);
   return hit;
 }
-/** Steps and notes that already say what to drill for this bolt get the right size. Hands back the kinds of part they speak of. */
-function retold(b: Built, by: Item, d: number, mm: number): Set<string> {
+/** Steps and notes that already say what to drill for this bolt get the right size. `on` is every kind of part it goes through. Hands back the kinds of part they speak of. */
+function retold(b: Built, by: Item, d: number, mm: number, on: string[]): Set<string> {
   const { items, steps } = b.m,
     out = new Set<string>(),
     fix = (t: string) => t.replace(/(\d+(?:\.\d+)?)(?= mm (?:clearance )?(?:holes?|drill|bit)\b)/gi, (n) => (d && +n >= d * 0.95 && +n <= d * 1.4 ? size(mm) : n)).replace(/(\bdrill(?: them| it)? )(\d+(?:\.\d+)?)(?= mm)/gi, (all, a, n) => (d && +n >= d * 0.95 && +n <= d * 1.4 ? `${a}${size(mm)}` : all));
   for (const i of items) if (i.type === by.type && i.fix) i.fix = fix(i.fix);
   for (const s of steps) {
-    const about = s.items?.includes(by.type) || (d > 0 && new RegExp(`\\bM${d}\\b`).test(s.text));
+    // Many a step says "clamp them, drill 8 mm holes and bolt them" without naming the bolt. It's about this one if the parts and the size are right.
+    const bare = /\bdrill/i.test(s.text) && !/\d mm (?:clearance )?(?:hole|drill|bit)|drill \d/i.test(s.text),
+      mine = d > 0 && /\bbolt/i.test(s.text) && !/\b(dowel|peg|M\d)/i.test(s.text) && on.some((t) => s.items?.includes(t)) && (bare || fix(s.text) !== s.text),
+      about = mine || s.items?.includes(by.type) || (d > 0 && new RegExp(`\\bM${d}\\b`).test(s.text));
     if (!about || !/\bdrill|\bholes?\b/i.test(s.text)) continue;
     let now = fix(s.text);
     // It says to drill, but not how big.
-    if (now === s.text && /\bdrill/i.test(now) && !/\d mm (?:clearance )?(?:hole|drill|bit)|drill \d/i.test(now)) now = `${now} Use ${a(mm)} mm drill bit${d ? ` for the M${d} ${/bolt/i.test(by.name) ? "bolts" : "screws"}` : ""}.`;
+    if (now === s.text && bare) now = `${now} Use ${a(mm)} mm drill bit${d ? ` for the M${d} ${/bolt/i.test(by.name) ? "bolts" : "screws"}` : ""}.`;
     if (now === s.text && !s.text.includes(`${size(mm)} mm`)) continue;
-    s.text = now;
+    s.text = mine ? `${now} Each part's drawing shows where they go.` : now;
+    if (mine) for (const t of on) if (s.items?.includes(t)) out.add(t);
     for (const i of items) if (isMade(i) && new RegExp(`\\b${plain(i).split(" ").pop()}`, "i").test(s.text)) out.add(i.type);
   }
   return out;

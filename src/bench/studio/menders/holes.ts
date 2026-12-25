@@ -3,7 +3,7 @@ import { apart, col, holesIn, inside, meshOf, rodsOf, spotOf, threadOf } from ".
 import { SCREW } from "../../lab/stack/sizes";
 import { boltsIn } from "../../machine/bolts";
 import type { Item } from "../../machine/model";
-import { type Reshape, seatsIn } from "../../machine/reshape";
+import { barrelsIn, type Reshape, seatsIn } from "../../machine/reshape";
 import { add, dot, mul, sub } from "../../sim/engine";
 import { isWood } from "../../lab/life";
 import { build } from "../plan";
@@ -128,6 +128,14 @@ function* drill(c: Case, l: Drill[], key: string): Generator<Remedy> {
     what = (skip: (q: Drill, x: Item) => boolean) => `${drills(l.flatMap((q) => q.on.filter((x) => !skip(q, x))))} ${and([...sizes.values()].map((q) => `${mm(q.mm)} mm holes for the ${q.what}`))} in the ${and([...new Set(l.flatMap((q) => q.on.filter((x) => !skip(q, x)).map(called)))])}`,
     cuts = (skip: (q: Drill, x: Item) => boolean): Reshape[] => l.flatMap((q) => q.on.filter((x) => !skip(q, x)).map((x) => ({ do: "hole", on: x.type, by: q.bolt.type, mm: wideOf(q) }) as const)),
     none = () => false,
+    // A bolt with a barrel nut needs a second hole, in from the side, or the nut can't get to it.
+    barrels = l.flatMap((q) =>
+      q.on.flatMap((x) => {
+        const mm = Math.max(0, ...c.made.m.items.flatMap((y, n) => (y.type === x.type ? barrelsIn(c.made, n, q.bolt.type).map((r) => r.r * 2) : [])));
+        return mm ? [{ do: "cross", on: x.type, by: q.bolt.type, mm: Math.round(mm * 2) / 2 } as const] : [];
+      }),
+    ),
+    nuts = barrels.length ? `, and ${and([...new Set(barrels.map((q) => `${mm(q.mm)} mm`))])} holes from the side for the barrel nuts` : "",
     isPast = (q: Drill, x: Item) => !!past.get(q)?.some((y) => y.type === x.type),
     ways: { key: string; says: string; list: Reshape[] }[] = [];
   // Its nut is drawn inside the next part along. Turned round, it only needs a shallow recess there for its head.
@@ -139,7 +147,7 @@ function* drill(c: Case, l: Drill[], key: string): Generator<Remedy> {
     });
   const up = l.flatMap((q) => (q.up ? [{ ...q.up, by: q.bolt.type, less: q.up.by }] : []));
   if (up.some((q) => q.head)) ways.push({ key: "-head", says: `${what(none)}, and put the bolts in the other way up with their heads sunk in`, list: [...cuts(none), ...up.map((q) => ({ do: "sink", on: q.on.type, by: q.by, mm: q.head ?? q.less, ...(q.head ? { head: true } : {}) }) as const)] });
-  ways.push({ key: "", says: up.length ? `${what(none)}, and use shorter bolts with their nuts sunk in` : what(none), list: [...cuts(none), ...up.map((q) => ({ do: "sink", on: q.on.type, by: q.by, mm: q.less }) as const)] });
+  ways.push({ key: "", says: up.length ? `${what(none)}, and use shorter bolts with their nuts sunk in` : `${what(none)}${nuts}`, list: [...cuts(none), ...barrels, ...up.map((q) => ({ do: "sink", on: q.on.type, by: q.by, mm: q.less }) as const)] });
   for (const w of ways) {
     const plan = withShapes(c, ...w.list);
     // Made once to see where the heads and washers end up.
@@ -160,7 +168,7 @@ function* drill(c: Case, l: Drill[], key: string): Generator<Remedy> {
     yield {
       key: `${key}-wider`,
       says: `${drills(wider.flatMap((q) => q.on))} ${and([...new Set(wider.map((q) => `${mm(q.mm)} mm holes for the M${q.d} ${/bolt|rod/i.test(q.bolt.name) ? "bolts" : "screws"}`))])} in the ${and([...new Set(wider.flatMap((q) => q.on.map(called)))])}`,
-      plan: withShapes(c, ...wider.flatMap((q) => q.on.map((x) => ({ do: "hole", on: x.type, by: q.bolt.type, mm: q.mm }) as const)), ...cuts((q) => wider.some((w) => w.bolt === q.bolt))),
+      plan: withShapes(c, ...wider.flatMap((q) => q.on.map((x) => ({ do: "hole", on: x.type, by: q.bolt.type, mm: q.mm }) as const)), ...cuts((q) => wider.some((w) => w.bolt === q.bolt)), ...barrels),
     };
 }
 export const holes: Mender = {

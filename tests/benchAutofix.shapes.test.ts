@@ -99,8 +99,9 @@ describe("a gap no saw or laser can hold", () => {
 
   it("round a bearing is filled, in every part it sits in", async () => {
     const { now } = await cured("desktoy", /^fit-bearing/);
-    expect(buys(now)).toContain("Bearing retaining compound");
-    expect(steps(now)).toMatch(/into the lower arm and upper arm.*retaining compound/s);
+    // The arms are plywood. Retaining compound sets only between metal faces, so it has to be epoxy.
+    expect(buys(now)).toContain("Epoxy glue");
+    expect(steps(now)).toMatch(/into the lower arm and upper arm.*epoxy/s);
   }, 120000);
 
   it("round a drawer is measured before the drawer is cut", async () => {
