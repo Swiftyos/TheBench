@@ -12,7 +12,7 @@ import { craftFor } from "../xplane";
 import { filesOf, folderOf, grounded } from "../xplane/can";
 import { arrangement, exploded, listSheets, partsList, pulled } from "./arrange";
 import { beds, type Bed } from "./beds";
-import { stepPicture, stepSheet, stepTitle, tasks } from "./assembly";
+import { putting, stepPicture, stepSheet, stepTitle, tasks, type Fitting } from "./assembly";
 import { checksOf, howOf, page, partRows, plain, toHtml, write, type Decision, type Facts, type Listed } from "./brief";
 import { blockPlan, blockSheets, blockTitle, circuitSheets, plates, wirePages, wireSheets } from "./circuits";
 import { coats } from "./coat";
@@ -48,7 +48,7 @@ export type Docs = { /** One sentence: build it or not, and why. */ decision: st
 export type Papers = {
   name: string; code: string; rev: string; date: string; /** Why there are no drawings and no kit, for a machine that's only ever simulated. */ only?: string;
   /** The main set. */ drawings: () => Due[]; /** How the parts lie on the boards and bars you buy. */ cutting: () => Due[]; circuit: () => Due[];
-  /** The printer beds and the boards, with what lies on each. */ beds: () => Bed[]; docs: () => Docs; /** The build guide in Markdown, with its pictures. */ guide: () => { md: string; pictures: Record<string, string> }; files: () => Thing[];
+  /** The printer beds and the boards, with what lies on each. */ beds: () => Bed[]; docs: () => Docs; /** The build guide in Markdown, with its pictures. */ guide: () => { md: string; pictures: Record<string, string>; /** What each step fits, for the 3D build view. Empty for a recipe card. */ steps: Fitting[] }; /** Every step that fits a part, for the 3D build view, worked out without drawing or writing anything. */ fittings: () => Fitting[]; files: () => Thing[];
 };
 const once = <T,>(f: () => T) => { let v: { is: T } | undefined; return () => (v ??= { is: f() }).is; };
 /** Where each table goes. The rest go in docs. */
@@ -87,8 +87,9 @@ export function papersOf(built: Built & { kit?: { why?: Decision[] } }, info: In
   const found = () => (typeof info.findings === "function" ? info.findings() : (info.findings ?? [])), none: Finding[] = [], told = (f: Finding): Finding => ({ ...f, name: says(f.name), says: says(f.says), how: says(f.how), ...(f.limits ? { limits: says(f.limits) } : {}), ...(f.sums ? { sums: f.sums.map(([a, v]) => [says(a), says(v)] as [string, string]) } : {}), ...(f.fixes ? { fixes: f.fixes.map((x) => ({ ...x, says: says(x.says) })) } : {}) }); let last: { l: Finding[]; f: Facts; docs: Docs; guide: () => ReturnType<typeof guideOf> } | undefined;
   const written = () => { let l = found(); if (!l.length) l = none; if (last?.l === l) return last; const f = facts(l.map(told)), w = write(f), docs: Docs = { decision: w.decision, brief: w.brief, checks: w.checks, pictures: checksOf(f.findings).pictures, registers: Object.fromEntries(Object.entries({ parts: partRows(f), ...w.registers }).map(([k, r]) => [k === "parts" ? "parts.csv" : (PLACE[k] ?? `docs/${k}.csv`), r])) }; if (m.mix) docs.registers[card ? "ingredients.csv" : "docs/ingredients.csv"] = mixRows(m.mix); return (last = { l, f, docs, guide: once(() => guideOf(f, w, print(), { circuit: circuit().length > 0, cad: jobs().length > 0 }, (no) => steps().get(no)?.says ?? "")) }); };
   const plate = once(() => portrait(s())), recipe = () => { const w = written(); return cardMd(s(), { rev, date, ask: info.ask ?? "", findings: w.l.map(told), sheet: drawings()[0]?.number, ...(photo ? {} : { picture: "pictures/finished.svg" }) }); };
-  const guide = () => { if (card) return { md: recipe(), pictures: { "pictures/finished.svg": plate() } }; const g = written().guide(); return { md: g.md, pictures: { ...Object.fromEntries([...steps()].map(([no, q]) => [`pictures/step-${no}.svg`, q.svg])), ...g.pictures } }; };
+  const guide = () => { if (card) return { md: recipe(), pictures: { "pictures/finished.svg": plate() }, steps: [] }; const g = written().guide(); return { md: g.md, pictures: { ...Object.fromEntries([...steps()].map(([no, q]) => [`pictures/step-${no}.svg`, q.svg])), ...g.pictures }, steps: putting(written().f.s) }; };
   const photo = info.picture && /^data:image\/png;base64,[\w+/=]+$/.test(info.picture) ? `<img alt="${esc(name)}" src="${info.picture}">` : "", again = info.link ? `<p><a href="${esc(info.link)}">Open this build again</a></p>` : "";
+  const fittings = () => (card ? [] : putting(s()));
   const book = () => { const { docs: d } = written(); return page(`${name} design book`, `<div class="paper cover"><h1>${esc(name)}</h1><p><b>${esc(d.decision)}</b></p>${photo}<p>Design book, revision ${esc(rev)}, ${esc(date)}. DRAFT. Checked by computer, never built or approved.</p></div>\n<div class="paper">${toHtml(d.brief)}</div>\n${d.checks ? `<div class="paper">${toHtml(d.checks, d.pictures)}</div>\n` : ""}${sheets().map((q) => `<section class="sheet">${q.draw().svg}</section>`).join("\n")}`); };
   const files = (): Thing[] => {
     if (m.only && !m.powered) return []; const out: Thing[] = [], put = (path: string, about: string, make: () => string | Uint8Array) => { out.push({ path, about, make: () => { const v = make(); return typeof v === "string" ? strToU8(v) : v; } }); }, more = () => { for (const [n, x] of Object.entries(info.also ?? {})) put(n.replace(/[^\w./-]+/g, "-"), "Added by the workbench.", () => x); return out; }, fly = () => { if (grounded(m)) return; const craft = once(() => craftFor(b, engine)), folder = folderOf(m.name); for (const path of filesOf(folder)) put(`xplane/${folder}/${path}`, "For flying it in X-Plane 11. Copy the folder into Aircraft.", () => craft().files[path]()); };
@@ -108,7 +109,7 @@ export function papersOf(built: Built & { kit?: { why?: Decision[] } }, info: In
     if (jobs().length) put("cad/make-step.py", "Run it in FreeCAD to make STEP files of the parts and the whole thing.", () => stepScript(s(), (x) => engine.bulk(x).volume)); for (const [n, text] of Object.entries(m.code)) put(`code/${n.replace(/[^\w.-]+/g, "-")}`, "What goes on its computer.", () => text);
     fly(); return more();
   };
-  return { name, code, rev, date, ...(m.only ? { only: m.only } : {}), drawings, cutting, circuit, beds: once(() => (m.only || card ? [] : beds(printing(jobs()), cut(), (type) => m.items.find((i) => i.type === type)?.bits[0]?.c))), docs: () => written().docs, guide, files };
+  return { name, code, rev, date, ...(m.only ? { only: m.only } : {}), drawings, cutting, circuit, beds: once(() => (m.only || card ? [] : beds(printing(jobs()), cut(), (type) => m.items.find((i) => i.type === type)?.bits[0]?.c))), docs: () => written().docs, guide, fittings, files };
 }
 
 /** The kit as a zip, a piece at a time, so a page can show how far it's got. `of` is 0 until the number of pieces is known. The zip is what it returns at the end. */
