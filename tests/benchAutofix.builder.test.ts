@@ -2,6 +2,8 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import type { Kernel } from "../src/bench/geometry";
 import { fits } from "../src/bench/lab/stack";
+import { asked } from "../src/bench/machine/inside";
+import { printed } from "../src/bench/machine/papers/bed";
 import { barrelsIn } from "../src/bench/machine/reshape";
 import { solidOf } from "../src/bench/machine/solid";
 import { wayIn } from "../src/bench/machine/wayin";
@@ -131,4 +133,14 @@ it("a servo can be got into the room that's cut for it", async () => {
   for (const [n, x] of items.entries()) if (x.type === room.by && x.link === items[i].link) expect(wayIn(k, now.made, i, n).free).toBe(true);
   const left = (c: Case) => solidOf(k, c.made.m.items[i].bits[0].s).volume();
   expect(left(now)).toBeGreaterThan(left(was) * 0.95);
+}, 240000);
+
+it("a mended print doesn't need a heap of supports it never did", async () => {
+  const { was, now } = await pressed("air/heli", /^same-canopy/),
+    props = (c: Case) => {
+      const n = c.made.m.items.findIndex((x) => x.type === "canopy");
+      return printed(e, c.made.shapes[n][0], asked(c.made.m.items[n].note)).prop;
+    };
+  // It went from 12 cm³ to 99 when it tipped over to lie another way.
+  expect(props(now)).toBeLessThan(props(was) * 1.5 + 5000);
 }, 240000);

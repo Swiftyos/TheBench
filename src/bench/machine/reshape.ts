@@ -45,7 +45,7 @@ export type Reshape =
   /** The part gets `mm` thicker all round to take its load, left hands and right hands alike, except where something else needs the room. */
   | { do: "thicken"; on: string; mm: number }
   /** It lies another way on the printer. It keeps its shape, and its layers run another way through it. */
-  | { do: "lay"; on: string; lay: Lie };
+  | { do: "lay"; on: string; lay: Lie; /** It's for fewer supports, not for strength. */ why?: "supports" };
 /** The ways a print can be told to lie, in the words a part's own note uses for them. */
 export const LIES = { bottom: "the right way up", top: "upside down", front: "on its front", side: "on its side", bow: "with its nose up", ends: "standing on end", flat: "on its flat side" } as const satisfies Partial<Record<Lay, string>>;
 export type Lie = keyof typeof LIES;
@@ -63,7 +63,7 @@ export function cleanReshape(raw: unknown): Reshape[] | undefined {
       sized = Number.isFinite(x.mm) && mm > (LEAST[x.do]?.[0] ?? 1e9) && mm < (LEAST[x.do]?.[1] ?? 0);
     if (x.do === "thick") return sized && (x.side === "out" || x.side === "in") ? [{ do: "thick", on, mm, side: x.side }] : [];
     if (x.do === "thicken") return sized ? [{ do: "thicken", on, mm }] : [];
-    if (x.do === "lay") return Object.hasOwn(LIES, String(x.lay)) ? [{ do: "lay", on, lay: x.lay as Lie }] : [];
+    if (x.do === "lay") return Object.hasOwn(LIES, String(x.lay)) ? [{ do: "lay", on, lay: x.lay as Lie, ...(x.why === "supports" ? { why: "supports" as const } : {}) }] : [];
     if (!KIND.test(by)) return [];
     if (x.do === "fill") return x.with === "compound" || x.with === "epoxy" || x.with === "tape" || x.with === "measure" || x.with === "ream" || x.with === "shim" ? [{ do: "fill", on, by, with: x.with, ...(Number.isFinite(x.mm) && mm > 0 && mm < 100 ? { mm } : {}) }] : [];
     if (x.do === "hang") return [{ do: "hang", on, by }];
@@ -379,7 +379,7 @@ export function reshape(kernel: Kernel, b: Built, list: Reshape[], restOf: (l: L
       done.add(i);
     });
   }
-  for (const x of list) if (x.do === "lay") for (const it of items) if (canLay(it, x.on)) it.note = `${ended(it.note)}Print it ${LIES[x.lay]}, so the pull runs along its layers and not between them.`;
+  for (const x of list) if (x.do === "lay") for (const it of items) if (canLay(it, x.on)) it.note = `${ended(it.note)}Print it ${LIES[x.lay]}, ${x.why ? "which takes the fewest supports" : "so the pull runs along its layers and not between them"}.`;
   // A shorter bolt first, once for each kind: what's cut for it goes by where its nut is now.
   const short = new Set<string>();
   for (const x of list)

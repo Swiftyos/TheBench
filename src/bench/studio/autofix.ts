@@ -12,6 +12,7 @@ import { held } from "./menders/held";
 import { holes } from "./menders/holes";
 import type { Case, Issue, Mender, Remedy } from "./menders/kinds";
 import { room, stands, steady } from "./menders/motion";
+import { asItLay } from "./menders/laying";
 import { moves } from "./menders/moves";
 import { openings } from "./menders/openings";
 import { pegs } from "./menders/pegs";
@@ -158,10 +159,18 @@ export async function autofix(start: Case, o: { /** Only these, by key. */ only?
           near.push(r);
           return;
         }
+        // A mended print goes on lying the way it did, if it would need far more supports the other way.
+        const lies = asItLay(c, next);
         did.push({ issue: i, fix: r });
         c = next;
         now = then;
         cured = true;
+        if (!lies) return;
+        const laid: Case = { ...next, plan: lies, made: make(lies) },
+          also = issuesOf(laid, { also: [...(o.also ?? []), i.on] });
+        if (!noWorse(then, also)) return;
+        c = laid;
+        now = also;
       } catch (x) {
         why.push(`${r.says}: ${x instanceof Error ? x.message : x}`);
       }
