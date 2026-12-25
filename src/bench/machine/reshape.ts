@@ -50,7 +50,7 @@ export type Lie = keyof typeof LIES;
 
 const KIND = /^[a-z0-9][a-z0-9_.×-]{0,60}$/i,
   ORDER: Reshape["do"][] = ["thicken", "lay", "hang", "away", "sink", "flush", "thick", "gap", "room", "clear", "hole", "seat", "match", "fill"],
-  LEAST: Record<string, [number, number]> = { hole: [0.5, 80], match: [0.5, 20], sink: [1, 120], seat: [3, 120], flush: [0.5, 40], clear: [0.2, 12], gap: [-6, 40], room: [0.05, 5], away: [0.1, 60], thick: [0.01, 5], /* past this it's another part */ thicken: [0, 8.001] };
+  LEAST: Record<string, [number, number]> = { hole: [0.5, 80], match: [0.5, 20], sink: [0.5, 120], seat: [3, 120], flush: [0.5, 40], clear: [0.2, 12], gap: [-6, 40], room: [0.05, 5], away: [0.1, 60], thick: [0.01, 5], /* past this it's another part */ thicken: [0, 8.001] };
 /** Only what this Bench knows how to do, from a link or a file that could hold anything. */
 export function cleanReshape(raw: unknown): Reshape[] | undefined {
   const l = (Array.isArray(raw) ? raw : []).flatMap((x): Reshape[] => {

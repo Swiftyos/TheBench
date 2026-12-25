@@ -38,3 +38,28 @@ describe("a bolt with no hole", () => {
     240000,
   );
 });
+describe("a fix", () => {
+  const set = (way: string, tune: Plan["tune"], locked: string[] = []) => caseOf({ ...plan(way), tune, locked });
+  it("is all still there once it's been saved and opened again", async () => {
+    // Its longest bolts have a rail in the way at this length, so their heads go 1 mm down into it. That last millimetre used to get lost.
+    const r = await autofix(set("gardenseat", { long: 900 })),
+      again = decodePlan(encodePlan(r.plan))!;
+    expect(r.did.length).toBeGreaterThan(0);
+    expect(again.reshape).toEqual(r.plan.reshape);
+    expect(issuesOf(caseOf(again)).map((i) => i.says)).toEqual(issuesOf({ k, e, plan: r.plan, made: r.made }).map((i) => i.says));
+  }, 240000);
+  it("does two things when one alone would only move the trouble", async () => {
+    // Drilled for its bolts, a rail this long is too weak. So it has to get shorter as well.
+    const r = await autofix(set("slotply", { long: 1800 }));
+    expect(r.left).toEqual([]);
+    expect(r.did).toHaveLength(1);
+    expect(r.did[0].fix.says).toMatch(/^Drill 6\.6 mm holes .+, and width: /);
+    expect(issuesOf(caseOf(decodePlan(encodePlan(r.plan))!))).toEqual([]);
+  }, 240000);
+  it("only offers it when the second thing is something they asked for", async () => {
+    const was = set("slotply", { long: 1800 }, ["long"]),
+      r = await autofix(was);
+    expect(r.plan.tune.long).toBe(1800);
+    for (const l of r.left) for (const n of l.near) expect(n.less, n.says).toBeTruthy();
+  }, 240000);
+});

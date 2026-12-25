@@ -1,4 +1,6 @@
 // The fix button. Every issue goes to the menders who know its kind. Whatever they suggest is built and put through the same checks the issue came from, and it only counts as a fix when the issue is gone and nothing else is new or worse.
+import { cleanAdjust } from "../machine/adjust";
+import { cleanReshape } from "../machine/reshape";
 import { quick, strong, trial, type Check, worst } from "./checks";
 import { isCraft } from "./crafting";
 import { spent, unfinished } from "./fixes";
@@ -119,10 +121,24 @@ function behind(c: Case): Issue[] {
 /** Nothing new, and nothing that was there already got worse. */
 export const noWorse = (was: Issue[], now: Issue[]) => now.every((n) => was.some((w) => w.key === n.key && n.bad <= w.bad * 1.02 + 0.01));
 
+/** The plan as it is once it's been saved and opened again. A change that gets lost on the way hasn't cured anything. */
+const asKept = (p: Plan): Plan => ({ ...p, ...(p.reshape ? { reshape: cleanReshape(p.reshape) } : {}), ...(p.adjust ? { adjust: cleanAdjust(p.adjust) } : {}) });
+const low = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+
 /** Puts right what it can, worst first, and carries on until there's nothing left that anybody knows a cure for. */
 export async function autofix(
   start: Case,
-  o: { /** Only these, by key. */ only?: string[]; tell?: (share: number, says: string) => void; stop?: () => boolean; wall?: number; menders?: Mender[] /** Slower studies somebody has opened. */; also?: string[]; build?: (p: Plan) => Made /** It has to go on looking the same. */; same?: true } = {},
+  o: {
+    /** Only these, by key. */ only?: string[];
+    tell?: (share: number, says: string) => void;
+    stop?: () => boolean;
+    wall?: number;
+    menders?: Mender[] /** Slower studies somebody has opened. */;
+    also?: string[] /** Only one change for each issue, never two that need each other. */;
+    once?: true;
+    build?: (p: Plan) => Made /** It has to go on looking the same. */;
+    same?: true;
+  } = {},
 ): Promise<Mended> {
   const t0 = Date.now(),
     wall = o.wall ?? 60000,
@@ -138,10 +154,12 @@ export async function autofix(
     now = issuesOf(c, { also: o.also });
   const first = now;
   let tried = 0;
+  /** One that cured it and upset something else, with what that was. */
+  type Half = { r: Remedy; next: Case; upset: string[] };
   type Asked = { it: Iterator<Remedy | null>; held?: Remedy }[];
   const ask = (i: Issue): Asked => menders.filter((m) => m.knows(i, c)).map((m) => ({ it: m.tries(i, c)[Symbol.iterator]() }));
   /** Tries what they come up with for one issue, until it's cured, there are three offers or its time is up. Each thing to try is worked out only when it's wanted: finding the next one may take a search. */
-  const work = async (i: Issue, asked: Asked, levels: number[], near: Remedy[], why: string[], share: number): Promise<boolean> => {
+  const work = async (i: Issue, asked: Asked, levels: number[], near: Remedy[], why: string[], share: number, halves: Half[] = []): Promise<boolean> => {
     const t1 = Date.now();
     let cured = false,
       goes = 0;
@@ -155,20 +173,24 @@ export async function autofix(
       tried++;
       goes++;
       try {
-        const next: Case = { ...c, plan: r.plan, made: make(r.plan) };
+        // Only what's still there when it's saved and opened again counts.
+        const plan = asKept(r.plan),
+          next: Case = { ...c, plan, made: make(plan) };
         if (still(next, i, now)) {
           why.push(`${r.says}: it's still there`);
           return;
         }
         const then = issuesOf(next, { also: [...(o.also ?? []), i.on] });
         const before = then.some((x) => x.id === "works" && !now.some((y) => y.id === "works")) ? [...now, ...behind(c)] : now,
-          worse = then.find((x) => (x.key === i.key && !listed(i)) || !noWorse(before, [x]));
+          upset = then.filter((x) => (x.key === i.key && !listed(i)) || !noWorse(before, [x])),
+          [worse] = upset;
         if (worse) {
+          if (!r.less && !listed(i) && upset.length < 3 && halves.length < 3) halves.push({ r, next, upset: upset.map((x) => x.key) });
           why.push(`${r.says}: then ${worse.name}: ${worse.says}`);
           return;
         }
         if (r.less) {
-          near.push(r);
+          near.push({ ...r, plan });
           return;
         }
         did.push({ issue: i, fix: r });
@@ -204,7 +226,7 @@ export async function autofix(
   const share = (n: number) => Math.max(6000, (t0 + wall - Date.now()) / Math.max(1, n)),
     open = () => now.filter((x) => !given.has(x.key) && (!only || only.includes(x.key)));
   // What keeps both its looks and what was asked for comes first, from everybody, then what changes its looks.
-  let stuck: { issue: Issue; asked: Asked; at: Case; why: string[] }[] = [];
+  let stuck: { issue: Issue; asked: Asked; at: Case; why: string[]; halves: Half[] }[] = [];
   const late = () => !!o.stop?.() || spent(t0, wall, tried, 14);
   /** What couldn't be put right while something else was still wrong may go now that it isn't. */
   const again = () => {
@@ -216,19 +238,55 @@ export async function autofix(
   for (let l = open(); l.length && !late(); l = open().length ? open() : again()) {
     const [issue] = l,
       asked = ask(issue),
-      why: string[] = [];
+      why: string[] = [],
+      halves: Half[] = [];
     given.add(issue.key);
-    if (!(await work(issue, asked, [0, 1], [], why, share(l.length + stuck.length)))) stuck.push({ issue, asked, at: c, why });
+    if (!(await work(issue, asked, [0, 1], [], why, share(l.length + stuck.length), halves))) stuck.push({ issue, asked, at: c, why, halves });
     else if (listed(issue)) {
       // The rest of that list has moved up, so each of them is looked at afresh.
       for (const x of now) if (listed(x)) given.delete(x.key);
       stuck = stuck.filter((x) => !listed(x.issue));
     }
   }
+  // One change that cures it may upset something else that has a cure of its own. Then it takes both, or neither.
+  const both = new Map<string, Remedy[]>();
+  if (!o.once)
+    for (const s of stuck) {
+      const issue = now.find((x) => x.key === s.issue.key);
+      if (!issue || s.at !== c) continue;
+      for (const h of s.halves) {
+        if (late()) break;
+        const r = await autofix(h.next, { ...o, only: h.upset, wall: share(2 * stuck.length), once: true }),
+          together = (d: string[]) => [h.r.says, ...d.map(low)].join(", and "),
+          looks = [h.r.looks, ...r.did.map((d) => d.fix.looks)].filter(Boolean).join(", and "),
+          passes = (x: Case) => {
+            const then = issuesOf(x, { also: [...(o.also ?? []), issue.on] });
+            return !then.some((y) => y.key === issue.key) && noWorse(now, then) ? then : null;
+          };
+        tried += r.tried;
+        if (!r.left.length) {
+          const next: Case = { ...c, plan: r.plan, made: r.made },
+            then = passes(next);
+          if (!then) continue;
+          did.push({ issue, fix: { ...h.r, says: together(r.did.map((d) => d.fix.says)), plan: r.plan, ...(looks ? { looks } : {}) } });
+          c = next;
+          now = then;
+          break;
+        }
+        // Or the second one gives something up, and that's an offer.
+        if (r.left.length === 1)
+          for (const n of r.left[0].near)
+            try {
+              if (passes({ ...c, plan: n.plan, made: make(n.plan) })) both.set(issue.key, [...(both.get(issue.key) ?? []), { ...n, key: `${h.r.key}+${n.key}`, says: together([...r.did.map((d) => d.fix.says), n.says]), ...(looks ? { looks } : {}) }]);
+            } catch {
+              /* It can't be built like that, so it isn't offered. */
+            }
+      }
+    }
   // What gives something up is only ever offered. It's worked out last, on the design as it is by then, or taking the offer would undo what was put right after it.
   for (const [n, s] of stuck.entries()) {
     const issue = now.find((x) => x.key === s.issue.key),
-      near: Remedy[] = [];
+      near: Remedy[] = s.at === c ? (both.get(s.issue.key) ?? []).slice(0, 3) : [];
     if (!issue) continue;
     const cut = short.has(issue.key);
     if (!o.stop?.()) await work(issue, s.at === c ? s.asked : ask(issue), [2], near, s.why, share(stuck.length - n));
