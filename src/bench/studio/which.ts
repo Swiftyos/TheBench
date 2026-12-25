@@ -1,10 +1,14 @@
 // When nobody can tell what a change is about, the person gets asked: first which part, then what to do with it. Every answer about a piece has been tried before it's shown, so a tap always does something.
 import type { Value } from "../machine/family";
+import { type Fit, fits } from "./brief";
 import { hear } from "./hear";
+import type { Said } from "./meant";
 import { mean, type Odds, pick } from "./odds";
 import { piecesOf } from "./pieces";
-import { type Knob, type Plan, say } from "./plan";
+import { type Knob, knobs, type Plan, say, wayWords } from "./plan";
 import type { Person, Quiz, Reply } from "./quiz";
+import { numbersOf } from "./shown";
+import { lineFor, pickFor, whichFor, worded } from "./where";
 
 /** What they tapped, or what they typed instead. */
 export type Which = { id: string } | { own: string } | null;
@@ -222,4 +226,47 @@ export async function askSetting(b: { mind: { odds?: Odds }; person: Person; sig
   if ("own" in to) return { words: `${knob.name} ${to.own}` };
   const it = list[Number(to.id)];
   return { knob, v: it.v, says: it.says.replace(/^[^:]*: /, "") };
+}
+
+/** The answer for a number that changes nothing. */
+const NO_MATTER = "no-matter";
+/** The settings that a number of theirs could be for. */
+export function couldBe(p: Plan, s: Said): Fit[] {
+  const ks = knobs(p).filter((k) => !/\.(?:at|of)$/.test(k.key)),
+    fit = (k: Knob): Fit => ({ id: k.key, label: k.name, says: k.says, unit: "unit" in k ? (k.unit ?? "") : "", knob: k });
+  /* A time of day can only say how often. */ if (s.role === "hour") return ks.filter((k) => "min" in k && /\ba day\b/.test(`${k.name} ${k.says}`.toLowerCase())).map(fit);
+  return [...fits({ ...s, goes: undefined }, [], ks), ...(s.dim === "length" ? ks.filter((k) => pickFor(k, s.value) !== undefined).map(fit) : [])];
+}
+/** A number of theirs that nobody could place, so the person gets asked what it's about. The likeliest settings come first. */
+export async function askNumber(b: { mind: { odds?: Odds }; person: Person; signal?: AbortSignal }, p: Plan, raw: string, /** How big it is now, mm. */ size?: { wide: number; deep: number; tall: number }): Promise<{ words: string } | { s: Said; f: Fit } | "none" | null> {
+  const s = numbersOf({ ...p, ask: `${p.ask}. ${raw}` }, size).find((x) => x.raw === raw) ?? numbersOf({ ...p, ask: raw, name: "" }, size)[0],
+    all = s ? couldBe(p, s) : [],
+    /* What they've settled already is less likely to be what this is about. */ free = (f: Fit) => Number(p.locked.includes(f.id)),
+    can = [...all].sort((x, y) => Number(worded(s, y)) - Number(worded(s, x)) || free(x) - free(y)).slice(0, 8);
+  let list = can;
+  if (b.mind.odds && can.length > 1) {
+    try {
+      const { each } = await whichFor(p.ask, wayWords(p).split(":")[0], can.map(lineFor), raw, { ask: async () => ({}), odds: b.mind.odds }, b.signal);
+      list = can
+        .map((f, i) => ({ f, p: each[i] }))
+        .sort((x, y) => y.p - x.p)
+        .map((x) => x.f);
+    } catch (x) {
+      if (b.signal?.aborted) throw x;
+    }
+  }
+  const now = (k: Knob) => ("pick" in k ? low(k.pick[String(k.now)] ?? String(k.now)) : typeof k.now === "number" ? say(k.now, "unit" in k ? (k.unit ?? "") : "") : k.now ? "on" : "off"),
+    a = await ask(
+      b.person,
+      quiz(
+        "number",
+        `You said "${raw}". What is that about?`,
+        [...list.slice(0, MOST - 1).map((f): [string, string] => [f.id, `${low(f.label)}, ${now(f.knob!)} now`]), [NO_MATTER, "It doesn't matter for this"]],
+        "it's how tall it has to be",
+      ),
+    );
+  if (!a) return null;
+  if ("own" in a) return { words: a.own };
+  const f = list.find((x) => x.id === a.id);
+  return a.id === NO_MATTER || !f || !s ? "none" : { s, f };
 }

@@ -14,8 +14,8 @@ import { nudges, type Fix } from "./fixes";
 import { dyes, tinted } from "./dye";
 import { babyToo } from "./notyet";
 import { build, familyOf, hasPart, knobs, measures, partName, partsFor, say, turn, wayWords, whyNot, withPart, type Entry, type Knob, type Plan } from "./plan";
-import { answer, design, numbers, searched, settleDown, type Bench, type Event } from "./studio";
-import { askSetting, orders, vague } from "./which";
+import { answer, design, numbers, searched, setTo, settleDown, type Bench, type Event } from "./studio";
+import { askNumber, askSetting, orders, vague } from "./which";
 import { amount, around, askAbout, askBest, askFix, askJob, heardJobs, letter, named, resized, SIZES, type SizeWord, sizeWord } from "./talk";
 
 const NO = /\b(no|not|without|remove|removing|lose|get rid of|(take|leave) (off|away|out)|drop|delete|don'?t (want|need)|doesn'?t need|fewer)\b/, INSTEAD = /\binstead\b|turn (it|this) into|make (it|this) (a|an) |change (it|this) (in)?to (a|an) |swap .* for/;
@@ -52,8 +52,17 @@ const stuck = (p: Plan, k: Knob): string => {
 const offers = (p: Plan, k: Knob & { pick: Record<string, string> }): string => { const brief = (id: string) => (k.pick[id] ?? id).split(",")[0], l = Object.keys(k.pick).map(brief); return l.length < 2 ? stuck(p, k) : `${k.name} can only be ${l.slice(0, -1).join(", ")} or ${l.at(-1)} on this one, and it's ${brief(String(k.now))} now.`; };
 const askPart = (p: Plan, open: Extra[], words: string): Question => ({ id: "part", messages: [{ role: "user", content: `${p.name}: ${p.works || p.blurb}\nThe person says: "${words}"\n\nWhich part is that?\n${open.map((x) => `- ${x}: ${EXTRAS[x]}`).join("\n")}\n- none: it isn't here\n\nReply with JSON: {"because": "a few words", "pick": "one of the names above"}` }], schema: { type: "object", additionalProperties: false, required: ["because", "pick"], properties: { because: { type: "string", maxLength: 90 }, pick: { type: "string", enum: [...open, "none"] } } } });
 
+/** Asks what a number is about, and does what they say. Whatever that is, the number is settled and won't be brought up again. */
+async function* placeNumber(b: Bench & { person: NonNullable<Bench["person"]> }, was: Plan, raw: string, piece?: string): AsyncGenerator<Event, Plan | null> {
+  const made = build(b.kernel, b.e, was), s = made.hi.map((v, i) => v - made.lo[i]), a = await askNumber(b, was, raw, { deep: s[0], wide: s[1], tall: s[2] }); if (!a) { yield { kind: "refused", says: "Nothing was changed." }; return null; }
+  let plan: Plan = { ...was, brief: { ...was.brief, loose: was.brief.loose.filter((x) => x !== raw) } }; const put = (who: Entry["who"], what: string, pick: string, because: string): Event => { const entry = { who, what, pick, because }; plan = { ...plan, log: [...plan.log, entry] }; return { kind: "settled", entry }; };
+  /* What's typed goes the same way as any other words. When it only says what the number is, the number goes with it. */ if (a !== "none" && "words" in a) return yield* change({ ...b, person: undefined }, plan, /\d/.test(a.words) ? a.words : `${raw}, ${a.words}`, piece);
+  if (a === "none") yield put("you", raw, "It doesn't matter for this", "You were asked"); else { const run = setTo(plan, { s: a.s, f: a.f, to: "set", by: "you" }, "this one", measures(made), put); for (;;) { const r = run.next(); if (r.done) { plan = { ...r.value, log: plan.log }; break; } yield r.value; } }
+  return yield* settleDown({ ...b, improve: false }, plan);
+}
 export async function* change(b: Bench, was: Plan, whole: string, /** The piece or the part they're pointing at. */ piece?: string): AsyncGenerator<Event, Plan | null> {
   const no = danger(whole) ?? babyToo(whole, was.ask); if (no) { yield { kind: "refused", says: no }; return null; }
+  /* A number of theirs that nobody could place, sent back on its own: it's the button on the card. */ const lost = b.person && was.brief.loose.find((x) => x.toLowerCase() === whole.trim().replace(/^["“]|["”.]$/g, "").toLowerCase()); if (lost) return yield* placeNumber({ ...b, person: b.person! }, was, lost, piece);
   /* What code looks up in lists is only the part that says what to do. With nobody there to ask, that's all of it, as ever. */ const words = b.person && b.mind.odds ? await orders(b.mind.odds, whole, b.signal) : whole;
   const t = words.toLowerCase(), S = SORTS[was.sort] as Sort, other = INSTEAD.test(t) ? words.replace(/^.*?\b(into|make (it|this)|to) /i, "").replace(/\binstead\b/i, "").trim() : "", told = said(other); if (told.sort && told.sort !== was.sort && told.way) /* A new design is the Bench's to work out, whoever decides about it afterwards. */ return yield* design({ ...b, only: undefined }, other);
   /* A part is picked, so "make it thicker" is about that. Words that plainly name something else go on from here. */ /* Not for an aircraft worked out from its job: every part of it follows from that. */ if (piece && !was.made && !isWorked(was) && !familyOf(was)?.holds) { const to = yield* (await import("./about")).aboutPart(b, was, words, piece); if (to !== undefined) return to; }
@@ -116,7 +125,7 @@ export async function* change(b: Bench, was: Plan, whole: string, /** The piece 
   if (!heard && b.person) {
     const a = await askSetting({ ...b, person: b.person }, plan, knobs(plan).filter((k) => !/\.(at|of)$/.test(k.key)), whole, likely); if (!a) { yield { kind: "refused", says: "Nothing was changed." }; return null; }
     if ("words" in a) return yield* change({ ...b, person: undefined }, was, a.words, piece);
-    plan = { ...turn(plan, { [a.knob.key]: a.v }), locked: [...new Set([...plan.locked, a.knob.key])] }; yield put("you", a.knob.name, a.says, "You were asked");
+    plan = { ...turn(plan, { [a.knob.key]: a.v }), locked: [...new Set([...plan.locked, a.knob.key])] }; yield put("you", a.knob.name, a.says, "You were asked"); /* They've said what it's about, so a number in those words is settled too. */ plan = { ...plan, brief: { ...plan.brief, loose: plan.brief.loose.filter((x) => was.brief.loose.includes(x)) } };
   }
   if (!heard) { yield { kind: "refused", says: "I couldn't tell which part of it that's about. Try naming a part, a size, a number or a colour." }; return null; }
   /* One setting can move others along with it: a weight limit asks for another frame. What they asked for stands, and somebody who sets every number is told which others went along, and which one wouldn't go where they wanted it. */

@@ -19,7 +19,7 @@ import { MIXES, MIXTURE, mixPlan, type MixIdea } from "../things/any/mix-idea";
 import type { Idea } from "../things/any/way";
 import { spoken } from "../things/thing";
 import { COLORS } from "../spec";
-import { amounts, askFit, askGoal, cannot, denied, fits, match, mustOf, mustSays, wishes } from "./brief";
+import { askGoal, cannot, denied, mustOf, mustSays, wishes } from "./brief";
 import type { Help } from "./anything";
 import { misfit, off, quick, sofar, strong, trial, worst, type Check, type State } from "./checks";
 import { dyes, tinted } from "./dye";
@@ -30,13 +30,15 @@ import { jobFor, jobSays } from "./droneJob";
 import type { Odds } from "./odds";
 import { judged, leftOut, undone } from "./leftout";
 import { askShop, boxy, isBot, lacks, needsCircuit, OTHER, stills, weigh } from "./route";
-import { bared, build, familyOf, FLIES, fromScratch, hasPart, knobs, measures, partName, partsFor, say, turn, wayWords, whyNot, wish, workedOut, type Entry, type Knob, type Made, type Measure, type Plan } from "./plan";
+import { bared, build, familyOf, FLIES, fromScratch, hasPart, knobs, measures, partName, partsFor, say, turn, wayWords, whyNot, wish, workedOut, type Entry, type Knob, type Made, type Measure, type Must, type Plan } from "./plan";
 import { cobotGoal, partsOf, promised, sized, spare } from "../machine/families/cobot-goal";
 import { droneGoal, heldTo, jobbed, kindOf, leftOver } from "../machine/families/goal";
+import { said as about, single, UNIT_NAMES, unitsIn, type Said } from "./meant";
 import { funName, labelled } from "./names";
 import { babyNow } from "./notyet";
 import { joined, quizFor, said as saidTo, type Person, type Quiz, type Told } from "./quiz";
 import { askBest, askChoices, askFix, askLook, askSize, choices, counted, letter, named, plainLine, resized, SIZES, sizeWord, truthsOf, untrue, type SizeWord } from "./talk";
+import { fatesOf, inUnits, isChange, judgedBy, pickFor, type Placed, tellAll } from "./where";
 
 /** Anything that can answer a small typed question: the model on this Mac, or another. */
 export type Mind = { name: string; ask(q: Question, signal?: AbortSignal): Promise<Record<string, unknown>>; /** How sure it is of each of a few answers. */ odds?: Odds };
@@ -224,21 +226,40 @@ export function sizeMust(p: Plan, was: Made, now: Made, word: SizeWord): Plan {
   return { ...p, brief: { ...p.brief, musts: [...p.brief.musts.filter((m) => !m.size), { id: ["long", "wide", "tall"][i], label: ["Length", "Width", "Height"][i], op: grow ? ">=" : "<=", value: Math.round((a[i] + b[i]) / 2), unit: "mm", words: word, size: true }] } };
 }
 const COUNT: Record<string, number> = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8 };
+/** Sets one number of theirs on the design, and holds it to that from then on. */
+export function* setTo(plan: Plan, x: Extract<Placed, { to: "set" }>, own: string, ms: Measure[], put: (who: Entry["who"], what: string, pick: string, because: string) => Event): Generator<Event, Plan> {
+  const a = x.s;
+  for (const f of [x.f, ...(x.more ?? [])]) {
+    const k = f.knob ?? knobs(plan).find((y) => y.key === f.id || y.key.endsWith("." + f.id)); if (k && "pick" in k) { const v = pickFor(k, a.value); if (v !== undefined) { plan = { ...turn(plan, { [k.key]: v }), locked: [...new Set([...plan.locked, k.key])] }; yield put("you", k.name, k.pick[v], `You said "${a.raw}"`); } continue; }
+    const m: Must = { ...mustOf(a, f), ...judgedBy(f, ms) }; const now = k && "min" in k ? Number(k.now) : undefined, /* Under a bed it only has to be low enough, and over a kerb high enough. */ fine = now !== undefined && !x.fill && ((a.role === "room" && m.op === "<=" && now <= m.value) || (a.role === "over" && m.op === ">=" && now >= m.value));
+    plan = { ...plan, brief: { ...plan.brief, musts: [...plan.brief.musts.filter((y) => y.id !== m.id), m] } };
+    if (k && "min" in k && !fine) { const v = Math.min(k.max, Math.max(k.min, m.value)), n = (v - k.min) / k.step; plan = { ...turn(plan, { [k.key]: Math.round(((m.op === "<=" ? Math.floor(n + 1e-6) : Math.ceil(n - 1e-6)) * k.step + k.min) * 1e6) / 1e6 }), locked: [...new Set([...plan.locked, k.key])] }; }
+    yield put(x.by, "Has to be", mustSays(m), `You said "${a.raw}"${x.why ? `. ${x.why}` : ""}`); if (k && "min" in k && !fine && ((m.op !== "<=" && m.value > k.max * 1.001) || (m.op !== ">=" && m.value < k.min * 0.999))) yield put("bench", k.name, say(m.value > k.max ? k.max : k.min, k.unit ?? ""), `You said "${a.raw}", but ${own} here goes from ${say(k.min, k.unit ?? "")} to ${say(k.max, k.unit ?? "")}`);
+  }
+  return plan;
+}
 /** Every number in the words, made into something to hold the design to. What can't be measured is kept and said out loud. */
 export async function* numbers(b: Bench, start: Plan, ms: Measure[], words: string, put: (who: Entry["who"], what: string, pick: string, because: string) => Event): AsyncGenerator<Event, Plan> {
   let plan = start; const axes = words.toLowerCase().match(/\b(\d|two|three|four|five|six|seven)[- ]?(?:axis|axes|dof|degrees? of freedom|joints?)\b/), jk = axes && knobs(plan).find((k) => k.key.endsWith(".joints"));
   // "3-axis" is how many joints an arm has. One it can't have is said out loud, with what it gets.
   if (axes && jk && "min" in jk) { const n = COUNT[axes[1]] ?? Number(axes[1]), v = Math.min(jk.max, Math.max(jk.min, n)); plan = { ...turn(plan, { [jk.key]: v }), locked: [...new Set([...plan.locked, jk.key])] }; if (v === n) yield put("you", "Joints", String(v), `You said "${axes[0]}"`); else { yield put("bench", "Joints", String(v), `You said "${axes[0]}", but the arms here have ${jk.min} to ${jk.max}`); plan = { ...plan, brief: { ...plan.brief, loose: [...plan.brief.loose, axes[0]] } }; } }
   const legs = plan.way.match(/^(two|four|six) (?:wheels|legs|hulls)$/), settled = `${SORTS[plan.sort].says} ${wayWords(plan)} ${plan.way}`.toLowerCase();
-  for (const a of amounts(words)) {
-    if (a.dim === "count" && settled.includes(a.noun.replace(/e?s$/, ""))) { if (legs && plan.way.includes(a.noun.split(" ")[0]) && a.value !== COUNT[legs[1]] && !(plan.way === "two wheels" && a.value === 3)) { plan = { ...plan, brief: { ...plan.brief, loose: [...plan.brief.loose, a.raw] } }; yield put("bench", "Left off", a.raw, `This kind goes on ${plan.way}`); } continue; } const c = counted(a.value, a.noun || (a.dim === "length" ? "inch" : ""), knobs(plan)) ?? (a.dim === "length" && /inch|"/.test(a.raw) ? counted(Math.round(a.value / 25.4), a.near.split(" ").filter((w) => /prop|screen|wheel/.test(w))[0] ?? "", knobs(plan)) : undefined);
-    if (c && "pick" in c) { const v = String(a.dim === "length" ? Math.round(a.value / 25.4) : a.value); plan = { ...turn(plan, { [c.key]: v }), locked: [...new Set([...plan.locked, c.key])] }; yield put("you", c.name, c.pick[v], `You said "${a.raw}"`); continue; }
-    const fit = fits(a, ms, knobs(plan)); let f = match(a, fit), who: Entry["who"] = "you", because = `You said "${a.raw}"`; if (!f && fit.length && a.dim !== "count") { const r = await answer(b, askFit(words, a, fit), (z) => fit.find((y) => y.id === z.pick) ?? (z.pick === "none" ? ("none" as const) : null)); if (r.v && r.v !== "none") { f = r.v; who = "model"; because = r.because; } }
-    /* "8 hats" on a rack with pegs: no word is the same, but it's plain enough which number that is. */ if (!f && fit.length && a.dim === "count" && b.mind.odds) { const { COUNTS, numberFor } = await import("./known"), r = await numberFor(words, called(plan.sort, plan.way), fit.map((y) => `${y.says}: ${y.knob?.now ?? ""}`), a.raw, b.mind, b.signal, COUNTS).catch((x) => { if (b.signal?.aborted) throw x; return null; }); if (r && r.p >= 0.6) { f = fit[r.i]; who = "model"; } }
-    if (!f) { plan = { ...plan, brief: { ...plan.brief, loose: [...plan.brief.loose, a.raw] } }; if (a.goes === "yes") yield put("bench", "Left off", a.raw, `The Bench doesn't work out how far ${called(plan.sort, plan.way)} goes, so it can't hold it to that`); continue; }
-    const m = mustOf(a, f), k = f.knob ?? knobs(plan).find((y) => y.key === f!.id || y.key.endsWith("." + f!.id)); plan = { ...plan, brief: { ...plan.brief, musts: [...plan.brief.musts.filter((y) => y.id !== m.id), m] } };
-    if (k && "min" in k) { const v = Math.min(k.max, Math.max(k.min, m.value)); plan = { ...turn(plan, { [k.key]: Math.round((Math.ceil((v - k.min) / k.step - 1e-6) * k.step + k.min) * 1e6) / 1e6 }), locked: [...new Set([...plan.locked, k.key])] }; }
-    yield put(who, "Has to be", mustSays(m), because); if (k && "min" in k && (m.value > k.max * 1.001 || m.value < k.min * 0.999)) yield put("bench", k.name, say(m.value > k.max ? k.max : k.min, k.unit ?? ""), `You said "${a.raw}", but ${called(plan.sort, plan.way)} here goes from ${say(k.min, k.unit ?? "")} to ${say(k.max, k.unit ?? "")}`);
+  /* What each number is about, by the words beside it, and which setting that is. */ const thing = plan.sort === "thing", /* What everyday things are called is a list of all they could be, and none of those is what this one is. */ own = thing ? "this kind of thing" : called(plan.sort, plan.way), change = isChange(words, plan.ask), all = about(words, [...(thing ? [] : [own, plan.way]), ...(change ? [plan.name] : [])], change), loose = (raw: string) => { if (!plan.brief.loose.includes(raw)) plan = { ...plan, brief: { ...plan.brief, loose: [...plan.brief.loose, raw] } }; }, used = (raw: string) => { if (plan.brief.loose.includes(raw)) plan = { ...plan, brief: { ...plan.brief, loose: plan.brief.loose.filter((x) => x !== raw) } }; };
+  const left: Said[] = []; for (const a of all) {
+    if (a.role === "idle") continue; if (axes && a.raw && axes[0].includes(a.raw.toLowerCase())) continue;
+    /* "Two wheels" is what this kind is called. Another number of them can't be had. */ if (a.dim === "count" && legs && [a.of, ...a.raw.toLowerCase().split(/[^a-z]+/).map(single)].includes(single(legs[0].split(" ")[1]))) { if (a.value !== COUNT[legs[1]] && !(plan.way === "two wheels" && a.value === 3)) { loose(a.raw); yield put("bench", "Left off", a.raw, `This kind goes on ${plan.way}`); } else used(a.raw); continue; }
+    if (a.dim === "count" && !thing && a.of && new RegExp(`\\b(?:${Object.keys(COUNT).filter((w) => COUNT[w] === a.value).join("|") || a.value}|${a.value}) (?:[a-z]+ ){0,2}${a.of}`).test(settled)) continue;
+    const c = a.role === "hour" ? undefined : counted(a.value, a.noun || (a.dim === "length" ? "inch" : ""), knobs(plan)) ?? (a.dim === "length" && /inch|"/.test(a.raw) ? counted(Math.round(a.value / 25.4), a.near.split(" ").filter((w) => /prop|screen|wheel/.test(w))[0] ?? "", knobs(plan)) : undefined);
+    if (c && "pick" in c) { const v = String(a.dim === "length" ? Math.round(a.value / 25.4) : a.value); plan = { ...turn(plan, { [c.key]: v }), locked: [...new Set([...plan.locked, c.key])] }; used(a.raw); yield put("you", c.name, c.pick[v], `You said "${a.raw}"`); continue; } left.push(a);
+  }
+  const { list: read, unit } = inUnits(left, ms, knobs(plan), [...new Set([...unitsIn(all), ...(change ? unitsIn(about(plan.ask)) : [])])]), told = await tellAll(change ? `${plan.ask}. Now they say: ${words}` : words, thing ? wayWords(plan).split(":")[0] : own, fatesOf(read, ms, knobs(plan), `${plan.sort}/${plan.way}`), b.mind, b.signal);
+  const bare = [...new Set(told.filter((x) => x.to === "set" && x.s.bare).map((x) => x.s.raw))]; if (unit && bare.length) yield put("bench", "Unit", `Read as ${UNIT_NAMES[unit]}`, `You said "${bare.join(" ").slice(0, 60)}" and no unit. That's what makes sense for ${own}`);
+  for (const x of told) {
+    const a = x.s; if (x.to === "drop") { used(a.raw); continue; }
+    if (x.to === "say") { /* Of "25 by 17 cm" only the 17 may be left over. */ loose(a.bit && told.some((y) => y.to === "set" && y.s.raw === a.raw) ? a.bit : a.raw); if (a.goes === "yes") yield put("bench", "Left off", a.raw, `The Bench doesn't work out how far ${own} goes, so it can't hold it to that`); continue; }
+    /* "For 4 people" gives way to a width of their own. */ if (x.why && told.some((y) => y !== x && y.to === "set" && y.f.id === x.f.id)) { used(a.raw); continue; }
+    plan = yield* setTo(plan, x, own, ms, put);
+    used(a.raw);
   }
   return plan;
 }

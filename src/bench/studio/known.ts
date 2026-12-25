@@ -9,6 +9,7 @@ import type { Vec } from "../sim/engine";
 import { COLORS } from "../spec";
 import { KNOWN, knownIn } from "../things/sizes";
 import { amounts } from "./brief";
+import { plainly, said, UNIT_NAMES, type Said, type Unit } from "./meant";
 import { oddsOf, type Asked } from "./odds";
 import { features, headOf, stuffAt } from "./ways";
 
@@ -16,7 +17,7 @@ import { features, headOf, stuffAt } from "./ways";
 export type KnownThing = { id: string; name: string; /** What else people call it. */ also: string[]; works: string; kind: string; prog: string };
 export type Wanted = { thing: string; works?: string; /** How it's made, or that it has electronics in it. */ how?: string };
 /** A known thing made into theirs: which one, its sizes by name, and what's another material, another colour or left out. `more` is what they asked for that it hasn't got, in their words. */
-export type Theirs = { from: string; set: Record<string, number>; of?: Record<string, string>; color?: Record<string, string>; out?: string[]; more?: string[]; /** The whole drawing this many times as big, for one whose sizes don't drive all of it. */ by?: number; name: string; says: string };
+export type Theirs = { from: string; set: Record<string, number>; of?: Record<string, string>; color?: Record<string, string>; out?: string[]; more?: string[]; /** The whole drawing this many times as big, for one whose sizes don't drive all of it. */ by?: number; /** The numbers of theirs that went into it, as they said them. */ heard?: string[]; /** What their sizes were read in, when they didn't say. */ unit?: { is: Unit; raw: string }; name: string; says: string };
 
 // ---- what's in a program ----
 export type Bit = { name: string; of: string; color: string; n: number; /** How much of them there is to see, all together, in mm². */ big: number; /** How deep, how wide and how high the biggest of them is. */ size: Vec; /** Pieces with the same number move as one: a drawer and its knob. */ group?: number };
@@ -179,7 +180,7 @@ const ENDS = /[,;.!?()]|\b(?:with|without|and|plus|but|for|to|so|that|which|when
 const words3 = (t: string) => (t.replace(/^[\s-]+/, "").split(ENDS)[0].match(/^(?:[a-z]+[\s-]?){1,3}/)?.[0] ?? "").trim();
 /** The piece, or the size, that these words name: its last word is what it is. */
 const namesOne = (t: string, bits: Bit[], sizes: Size[]): string | undefined => { const w = list(t).map(noun).reverse(); for (const x of w) { if (stuffAt(x).length) continue; const b = bits.find((q) => headOf(q.name) === x) ?? bits.find((q) => list(q.name).map(noun).includes(x)); if (b) return x; if (sizes.some((s) => list(`${s.says} ${s.name}`).map(noun).includes(x) && !DIR.some(([, re]) => re.test(x)) && !/^(?:how|it|the|is|are|of|a|an|thing|many|far|whole|out|from|round|so|each|every|one|inside|outside)$/.test(x))) return x; } return undefined; };
-export type Loose = { raw: string; value: number; dirs: Dir[]; what?: string };
+export type Loose = { raw: string; value: number; dirs: Dir[]; what?: string; /** How they put it, when that's shorter. */ said?: string; /** It's how big something of theirs is, so it isn't how big this is. */ theirs?: true };
 const TIMES: [RegExp, (m: RegExpMatchArray) => number][] = [[/\b(?:twice|double|two times)\b(?:\s+(?:as|the))?\s*(\w+)?/, () => 2], [/\bhalf[- ](?:as|the|its)?\s*(\w+)/, () => 0.5], [/\ba (?:third|quarter) (?:bigger|larger|longer|taller|wider)\b/, () => 1.3], [/\b(\d+(?:\.\d+)?) times\b(?:\s+(?:as|the))?\s*(\w+)?/, (m) => Number(m[1])], [/\b1\s?[:/]\s?(\d+)(?:th)?\s?(?:scale)?\b/, (m) => 1 / Number(m[1])]];
 const BIG: Record<string, number> = { tiny: 0.45, miniature: 0.35, mini: 0.5, small: 0.75, little: 0.75, compact: 0.8, big: 1.3, large: 1.3, bigger: 1.3, larger: 1.3, smaller: 0.75, huge: 1.8, giant: 2.5, enormous: 2.5, oversized: 1.6 }, WAY_BIG: Record<string, [Dir[], number]> = { tall: [["high"], 1.35], taller: [["high"], 1.3], low: [["high"], 0.7], lower: [["high"], 0.75], short: [["long", "high"], 0.7], shorter: [["long", "high"], 0.75], wide: [["wide"], 1.35], wider: [["wide"], 1.3], narrow: [["wide"], 0.7], narrower: [["wide"], 0.75], slim: [["wide"], 0.7], long: [["long", "wide"], 1.4], longer: [["long", "wide"], 1.3], deep: [["deep"], 1.35], deeper: [["deep"], 1.3], shallow: [["deep"], 0.65], thick: [["thick"], 1.5], thicker: [["thick"], 1.4], chunky: [["thick"], 1.5], thin: [["thick"], 0.65], thinner: [["thick"], 0.7] };
 const ADJ = new RegExp(`\\b(${[...Object.keys(BIG), ...Object.keys(WAY_BIG)].join("|")})\\b`, "g");
@@ -203,7 +204,7 @@ const grow = (k: KnownThing, l: Size[], f: number, set: Record<string, number>, 
 const LISTED = new RegExp(`\\b(${[...Object.keys(BIG), ...Object.keys(WAY_BIG), ...Object.keys(TINTS), "wooden", "round", "square"].join("|")}),\\s+(?=[a-z])`, "gi"), PLAIN = /^(?:wood|wooden|timber|metal|fabric|cloth|plastic|paper|card|(?:lolly|popsicle) sticks?)$/;
 /** Everything about it that's in their own words. No model is asked. */
 export function readFor(ask: string, w: Wanted, k: KnownThing): Read {
-  const { bits, place, W, sat } = inside(k), sizes = sizesOf(k), t = ` ${ask.toLowerCase().replace(/\s+/g, " ").trim()} `.replace(LISTED, "$1 "), own = new Set([w.thing, k.name, ...k.also].map((n) => mainWord(n))), set: Record<string, number> = {}, of: Record<string, string> = {}, color: Record<string, string> = {}, out: string[] = [], more: string[] = [], loose: Loose[] = [], did: string[] = [], whole_ = { by: 1 };
+  const { bits, place, W, sat } = inside(k), sizes = sizesOf(k), /* What every number is about. Figures with no unit get the one that makes sense for a thing this big. */ plain = plainly(ask, said(ask, [w.thing, k.name, ...k.also]), { wide: W[1], deep: W[0], tall: W[2] }), t = ` ${plain.text.toLowerCase().replace(/\s+/g, " ").trim()} `.replace(LISTED, "$1 "), own = new Set([w.thing, k.name, ...k.also].map((n) => mainWord(n))), set: Record<string, number> = {}, of: Record<string, string> = {}, color: Record<string, string> = {}, out: string[] = [], more: string[] = [], loose: Loose[] = [], did: string[] = [], heard: string[] = [], whole_ = { by: 1 };
   const give = (s: Size, v: number, raw: string) => { set[s.name] = s.kind === "count" ? Math.max(0, Math.round(v)) : near10(v); if (raw) did.push(`${raw}: ${s.says || s.name}`); }, say = (n: string) => bits.filter((b) => headOf(b.name) === n || list(b.name).map(noun).includes(n));
   /** What the whole thing should measure: which way, how much, and the size that sees to it, if there's one. `means`: that size says something of its own, as the height of a seat does, and theirs is that. */ const aims: { s?: Size; a: Axis; want: number; means?: true }[] = [], stands = /floor|outside|desk|ground/.test(place) && sizes.some((s) => s.dirs.includes("high") && s.kind === "length"), worn = place === "body";
   const wholeWay = (d: Dir[], want: number, raw: string, twin = false): boolean => {
@@ -222,27 +223,37 @@ export function readFor(ask: string, w: Wanted, k: KnownThing): Read {
   };
   // Three numbers in a row are how wide, how deep and how high. Two are how wide, and then how deep for what stands on the ground or how high for the rest.
   let rest = t; const by = t.match(/(\d+(?:\.\d+)?)\s*(mm|cm|m|inch(?:es)?|in|ft|feet|foot|")?\s*(?:x|×|by)\s*(\d+(?:\.\d+)?)\s*(mm|cm|m|inch(?:es)?|in|ft|feet|foot|")?(?:\s*(?:x|×|by)\s*(\d+(?:\.\d+)?)\s*(mm|cm|m|inch(?:es)?|in|ft|feet|foot|")?)?(?![a-z])/);
-  if (by) {
+  const row = by && plain.list.find((x) => x.dim === "length" && x.dirs.length && Math.abs(x.value - Number(by[1]) * ({ mm: 1, cm: 10, m: 1000, ft: 304.8, fe: 304.8, fo: 304.8, '"': 25.4, in: 25.4 }[(by[2] ?? by[4] ?? by[6] ?? "mm").slice(0, 2)] ?? 1)) < 0.5);
+  if (by && row?.role === "part") rest = t.replace(by[0], " ");
+  else if (by && (row || !plain.list.some((x) => x.role === "stuff" || x.dim === "count"))) {
     const UNIT: Record<string, number> = { mm: 1, cm: 10, m: 1000, in: 25.4, inch: 25.4, inches: 25.4, '"': 25.4, ft: 304.8, feet: 304.8, foot: 304.8 }, last = UNIT[by[6] ?? by[4] ?? by[2] ?? "mm"], v = [[by[1], by[2]], [by[3], by[4]], [by[5], by[6]]].flatMap(([n, u]) => (n ? [Number(n) * (u ? UNIT[u] : last)] : [])), deep = pickSize(sizes, ["deep"]), ways: Dir[][] = v.length > 2 ? [["wide"], ["deep"], ["high"]] : [["wide"], stands && deep ? ["deep"] : pickSize(sizes, ["high"]) ? ["high"] : ["deep"]];
-    /* "For a 50 x 70 cm print" is how big the print is, not the frame. */ const next = words3(t.slice(by.index! + by[0].length)), held = /\bfor (?:an?|my|the|some|one|\d+)?\s*$/.test(t.slice(0, by.index)) && next && !own.has(headOf(next));
-    v.forEach((x, i) => { const raw = i ? "" : by[0].trim(); if (held) { const s = pickSize(sizes.filter((q) => !(q.name in set)), i ? ways[i] : ["wide", "long", "round"]); if (s) give(s, x, raw); } else wholeWay(ways[i], x, raw); }); rest = t.replace(by[0], " ");
+    /* "For a 50 x 70 cm print" is how big the print is, not the frame. */ const next = words3(t.slice(by.index! + by[0].length)), held = row?.role === "theirs" || (/\bfor (?:an?|my|the|some|one|\d+)?\s*$/.test(t.slice(0, by.index)) && next && !own.has(headOf(next)));
+    /* A size that says "how wide it is" is never for something of theirs: the box isn't as wide as one card. */ let put = 0; v.forEach((x, i) => { const raw = i ? "" : by[0].trim(); if (held) { const s = pickSize(sizes.filter((q) => !(q.name in set) && !q.it), i ? ways[i] : ["wide", "long", "round"]); if (s) { give(s, x, raw); put++; } } else { wholeWay(ways[i], x, raw); put++; } }); rest = t.replace(by[0], " "); if (row) { if (put) heard.push(row.raw); else loose.push({ raw: row.raw, value: v[0], dirs: [], theirs: true, said: row.raw }); }
   }
   // Each amount, which way it goes and what it's about.
   const people = /^(?:year|person|people|hour|day|week|month|time|side|part|corner|of|kid|child(?:ren)?|adult|friend|guest|toddler|bab(?:y|ie)|boy|girl|son|daughter|rider|passenger|player|user|seater)s?$/, bitsAt = (s: Record<string, number>, n: string) => { try { return drawnAt(k, s).bits.find((b) => b.name === n)?.n ?? 0; } catch { return 0; } };
-  for (const a of amounts(rest)) {
+  const open = [...plain.list], state = () => JSON.stringify([set, aims.length, whole_.by]); for (const a of amounts(rest)) {
     const at = rest.indexOf(a.raw.toLowerCase()), before = rest.slice(0, Math.max(0, at)), after = rest.slice(at + a.raw.length); if (at < 0) continue;
+    const i = open.findIndex((x) => Math.abs(x.value - a.value) < 0.01 * Math.max(1, a.value) && (x.dim === a.dim || a.dim === "count")), x = i < 0 ? undefined : open.splice(i, 1)[0], had = state(), kept = loose.length; take(a, at, before, after, x); if (x && state() !== had) heard.push(x.raw); for (const l of loose.slice(kept)) if (x) l.said = x.raw;
+  }
+  function take(a: ReturnType<typeof amounts>[number], at: number, before: string, after: string, x: Said | undefined): void {
+    if (x && (x.role === "idle" || x.role === "hour")) return;
     if (a.dim === "count") {
       const n = headOf(a.noun.split(" ")[0]), h = [n, headOf(a.noun)], s = sizes.filter((q) => q.kind === "count"), hit = s.find((q) => h.some((x) => rank(q, x) > 0)), b = h.flatMap(say)[0];
       /** The number that gives as many of that piece as they said: twenty-four pieces of a puzzle are six rows of four. */ const gives = (q: Size): number | undefined => { if (!b || bitsAt({ ...set, [q.name]: a.value }, b.name) === a.value) return a.value; for (let i = 1; i <= Math.min(30, a.value); i++) if (bitsAt({ ...set, [q.name]: i }, b.name) === a.value) return i; return undefined; };
-      if (hit) { give(hit, gives(hit) ?? a.value, a.raw); continue; } if (people.test(n)) continue; if (b && b.n === a.value) continue; const other = b && s.map((q) => [q, gives(q)] as const).find(([, v]) => v !== undefined); if (other) { give(other[0], other[1]!, a.raw); continue; }
-      if (s.length) loose.push({ raw: a.raw, value: a.value, dirs: [], what: a.noun }); else if (b || !own.has(n)) more.push(`${a.value} ${a.noun}`); continue;
+      if (hit) { give(hit, gives(hit) ?? a.value, a.raw); return; } if (people.test(n)) return; if (b && b.n === a.value) return; const other = b && s.map((q) => [q, gives(q)] as const).find(([, v]) => v !== undefined); if (other) { give(other[0], other[1]!, a.raw); return; }
+      if (s.length) loose.push({ raw: a.raw, value: a.value, dirs: [], what: a.noun }); else if (b || !own.has(n)) more.push(`${a.value} ${a.noun}`); return;
     }
-    if (a.dim === "angle") { const s = sizes.filter((q) => q.kind === "angle"); if (s.length === 1) give(s[0], a.value, a.raw); else if (s.length) loose.push({ raw: a.raw, value: a.value, dirs: [] }); continue; }
-    if (a.dim === "volume") { const r = pickSize(sizes, ["round", "wide"]), h = pickSize(sizes, ["high"]), d = pickSize(sizes, ["deep"]); if (r && h && r !== h) { const f = Math.cbrt(a.value / ((r.dirs.includes("round") && !d ? (Math.PI / 4) * r.value ** 2 : r.value * (d?.value ?? r.value)) * h.value * 0.00085)); if (f > 0.1 && f < 12) { for (const s of [r, h, ...(d ? [d] : [])]) set[s.name] = near10(s.value * f); did.push(`${a.raw}: how much it holds`); } } continue; }
-    if (a.dim !== "length" || a.goes === "yes") continue;
+    if (a.dim === "angle") { const s = sizes.filter((q) => q.kind === "angle"); if (s.length === 1) give(s[0], a.value, a.raw); else if (s.length) loose.push({ raw: a.raw, value: a.value, dirs: [] }); return; }
+    if (a.dim === "volume") { const r = pickSize(sizes, ["round", "wide"]), h = pickSize(sizes, ["high"]), d = pickSize(sizes, ["deep"]); if (r && h && r !== h) { const f = Math.cbrt(a.value / ((r.dirs.includes("round") && !d ? (Math.PI / 4) * r.value ** 2 : r.value * (d?.value ?? r.value)) * h.value * 0.00085)); if (f > 0.1 && f < 12) { for (const s of [r, h, ...(d ? [d] : [])]) set[s.name] = near10(s.value * f); did.push(`${a.raw}: how much it holds`); } } return; }
+    if (a.dim !== "length" || a.goes === "yes") return;
     const da = after.match(AFTER), db = da ? null : before.match(BEFORE), way = da?.[1] ?? db?.[1] ?? "", dirs = dirsIn(way), raw = `${a.raw}${da ? da[0] : ""}`.trim(), next = words3(after.slice(da?.[0].length ?? 0)), chunk = before.slice(0, db?.index).split(/[,;.]|\b(?:with|and|plus|but|has|have)\b/).at(-1) ?? "", n = namesOne(next, bits, sizes), m = own.has(headOf(next)) ? undefined : namesOne(chunk.split(/\s+/).slice(-6).join(" "), bits, sizes);
     /* After the number a piece is a piece, even when it's what the thing is named after: "10 mm beads". */ const what = n && (!own.has(n) || say(n).length) ? n : !n && m && !own.has(m) ? m : undefined;
-    if (/\b(?:screen|monitor|display|drill|wire|nozzle|cable|strip|tape)$/.test(next) && !what) continue;
+    const here = dirs.length ? dirs : (x?.dirs ?? []).flatMap((d) => dirsIn(d)); if (x?.role === "stuff") { if (what) partWay(what, ["thick"], a.value, raw); else wholeWay(["thick"], a.value, raw); return; }
+    /* The room it has, or what it has to clear. When the usual one does that already there's nothing to change. */ if ((x?.role === "room" && !x.fills) || x?.role === "over") { const c = axis(here, W, stands), v = c === undefined ? 0 : W[c]; if (v && (x.role === "room" ? v <= a.value : v >= a.value)) return; wholeWay(here, a.value, raw); return; }
+    if (x?.role === "theirs" && !what) { const s = pickSize(sizes.filter((q) => q.fits && !(q.name in set)).map((q) => ({ ...q, fits: undefined })), here); if (s) give(s, a.value, raw); else loose.push({ raw, value: a.value, dirs, theirs: true }); return; }
+    if (x && (x.role === "person" || x.of === "folded")) return;
+    if (/\b(?:screen|monitor|display|drill|wire|nozzle|cable|strip|tape)$/.test(next) && !what) return;
     if (!(what ? partWay(what, dirs, a.value, raw) : wholeWay(dirs, a.value, raw, /^(?:across|diameter|round|square|cube)/.test(way)))) loose.push({ raw, value: a.value, dirs, ...(what ? { what } : {}) });
   }
   // As big as they said, all the way round: some things keep their shape and some don't. Whatever a size says of itself, what comes out is measured, and it's their number that has to come out.
@@ -286,7 +297,7 @@ export function readFor(ask: string, w: Wanted, k: KnownThing): Read {
   for (const g of new Set(bits.flatMap((b) => (b.group === undefined ? [] : [b.group])))) { const l = bits.filter((b) => b.group === g), gone = l.filter((b) => out.includes(b.name)); if (gone.length * 3 >= l.length * 2) for (const b of l) if (!out.includes(b.name)) out.push(b.name); }
   for (const n of out) { delete of[n]; delete color[n]; }
   for (const f of features(ask.replace(LISTED, "$1 "))) { const h = headOf(f.name), there = say(h); if (people.test(h) || FIXINGS.test(h)) continue; if (/^(?:mm|cm|m|inch(?:es)?|in|ft|foot|feet|kg|g|ml|l|lit(?:re|er)s?|v|volts?|w|watts?)\b/.test(f.name)) continue; if (!h || own.has(h) || out.some((o) => headOf(o) === h) || there.length || sizes.some((s) => list(s.says).map(noun).includes(h)) || TINTS[h] || dirsIn(f.name).length || /\d/.test(f.name)) { if (there.length && f.n && f.n !== there[0].n && !sizes.some((s) => s.kind === "count" && list(s.says).map(noun).includes(h)) && !loose.some((l) => l.what && headOf(l.what) === h) && !more.some((x) => headOf(x) === h)) loose.push({ raw: `${f.n} ${f.name}`, value: f.n, dirs: [], what: f.name }); continue; } const phrase = `${f.n && f.n > 1 ? `${f.n} ` : ""}${f.name}`; if (!more.some((x) => headOf(x) === h)) more.push(phrase); }
-  return { set, ...(Object.keys(of).length ? { of } : {}), ...(Object.keys(color).length ? { color } : {}), ...(out.length ? { out } : {}), ...(more.length ? { more } : {}), ...(whole_.by !== 1 ? { by: Math.round(whole_.by * 1000) / 1000 } : {}), loose, did };
+  return { set, ...(Object.keys(of).length ? { of } : {}), ...(Object.keys(color).length ? { color } : {}), ...(out.length ? { out } : {}), ...(more.length ? { more } : {}), ...(whole_.by !== 1 ? { by: Math.round(whole_.by * 1000) / 1000 } : {}), ...(heard.length ? { heard: [...new Set(heard)] } : {}), ...(plain.unit ? { unit: plain.unit } : {}), loose, did };
 }
 /** The size that goes this way for the whole of it: one that says so first, and then the biggest. */
 function pickSize(l: Size[], dirs: Dir[]): Size | undefined { for (const d of dirs) { const c = l.filter((s) => s.kind === "length" && s.dirs.includes(d) && !s.fits); if (c.length) return c.sort((a, b) => Number(b.whole) - Number(a.whole) || b.value - a.value)[0]; } return undefined; }
@@ -330,27 +341,15 @@ const NUMBERS: [ask: string, from: string, sizes: string[], said: string, answer
   ["a rug 2 metres across, 1 cm thick, that weighs 4 kilos", "round rug", ["how big it is across: 1500 mm", "how thick it is: 8 mm"], "4 kilos", 2],
 ];
 /** Which of these a number of theirs is for, and how sure the model is of it. `null` when it's for none of them. */
-export async function numberFor(ask: string, from: string, sizes: string[], said: string, model: Asked, signal?: AbortSignal, shots = NUMBERS): Promise<{ i: number; p: number } | null> {
+async function numberFor(ask: string, from: string, sizes: string[], said: string, model: Asked, signal?: AbortSignal): Promise<{ i: number; p: number } | null> {
   const says = (a: string, f: string, list: string[], raw: string) => `Someone wants to make: "${a}"\nWe start from: ${f}. Its sizes:\n${[...list, "none of these"].map((s, i) => `${letter(i)}. ${s}`).join("\n")}\nThey said "${raw}". Which size is that?`, marks = [...sizes, ""].map((_, i) => letter(i));
-  const got = await oddsOf(model)({ id: "which", marks, messages: [{ role: "system", content: "Somebody wants to make a thing, and we start from a drawing of one. Each of its sizes has a letter. Say which size their number is for, or that it's for none of them.\nAnswer with one letter only." }, ...shots.flatMap(([a, f, list, raw, n]): ChatTurn[] => [{ role: "user", content: says(a, f, list, raw) }, { role: "assistant", content: letter(n) }]), { role: "user", content: says(ask.replace(/\s+/g, " ").trim().slice(0, 240), from, sizes, said) }] }, signal), all = marks.reduce((s, m) => s + (got[m] ?? 0), 0) || 1, i = marks.map((m) => got[m] ?? 0).reduce((b, v, j, a) => (v > a[b] ? j : b), 0); return i < sizes.length ? { i, p: (got[letter(i)] ?? 0) / all } : null;
+  const got = await oddsOf(model)({ id: "which", marks, messages: [{ role: "system", content: "Somebody wants to make a thing, and we start from a drawing of one. Each of its sizes has a letter. Say which size their number is for, or that it's for none of them.\nAnswer with one letter only." }, ...NUMBERS.flatMap(([a, f, list, raw, n]): ChatTurn[] => [{ role: "user", content: says(a, f, list, raw) }, { role: "assistant", content: letter(n) }]), { role: "user", content: says(ask.replace(/\s+/g, " ").trim().slice(0, 240), from, sizes, said) }] }, signal), all = marks.reduce((s, m) => s + (got[m] ?? 0), 0) || 1, i = marks.map((m) => got[m] ?? 0).reduce((b, v, j, a) => (v > a[b] ? j : b), 0); return i < sizes.length ? { i, p: (got[letter(i)] ?? 0) / all } : null;
 }
 /** The size a number of theirs is for, when the words round it don't say. `null` when it's for none of them. */
 export async function sizeFor(ask: string, k: KnownThing, l: Loose, model: Asked, signal?: AbortSignal): Promise<{ size: Size; p: number } | null> {
-  const count = Number.isInteger(l.value) && !/\d\s*(?:mm|cm|m|in|inch|inches|ft|feet|foot|")/.test(l.raw), can = sizesOf(k).filter((s) => (count ? s.kind === "count" : s.kind === "length" || s.kind === "thick")).slice(0, 9); if (!can.length) return null;
+  const count = Number.isInteger(l.value) && !/\d\s*(?:mm|cm|m|in|inch|inches|ft|feet|foot|")/.test(l.raw), can = sizesOf(k).filter((s) => !(l.theirs && s.whole && !s.fits) && (count ? s.kind === "count" : s.kind === "length" || s.kind === "thick")).slice(0, 9); if (!can.length) return null;
   const r = await numberFor(ask, k.name, can.map((s) => `${s.says || s.name.replace(/_/g, " ")}: ${s.value}${s.kind === "count" ? "" : " mm"}`), l.raw, model, signal); return r ? { size: can[r.i], p: r.p } : null;
 }
-/** The same for things that come with settings, where most numbers are how many of something: how many it holds, or how many somebody has. */
-export const COUNTS: typeof NUMBERS = [
-  ["a rack for eight mugs", "rack or shelf", ["how many pegs, slots, holders or bottles it has, or how many books or jars go on it: 5"], "eight mugs", 0],
-  ["a toy box for my 2 boys", "box", ["how many drawers it has, or spaces it's split into: 1"], "2 boys", 1],
-  ["a chest with 5 drawers for the hall", "cupboard", ["how many shelves: 2", "how many drawers: 0", "how many doors: 2"], "5 drawers", 1],
-  ["a shoe rack that takes 12 pairs of trainers", "slot-together furniture", ["how many shelves: 3"], "12 pairs", 1],
-  ["a tray to grow 24 seedlings in", "tray", ["how many compartments or holes it has: 6"], "24 seedlings", 0],
-  ["a birthday cake for 20 children", "cake", ["how many slices, squares, cupcakes, cookies or biscuits you want: 12"], "20 children", 0],
-  ["a table for 6 people, with 3 legs", "table", ["how many legs: 4"], "6 people", 1],
-  ["a coat hook board, we are a family of 5", "hooks", ["how many hooks, clips or keys: 4"], "5", 0],
-  ["a quilt with 30 squares, for a flat on floor 12", "quilt", ["how many squares: 20", "how many colours: 3"], "floor 12", 2],
-];
 
 // ---- all of it ----
 export type Start = { /** Theirs, made from a known thing. None when nothing near is known. */ theirs?: Theirs; /** What it could have started from, nearest first. */ near: KnownThing[]; /** How sure the model was of the one it picked, and how much of it theirs has too, both up to 1. */ p: number; fit: number; /** How many times the model was asked. */ asked: number };
@@ -368,7 +367,7 @@ export async function startFrom(ask: string, w: Wanted, lib: KnownThing[], model
       for (const p of ps.slice(1)) if (p[1] < 2 * GONE) p[2] = await has(ask, w, p[0], "", counted, signal); for (const [n, a, b] of ps.slice(1)) if ((a + b) / 2 < GONE) out.add(n);
       for (const x of readMore(await counted.ask(askMore(ask, w, bare(k.name), bits.map((b) => b.name)), signal), ask, w, k)) if (!more.some((y) => headOf(y) === headOf(x))) more.push(x);
     }
-    for (const l of read.loose) { const s = await sizeFor(ask, k, l, counted, signal); if (s && s.p >= 0.5 && !(s.size.name in read.set)) { read.set[s.size.name] = s.size.kind === "count" ? Math.round(l.value) : near10(l.value); read.did.push(`${l.raw}: ${s.size.says || s.size.name}`); } else if (l.what && !more.some((x) => headOf(x) === headOf(l.what!))) more.push(l.raw); }
+    for (const l of read.loose) { const s = await sizeFor(ask, k, l, counted, signal); if (s && s.p >= 0.5 && !(s.size.name in read.set)) { read.set[s.size.name] = s.size.kind === "count" ? Math.round(l.value) : near10(l.value); read.did.push(`${l.raw}: ${s.size.says || s.size.name}`); if (l.said) read.heard = [...(read.heard ?? []), l.said]; } else if (l.what && !more.some((x) => headOf(x) === headOf(l.what!))) more.push(l.raw); }
     const left = [...out].filter((n) => bits.some((b) => b.name === n)), name = w.thing.charAt(0).toUpperCase() + w.thing.slice(1), some = (l: string[]) => (l.length < 2 ? l.join("") : `${l.slice(0, -1).join(", ")} and ${l.at(-1)}`);
     const says = [`${how === "same" ? "It's" : "It starts from"} the bench's ${low1(k.name)}${read.did.length ? `, with what you said: ${some([...new Set(read.did)].slice(0, 6))}` : ""}.`, ...(left.length && how !== "same" ? [`Left out, because yours wouldn't have ${left.length > 1 ? "them" : "it"}: ${some(left.map((n) => `the ${n}`))}.`] : []), ...(more.length ? [`Not in it yet: ${some(more)}.`] : [])].join(" ");
     const { loose: _, did: __, out: ___, more: ____, ...rest } = read; return { theirs: { from: k.id, ...rest, ...(left.length ? { out: left } : {}), ...(more.length ? { more } : {}), name, says }, fit };

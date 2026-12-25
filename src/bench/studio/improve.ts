@@ -10,7 +10,7 @@ import { turned, type Engine, type Vec } from "../sim/engine";
 import { drawnOf, HEAVIEST, loadsOf, root, type Bears, type Load } from "../draw/idea";
 import { draw } from "../draw/shape";
 import { miss, mustSays } from "./brief";
-import { quick, strong, trial, wired, worst, type Check } from "./checks";
+import { heldNow, quick, strong, trial, wired, worst, type Check } from "./checks";
 import { changeSays, sideEffects, spent, unfinished } from "./fixes";
 import { drewOf } from "./pieces";
 import { build, familyOf, knobs, measures, say, trimOf, turn, WAY, type Knob, type Made, type Measure, type Must, type Plan } from "./plan";
@@ -163,7 +163,7 @@ function* turning(kernel: Kernel, e: Engine, theirs: Plan, was: { made: Made; ch
     vars: ks.map(varOf), goals, limits: [...p.brief.musts.map((m) => `ask-${m.id}`), "rules", "strength", "wiring", "character", "what matters", "the job", "put together", "its load"], start: [Object.fromEntries(ks.map((k) => [k.key, k.now as number | string]))], budget: o.tries ?? 150, seed: o.seed ?? 1,
     try: (x) => {
       const plan = planOf(x), made = build(kernel, e, plan, trim), ms = measures(made), g = goals.map((z) => by(ms, z.id)?.value ?? NaN), rules = quick(plan, made, ms).filter((c) => c.group === "rules" && (c.state === "stop" || (c.state === "warn" && !warned.has(c.id)))).length * 0.4;
-      const asked = p.brief.musts.map((m) => { const v = by(ms, m.id)?.value ?? by(ms, m.id.split(".").pop()!)?.value ?? (typeof plan.tune[m.id] === "number" ? (plan.tune[m.id] as number) : undefined); return v === undefined ? 0 : miss(m, v); }), t1 = performance.now(), hold = strong(e, made, careful).map((c) => 1 / Math.max(1e-6, c.finding?.margin ?? 1) - 1), /* A note, such as "no figures for that part", isn't a fault, and the one it started from has it too. */ wires = wired(made).filter((c) => c.state === "stop" || c.state === "warn").length * 0.4;
+      const asked = p.brief.musts.map((m) => { const v = heldNow(m, plan, ms); return v === undefined ? 0 : miss(m, v); }), t1 = performance.now(), hold = strong(e, made, careful).map((c) => 1 / Math.max(1e-6, c.finding?.margin ?? 1) - 1), /* A note, such as "no figures for that part", isn't a fault, and the one it started from has it too. */ wires = wired(made).filter((c) => c.state === "stop" || c.state === "warn").length * 0.4;
       if (careful && performance.now() - t1 > 200) careful = false; const more = drawnRight(plan, made), odd = told ? 0 : Math.max(0, ...keep.map((m) => { const v = by(ms, m.id)?.value; if (v === undefined) return 0; return m.better === "more" ? (m.value / slack(m.id) - v) / (m.value / slack(m.id)) : (v - m.value * slack(m.id)) / (m.value * slack(m.id)); }), ...size.map((m) => { const r = (by(ms, m.id)?.value ?? m.value) / m.value; return Math.max(r / held[1] - 1, held[0] / Math.max(r, 1e-6) - 1); }));
       // It may never get worse at what matters most, however much cheaper it is.
       const lost = broken ? 0 : Math.max(-1, ...wants.map((w) => { const a = by(now, w.id)!.value, b = by(ms, w.id)?.value ?? a; return (w.better === "more" ? a - b : b - a) / Math.max(1e-9, Math.abs(a)) - 0.02; }));

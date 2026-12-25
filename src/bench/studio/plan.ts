@@ -19,7 +19,7 @@ import { MIXTURE, mixture } from "../things/any/mix-idea";
 import type { Idea } from "../things/any/way";
 
 /** Something the person's own words ask for, as a number the bench can check. */
-export type Must = { id: string; /** What is measured, in words. */ label: string; op: ">=" | "<=" | "~"; value: number; unit: string; /** The words it came from. */ words: string; /** Came from "bigger" or "smaller". The next one replaces it. */ size?: true; /** The setting it came from. It changes when that does. */ slot?: string; /** What else measures it, where a design hasn't the first. */ of?: string[] };
+export type Must = { id: string; /** What is measured, in words. */ label: string; op: ">=" | "<=" | "~"; value: number; unit: string; /** The words it came from. */ words: string; /** Came from "bigger" or "smaller". The next one replaces it. */ size?: true; /** The setting it came from. It changes when that does. */ slot?: string; /** What else measures it, where a design hasn't the first. */ of?: string[]; /** What tells whether it's met, when that isn't what's measured under the same name: a bench is as "long" as it measures wide, and a pole's length is only what it was "set" to. */ by?: "wide" | "long" | "tall" | "set" };
 export type Goal = { id: string; label: string; better: "less" | "more"; because?: string };
 export type Entry = Decision & { who: "you" | "model" | "bench" };
 export type Brief = { musts: Must[]; goals: Goal[]; /** Numbers or wishes the bench can't measure. Said out loud, never dropped. */ loose: string[]; /** It doesn't do the main thing they asked for, going by the kind and the parts it had when that was judged. Another kind, or a part more, and it's an open question again. */ undone?: { way: string; extras: Extra[] } };

@@ -6,12 +6,14 @@ import { draw } from "../draw/shape";
 import { base64, FROM, png, shoot } from "../machine/shoot";
 import { SCRATCH } from "../things/any/family";
 import type { Idea } from "../things/any/way";
-import { amounts, fits, match, mustOf, mustSays, wishes } from "./brief";
+import { mustSays, wishes } from "./brief";
 import { off, quick, strong, trial, type Check } from "./checks";
 import { drawIt, oddIn, type Drew, type Hands, type Pen, type Seen, type Wanted } from "./drawn";
 import { watch } from "./fixes";
 import { same, startFrom, type KnownThing } from "./known";
+import { plainly, said as about, UNIT_NAMES } from "./meant";
 import { build, measures, wish, type Entry, type Made, type Plan } from "./plan";
+import { carried, figuresIn, numbersOf, shownIn } from "./shown";
 import type { Bench, Event } from "./studio";
 import { ideaOf, mustsOf, wayOf } from "./ways";
 
@@ -30,10 +32,14 @@ const says = (ask: string, idea: Idea) => idea.works || (ask.replace(/\s+/g, " "
 export const planOf = (ask: string, idea: Idea, o: { log?: Entry[]; by?: string } = {}): Plan => ({ v: 1, ask, name: nameFor(idea.name), blurb: says(ask, idea), sort: "thing", way: SCRATCH, made: idea, extras: [], works: idea.works, tune: {}, locked: [], look: { color: "#ece5d0", accent: "#ff501e", label: "" }, brief: { musts: [], goals: [], loose: [] }, log: o.log ?? [], ...(o.by ? { by: o.by } : {}) });
 /** The same, held to the numbers they said and to what matters most to them. */
 export const firmPlan = (b: Pick<Bench, "kernel" | "e">, ask: string, idea: Idea, o: { log: Entry[]; by: string }, put: Put): { plan: Plan; made: Made; said: Event[] } => pinned(b, planOf(ask, idea, o), put);
-/** Whoever drew or mixed it had read their numbers. Here they're only held against what came out, where the words say plainly what a number is about. `only` is for one that has used up the rest. */
+/** Whoever drew or mixed it had read their numbers. Here each of them is held against what came out. One that can't be seen in it, and that nobody says they used, is said out loud. `only` is for one that was worked out from the rest: it's held to these, and the others count as used when they're in what it was worked out from. */
 export function pinned(b: Pick<Bench, "kernel" | "e">, first: Plan, put: Put, only?: string[]): { plan: Plan; made: Made; said: Event[] } {
-  const { ask } = first; let plan = first; const made = build(b.kernel, b.e, plan), ms = measures(made), said: Event[] = [];
-  for (const a of amounts(ask)) { if (a.dim === "count" || a.goes || (only && !only.includes(a.dim))) continue; const f = match(a, fits(a, ms, [])); if (!f || (a.dim === "length" && !/\b(?:tall|high|height|wide|width|long|length|deep|depth)\b/.test(a.near))) continue; const m = mustOf(a, f), now = ms.find((x) => x.id === f.id)?.value; /* Twice or half of what it is: it was about something else, such as how long the books are. */ if (plan.brief.musts.some((x) => x.id === m.id) || now === undefined || now > m.value * 2 || now < m.value / 2) continue; plan = { ...plan, brief: { ...plan.brief, musts: [...plan.brief.musts, m] } }; said.push(put("you", "Has to be", mustSays(m), `You said "${a.raw}"`)); }
+  const { ask } = first, heard = first.made?.heard; let plan = first; if (heard) { const { heard: _, ...made } = first.made!; plan = { ...first, made }; } const made = build(b.kernel, b.e, plan), ms = measures(made), said: Event[] = [], box = made.hi.map((v, i) => v - made.lo[i]);
+  const core = plan.core && { ...plan.core, out: undefined }, from = plan.mix ?? core, thing = plan.made?.thing ?? plan.mix?.thing ?? plan.core?.thing ?? "", read = plainly(ask, about(ask, [plan.name, thing]), { deep: box[0], wide: box[1], tall: box[2] }), bears = plan.made?.bears && !plan.made.bears.guess ? plan.made.bears.kg : undefined, quoted = plan.log.map((x) => x.because).join(" ");
+  const told = shownIn(read.list, made, ms, { heard, bears, thing }), loose = [...new Set(told.flatMap((x) => (x.to === "say" && !(from && (carried(from, x.s) || quoted.includes(`"${x.s.raw}"`))) ? [x.s.bit && told.some((y) => y.to === "must" && y.s.raw === x.s.raw) ? x.s.bit : x.s.raw] : [])))]; if (read.unit && !only && told.some((x) => x.to === "must" && x.s.bare)) said.push(put("bench", "Unit", `Read as ${UNIT_NAMES[read.unit.is]}`, `You said "${read.unit.raw.slice(0, 60)}" and no unit. That's what makes sense for something like this`));
+  for (const x of told) { if (x.to !== "must" || (only && !only.includes(x.s.dim)) || plan.brief.musts.some((y) => y.id === x.m.id)) continue; plan = { ...plan, brief: { ...plan.brief, musts: [...plan.brief.musts, x.m] } }; said.push(put("you", "Has to be", mustSays(x.m), `You said "${x.s.raw}"`)); }
+  if (bears && !plan.log.some((x) => x.what === "Has to carry")) for (const x of told) if (x.to === "fine" && x.s.dim === "mass" && x.s.role !== "idle") { said.push(put("you", "Has to carry", `${bears} kg`, `You said "${x.s.raw}"`)); break; }
+  if (loose.length) plan = { ...plan, brief: { ...plan.brief, loose } };
   const goals = wishes(ask, ms).filter((g) => !/tiny|small|compact|pocket|mini|little/.test(g.because ?? "")); if (goals.length) { plan = { ...plan, brief: { ...plan.brief, goals } }; said.push(put("you", "What matters most", some(goals.map(wish)), goals[0].because ?? "")); } return { plan, made, said };
 }
 /** Where it's used and what it has to stand up to, by their own words. */
@@ -61,12 +67,14 @@ export function handsFor(b: B, ask: string, w: Wanted, /** The plan a program be
 }
 
 // ---- drawn by a bigger model ----
+/** A number of theirs that's written into the drawing has been used by whoever drew it. */
+export const usedIn = (ask: string, thing: string, idea: Idea, prog: string): Idea => { const figures = figuresIn(prog), used = numbersOf({ ask, name: thing, made: idea }).filter((x) => carried(figures, x)).map((x) => x.raw); return used.length ? { ...idea, heard: used } : idea; };
 async function* penned(b: B, pen: Pen, ask: string, w: Wanted, put: Put): AsyncGenerator<Event, Idea | null> {
   const h = handsFor(b, ask, w), run = drawIt(ask, w, pen, h, b.signal); let d: Drew | null;
   try { for (;;) { const r = await run.next(); if (r.done) { d = r.value; break; } const s = r.value; if ("says" in s) yield { kind: "busy", says: s.says }; else if ("did" in s) yield put("model", ...s.did); else yield { kind: "draft", plan: planOf(ask, h.idea(s.prog), { by: pen.name }), made: h.made(s.prog)!, checks: [] }; await pause(); } } catch (x) { if (b.signal?.aborted) throw x; yield put("bench", "Couldn't draw it", pen.name, "It stopped answering, so the bench goes about it another way"); return null; }
   if (!d || d.broke) { yield put("bench", "Couldn't draw it", pen.name, d ? low(d.faults[0]?.says ?? "It never went together").replace(/\.$/, "") : "It sent back no drawing"); return null; }
   const idea = h.idea(d.prog), n = isDrawn(idea) ? new Set(drawnOf(idea).pieces.map((p) => p.name)).size : 0; yield put("model", "Drew it", `${n} different ${n === 1 ? "piece" : "pieces"}`, `${pen.name} wrote it as a short program, and the bench built it`);
-  if (d.called) yield d.seen === "told" ? put("model", "Looks like", an(w.thing), `Shown the picture and both names, it chose that over "${d.called}"`) : d.seen ? put("model", "Looks like", an(d.called), "It was shown the picture and nothing else, and that's what it called it") : put("bench", "May not look like one", `somebody could take it for ${an(d.called)}`, "The model was shown the picture and nothing else. Say what's missing to change it"); return idea;
+  if (d.called) yield d.seen === "told" ? put("model", "Looks like", an(w.thing), `Shown the picture and both names, it chose that over "${d.called}"`) : d.seen ? put("model", "Looks like", an(d.called), "It was shown the picture and nothing else, and that's what it called it") : put("bench", "May not look like one", `somebody could take it for ${an(d.called)}`, "The model was shown the picture and nothing else. Say what's missing to change it"); return usedIn(ask, w.thing, idea, d.prog);
 }
 
 // ---- made from something the bench knows ----
@@ -86,7 +94,7 @@ async function* fromKnown(b: B, ask: string, w: Wanted, put: Put): AsyncGenerato
   const lib = await shelf(b).catch((): KnownThing[] => []); if (!lib.length) return null; yield { kind: "busy", says: "Looking for something like it that the bench knows" }; const got = await startFrom(ask, w, lib, b.mind, b.signal, async () => (await wayOf(ask, w, b.mind, b.signal)).id === "case").catch((x) => { if (b.signal?.aborted) throw x; return null; }), t = got?.theirs, k = t && lib.find((x) => x.id === t.from); if (!t || !k) return null;
   yield { kind: "busy", says: "Putting it together" }; await pause(); const prog = grownBy(k.prog, t.by ?? 1), make = (out: string[] | undefined): { idea: Idea; bad: number } | null => { try { const over = overFor(prog, t.set, { of: t.of, color: t.color, out }), plain = ideaFrom(prog, { ask, name: t.name, thing: w.thing, works: w.works || k.works, set: t.set, over }), r = tried(b.kernel, b.e, plain); return r.b ? { idea: stands(ask, w, { ...plain, W: r.b.hi.map((v, i) => Math.max(1, Math.round(v - r.b!.lo[i]))) as Idea["W"] }), bad: r.faults.length } : null; } catch (x) { if (/page should stand still/.test(String(x))) throw x; return null; } };
   /* A piece that was left out may have held another one up. If so it stays in, unless they said themselves that they don't want it. */ let out = t.out, best = make(out); for (const n of t.out ?? []) { if (!best || !best.bad || new RegExp(`\\b(?:without|no|minus)\\b[^.;]{0,30}\\b${n.split(" ").at(-1)}`, "i").test(ask)) continue; const less = out!.filter((x) => x !== n), now = make(less); if (now && now.bad < best.bad) { best = now; out = less; } } if (!best) return null;
-  yield put("bench", same(w.thing, k) ? "The bench knows this one" : "Starts from", low(k.name), t.says); if (t.more?.length) yield put("bench", "Left off", some(t.more), "It isn't in what the bench started from, and this model can't draw. A bigger one can"); return best.idea;
+  yield put("bench", same(w.thing, k) ? "The bench knows this one" : "Starts from", low(k.name), t.says); if (t.heard?.length) yield put("you", "Drawn to your numbers", some(t.heard), "You said so"); if (t.more?.length) yield put("bench", "Left off", some(t.more), "It isn't in what the bench started from, and this model can't draw. A bigger one can"); return t.heard ? { ...best.idea, heard: t.heard } : best.idea;
 }
 
 // ---- put together from the pieces the small model names ----
