@@ -140,7 +140,8 @@ export const isWood = (mat: Mat) => /^(pine|ply|mdf|balsa|oak|walnut|bamboo|soft
 /** What the sums leave out, and what wears each kind out sooner. */
 const spoils = (mat: Mat) => (isPlastic(mat) ? "Sun, damp and heat aren't counted. How far it sags, and a load that sits there for hours, are for the creep sum." : isMetal(mat) ? "Rust, scratches and welds make it shorter." : rowOf(mat)?.crush ? "Frost, knocks and scratches make it shorter." : rowOf(mat)?.limp ? "Sun, damp and rubbing make it shorter." : "Damp, rot and knots make it shorter.");
 /** Metals neither creep nor soften below their hot limit, wood and boards hardly do, plastics do long before it. */
-const isMetal = (mat: Mat) => !!rowOf(mat)?.crack, isPlastic = (mat: Mat) => rowOf(mat)?.creep?.bend !== undefined;
+export const isMetal = (mat: Mat) => !!rowOf(mat)?.crack;
+const isPlastic = (mat: Mat) => rowOf(mat)?.creep?.bend !== undefined;
 /** Bread, food and loose mixtures aren't in the material library. */
 const listed = (mat: Mat): mat is Mat & MaterialId => mat in MAINS;
 /** Share of its strength left when it's warm, counted from the 23 °C that strengths are measured at. The material library has the figures: metals by their standards, plastics in a straight line down to a fifth at their softening point. Never quite nothing, so a sum can still say how far off it is. */

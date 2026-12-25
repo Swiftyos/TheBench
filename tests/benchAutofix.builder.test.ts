@@ -1,6 +1,7 @@
 // The fix button, read as somebody at a bench would: could you really make the mended design from its papers? Each test is a fix that used to leave you stuck.
 import { beforeAll, describe, expect, it } from "vitest";
 import type { Kernel } from "../src/bench/geometry";
+import { fits } from "../src/bench/lab/stack";
 import type { Engine } from "../src/bench/sim/engine";
 import { autofix, issuesOf } from "../src/bench/studio/autofix";
 import type { Case } from "../src/bench/studio/menders/kinds";
@@ -79,6 +80,20 @@ describe("the drill bits it asks for", () => {
     const { shapes } = await pressed("slotply", /^fit-/);
     for (const x of shapes) if (x.do === "hole") expect((x.mm * 2) % 1).toBe(0);
   }, 240000);
+});
+
+describe("a bearing in wood", () => {
+  it("is set in epoxy, for retaining compound never goes hard there", async () => {
+    const { now } = await pressed("desktoy", /^fit-bearing/),
+      said = steps(now).join("\n");
+    expect(said).toMatch(/epoxy round the inside of the hole/);
+    expect(`${said}\n${buys(now)}`).not.toMatch(/retaining compound/i);
+  }, 120000);
+  it("isn't held just because a step says retaining compound", () => {
+    const c = caseOf(planFor("desktoy"));
+    c.made.m.steps.push({ title: "Fit the bearings", text: "Wipe retaining compound round the bearing 608 and push it into the lower arm and upper arm." });
+    expect(fits(c.made).filter((f) => !f.ok && /^fit-bearing/.test(f.id)).length).toBeGreaterThan(0);
+  }, 120000);
 });
 
 it("a lid is taped once there's a lid", async () => {

@@ -12,8 +12,8 @@ import { nudged, type Wall } from "./nudge";
 import { type Axis, put, rod, type Solid, swell, trimmed, type V2 } from "./solid";
 import { canThicken, thicker as stouter, thickens } from "./thicken";
 
-/** What closes a gap that no saw, laser or printer can hold: something in a tube, something on a roll, thin washers, measuring what you made before you cut the rest, or a tool that leaves a hole exactly the right size. */
-export type Filler = "compound" | "tape" | "measure" | "ream" | "shim";
+/** What closes a gap that no saw, laser or printer can hold: something in a tube (retaining compound in metal, epoxy in wood), something on a roll, thin washers, measuring what you made before you cut the rest, or a tool that leaves a hole exactly the right size. */
+export type Filler = "compound" | "epoxy" | "tape" | "measure" | "ream" | "shim";
 /** One change, to every part of the kind `on`, for every part of the kind `by` that goes through it, into it or beside it. */
 export type Reshape =
   /** A hole right through, `mm` across, for each straight stem of `by`. */
@@ -63,7 +63,7 @@ export function cleanReshape(raw: unknown): Reshape[] | undefined {
     if (x.do === "thicken") return sized ? [{ do: "thicken", on, mm }] : [];
     if (x.do === "lay") return Object.hasOwn(LIES, String(x.lay)) ? [{ do: "lay", on, lay: x.lay as Lie }] : [];
     if (!KIND.test(by)) return [];
-    if (x.do === "fill") return x.with === "compound" || x.with === "tape" || x.with === "measure" || x.with === "ream" || x.with === "shim" ? [{ do: "fill", on, by, with: x.with, ...(Number.isFinite(x.mm) && mm > 0 && mm < 100 ? { mm } : {}) }] : [];
+    if (x.do === "fill") return x.with === "compound" || x.with === "epoxy" || x.with === "tape" || x.with === "measure" || x.with === "ream" || x.with === "shim" ? [{ do: "fill", on, by, with: x.with, ...(Number.isFinite(x.mm) && mm > 0 && mm < 100 ? { mm } : {}) }] : [];
     if (x.do === "hang") return [{ do: "hang", on, by }];
     if (x.do === "gap") return sized && /^[xyz]$/.test(String(x.way)) ? [{ do: "gap", on, by, mm, way: x.way }] : [];
     if (x.do === "sink") return sized ? [{ do: "sink", on, by, mm, ...(x.head ? { head: true } : {}) }] : [];
@@ -636,6 +636,13 @@ const FILLERS: Record<Filler, { name: string; price: number; why: (by: string, o
     title: "Set the bearings",
     text: (by, on) => `Before you push the ${by} into the ${on}, wipe the bearing and its hole clean with alcohol. Put a thin ring of retaining compound round the outside of the bearing, none near its balls. Push it in, wipe off what squeezes out and leave it a day.`,
   },
+  epoxy: {
+    name: "Epoxy glue, two tubes, slow setting",
+    price: 6,
+    why: (by, on) => `holds the ${by} in the ${on}, where the hole is a hair too wide to grip`,
+    title: "Set the bearings",
+    text: (by, on) => `Before you push the ${by} into the ${on}, wipe the bearing's outside clean with alcohol. Rub a thin smear of epoxy round the inside of the hole, and none on the bearing's flat faces: glue in the balls ruins it. Push it in square, wipe off what squeezes out, and turn the middle ring to be sure it spins. Leave it a day.`,
+  },
   ream: {
     name: "Hand reamer",
     price: 10,
@@ -781,7 +788,7 @@ function tellAll(b: Built, told: Told[]) {
           to = x.with === "shim" && !STANDS.test(by.type) ? after.findIndex((q) => q.items?.includes(on.type)) : x.with === "measure" ? after.findIndex(names) : after.findIndex((q) => names(q) || q.items?.includes(on.type)),
           first = to < 0 ? -1 : last + 1 + to;
         // A step that presses it in already gets this added. A step of its own before that one could come before the bearing's washed.
-        if ((x.with === "shim" && first >= 0) || (x.with === "compound" && first >= 0 && /\b(press|push|tap)\b/i.test(steps[first].text))) steps[first].text = `${steps[first].text} ${f.text(...words, x.mm)}`;
+        if ((x.with === "shim" && first >= 0) || ((x.with === "compound" || x.with === "epoxy") && first >= 0 && /\b(press|push|tap)\b/i.test(steps[first].text))) steps[first].text = `${steps[first].text} ${f.text(...words, x.mm)}`;
         // How loose a lid is can only be felt once it's made: that's after the step the two are built in.
         else steps.splice(x.with === "tape" ? after.findIndex((q) => q.items?.includes(by.type)) + last + 2 : first < 0 ? last + 1 : first, 0, { title: f.title, text: f.text(...words, x.mm), items: [by.type] });
       }

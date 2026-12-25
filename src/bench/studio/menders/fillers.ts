@@ -1,6 +1,7 @@
 // Gaps that no cut can close for good, because nobody saws or cuts that closely: a bearing in a laser-cut hole, a lid of card, a drawer in a cabinet. Something fills them, or somebody measures first.
 import type { Filler } from "../../machine/reshape";
 import type { Item } from "../../machine/model";
+import { isMetal } from "../../lab/life";
 import { fits } from "../../lab/stack";
 import type { Mender, Remedy } from "./kinds";
 import { and, called, fitOf, isMade, itemsOf, mm, withShapes } from "./parts";
@@ -62,16 +63,19 @@ export const fillers: Mender = {
       yield { key: `measure-${by.type}`, says: `Put the frame together first, measure the space, and cut the ${thing} ${mm(less)} mm narrower`, plan: withShapes(c, { do: "fill", on: on.type, by: by.type, with: "measure", mm: less }) };
       return;
     }
-    // The same bearing is often loose in more than one part. Each of them gets the compound, and is named.
+    // The same bearing is often loose in more than one part. Each of them gets the glue, and is named.
     const loose = fits(c.made).flatMap((q) => (!q.ok && /^fit-bearing-in-its-seat/.test(q.id) && q.fit?.items.some((k) => c.made.m.items.find((x) => x.key === k)?.type === by.type) ? q.fit.items.flatMap((k) => c.made.m.items.filter((x) => x.key === k && isMade(x))) : [])),
       seats = [...new Map([on, ...loose].map((x) => [x.type, x])).values()],
-      fills = seats.map((x) => ({ do: "fill", on: x.type, by: by.type, with: "compound" }) as const),
+      // Retaining compound only sets where it's shut in between two metals (Loctite 638, technical data sheet). In wood or plastic it's epoxy.
+      glueOf = (x: Item) => (x.mat && isMetal(x.mat) ? "compound" : "epoxy") as Filler,
+      glues = and([...new Set(seats.map((x) => (glueOf(x) === "compound" ? "retaining compound" : "epoxy")))]),
+      fills = seats.map((x) => ({ do: "fill", on: x.type, by: by.type, with: glueOf(x) }) as const),
       where = and(seats.map(called));
-    // The compound only bridges a thin gap, so a hole that's a lot too wide is drawn smaller as well.
+    // Glue only bridges a thin gap, so a hole that's a lot too wide is drawn smaller as well.
     const fix = i.finding?.fixes?.length ? 0 : Number(/draw it ([\d.]+) mm/.exec(i.says)?.[1] ?? 0),
       now = fitOf(i)?.chain.sizes[0]?.mm ?? 0,
       by_ = fix && now ? Math.round((fix - now) * 100) / 100 : 0;
-    if (by_ && Math.abs(by_) < 1) yield { key: `seat-${on.type}-${by.type}`, says: `Cut the bearing's hole ${fix} mm across and set it in retaining compound`, plan: withShapes(c, { do: "gap", on: on.type, by: by.type, mm: by_, way: "z" }, ...fills) };
-    yield { key: `compound-${on.type}-${by.type}`, says: `Set the ${called(by)} in the ${where} with retaining compound`, plan: withShapes(c, ...fills) };
+    if (by_ && Math.abs(by_) < 1) yield { key: `seat-${on.type}-${by.type}`, says: `Cut the bearing's hole ${fix} mm across and set it in ${glueOf(on) === "compound" ? "retaining compound" : "epoxy"}`, plan: withShapes(c, { do: "gap", on: on.type, by: by.type, mm: by_, way: "z" }, ...fills) };
+    yield { key: `compound-${on.type}-${by.type}`, says: `Set the ${called(by)} in the ${where} with ${glues}`, plan: withShapes(c, ...fills) };
   },
 };
