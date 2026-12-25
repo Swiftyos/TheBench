@@ -12,6 +12,7 @@ import type { Engine } from "../src/bench/sim/engine";
 import { autofix, issuesOf } from "../src/bench/studio/autofix";
 import type { Case } from "../src/bench/studio/menders/kinds";
 import { build, type Plan } from "../src/bench/studio/plan";
+import { SCRATCH } from "../src/bench/things/any/family";
 import { find } from "./benchSweep";
 import { tools } from "./machineKit";
 
@@ -183,3 +184,26 @@ it("leaves some wood beside a recess for a bolt's head", async () => {
 it("ends one sentence in a part's note before it starts the next", () => {
   expect(reprint("The holes in its top let the screwdriver through", 6, 1)).toBe("The holes in its top let the screwdriver through. Print it with 6 walls, solid.");
 });
+
+it("screws all the hooks on if some of them were, and doesn't swap the screws for glue", async () => {
+  const idea = {
+      name: "coat stand",
+      thing: "coat stand",
+      ask: "a coat stand",
+      works: "",
+      way: "stand",
+      of: "wood",
+      where: "floor",
+      W: [300, 300, 1900],
+      parts: [{ name: "base" }, { name: "post", on: "base", side: "top" }, { name: "hook", count: 6, on: "post", side: "all four sides" }],
+    },
+    was = caseOf({ ...plain(SCRATCH), ask: "a coat stand", made: idea as unknown as Plan["made"] }),
+    fixes = (c: Case) => c.made.m.items.filter((x) => /hook/i.test(x.name)).map((x) => x.fix);
+  expect(new Set(fixes(was)).size, "some are screwed on and some aren't held").toBe(2);
+  const r = await autofix(was, { only: issuesOf(was).map((i) => i.key) }),
+    now = caseOf(r.plan);
+  expect(r.left).toEqual([]);
+  expect(fixes(now)).toHaveLength(6);
+  for (const f of fixes(now)) expect(f).toMatch(/screws/);
+  expect(buys(now).join("\n")).not.toMatch(/epoxy/i);
+}, 120000);
