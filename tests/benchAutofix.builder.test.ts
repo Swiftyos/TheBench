@@ -2,6 +2,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import type { Kernel } from "../src/bench/geometry";
 import { fits } from "../src/bench/lab/stack";
+import { barrelsIn } from "../src/bench/machine/reshape";
 import type { Engine } from "../src/bench/sim/engine";
 import { autofix, issuesOf } from "../src/bench/studio/autofix";
 import type { Case } from "../src/bench/studio/menders/kinds";
@@ -81,6 +82,19 @@ describe("the drill bits it asks for", () => {
     for (const x of shapes) if (x.do === "hole") expect((x.mm * 2) % 1).toBe(0);
   }, 240000);
 });
+
+it("a barrel nut gets a hole from the side that meets its bolt's", async () => {
+  const { now, shapes } = await pressed("slotply", /^fit-/),
+    { items } = now.made.m,
+    cross = shapes.find((x) => x.do === "cross");
+  expect(cross).toMatchObject({ do: "cross", mm: 10 });
+  for (const [i, x] of items.entries()) {
+    if (x.type !== "rail") continue;
+    // It lay in solid wood before. Now none of it does.
+    expect(barrelsIn(now.made, i, (cross as { by: string }).by)).toEqual([]);
+  }
+  expect(steps(now).join("\n")).toMatch(/10 mm hole .*from the side for each barrel nut/);
+}, 240000);
 
 describe("a bearing in wood", () => {
   it("is set in epoxy, for retaining compound never goes hard there", async () => {

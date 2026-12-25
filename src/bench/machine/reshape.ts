@@ -18,6 +18,8 @@ export type Filler = "compound" | "epoxy" | "tape" | "measure" | "ream" | "shim"
 export type Reshape =
   /** A hole right through, `mm` across, for each straight stem of `by`. */
   | { do: "hole"; on: string; by: string; mm: number }
+  /** A hole from the side, `mm` across, for the barrel nut that lies across the end of each bolt `by`. */
+  | { do: "cross"; on: string; by: string; mm: number }
   /** The bolt `by` gets `mm` shorter, and its nut sits in a round recess in `on`, clear of whatever its end ran into. With `head` it goes in the other way up, and its head sits there. */
   | { do: "sink"; on: string; by: string; mm: number; head?: boolean }
   /** The head of the bolt `by` goes `mm` deeper, into a round recess in `on`, out of the way of what's on that side. */
@@ -49,8 +51,8 @@ export const LIES = { bottom: "the right way up", top: "upside down", front: "on
 export type Lie = keyof typeof LIES;
 
 const KIND = /^[a-z0-9][a-z0-9_.×-]{0,60}$/i,
-  ORDER: Reshape["do"][] = ["thicken", "lay", "hang", "away", "sink", "flush", "thick", "gap", "room", "clear", "hole", "seat", "match", "fill"],
-  LEAST: Record<string, [number, number]> = { hole: [0.5, 80], match: [0.5, 20], sink: [1, 120], seat: [3, 120], flush: [0.5, 40], clear: [0.2, 12], gap: [-6, 40], room: [0.05, 5], away: [0.1, 60], thick: [0.01, 5], /* past this it's another part */ thicken: [0, 8.001] };
+  ORDER: Reshape["do"][] = ["thicken", "lay", "hang", "away", "sink", "flush", "thick", "gap", "room", "clear", "hole", "cross", "seat", "match", "fill"],
+  LEAST: Record<string, [number, number]> = { hole: [0.5, 80], cross: [3, 40], match: [0.5, 20], sink: [1, 120], seat: [3, 120], flush: [0.5, 40], clear: [0.2, 12], gap: [-6, 40], room: [0.05, 5], away: [0.1, 60], thick: [0.01, 5], /* past this it's another part */ thicken: [0, 8.001] };
 /** Only what this Bench knows how to do, from a link or a file that could hold anything. */
 export function cleanReshape(raw: unknown): Reshape[] | undefined {
   const l = (Array.isArray(raw) ? raw : []).flatMap((x): Reshape[] => {
@@ -67,7 +69,7 @@ export function cleanReshape(raw: unknown): Reshape[] | undefined {
     if (x.do === "hang") return [{ do: "hang", on, by }];
     if (x.do === "gap") return sized && /^[xyz]$/.test(String(x.way)) ? [{ do: "gap", on, by, mm, way: x.way }] : [];
     if (x.do === "sink") return sized ? [{ do: "sink", on, by, mm, ...(x.head ? { head: true } : {}) }] : [];
-    return sized && (x.do === "hole" || x.do === "seat" || x.do === "flush" || x.do === "clear" || x.do === "match" || x.do === "room" || x.do === "away") ? [{ do: x.do, on, by, mm }] : [];
+    return sized && (x.do === "hole" || x.do === "cross" || x.do === "seat" || x.do === "flush" || x.do === "clear" || x.do === "match" || x.do === "room" || x.do === "away") ? [{ do: x.do, on, by, mm }] : [];
   });
   return l.length ? l.slice(0, 60) : undefined;
 }
@@ -94,6 +96,37 @@ export function boresIn(b: Built, i: Item, x: Reshape & { do: "hole" }): Bore[] 
       const R = times(back, r.spot.R);
       return clipped({ ...lined(turned(back, sub(r.spot.t, here.t)), [R[2], R[5], R[8]]), len: r.len + 1, mm: x.mm }, b.bulk[b.m.items.indexOf(i)]) ?? [];
     });
+}
+/** The barrel nuts of a kind of bolt that lie in this part: round bars square to its stem, and thicker. */
+export function barrelsIn(b: Built, i: number, by: string): ReturnType<typeof rodsOf> {
+  const C = meshOf(b, i);
+  return b.m.items
+    .filter((q) => q.type === by && q.link === b.m.items[i].link && threadOf(q).d > 0)
+    .flatMap((q) => {
+      const l = q.bits.flatMap((x) => rodsOf(x.s, spotOf(b, q))),
+        stem = l.filter((r) => Math.abs(r.r * 2 - threadOf(q).d) < 0.6).sort((p, r) => r.len - p.len)[0];
+      return stem ? l.filter((r) => r.r > stem.r && r.len > r.r * 2 && Math.abs(dot(col(r.spot.R, 2), col(stem.spot.R, 2))) < 0.05 && inside(C, add(r.spot.t, mul(col(r.spot.R, 2), r.len * 0.45)))) : [];
+    });
+}
+/** The holes those nuts go in by: from the nearer side, and right through where only a skin would be left. */
+function crossesIn(b: Built, i: number, x: Reshape & { do: "cross" }): Bore[] {
+  const here = spotOf(b, b.m.items[i]),
+    back = flip(here.R);
+  return barrelsIn(b, i, x.by).flatMap((r) => {
+    const R = times(back, r.spot.R),
+      way: Vec = [R[2], R[5], R[8]],
+      at = turned(back, sub(r.spot.t, here.t)),
+      full = clipped({ ...lined(at, way), len: 1e4, mm: x.mm }, b.bulk[i]);
+    if (!full) return [];
+    // How far it is from the nut's middle to where the part ends, each way.
+    const off = dot(sub(full.at, at), way),
+      [up, down] = [full.len / 2 + off, full.len / 2 - off],
+      far = r.len / 2 + 0.5;
+    if (Math.max(up, down) - 1 - far < 5) return [full];
+    const s = up < down ? 1 : -1,
+      long = Math.min(up, down) + far;
+    return [{ ...lined(add(at, mul(way, (s * (Math.min(up, down) - far)) / 2)), way), len: near(long), mm: x.mm }];
+  });
 }
 /** Where the screw holes of the parts of one kind stop against this one, in its own frame, and how deep it is there. */
 function stopsOn(b: Built, i: number, by: string, mm: number): Bore[] {
@@ -375,11 +408,11 @@ export function reshape(kernel: Kernel, b: Built, list: Reshape[], restOf: (l: L
           if (!old.has(i)) old.set(i, was);
           it.bits[0] = { ...it.bits[0], s };
           done.add(i);
-          if (x.do === "hole" || x.do === "match" || x.do === "sink" || x.do === "flush" || x.do === "seat") bored.add(i);
+          if (x.do === "hole" || x.do === "cross" || x.do === "match" || x.do === "sink" || x.do === "flush" || x.do === "seat") bored.add(i);
           else other.add(i);
         };
-      if (x.do === "hole" || x.do === "match") {
-        const l = x.do === "hole" ? boresIn(b, it, x) : stopsOn(b, i, x.by, x.mm);
+      if (x.do === "hole" || x.do === "cross" || x.do === "match") {
+        const l = x.do === "hole" ? boresIn(b, it, x) : x.do === "cross" ? crossesIn(b, i, x) : stopsOn(b, i, x.by, x.mm);
         if (!l.length) return;
         bores.set(it.key, [...(bores.get(it.key) ?? []), ...l]);
         const cuts = l.map((r) => put(rod(r.mm / 2, r.len, "z", [0, 0, 0], 48), r.at, r.turn)),
@@ -742,6 +775,9 @@ function tellAll(b: Built, told: Told[]) {
       if (byHand(on) && far > REACH) longBit(x.mm, Math.ceil(far / 10) * 10, `for the holes that ${what} goes through. A usual one is too short`);
       else if (byHand(on) && x.mm > 13 && !extras.some((q) => q.name.startsWith(`Long drill bit, ${size(x.mm)} mm`))) bit(`Drill bit, ${size(x.mm)} mm`, `for the holes that ${what} goes through`);
       if (byHand(on) && !known.has(on.type)) say(on, stops ? `${a(x.mm)} mm hole ${stops} mm deep for each ${plain(by)}` : `${a(x.mm)} mm hole right through for each place ${what} passes`);
+    } else if (x.do === "cross" && by) {
+      if (byHand(on)) say(on, `${a(x.mm)} mm hole ${stops ? `${stops} mm deep in from the side` : "right through from the side"} for each barrel nut. It has to meet the end of the hole for the ${plain(by).replace(/ and .*/, "")}, so mark both from the drawing`);
+      if (byHand(on) && x.mm > 13) bit(`Drill bit, ${size(x.mm)} mm`, "for the barrel nuts");
     } else if (x.do === "clear" && by && bore) {
       if (byHand(on)) say(on, `a round hollow ${size(bore.mm)} mm across beside the ${plain(by)}, ${size(x.mm)} mm clear of it all the way round, as its drawing shows`);
     } else if ((x.do === "sink" || x.do === "flush") && by && bore) {
