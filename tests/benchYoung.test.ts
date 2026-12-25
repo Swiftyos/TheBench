@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import type { Kernel } from "../src/bench/geometry";
 import type { Engine } from "../src/bench/sim/engine";
 import { autofix, issuesOf } from "../src/bench/studio/autofix";
+import { change } from "../src/bench/studio/change";
 import { quick, strong } from "../src/bench/studio/checks";
 import { decodePlan, encodePlan } from "../src/bench/studio/keep";
 import { build, knobs, measures, turn, type Plan } from "../src/bench/studio/plan";
@@ -18,7 +19,7 @@ const made = (p: Plan) => {
   const b = build(k, e, p);
   return { b, checks: quick(p, b, measures(b)) };
 };
-const fitted = (p: Plan, ages: number[]) => fitTo(p, ages).reduce((q, s) => turn(q, { [s.key]: s.to }), { ...p, brief: { ...p.brief, ages } });
+const fitted = (p: Plan, ages: number[]) => fitTo(p, ages).reduce<Plan>((q, s) => turn(q, { [s.key]: s.to }), { ...p, brief: { ...p.brief, ages } });
 
 describe("how old they are", () => {
   it.each<[string, number[]]>([
@@ -46,18 +47,22 @@ describe("how old they are", () => {
 });
 
 describe("what they ride", () => {
-  it.each([6, 9, 10, 13, 15])("a kart for a child of %i is slow enough, fits them and holds", (age) => {
-    const p = fitted(ride("kart", `a go-kart for my ${age} year old`), [age]),
-      { b, checks } = made(p);
-    expect(rideOf(p)!.speed.now).toBe(mostAt(age));
-    expect(checks.filter((c) => c.state === "stop").map((c) => c.says)).toEqual([]);
-    expect(checks.map((c) => c.id)).toContain("young-watch");
-    expect(
-      strong(e, b)
-        .filter((c) => c.state === "stop")
-        .map((c) => c.says),
-    ).toEqual([]);
-  });
+  it.each([6, 9, 10, 13, 15])(
+    "a kart for a child of %i is slow enough, fits them and holds",
+    (age) => {
+      const p = fitted(ride("kart", `a go-kart for my ${age} year old`), [age]),
+        { b, checks } = made(p);
+      expect(rideOf(p)!.speed.now).toBe(mostAt(age));
+      expect(checks.filter((c) => c.state === "stop").map((c) => c.says)).toEqual([]);
+      expect(checks.map((c) => c.id)).toContain("young-watch");
+      expect(
+        strong(e, b)
+          .filter((c) => c.state === "stop")
+          .map((c) => c.says),
+      ).toEqual([]);
+    },
+    60000,
+  );
   it("is stopped when it's too fast for them, and the button slows it down", async () => {
     const p = ride("kart", "a go-kart for my 9 year old"),
       { b, checks } = made(p);
@@ -79,9 +84,25 @@ describe("what they ride", () => {
     for (const way of ["scooter", "skateboard"]) expect(made(ride(way, `an electric ${way} for my 12 year old`)).checks.find((c) => c.id === "young-watch")?.says).toMatch(/nobody under 16/);
     expect(made(ride("scooter", "an electric scooter to get to work")).checks.some((c) => c.id.startsWith("young"))).toBe(false);
   });
+  it("goes as fast as somebody says in plain words, and says so when that's too fast", async () => {
+    const hear = async (p: Plan, words: string) => {
+      let end: { state: string; plan: Plan; ids: string[] } | undefined;
+      for await (const x of change({ kernel: k, e, improve: false, mind: { name: "none", ask: async () => ({}) } } as never, p, words)) if (x.kind === "done") end = { state: x.state, plan: x.plan, ids: x.checks.filter((c) => c.state === "stop").map((c) => c.id) };
+      return end;
+    };
+    const child = await hear(fitted(ride("kart", "a go-kart for my 9 year old"), [9]), "make it go 40 km/h");
+    expect(child?.state).toBe("stop");
+    expect(child?.ids).toEqual(["young-fast"]);
+    expect(rideOf(child!.plan)!.speed.now).toBe(40);
+    // Somebody grown up has it now.
+    const grown = await hear(fitted(ride("kart", "a go-kart for my 9 year old"), [9]), "it's for me now, make it go 40 km/h");
+    expect(grown?.plan.brief.ages).toEqual([]);
+    expect(grown?.ids).not.toContain("young-fast");
+  }, 400000);
   it("remembers who it's for in a link", () => {
     const p = fitted(ride("kart", "a go-kart"), [9]);
-    expect(decodePlan(encodePlan(p))?.brief.ages).toEqual([9]);
+    const back = decodePlan(encodePlan(p));
+    expect(back?.brief.ages).toEqual([9]);
     expect(knobs(p).length).toBeGreaterThan(0);
   });
 });

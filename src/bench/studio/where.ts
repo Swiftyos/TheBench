@@ -167,8 +167,8 @@ export function fatesOf(list: Said[], ms: Measure[], ks: Knob[], kind = ""): Fat
         f = match(s, l);
       if (s.dim === "volume") return f ? take(s, f) : ask(s, l);
       /* A lone setting for minutes takes any time under a day. Longer than that needs a word that says so. */ return f && (s.dim !== "time" || s.value < 1440 || names(f, s.of) || /\bday/.test(`${f.says} ${f.unit}`) || /\b(?:runs?|lasts?|battery|charge)\b/.test(s.near))
-        ? l.length === 1 && !worded(s, f)
-          ? ask(s, l, f.knob ? f : undefined)
+        ? l.length === 1 && !worded(s, f) && !(s.dim === "speed" && f.knob && !/\b(?:winds?|windy|gusts?|gale|breeze|storm|air|past|passing|limit|than|which (?:does|goes|can))\b/.test(s.near))
+          ? /* "Make it go 40 km/h" is the one speed there is to set, unless it's the wind's or somebody else's. */ ask(s, l, f.knob ? f : undefined)
           : take(s, f)
         : ask(s, l);
     }
