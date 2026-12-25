@@ -28,7 +28,7 @@ Contents:
 | `read_design` | Shows what a design measures, every setting with the values it allows, and who decided what. |
 | `change_design` | Changes settings, parts, colours, or the numbers it's held to. Everything else is worked out again. |
 | `check_design` | Tests it against what was asked, the rules, the strength of its parts, and a run in the simulator. |
-| `find_fixes` | Tries every nearby change and says which ones help, by how much, and what else they move. |
+| `find_fixes` | Looks for a change that puts right what a check found, and tries each one before it says so. If nothing does it without giving something up, it says what would work and what that costs. |
 | `run_in_simulator` | Gives it jobs to do in a simulated place, and says second by second what happened, with pictures. |
 | `improve_design` | Builds a hundred or so versions of a design that already works, and gives back the best few with what they gain and cost. The model can say which settings may vary and how far, up to three things to better, and what has to hold. That works for the sizes in a drawing too. |
 | `study_design` | Stress, shaking, heat, air drag, wear, circuits, tolerances and printing, whichever suit it. |
