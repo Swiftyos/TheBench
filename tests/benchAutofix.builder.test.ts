@@ -1,0 +1,91 @@
+// The fix button, read as somebody at a bench would: could you really make the mended design from its papers? Each test is a fix that used to leave you stuck.
+import { beforeAll, describe, expect, it } from "vitest";
+import type { Kernel } from "../src/bench/geometry";
+import type { Engine } from "../src/bench/sim/engine";
+import { autofix, issuesOf } from "../src/bench/studio/autofix";
+import type { Case } from "../src/bench/studio/menders/kinds";
+import { build, type Plan } from "../src/bench/studio/plan";
+import { find } from "./benchSweep";
+import { tools } from "./machineKit";
+
+let k: Kernel, e: Engine;
+beforeAll(async () => {
+  ({ k, e } = await tools());
+});
+const LOOK = { color: "#ece5d0", accent: "#ff501e", label: "" };
+const plain = (way: string): Plan => ({
+  v: 1,
+  ask: way,
+  name: "Test",
+  blurb: "",
+  sort: "thing",
+  way,
+  extras: [],
+  works: "",
+  tune: {},
+  locked: [],
+  look: LOOK,
+  brief: { musts: [], goals: [], loose: [] },
+  log: [],
+  by: "catalogue",
+});
+const caseOf = (plan: Plan): Case => ({ k, e, plan, made: build(k, e, plan) });
+const planFor = (name: string) => (name.includes("/") ? find(...(name.split("/") as [string, string])) : plain(name));
+/** The design with every issue of this kind fixed by the button. */
+async function pressed(name: string, kind: RegExp) {
+  const was = caseOf(planFor(name)),
+    mine = issuesOf(was).filter((i) => kind.test(i.id));
+  expect(mine.length, "the design has the issue to begin with").toBeGreaterThan(0);
+  const r = await autofix(was, { only: mine.map((i) => i.key), wall: 200000 }),
+    now = caseOf(r.plan);
+  expect(issuesOf(now).filter((i) => kind.test(i.id))).toEqual([]);
+  return { was, now, did: r.did.map((d) => d.fix.says), shapes: r.plan.reshape ?? [] };
+}
+const steps = (c: Case) => c.made.m.steps.map((s) => `${s.title}: ${s.text}`);
+const buys = (c: Case) => c.made.m.extras.map((x) => x.name);
+
+describe("the steps and the drawing give one size for a hole", () => {
+  it.each([
+    ["gardenseat", 8, 9],
+    ["stall", 12, 13],
+    ["trestle", 10, 11],
+  ])(
+    "%s: no step still says to drill %i mm",
+    async (name, bolt, hole) => {
+      const { now } = await pressed(name, /^fit-/),
+        said = steps(now).join("\n");
+      // A hole the bolt's own size won't take the bolt.
+      expect(said).not.toMatch(new RegExp(`\\bdrill (?:the )?${bolt} mm`, "i"));
+      expect(said).toMatch(new RegExp(`\\bdrill ${hole} mm holes`, "i"));
+    },
+    240000,
+  );
+  it("swing: a step that gave no size gets one", async () => {
+    const { now } = await pressed("swing", /^fit-/);
+    expect(steps(now).find((s) => /drill right through all three/.test(s))).toMatch(/Use a 13 mm drill bit for the M12 bolts/);
+  }, 240000);
+});
+
+describe("the drill bits it asks for", () => {
+  it("reach right through, and are on the list if they're not in a usual set", async () => {
+    const swing = await pressed("swing", /^fit-/);
+    // Two legs and the beam between them, clamped together.
+    const deep = Number(/drill (\d+) mm deep/.exec(buys(swing.now).join("\n"))?.[1]);
+    expect(deep).toBeGreaterThan(200);
+    const seat = await pressed("gardenseat", /^fit-/);
+    expect(buys(seat.now).join("\n")).not.toMatch(/long drill bit/i);
+  }, 240000);
+  it("come in half millimetres for a hole drilled by hand", async () => {
+    const { shapes } = await pressed("slotply", /^fit-/);
+    for (const x of shapes) if (x.do === "hole") expect((x.mm * 2) % 1).toBe(0);
+  }, 240000);
+});
+
+it("a lid is taped once there's a lid", async () => {
+  const { now } = await pressed("scope", /^fit-lid/),
+    all = now.made.m.steps,
+    tape = all.findIndex((s) => /cloth tape/.test(s.text)),
+    lid = all.findIndex((s) => s.items?.includes("lid"));
+  expect(lid).toBeGreaterThan(-1);
+  expect(tape).toBeGreaterThanOrEqual(lid);
+}, 120000);

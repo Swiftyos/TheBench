@@ -54,5 +54,8 @@ export const mm = (v: number) => String(Math.round(v * 100) / 100);
 export const handDrilled = (i: Item) => i.how === "saw" || i.how === "weld" || i.how === "turn" || (i.how === "cut" && isWood(i.mat!));
 /** A printer or a laser makes the hole along with the part. Anything else is drilled. */
 export const drills = (on: Item[]) => (on.some((i) => i.how !== "print" && (i.how !== "cut" || isWood(i.mat!))) ? "Drill" : "Make");
-/** The hole for a bolt, mm. Wood shrinks and swells round it, and may have a hole no more than 1 mm bigger than the bolt (EN 1995-1-1, 10.4.3). */
-export const holeFor = (d: number, normal: number | undefined, on: Item[]) => Math.min(normal ?? Math.ceil(d * 2.2) / 2, on.some((i) => i.mat && isWood(i.mat)) ? d + 1 : 99);
+/** The hole for a bolt, mm. Wood shrinks and swells round it, and may have a hole no more than 1 mm bigger than the bolt (EN 1995-1-1, 10.4.3). A usual set of drill bits goes up by half a millimetre, so it's 6.5 for an M6 and not 6.6: ISO 273 allows anything from 6.4. */
+export const holeFor = (d: number, normal: number | undefined, on: Item[]) => {
+  const wide = Math.min(normal ?? Math.ceil(d * 2.2) / 2, on.some((i) => i.mat && isWood(i.mat)) ? d + 1 : 99);
+  return on.some(handDrilled) ? Math.round(wide * 2) / 2 : wide;
+};

@@ -387,7 +387,7 @@ export function reshape(kernel: Kernel, b: Built, list: Reshape[], restOf: (l: L
         set(trimmed(was, ...cuts));
         // A bought thing can be drawn in several pieces, and the drill goes through them all.
         if (it.how === "buy") it.bits = it.bits.map((q, n) => (n ? { ...q, s: trimmed(q.s, ...cuts) } : q));
-        told.push({ x, i, deep: x.do === "hole" && items.some((q) => q.type === x.by && threadOf(q).d) ? undefined : deep });
+        told.push({ x, i, run: Math.max(...l.map((h) => h.len)) - 2, deep: x.do === "hole" && items.some((q) => q.type === x.by && threadOf(q).d) ? undefined : deep });
       } else if (x.do === "sink" || x.do === "flush") {
         const l = recesses(b, i, x);
         if (!l.length) return;
@@ -618,8 +618,9 @@ function apart(b: Built, done: Set<number>, old: Map<number, Solid>, bores: Map<
 }
 
 // ---- what somebody has to do for it ----
-type Told = { x: Reshape; i: number /** How wide a round one was, and is now. */; wide?: [number, number]; sides?: [number, number][] /** A recess, how wide and how deep. */; bore?: Bore /** How deep a hole goes, if it stops inside. */; deep?: number };
+type Told = { x: Reshape; i: number /** How wide a round one was, and is now. */; wide?: [number, number]; sides?: [number, number][] /** A recess, how wide and how deep. */; bore?: Bore /** How deep a hole goes, if it stops inside. */; deep?: number /** The longest hole of its kind, mm. */; run?: number };
 const HOLES = "Make the holes and openings",
+  /** How deep an 11 to 13 mm bit from a usual set gets, mm (DIN 338: 142 to 151 long, 94 to 101 of it flute). */ REACH = 100,
   /** Steps that cut things out. The drilling comes after the last of them. */ CUTTING = /^(cut|print|saw|drill|order|buy|pick|choose|collect|rip|plane|bore|mill|rout|mark)\b/i,
   plain = (i: Item) => i.name.split(",")[0].replace(/^([A-Z])(?=[a-z])/, (c) => c.toLowerCase()),
   size = (v: number) => String(Math.round(v * 100) / 100),
@@ -685,6 +686,7 @@ function cordOf(i: Item): number {
 /** Puts right the sizes the words already gave, and adds what they never said. */
 function tellAll(b: Built, told: Told[]) {
   const { items, steps, extras } = b.m,
+    spoken = new Map<string, Set<string>>(),
     lines = new Map<string, { on: Item; say: string[] }>(),
     say = (on: Item, t: string) => {
       const l = lines.get(on.type) ?? { on, say: [] };
@@ -694,8 +696,19 @@ function tellAll(b: Built, told: Told[]) {
     // A usual set of bits stops at 13 mm, and has no flat ones.
     bit = (name: string, why: string) => {
       if (!extras.some((q) => q.name === name)) extras.push({ name, qty: 1, price: 5, why });
+    },
+    // One for each size, long enough for the deepest hole.
+    longBit = (mm: number, far: number, why: string) => {
+      const name = `Long drill bit, ${size(mm)} mm`,
+        had = extras.find((q) => q.name.startsWith(name)),
+        short = extras.findIndex((q) => q.name === `Drill bit, ${size(mm)} mm`);
+      if (short >= 0) extras.splice(short, 1);
+      if (Number(/(\d+) mm deep/.exec(had?.name ?? "")?.[1] ?? 0) >= far) return;
+      const next = { name: `${name}, to drill ${far} mm deep`, qty: 1, price: 10, why };
+      if (had) Object.assign(had, next);
+      else extras.push(next);
     };
-  for (const { x, i, wide, sides, bore, deep: stops } of told) {
+  for (const { x, i, wide, sides, bore, run = 0, deep: stops } of told) {
     if (x.do === "away" || x.do === "hang") {
       place(b, items[i], x);
       continue;
@@ -705,8 +718,22 @@ function tellAll(b: Built, told: Told[]) {
     if (x.do === "hole" && by) {
       const d = Number(/\bM(\d+(?:\.\d+)?)/.exec(by.name)?.[1]) || 0,
         what = d ? `the M${d} ${/bolt/i.test(by.name) ? "bolt" : /hanger/i.test(by.name) ? "hanger" : "screw"}` : `the ${plain(by)}`,
-        known = retold(b, by, d, x.mm);
-      if (byHand(on) && x.mm > 13) bit(`Drill bit, ${size(x.mm)} mm`, `for the holes that ${what} goes through`);
+        // Its steps are put right once, for all the parts it goes through.
+        key = `${x.by} ${x.mm}`,
+        known =
+          spoken.get(key) ??
+          retold(
+            b,
+            by,
+            d,
+            x.mm,
+            told.flatMap((t) => (t.x.do === "hole" && t.x.by === x.by && t.x.mm === x.mm ? [items[t.i].type] : [])),
+          );
+      spoken.set(key, known);
+      // Parts that are clamped and drilled in one go need a bit that reaches through them all.
+      const far = d && known.has(on.type) ? Math.max(run, ...by.bits.flatMap((q) => boltsIn(q.s, d, spotOf(b, by))).map((q) => q.grip)) : run;
+      if (byHand(on) && far > REACH) longBit(x.mm, Math.ceil(far / 10) * 10, `for the holes that ${what} goes through. A usual one is too short`);
+      else if (byHand(on) && x.mm > 13 && !extras.some((q) => q.name.startsWith(`Long drill bit, ${size(x.mm)} mm`))) bit(`Drill bit, ${size(x.mm)} mm`, `for the holes that ${what} goes through`);
       if (byHand(on) && !known.has(on.type)) say(on, stops ? `${a(x.mm)} mm hole ${stops} mm deep for each ${plain(by)}` : `${a(x.mm)} mm hole right through for each place ${what} passes`);
     } else if (x.do === "clear" && by && bore) {
       if (byHand(on)) say(on, `a round hollow ${size(bore.mm)} mm across beside the ${plain(by)}, ${size(x.mm)} mm clear of it all the way round, as its drawing shows`);
@@ -755,7 +782,8 @@ function tellAll(b: Built, told: Told[]) {
           first = to < 0 ? -1 : last + 1 + to;
         // A step that presses it in already gets this added. A step of its own before that one could come before the bearing's washed.
         if ((x.with === "shim" && first >= 0) || (x.with === "compound" && first >= 0 && /\b(press|push|tap)\b/i.test(steps[first].text))) steps[first].text = `${steps[first].text} ${f.text(...words, x.mm)}`;
-        else steps.splice(first < 0 ? last + 1 : first, 0, { title: f.title, text: f.text(...words, x.mm), items: [by.type] });
+        // How loose a lid is can only be felt once it's made: that's after the step the two are built in.
+        else steps.splice(x.with === "tape" ? after.findIndex((q) => q.items?.includes(by.type)) + last + 2 : first < 0 ? last + 1 : first, 0, { title: f.title, text: f.text(...words, x.mm), items: [by.type] });
       }
     }
   }
@@ -826,20 +854,24 @@ function resized(b: Built, [was, now]: [number, number]): boolean {
   for (const q of b.m.items) if (isMade(q) && q.note && /\bdrill|\bholes?\b|\bbore/i.test(q.note)) q.note = fix(q.note);
   return hit;
 }
-/** Steps and notes that already say what to drill for this bolt get the right size. Hands back the kinds of part they speak of. */
-function retold(b: Built, by: Item, d: number, mm: number): Set<string> {
+/** Steps and notes that already say what to drill for this bolt get the right size. `on` is every kind of part it goes through. Hands back the kinds of part they speak of. */
+function retold(b: Built, by: Item, d: number, mm: number, on: string[]): Set<string> {
   const { items, steps } = b.m,
     out = new Set<string>(),
     fix = (t: string) => t.replace(/(\d+(?:\.\d+)?)(?= mm (?:clearance )?(?:holes?|drill|bit)\b)/gi, (n) => (d && +n >= d * 0.95 && +n <= d * 1.4 ? size(mm) : n)).replace(/(\bdrill(?: them| it)? )(\d+(?:\.\d+)?)(?= mm)/gi, (all, a, n) => (d && +n >= d * 0.95 && +n <= d * 1.4 ? `${a}${size(mm)}` : all));
   for (const i of items) if (i.type === by.type && i.fix) i.fix = fix(i.fix);
   for (const s of steps) {
-    const about = s.items?.includes(by.type) || (d > 0 && new RegExp(`\\bM${d}\\b`).test(s.text));
+    // Many a step says "clamp them, drill 8 mm holes and bolt them" without naming the bolt. It's about this one if the parts and the size are right.
+    const bare = /\bdrill/i.test(s.text) && !/\d mm (?:clearance )?(?:hole|drill|bit)|drill \d/i.test(s.text),
+      mine = d > 0 && /\bbolt/i.test(s.text) && !/\b(dowel|peg|M\d)/i.test(s.text) && on.some((t) => s.items?.includes(t)) && (bare || fix(s.text) !== s.text),
+      about = mine || s.items?.includes(by.type) || (d > 0 && new RegExp(`\\bM${d}\\b`).test(s.text));
     if (!about || !/\bdrill|\bholes?\b/i.test(s.text)) continue;
     let now = fix(s.text);
     // It says to drill, but not how big.
-    if (now === s.text && /\bdrill/i.test(now) && !/\d mm (?:clearance )?(?:hole|drill|bit)|drill \d/i.test(now)) now = `${now} Use ${a(mm)} mm drill bit${d ? ` for the M${d} ${/bolt/i.test(by.name) ? "bolts" : "screws"}` : ""}.`;
+    if (now === s.text && bare) now = `${now} Use ${a(mm)} mm drill bit${d ? ` for the M${d} ${/bolt/i.test(by.name) ? "bolts" : "screws"}` : ""}.`;
     if (now === s.text && !s.text.includes(`${size(mm)} mm`)) continue;
-    s.text = now;
+    s.text = mine ? `${now} Each part's drawing shows where they go.` : now;
+    if (mine) for (const t of on) if (s.items?.includes(t)) out.add(t);
     for (const i of items) if (isMade(i) && new RegExp(`\\b${plain(i).split(" ").pop()}`, "i").test(s.text)) out.add(i.type);
   }
   return out;
