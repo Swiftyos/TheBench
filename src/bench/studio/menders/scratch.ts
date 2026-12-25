@@ -33,12 +33,12 @@ const theirs = (from: Plan, to: Plan): string | undefined => {
   return l.length ? list(l.map(({ k, to: v }) => sayLow(swap(k, v)).replace(":", ""))) : undefined;
 };
 /** What it costs. What the finding itself asked for may cost something, because without it the thing isn't safe. */
-function cost(b: Bout, c: Case, l: Try[], s: Seen): Pick<Remedy, "looks" | "less"> {
+function cost(b: Bout, c: Case, l: Try[], s: Seen): Pick<Remedy, "looks" | "less" | "told"> {
   const t = toll(c.plan, s.plan, b.was, s.ms, b.own),
     seen = l.filter((x) => !plain(x)),
     looks = seen.length ? sayLow(told(seen)) : t.looks,
     less = l.some((x) => x.log.pick === "Outdoors only") ? "it's for outdoors only" : (theirs(c.plan, s.plan) ?? (l.every((x) => x.told) ? undefined : t.less));
-  return { ...(looks ? { looks } : {}), ...(less ? { less } : {}) };
+  return { ...(looks ? { looks } : {}), ...(less ? { less } : l.every((x) => x.told) ? { told: true } : {}) };
 }
 const logged = (i: Issue, l: Try[], p: Plan): Plan => ({ ...p, log: [...p.log, ...l.map((t) => ({ who: "bench" as const, what: t.log.what, pick: t.log.pick, because: `${i.name}. ${i.says}` }))] });
 

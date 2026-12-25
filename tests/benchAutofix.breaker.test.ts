@@ -3,10 +3,11 @@ import { beforeAll, describe, expect, it } from "vitest";
 import type { Kernel } from "../src/bench/geometry";
 import { wireAmps } from "../src/bench/lab/board/common";
 import type { Engine } from "../src/bench/sim/engine";
+import { autofix, outLoud } from "../src/bench/studio/autofix";
 import { wired } from "../src/bench/studio/checks";
 import type { Case, Issue, Mender, Remedy } from "../src/bench/studio/menders/kinds";
 import { wiring } from "../src/bench/studio/menders/wiring";
-import { build, type Plan } from "../src/bench/studio/plan";
+import { build, type Plan, turn } from "../src/bench/studio/plan";
 import { jobs, planOf } from "./benchSweep";
 import { tools } from "./machineKit";
 
@@ -36,6 +37,23 @@ const only = (r: (c: Case) => Partial<Remedy>): Mender => ({
 });
 /** The game board has to go through a door: 320 mm wide at most, and it's 423. */
 const board = (tune: Plan["tune"] = {}, locked: string[] = []): Plan => ({ ...thing("game", tune), locked, brief: { musts: [{ id: "wide", label: "Width", op: "<=", value: 320, unit: "mm", words: "320 mm" }], goals: [], loose: [] } });
+
+describe("nothing is changed without saying so", () => {
+  it("says what looks different, whoever forgot to", async () => {
+    const was = caseOf(board()),
+      r = await autofix(was, { menders: [only((c) => ({ plan: turn(c.plan, { size: 295 }) }))] });
+    expect(r.did.map((d) => d.fix.looks)).toEqual([expect.stringMatching(/mm long, not 400 mm/)]);
+    expect(outLoud(r.did[0].fix)).toMatch(/^Do it, which changes how it looks: .*not 400 mm/);
+    // And it's left alone where it has to go on looking the same.
+    const same = await autofix(was, { same: true, menders: [only((c) => ({ plan: turn(c.plan, { size: 295 }) }))] });
+    expect([same.did.length, same.plan]).toEqual([0, was.plan]);
+  }, 240000);
+  it("never turns a setting somebody locked, only offers to", async () => {
+    const r = await autofix(caseOf(board({ size: 400 }, ["size"])), { menders: [only((c) => ({ plan: turn(c.plan, { size: 295 }) }))] });
+    expect(r.did).toEqual([]);
+    expect(r.left[0].near.map((n) => n.less)).toEqual([expect.stringMatching(/size 295 mm, not 400 mm/)]);
+  }, 240000);
+});
 
 describe("a bigger fuse", () => {
   it("never lets through more than the wire behind it can carry", () => {
