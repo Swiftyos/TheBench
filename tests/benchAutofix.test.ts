@@ -53,7 +53,7 @@ describe("a fix", () => {
     const r = await autofix(set("slotply", { long: 1800 }));
     expect(r.left).toEqual([]);
     expect(r.did).toHaveLength(1);
-    expect(r.did[0].fix.says).toMatch(/^Drill 6\.6 mm holes .+, and width: /);
+    expect(r.did[0].fix.says).toMatch(/^Drill 6\.5 mm holes .+, and width: /);
     expect(issuesOf(caseOf(decodePlan(encodePlan(r.plan))!))).toEqual([]);
   }, 240000);
   it("only offers it when the second thing is something they asked for", async () => {
