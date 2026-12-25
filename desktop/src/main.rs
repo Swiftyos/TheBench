@@ -1,5 +1,5 @@
 //! The Bench as a Mac app. One program with a few ways to start: by itself it's the app, `--mcp` is what AI apps run to reach it, `--hands` is the part of it that does the tools' work, and `--mind` keeps hold of a model it started.
-mod app; mod brain; mod cocoa; mod desk; mod door; mod hands; mod lend; mod mind; mod pipe; #[cfg(feature = "probe")] mod probe; mod site; mod tunnel; mod update;
+mod app; mod brain; mod chip; mod cocoa; mod desk; mod door; mod hands; mod lend; mod mind; mod pipe; #[cfg(feature = "probe")] mod probe; mod site; mod tunnel; mod update;
 use std::{path::PathBuf, process::exit};
 
 /// Where docs/mcp.md says the tools are.

@@ -121,7 +121,7 @@ fn quotient(n: usize, bars: &[Bar], a: &Felt, v: &Bow) -> f64 {
 }
 impl Ask {
     fn span(&self) -> f64 { let mut d = self.at.iter().flat_map(|a| self.at.iter().map(move |b| (*a - *b).norm())).fold(0.0, f64::max); if let Some(g) = &self.ground { d = self.at.iter().map(|p| p.y - g.y).fold(d, f64::max); } d.max(TINY) }
-    fn section(&self, w: f64) -> Section { let s = &self.stuff; match self.cut { Cut::Sheet(t) => Section::bar(t, w, s.e, s.g, s.rho), Cut::Rod => Section::tube(w, w / 2.0, s.e, s.g, s.rho), Cut::Pin => { let (i, c) = (1e-9 * w * w, 1e-7 * w.sqrt()); Section { a: w, iy: i, iz: i, j: 2.0 * i, wt: w * w.sqrt(), cy: c, cz: c, ks: 0.0, sh: 0.0, round: true, e: s.e, g: s.g, rho: s.rho } } } }
+    fn section(&self, w: f64) -> Section { let s = &self.stuff; match self.cut { Cut::Sheet(t) => Section::quick(t, w, s.e, s.g, s.rho), Cut::Rod => Section { ks: 0.9, sh: 4.0 / 3.0, ..Section::tube(w, w / 2.0, s.e, s.g, s.rho) }, Cut::Pin => { let (i, c) = (1e-9 * w * w, 1e-7 * w.sqrt()); Section { a: w, iy: i, iz: i, j: 2.0 * i, wt: w * w.sqrt(), cy: c, cz: c, ks: 0.0, sh: 0.0, round: true, e: s.e, g: s.g, rho: s.rho } } } }
     /// Whether the thinnest strut there is could go from here to there.
     fn fits(&self, a: P, b: P) -> bool { self.room.wide(a, b) >= self.lo - TINY && self.room.sticks(self.room.strays(a, b), self.lo) <= TINY }
     /// Every place a joint could go, and every straight strut between two of them that's clear all the way.

@@ -11,7 +11,7 @@ import { clashes, recorded } from "../lab/clash";
 import { faultTree, fmea, hazards, outing, trees } from "../lab/risk";
 import { fits } from "../lab/stack";
 import { whole } from "../lab/whole";
-import { blow } from "../lab/wind";
+import { blow, blowSoon, type Blown } from "../lab/wind";
 import { seen, WAYS, waysFor, type Breeze } from "../air/shown";
 import { asked } from "../machine/inside";
 import { BED, cutUp, printed } from "../machine/papers/bed";
@@ -19,6 +19,7 @@ import { read } from "../machine/papers/read";
 import { Sim } from "../machine/play";
 import type { Built, Test } from "../machine/model";
 import type { Kernel } from "../geometry";
+import { ChipTunnel, lately } from "../sim/chip";
 import { euler, Tunnel, type Cubes, type Engine, type Vec } from "../sim/engine";
 
 export type Group = "strength" | "air" | "heat" | "making" | "life" | "power" | "control" | "risk";
@@ -53,6 +54,9 @@ export function study(e: Engine, b: Built, id: string, tell: Tell = () => {}, ke
   const t = b.m.tests.find((x) => x.id === id); if (!t) return { findings: [] };
   if (t.kind === "frame") return { findings: [frameTest(e, t)] }; if (t.kind === "block") { const { block, pa: _, layers: __, ...f } = part(e, b, t); return { findings: [f], block }; } if (t.kind === "warm") { const { finding: f, sheet } = boxed(e, t); return { findings: [f], sheet }; } return air(e, b, t, tell);
 }
+
+/** One study that somebody asked for and is waiting on. The same as `study`, except that a wind tunnel goes on the graphics chip when there is one. */
+export async function studySoon(e: Engine, b: Built, id: string, tell: Tell = () => {}, kernel?: Kernel): Promise<Result> { const t = b.m.tests.find((x) => x.id === id); return t?.kind === "tunnel" ? airSoon(e, b, t, tell) : study(e, b, id, tell, kernel); }
 
 /** Long lists read better as the ones to act on, worst first, and one line for all the others. */
 function gathered(all: Finding[], rest: string, none: (n: number) => string): Finding[] {
@@ -118,15 +122,31 @@ const BODY = /fuselage|canopy|hatch|cowl|nose-?cone|hull|skin|body/, /** Thinner
 export function rubbing(wet: number, long: number, speed: number) { const re = Math.max(1000, (speed * long) / 1.5e-5); return (0.455 / Math.log10(re) ** 2.58) * wet; }
 /** The outside of a solid made of cubes, in cube faces. Steps make a smooth surface look bigger, by a quarter on a tube and a half on a ball, so it's cut down by a quarter. */
 export function outside(c: Cubes) { const [X, Y, Z] = c.n; let n = 0; for (let z = 0, i = 0; z < Z; z++) for (let y = 0; y < Y; y++) for (let x = 0; x < X; x++, i++) if (c.on[i]) { if (!x || !c.on[i - 1]) n++; if (x === X - 1 || !c.on[i + 1]) n++; if (!y || !c.on[i - X]) n++; if (y === Y - 1 || !c.on[i + X]) n++; if (!z || !c.on[i - X * Y]) n++; if (z === Z - 1 || !c.on[i + X * Y]) n++; } return n * 0.75; }
-function air(e: Engine, b: Built, t: Test & { kind: "tunnel" }, tell: Tell): Result {
-  const some = b.m.items.some((x) => BODY.test(x.type)), bare = !some && b.m.items.some((x) => THIN.test(x.type)), up = (t.toward?.[2] ?? 0) > 0.5, c = solids(b, (type) => (some ? BODY.test(type) : !THIN.test(type)), t.toward), tun = new Tunnel(e, c, 0.08, 2e-5, 0.12);
-  try {
-    const { drag, lift, shake, ...r } = blow((n) => tun.run(n, c.frontal), Math.ceil(c.n[0] / 0.08), { tell: (x) => tell(x, x < 0.4 ? "The wind is settling" : "Measuring") });
-    const area = (c.frontal * c.h * c.h) / 1e6, q = 0.5 * 1.225 * t.speed ** 2; let first = c.n[0], last = 0; for (let i = 0; i < c.on.length; i++) if (c.on[i]) { const x = i % c.n[0]; first = Math.min(first, x); last = Math.max(last, x); }
-    const rub = rubbing((outside(c) * c.h * c.h) / 1e6, ((last + 1 - first) * c.h) / 1000, t.speed) * q, push = drag * q * area, N = push + rub, wind = tun.wind(1), [nx, ny, nz] = [tun.n[0], c.n[1], c.n[2]], y = Math.floor(ny / 2), [w, tall] = up ? [nz, nx] : [nx, nz], data = new Float32Array(w * tall), hole = new Uint8Array(w * tall), flow = new Float32Array(w * tall * 2);
-    // A rocket stands on its tail, so its wind comes down from above and the picture is turned to match.
-    for (let z = 0; z < nz; z++) for (let x = 0; x < nx; x++) { const i = (x + nx * (y + ny * z)) * 3, k = up ? z + w * (nx - 1 - x) : x + w * z; data[k] = Math.hypot(wind[i], wind[i + 1], wind[i + 2]) * t.speed; flow[k * 2] = wind[up ? i + 2 : i]; flow[k * 2 + 1] = up ? -wind[i] : wind[i + 2]; hole[k] = x < c.n[0] && c.on[x + c.n[0] * (y + c.n[1] * z)] ? 1 : 0; }
-    const newtons = (k: number) => { const v = k * q * area; return v < 1 ? v.toFixed(2) : v.toFixed(1); }, moved = `${(r.drift * 100).toFixed(1)}%`, trips = `${r.trips.toFixed(1)} trips of the wind through the tunnel`, limit = t.allow ?? N * 1.5, f = finding({ id: `air-${t.id}`, name: t.name, value: N, limit, unit: "N", better: "less", says: `${some ? "The body" : bare ? "Without its fins it" : "It"} drags ${N < 1 ? N.toFixed(2) : N.toFixed(1)} N at ${Math.round(t.speed * 3.6)} km/h.${t.allow ? (N <= t.allow ? ` The flying sums allow ${t.allow.toFixed(1)}.` : ` The flying sums allow only ${t.allow.toFixed(1)}${N <= t.allow * 1.15 ? ". This tunnel can be 15% out, so that may be all it is" : ", so it will be slower than they say"}.`) : ""}${r.settled ? "" : ` It never quite settled: it was still running between ${newtons(r.low)} and ${newtons(r.high)} N, and this is the average.`}`, how: `A wind tunnel made of ${(nx * ny * nz).toLocaleString("en-GB")} cubes of ${c.h.toFixed(1)} mm`, sums: [["Drag number", (N / q / area).toFixed(2)], ["Pushing the air aside", `${push.toFixed(2)} N`], ["Air rubbing along it", `${rub.toFixed(2)} N`], ["Seen from the front", `${(area * 1e4).toFixed(0)} cm²`], ["Lift", `${(lift * q * area).toFixed(2)} N`], ["Settled", r.settled ? `to within ${moved} after ${trips}` : `no, it still moved ${moved} after ${trips}`], ["Pushed about sideways", `up to ${newtons(shake)} N most of the time, as it sheds swirls`]], limits: "Boxes, discs and other sharp-edged shapes read within about 20% of what's been measured, mostly low, and cones about 30% low. Smooth, slender bodies read low drag, as they should. A plain ball reads as it does in fast or rough air, when a smooth one in slower air drags about three times as much. The body is taken as solid, so air that goes in and cools things, or feeds an engine, isn't counted. Wings are worked out another way." });
-    return { findings: [f], sheet: { w, h: tall, data, hole, flow, lo: 0, hi: t.speed * 1.4, unit: "m/s", name: "Air speed through the middle, from the side", size: [w * c.h, tall * c.h], place: { at: up ? [-(c.lo[2] + (nz * c.h) / 2), -(c.lo[1] + (y + 0.5) * c.h), -(c.lo[0] + (nx * c.h) / 2)] : [-(c.lo[0] + (nx * c.h) / 2), -(c.lo[1] + (y + 0.5) * c.h), c.lo[2] + (nz * c.h) / 2], flip: true } } };
-  } finally { tun.free(); }
+type Windy = Test & { kind: "tunnel" };
+/** What goes in the tunnel. */
+function placed(b: Built, t: Windy) {
+  const some = b.m.items.some((x) => BODY.test(x.type)), bare = !some && b.m.items.some((x) => THIN.test(x.type)), up = (t.toward?.[2] ?? 0) > 0.5, c = solids(b, (type) => (some ? BODY.test(type) : !THIN.test(type)), t.toward); return { c, some, bare, up };
+}
+/** Speed, stickiness and stirring, in the tunnel's units. */
+const WIND = [0.08, 2e-5, 0.12] as const, trip = (c: Cubes) => Math.ceil(c.n[0] / WIND[0]), telling = (tell: Tell) => ({ tell: (x: number) => tell(x, x < 0.4 ? "The wind is settling" : "Measuring") });
+/** Somebody waiting for one study would rather wait this long than get a number that's 8% out by luck. In milliseconds. A slow tunnel is past it after the four trips it always makes. */
+const PATIENCE = 30000;
+function air(e: Engine, b: Built, t: Windy, tell: Tell, p = placed(b, t), wait = 0): Result {
+  const { c } = p, tun = new Tunnel(e, c, ...WIND); try { return shown(t, p, blow((n) => tun.run(n, c.frontal), trip(c), { ...telling(tell), wait }), tun.wind(1)); } finally { tun.free(); }
+}
+/** The same on the graphics chip. If the chip can't, or stops part way, the whole run is done again without it. */
+async function airSoon(e: Engine, b: Built, t: Windy, tell: Tell): Promise<Result> {
+  const p = placed(b, t), { c } = p; let tun: ChipTunnel | undefined, got: [Blown, Float32Array] | undefined;
+  try { const on = (tun = await ChipTunnel.on(e, c, ...WIND)); got = [await blowSoon((n) => on.run(n, c.frontal), trip(c), { ...telling(tell), wait: PATIENCE }), await on.wind()]; lately.how = "chip"; lately.why = ""; }
+  catch (x) { lately.how = "engine"; lately.why = x instanceof Error ? x.message : String(x); } finally { tun?.free(); }
+  return got ? shown(t, p, ...got) : air(e, b, t, tell, p, PATIENCE);
+}
+/** Turns what the tunnel measured into an answer and a picture. */
+function shown(t: Windy, { c, some, bare, up }: ReturnType<typeof placed>, { drag, lift, shake, ...r }: Blown, wind: ArrayLike<number>): Result {
+  const area = (c.frontal * c.h * c.h) / 1e6, q = 0.5 * 1.225 * t.speed ** 2; let first = c.n[0], last = 0; for (let i = 0; i < c.on.length; i++) if (c.on[i]) { const x = i % c.n[0]; first = Math.min(first, x); last = Math.max(last, x); }
+  const rub = rubbing((outside(c) * c.h * c.h) / 1e6, ((last + 1 - first) * c.h) / 1000, t.speed) * q, push = drag * q * area, N = push + rub, [nx, ny, nz] = [Math.ceil(c.n[0] / 4) * 4, c.n[1], c.n[2]], y = Math.floor(ny / 2), [w, tall] = up ? [nz, nx] : [nx, nz], data = new Float32Array(w * tall), hole = new Uint8Array(w * tall), flow = new Float32Array(w * tall * 2);
+  // A rocket stands on its tail, so its wind comes down from above and the picture is turned to match.
+  for (let z = 0; z < nz; z++) for (let x = 0; x < nx; x++) { const i = (x + nx * (y + ny * z)) * 3, k = up ? z + w * (nx - 1 - x) : x + w * z; data[k] = Math.hypot(wind[i], wind[i + 1], wind[i + 2]) * t.speed; flow[k * 2] = wind[up ? i + 2 : i]; flow[k * 2 + 1] = up ? -wind[i] : wind[i + 2]; hole[k] = x < c.n[0] && c.on[x + c.n[0] * (y + c.n[1] * z)] ? 1 : 0; }
+  const newtons = (k: number) => { const v = k * q * area; return v < 1 ? v.toFixed(2) : v.toFixed(1); }, /** Only the pushing part wobbles. The rubbing is a sum. */ off = Math.max(1, Math.ceil(((r.give * Math.abs(push)) / N) * 100)), give = `${off}%`, limit = t.allow ?? N * 1.5, f = finding({ id: `air-${t.id}`, name: t.name, value: N, limit, unit: "N", better: "less", says: `${some ? "The body" : bare ? "Without its fins it" : "It"} drags ${N < 1 ? N.toFixed(2) : N.toFixed(1)} N, give or take ${give}, at ${Math.round(t.speed * 3.6)} km/h.${t.allow ? (N <= t.allow ? ` The flying sums allow ${t.allow.toFixed(1)}${N > t.allow * 0.8 ? ". This tunnel reads up to 20% low on anything with sharp edges, so it may really be over" : ""}.` : ` The flying sums allow only ${t.allow.toFixed(1)}${N <= t.allow * 1.15 ? ". This tunnel can be 15% out, so that may be all it is" : ", so it will be slower than they say"}.`) : ""}${off <= 5 ? "" : ` The wind behind it hadn't evened out when time ran out. Another design has to beat this one by more than ${give} before that means anything.`}`, how: `A wind tunnel made of ${(nx * ny * nz).toLocaleString("en-GB")} cubes of ${c.h.toFixed(1)} mm`, sums: [["Drag number", (N / q / area).toFixed(2)], ["Pushing the air aside", `${push.toFixed(2)} N`], ["Air rubbing along it", `${rub.toFixed(2)} N`], ["Seen from the front", `${(area * 1e4).toFixed(0)} cm²`], ["Lift", `${(lift * q * area).toFixed(2)} N`], ["How steady", `within ${give} of its long average, 9 times in 10, after ${Math.round(r.trips)} trips of the wind through the tunnel`], ["Pushed about sideways", `up to ${newtons(shake)} N most of the time, as it sheds swirls`]], limits: "Boxes, discs and other sharp-edged shapes read within about 20% of what's been measured, mostly low, and cones about 30% low. Smooth, slender bodies read low drag, as they should. A plain ball reads as it does in fast or rough air, when a smooth one in slower air drags about three times as much. The body is taken as solid, so air that goes in and cools things, or feeds an engine, isn't counted. Wings are worked out another way." });
+  return { findings: [f], sheet: { w, h: tall, data, hole, flow, lo: 0, hi: t.speed * 1.4, unit: "m/s", name: "Air speed through the middle, from the side", size: [w * c.h, tall * c.h], place: { at: up ? [-(c.lo[2] + (nz * c.h) / 2), -(c.lo[1] + (y + 0.5) * c.h), -(c.lo[0] + (nx * c.h) / 2)] : [-(c.lo[0] + (nx * c.h) / 2), -(c.lo[1] + (y + 0.5) * c.h), c.lo[2] + (nz * c.h) / 2], flip: true } } };
 }

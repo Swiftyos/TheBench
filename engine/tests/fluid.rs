@@ -15,8 +15,10 @@ fn shape(n: [usize; 3], f: impl Fn(f64, f64, f64) -> bool) -> Vec<bool> { let mu
 }
 #[test] fn cube_in_fast_air() {
     let d = 12.0; let u = 0.08f32; let n = [96, 68, 68]; let s = shape(n, |x, y, z| (x - 30.0).abs() < d / 2.0 && (y - 34.0).abs() < d / 2.0 && (z - 34.0).abs() < d / 2.0);
-    let mut t = Tunnel::new(n[0], n[1], n[2], &s, u, 1e-5, 0.12, Edge::Open, Edge::Open); let (mut a, mut k) = (0.0, 0.0); for i in 0..12000 { t.step(); if i >= 3000 { a += t.number(d * d).x; k += 1.0; } }
-    known("wind tunnel", "drag number of a cube in fast air", a / k, 1.05, 0.2, "Hoerner 1965"); assert!(t.push(30 - 7, 34, 34) > 0.8, "wind stops on the front face: {}", t.push(30 - 7, 34, 34));
+    let mut t = Tunnel::new(n[0], n[1], n[2], &s, u, 1e-5, 0.12, Edge::Open, Edge::Open); let (mut a, mut k) = (0.0, 0.0); let (mut on, mut looks) = (0.0, 0.0);
+    // The wake takes about 12,000 steps to settle, and the push on the front swings, so both are averaged after that.
+    for i in 0..21000 { t.step(); if i >= 12000 { a += t.number(d * d).x; k += 1.0; if i % 250 == 0 { on += t.push(30 - 7, 34, 34); looks += 1.0; } } }
+    known("wind tunnel", "drag number of a cube in fast air", a / k, 1.05, 0.2, "Hoerner 1965"); let on = on / looks; println!("  push of the wind where it stops {on:.3}"); assert!(on > 0.8, "wind stops on the front face: {on}");
 }
 /// Drag number of a shape in fast air, given in widths from its middle, x along the wind. The average over the last two thirds of 55 widths of wind.
 fn fast(d: f64, half: f64, area: f64, floor: Edge, inside: impl Fn(f64, f64, f64) -> bool) -> f64 { let w = (d * 4.5) as usize / 2 * 2; let n = [(d * (half * 4.0 + 3.2)) as usize / 4 * 4, w, w]; let (cx, c) = ((d * (half + 1.6)).round(), w as f64 / 2.0); let s = shape(n, |x, y, z| inside((x - cx) / d, (y - c) / d, (z - c) / d)); let mut t = Tunnel::new(n[0], w, w, &s, 0.08, 1e-5, 0.12, Edge::Open, floor); let (mut a, mut k) = (0.0, 0.0); let all = (55.0 * d / 0.08) as usize; for i in 0..all { t.step(); if i > all / 3 { a += t.number(area * d * d).x; k += 1.0; } } a / k }
@@ -39,6 +41,10 @@ const ROUND: f64 = std::f64::consts::PI / 4.0;
 #[test] fn standing_on_the_road_feels_no_weight_of_still_air() {
     // A flat block on the road. Counting the weight of the air on top, with none underneath, gave a push down of over 100.
     let n = [64, 40, 24]; let s = shape(n, |x, y, z| (x - 24.0).abs() < 6.0 && (y - 20.0).abs() < 6.0 && z < 4.0); let mut t = Tunnel::new(n[0], n[1], n[2], &s, 0.08, 1e-5, 0.12, Edge::Open, Edge::Road); let (mut a, mut k) = (engine::math::V3::ZERO, 0.0); for i in 0..4000 { t.step(); if i > 1500 { a += t.number(144.0); k += 1.0; } } let z = a.z / k; println!("  lift {z:.3}"); assert!(z.abs() < 1.5, "{z}");
+}
+#[test] fn a_tight_tunnel_holds() {
+    // A small block with the tunnel's edges close round it, in thin air. The sums once broke here after about 5,000 steps.
+    for thick in [2e-5f32, 1e-5, 1e-4] { let n = [20, 16, 16]; let s = shape(n, |x, y, z| (x - 7.5).abs() < 2.0 && (y - 8.5).abs() < 2.0 && (z - 8.5).abs() < 2.0); let mut t = Tunnel::new(n[0], n[1], n[2], &s, 0.08, thick, 0.12, Edge::Open, Edge::Open); for i in 0..12000 { t.step(); let c = t.number(9.0).norm(); assert!(c.is_finite() && (i < 1500 || c < 40.0), "{thick}: {c} at step {i}"); } }
 }
 #[test] fn odd_shapes_never_blow_up() {
     // Lumps, plates and single cells, in thick and thin air, at every sort of edge. The first tunnel broke down on one in four of these.

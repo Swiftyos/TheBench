@@ -177,7 +177,11 @@ That makes `dist-desktop/Bench.app`. It needs Rust, Node 22 and Xcode's command 
 
 The page doesn't have to know about its designs being files. In the app's build, `src/bench/desk/start.ts` is put in front of it and keeps its list and the files the same.
 
-The wind tunnel runs natively in the app, on up to eight cores, behind the same `Tunnel` the page already uses. The answers are the same to the last bit.
+The wind tunnel runs natively in the app, behind the same `Tunnel` the page already uses.
+
+- It runs on the Mac's graphics chip, through Metal. The answers differ a little from the engine's own. Over the first few hundred steps that's a few parts in a million. Later the swirls in a wake go their own way, as they do after any tiny change, and only the averages agree.
+- It runs on up to eight cores instead if the tunnel has fewer than 20,000 cells, or the chip has no room, or it fails. Those answers are the engine's to the last bit. If the chip fails part way, the cores start again from the beginning, and the chip is left alone until the app is opened again.
+- `BENCH_METAL=0` turns the chip off.
 
 ### Who can reach what
 
@@ -204,12 +208,13 @@ The rules stay in one place, the TypeScript in `src/bench/mcp/`. Rust only carri
 | File | What's in it |
 | --- | --- |
 | `desktop/src/app.rs` | The window, the panel, the menus, and what the pages may ask for. |
-| `desktop/src/cocoa.rs` | All the unsafe code: AppKit, WebKit, JavaScriptCore and a few calls to the C library, with safe functions over them. |
+| `desktop/src/cocoa.rs` | All the unsafe code: AppKit, WebKit, Metal, JavaScriptCore and a few calls to the C library, with safe functions over them. |
 | `desktop/src/door.rs`, `site.rs` | HTTP on 127.0.0.1, and the page's own files. |
 | `desktop/src/pipe.rs` | `--mcp`. |
 | `desktop/src/brain.rs`, `hands.rs`, `lend.rs` | Run the TypeScript, start the tools' program, and lend both the few things they need from the system. |
 | `desktop/src/mind.rs`, `src/bench/desk/mind.ts` | Find models and the program for them, start one and stop it. The first looks and starts, the second decides. |
 | `desktop/src/desk.rs`, `tunnel.rs` | Designs and saved files, and the wind tunnel on several cores. |
+| `desktop/src/chip.rs` | The wind tunnel on the graphics chip. The sums themselves come from `engine/src/chip.rs`. |
 | `src/bench/desk/gate.ts`, `hands.ts` | The TypeScript side of the door and of the tools' program. |
 | `src/bench/desk/tools.ts` | Which tools the app offers. Keep it the same as `scripts/bench-mcp.ts`. |
 | `src/bench/desk/clients.ts` | What each AI app is given. Keep it the same as [mcp.md](mcp.md#connect-a-client). A test compares the names. |
@@ -224,7 +229,7 @@ pnpm exec vitest run tests/benchDesk.test.ts
 BENCH_APP=$PWD/desktop/target/probe/Bench.app/Contents/MacOS/Bench pnpm exec vitest run --config desktop/vitest.config.ts
 ```
 
-The first checks the Rust, and holds the wind tunnel to the engine's own answers bit by bit. The third drives the app itself, with a pretend model server. The last puts the checks in `tests/benchMcp.test.ts`, unchanged, to the Rust listener. The copy for tests shows nothing on the screen, never takes the keyboard, starts no real model, and keeps everything in the folder that `BENCH_HOME` names.
+The first checks the Rust. It holds the wind tunnel on several cores to the engine's own answers bit by bit, and the one on the graphics chip to the engine and to published answers. Without a chip it says so and passes over those. `BENCH_TIME=1`, with `says_how_long -- --nocapture` at the end, shows how fast each is. The third drives the app itself, with a pretend model server. The last puts the checks in `tests/benchMcp.test.ts`, unchanged, to the Rust listener. The copy for tests shows nothing on the screen, never takes the keyboard, starts no real model, and keeps everything in the folder that `BENCH_HOME` names.
 
 ## What it can't do yet
 

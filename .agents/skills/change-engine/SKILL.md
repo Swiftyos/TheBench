@@ -21,7 +21,8 @@ To move a TypeScript solver here, keep the old one until the new one matches it 
 3. **Test:** `cargo test --release --manifest-path engine/Cargo.toml`. Add `--test solid` for one file.
 4. **Rebuild:** `sh scripts/build-engine.sh`. With `check` it runs the known-answer tests and refreshes the proof table shown in the app. Commit `engine.wasm` with the source it came from.
 5. **Test the Mac app's copy:** `cargo test --release --manifest-path desktop/Cargo.toml`. The wind tunnel must match to the last bit.
-6. **Judge it:** `node scripts/judge/judge.mjs --mine engine src/bench/sim`.
+6. **If you changed the wind tunnel** (`fluid.rs`), make the same change in `chip.rs`, which holds its sums for graphics chips. Then run `node scripts/chip/check.mjs`, and again with `--in mac`. It holds the chip to Rust and to the published answers.
+7. **Judge it:** `node scripts/judge/judge.mjs --mine engine src/bench/sim`.
 
 ## Making it faster
 

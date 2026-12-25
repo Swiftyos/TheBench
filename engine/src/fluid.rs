@@ -34,10 +34,14 @@ use lanes::L;
 
 /// The nineteen ways air can hop: stay, six faces, twelve edges. Opposites sit next to each other.
 pub const HOP: [[i32; 3]; 19] = [[0, 0, 0], [1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1], [1, 1, 0], [-1, -1, 0], [1, -1, 0], [-1, 1, 0], [1, 0, 1], [-1, 0, -1], [1, 0, -1], [-1, 0, 1], [0, 1, 1], [0, -1, -1], [0, 1, -1], [0, -1, 1]];
-const W: [f32; 19] = [1.0 / 3.0, 1.0 / 18.0, 1.0 / 18.0, 1.0 / 18.0, 1.0 / 18.0, 1.0 / 18.0, 1.0 / 18.0, 1.0 / 36.0, 1.0 / 36.0, 1.0 / 36.0, 1.0 / 36.0, 1.0 / 36.0, 1.0 / 36.0, 1.0 / 36.0, 1.0 / 36.0, 1.0 / 36.0, 1.0 / 36.0, 1.0 / 36.0, 1.0 / 36.0];
+pub const W: [f32; 19] = [1.0 / 3.0, 1.0 / 18.0, 1.0 / 18.0, 1.0 / 18.0, 1.0 / 18.0, 1.0 / 18.0, 1.0 / 18.0, 1.0 / 36.0, 1.0 / 36.0, 1.0 / 36.0, 1.0 / 36.0, 1.0 / 36.0, 1.0 / 36.0, 1.0 / 36.0, 1.0 / 36.0, 1.0 / 36.0, 1.0 / 36.0, 1.0 / 36.0, 1.0 / 36.0];
 const fn back(i: usize) -> usize { if i == 0 { 0 } else if i % 2 == 1 { i + 1 } else { i - 1 } }
 /// The same hop seen in a level mirror.
 pub fn mirror(i: usize) -> usize { let h = HOP[i]; HOP.iter().position(|o| *o == [h[0], h[1], -h[2]]).unwrap_or(0) }
+
+/// How much of its pressure the air keeps at each step in the last four cells of a row, where it leaves.
+/// Held harder than this, the edge pushes back on the wake: at 0.9 a round bar's drag drops by 1.4%.
+pub const EASED: [f32; 4] = [1.0, 1.0, 1.0, 0.997];
 
 /// What the edges of the tunnel do.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -45,12 +49,16 @@ pub enum Edge { /** Open air moving with the wind. */ Open, /** Wraps round, for
 
 /// The open air round the tunnel, and what the shape does to it. From far off a thing looks like a spring of air, as strong as its drag, and a pair of opposite springs that push the wind round its bulk. If it lifts it leaves swirls too.
 #[derive(Clone)] pub struct Around { speed: f32, sides: Edge, floor: Edge, /** How deep a slice of something that goes on for ever is. */ deep: f64, /** Its cells, its middle, how wide it is to the wind and how long. */ bulk: f64, mid: V3, wide: f64, long: f64, /** The push on it, evened out over the last few widths of wind. */ slow: V3 }
+/// The parts of `Around` that another version of these sums needs.
+pub struct Numbers { pub deep: f64, pub bulk: f64, pub mid: V3, pub wide: f64, pub slow: V3 }
 impl Around {
     pub fn new(n: [usize; 3], solid: &[bool], speed: f32, sides: Edge, floor: Edge) -> Around {
         let deep = if floor == Edge::Wrap { n[2] } else if sides == Edge::Wrap { n[1] } else { 1 } as f64; let mut a = Around { speed, sides, floor, deep, bulk: 0.0, mid: V3::ZERO, wide: 0.0, long: 0.0, slow: V3::ZERO };
         let (mut first, mut last, mut front) = (usize::MAX, 0, 0); for z in 0..n[2] { for y in 0..n[1] { let mut any = false; for x in 0..n[0] { if solid[x + n[0] * (y + n[1] * z)] { any = true; a.bulk += 1.0; a.mid += V3 { x: x as f64, y: y as f64, z: z as f64 }; first = first.min(x); last = last.max(x); } } if any { front += 1; } } }
         if a.bulk > 0.0 { a.mid = a.mid * (1.0 / a.bulk); a.long = (last + 1 - first) as f64; a.wide = if a.flat() { front as f64 / deep } else { (front as f64).sqrt() }; a.slow.x = 0.5 * (speed as f64).powi(2) * front as f64; } a
     }
+    /// Its own numbers, for the graphics version in `chip.rs`.
+    pub fn numbers(&self) -> Numbers { Numbers { deep: self.deep, bulk: self.bulk, mid: self.mid, wide: self.wide, slow: self.slow } }
     fn flat(&self) -> bool { self.sides == Edge::Wrap || self.floor == Edge::Wrap }
     /// How freely air slides along it, 0 to 1: fully once the slow air at its far end (Blasius, 5 √(νx/u)) is thinner than a cell, and not at all from two cells.
     pub fn slides(&self, thick: f32) -> f32 { (2.0 - 5.0 * (thick as f64 * self.long / self.speed as f64).sqrt()).clamp(0.0, 1.0) as f32 }
@@ -108,6 +116,8 @@ impl Tunnel {
         for z in 0..nz + 2 { for y in 0..ny + 2 { for x in 0..nx + 1 { if x == 0 || (sides != Edge::Wrap && (y == 0 || y == ny + 1)) || (floor != Edge::Wrap && (z == 0 || z == nz + 1)) { t.rim.push(((x + t.sx * y + t.sxy * z) as u32, rest)); } } } }
         t.blow(); t
     }
+    /// How the tunnel was laid out: the links, which way the surface faces beside each linked cell in turn, the solid cells, and the ones round the outside. For checking `chip.rs` against.
+    pub fn laid(&self) -> (&[(u32, u32, u8)], &[[f32; 3]], &[u32], Vec<u32>) { (&self.links, &self.faces, &self.cells, self.rim.iter().map(|r| r.0).collect()) }
     /// Where a cell is, counted from the first one inside.
     fn place(&self, c: usize) -> [i32; 3] { [(c % self.sx) as i32 - 1, (c % self.sxy / self.sx) as i32 - 1, (c / self.sxy) as i32 - 1] }
     /// Works out afresh what blows in round the outside.
@@ -136,6 +146,7 @@ impl Tunnel {
         let off: [isize; 19] = std::array::from_fn(|i| -(HOP[i][0] as isize) - HOP[i][1] as isize * sx - HOP[i][2] as isize * sxy);
         let (fp, gp) = (self.f.v.as_ptr(), self.g.v.as_mut_ptr()); let f: [*const f32; 19] = std::array::from_fn(|i| unsafe { fp.add(self.f.o + i * self.f.s) }); let g: [*mut f32; 19] = std::array::from_fn(|i| unsafe { gp.add(self.g.o + i * self.g.s) });
         let (k0, k1, k2) = (L::all(1.0 / 3.0), L::all(1.0 / 18.0), L::all(1.0 / 36.0)); let (c3, c45, c15, two) = (L::all(3.0), L::all(4.5), L::all(1.5), L::all(2.0));
+        let eased = unsafe { L::get(EASED.as_ptr()) };
         for z in 0..nz { for y in 0..ny {
             let row = 1 + sx as usize * (y + 1) + sxy as usize * (z + 1); let mut x = 0;
             while x < nx {
@@ -143,8 +154,9 @@ impl Tunnel {
                 let q: [L; 19] = std::array::from_fn(|i| unsafe { L::get(f[i].offset((row + x) as isize + off[i])) });
                 // Stored as the difference from still air, which keeps small forces from drowning in rounding. Opposite hops are worked out in pairs.
                 let (s1, m1, s3, m3, s5, m5) = (q[1] + q[2], q[1] - q[2], q[3] + q[4], q[3] - q[4], q[5] + q[6], q[5] - q[6]); let (s7, m7, s9, m9, sb, mb) = (q[7] + q[8], q[7] - q[8], q[9] + q[10], q[9] - q[10], q[11] + q[12], q[11] - q[12]); let (sd, md, sf, mf, sh, mh) = (q[13] + q[14], q[13] - q[14], q[15] + q[16], q[15] - q[16], q[17] + q[18], q[17] - q[18]);
+                // Where the wind leaves, its pressure is eased back to that of open air. With nothing to hold it, it drifts, a thing standing on the road takes that for lift, and the edges answer the lift.
                 let dr = q[0] + s1 + s3 + s5 + s7 + s9 + sb + sd + sf + sh;
-                let ux = m1 + m7 + m9 + mb + md; let uy = m3 + m7 - m9 + mf + mh; let uz = m5 + mb - md + mf - mh; let base = dr - c15 * (ux * ux + uy * uy + uz * uz);
+                let ux = m1 + m7 + m9 + mb + md; let uy = m3 + m7 - m9 + mf + mh; let uz = m5 + mb - md + mf - mh; let dr = if x + 4 == nx { dr * eased } else { dr }; let base = dr - c15 * (ux * ux + uy * uy + uz * uz);
                 // Even and odd halves of the balanced state for each pair.
                 let even = |w: L, cu: L| w * (base + c45 * cu * cu); let odd = |w: L, cu: L| w * (c3 * cu);
                 let (xpy, xmy, xpz, xmz, ypz, ymz) = (ux + uy, ux - uy, ux + uz, ux - uz, uy + uz, uy - uz);
@@ -152,10 +164,11 @@ impl Tunnel {
                 let n = [s1 - two * e[0], s3 - two * e[1], s5 - two * e[2], s7 - two * e[3], s9 - two * e[4], sb - two * e[5], sd - two * e[6], sf - two * e[7], sh - two * e[8]];
                 let (xy, xz, yz) = (n[3] - n[4], n[5] - n[6], n[7] - n[8]); let (a, b, c) = (n[3] + n[4], n[5] + n[6], n[7] + n[8]); let (xx, yy, zz) = (n[0] + a + b, n[1] + a + c, n[2] + b + c);
                 // Ripples that carry no stress are dropped, which keeps thin air steady round odd shapes (Latt and Chopard 2006).
-                let third = (xx + yy + zz) * k0; let quart = half * half; let (axy, axz, ayz) = (two * xy, two * xz, two * yz); let (pxy, pxz, pyz) = (xx + yy - third, xx + zz - third, yy + zz - third); let m = [half * (xx - third), half * (yy - third), half * (zz - third), quart * (pxy + axy), quart * (pxy - axy), quart * (pxz + axz), quart * (pxz - axz), quart * (pyz + ayz), quart * (pyz - ayz)];
+                // Air this slow hardly squeezes, so any squeezing is dropped as well. Left in, it bounced back almost whole at each step, and in a tight tunnel it grew until the sums broke.
+                let third = (xx + yy + zz) * k0; let (xx, yy, zz) = (xx - third, yy - third, zz - third); let quart = half * half; let (axy, axz, ayz) = (two * xy, two * xz, two * yz); let (pxy, pxz, pyz) = (xx + yy, xx + zz, yy + zz); let m = [half * xx, half * yy, half * zz, quart * (pxy + axy), quart * (pxy - axy), quart * (pxz + axz), quart * (pxz - axz), quart * (pyz + ayz), quart * (pyz - ayz)];
                 let mag = (xx * xx + yy * yy + zz * zz + two * (xy * xy + xz * xz + yz * yz)).root(); let tau = half * (tau0 + (tau0 * tau0 + c18 * mag).root()); let om = one / tau; let keep = one - om; let on = share * (one / (half + magic / (tau - half))) + rough;
                 unsafe {
-                    let at = row + x; (k0 * base - keep * c15 * third).put(g[0].add(at));
+                    let at = row + x; (k0 * base).put(g[0].add(at));
                     macro_rules! pair { ($($k:tt)*) => { $( { let i = 1 + 2 * $k; let d = q[i] - q[i + 1]; let a = e[$k] + half * keep * m[$k]; let b = half * d - half * on * (d - two * o[$k]); (a + b).put(g[i].add(at)); (a - b).put(g[i + 1].add(at)); } )* } }
                     pair!(0 1 2 3 4 5 6 7 8);
                 }
