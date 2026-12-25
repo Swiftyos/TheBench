@@ -171,13 +171,13 @@ describe("with me deciding", () => {
 });
 
 /** Words, all the way through the studio, with a model that never has an answer. */
-async function heard(p: Plan, words: string) {
-  const was = new Map(knobs(p).map((x) => [x.key, x.now])), g = change({ kernel: k, e, improve: false, mind: { name: "a script", ask: async () => ({}) }, only: true } as never, p, words); let r = await g.next(), state = ""; for (; !r.done; r = await g.next()) if (r.value.kind === "done") state = r.value.state;
-  return { state, plan: r.value!, prints: r.value!.prints, moved: knobs(r.value!).filter((x) => was.has(x.key) && was.get(x.key) !== x.now).map((x) => x.key), log: r.value!.log.slice(p.log.length) };
+async function heard(p: Plan, words: string, only: true | undefined = true) {
+  const was = new Map(knobs(p).map((x) => [x.key, x.now])), g = change({ kernel: k, e, improve: false, mind: { name: "a script", ask: async () => ({}) }, only } as never, p, words); let r = await g.next(), state = "", no = ""; for (; !r.done; r = await g.next()) if (r.value.kind === "done") state = r.value.state; else if (r.value.kind === "refused") no = r.value.says; if (!r.value) return { no, state, plan: null as never, prints: undefined, moved: [], log: [] };
+  return { no, state, plan: r.value!, prints: r.value!.prints, moved: knobs(r.value!).filter((x) => was.has(x.key) && was.get(x.key) !== x.now).map((x) => x.key), log: r.value!.log.slice(p.log.length) };
 }
 describe("words with me deciding", () => {
   /** How many of each part it's built with. */ const parts = (p: Plan, name: RegExp) => build(k, e, p).m.items.filter((i) => name.test(i.name)).length, wardrobe = (ask: string, extras: Plan["extras"]): Plan => ({ ...drone(), ask, name: "It", blurb: "", works: "", sort: "furniture", way: "cabinet", extras, tune: {}, locked: [], log: [] });
-  /** What the Bench says moved along, and what really did. */ const along = (a: Awaited<ReturnType<typeof heard>>, asked: string[]) => { const names = knobs(a.plan).filter((x) => a.moved.includes(x.key) && !asked.includes(x.key)).map((x) => x.name); expect(a.log.filter((x) => x.who === "bench" && x.what !== "Kind of drone").map((x) => x.what).sort()).toEqual(names.sort()); return names; };
+  /** What the Bench says moved along, and what really did. */ const along = (a: Awaited<ReturnType<typeof heard>>, asked: string[]) => { const names = knobs(a.plan).filter((x) => a.moved.includes(x.key) && !asked.includes(x.key)).map((x) => x.name); expect(a.log.filter((x) => x.who === "bench" && x.what !== "Kind of drone").map((x) => x.what).sort()).toEqual(names.sort()); /* The kind of drone it says is the one it is. */ for (const x of a.log.filter((y) => y.what === "Kind of drone")) expect(x.pick).toContain(`${knobs(a.plan).find((y) => y.key === "prop")!.now} inch propellers`); return names; };
   it("change nothing more to make it pass, and say so when it fails", async () => {
     const a = await heard(ready("insulated-bottle"), "It has to weigh under 100 g"); expect(a.state).toBe("stop"); expect(a.moved).toEqual([]); expect(a.log.map((x) => x.who)).toEqual(["you"]);
     /* A limit on its weight asks for another frame. */ const z = await heard(drone(), "It has to weigh under 150 g"); expect(z.state).toBe("stop"); expect(z.moved).toContain("limit"); expect(z.moved).not.toContain("camera"); expect(along(z, ["limit"])).toContain("Frame");
@@ -185,7 +185,15 @@ describe("words with me deciding", () => {
   it("really put a part on or take it off", async () => {
     const w = wardrobe("a wardrobe", ["doors", "rail"]), a = await heard(w, "add a drawer"); expect(parts(w, /drawer/i)).toBe(0); expect(parts(a.plan, /drawer/i)).toBeGreaterThan(0); along(a, []);
     const z = await heard(w, "take the doors off"); expect(parts(w, /door/i)).toBeGreaterThan(0); expect(parts(z.plan, /door/i)).toBe(0); along(z, []);
-    /* Doors want a deeper case than books do. */ const s = await heard(wardrobe("a bookshelf", ["shelves"]), "add doors"); expect(parts(s.plan, /door/i)).toBeGreaterThan(0); expect(along(s, [])).toContain("Depth");
+  }, 30000);
+  it("leave everything else as it was when a part goes on or comes off", async () => {
+    const size = (p: Plan) => { const b = build(k, e, p); return b.hi.map((v, i) => Math.round(v - b.lo[i])); };
+    /* The usual cupboard with doors is lower and deeper than the usual bookshelf. Nobody asked for that. */ const shelf = wardrobe("a bookshelf", ["shelves"]), s = await heard(shelf, "add doors"); expect(parts(s.plan, /door/i)).toBeGreaterThan(0); /* How many doors is the doors' own setting. */ expect(along(s, [])).toEqual(["Doors"]); const [a, b] = [size(shelf), size(s.plan)]; expect(b[2]).toBe(a[2]); expect(Math.abs(b[1] - a[1])).toBeLessThan(5);
+    const d = await heard(drone(), "take the camera off"); expect(d.moved.filter((x) => !["camera", "eye"].includes(x))).toEqual([]); expect(d.log.filter((x) => x.who === "bench" && !/camera/i.test(x.what))).toEqual([]);
+  }, 30000);
+  it("aren't said to be done when this one doesn't come like that", async () => {
+    for (const only of [true, undefined] as const) for (const n of [5, 7, 12]) { const r = await heard(drone(), `${n} inch propellers`, only); expect(r.plan, String(n)).toBeNull(); expect(r.no).toMatch(/^Propeller size can only be 6 inch or 9 inch on this one, and it's 6 inch now\.$/); }
+    /* What can be done beside it still is. */ const r = await heard(drone(), "make it black with 7 inch propellers"); expect(r.plan).not.toBeNull(); expect(r.moved).toEqual([]); expect(r.log.map((x) => x.what)).toContain("Left off"); expect(r.log.some((x) => x.who === "you" && x.what === "Propeller size")).toBe(false);
   }, 30000);
   it("get what they ask for, and hear which settings went along with it", async () => {
     const a = await heard(drone(), "use an fpv camera"), now = (p: Plan, key: string) => knobs(p).find((x) => x.key === key)!.now; expect(now(a.plan, "eye")).toBe("fpv"); expect(along(a, ["eye"])).toContain("Frame");
@@ -193,7 +201,7 @@ describe("words with me deciding", () => {
     /* The frame was the Bench's own choice, so bigger propellers may have another. */ const f = await heard({ ...drone(), extras: [], tune: { eye: "fpv", frame: "flat-plate", prop: "5" }, locked: [] }, "15 inch propellers"); expect(now(f.plan, "prop")).toBe("16"); expect(along(f, ["prop"])).toContain("Frame");
   }, 30000);
   it("hear it when what they ask for doesn't go with what they've set", async () => {
-    const a = await heard({ ...turn(drone(), { frame: "folding" }), locked: [...drone().locked, "frame"] }, "15 inch propellers"); expect(a.moved).toEqual([]); expect(a.log.filter((x) => x.who === "bench")).toMatchObject([{ what: "Propeller size", pick: "6 inch, slow and quiet", because: "It can't be what you asked for with the rest as it is" }]);
+    const a = await heard({ ...turn(drone(), { frame: "folding" }), locked: [...drone().locked, "frame"] }, "15 inch propellers"); /* Nothing changes, and they're told what it can be. */ expect(a.plan).toBeNull(); expect(a.no).toBe("Propeller size can only be 6 inch or 9 inch on this one, and it's 6 inch now.");
   }, 30000);
   it("don't thicken a printed part that nobody asked about", async () => { const a = await heard({ ...ready("robot-dog"), prints: undefined }, "Call it Rex"); expect(a.prints).toBeUndefined(); expect(a.log.map((x) => x.what)).toEqual(["Name"]); }, 30000);
 });

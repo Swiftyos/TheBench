@@ -131,11 +131,12 @@ export type Wanted = { thing: string; works?: string; /** Its other names. */ al
 const asking = (ask: string, w: Wanted) => { const own = ask.replace(/\s+/g, " ").trim().slice(0, 400); return `${w.thing}${w.works ? `: ${w.works}` : ""}${own && own.toLowerCase() !== w.thing.toLowerCase() ? `\nTheir words: ${own}` : ""}`; };
 /** The question, with what they want at the end of it. */
 export const askDrawing = (ask: string, w: Wanted): Turn[] => [{ role: "system", content: DRAW }, ...DRAWN.flatMap(([q, a]): Turn[] => [{ role: "user", content: q }, { role: "assistant", content: a }]), { role: "user", content: asking(ask, w) }];
-/** What the first line of a program can be. Anything before that is chat, and gets cut off. */
-const BEGINS = /^(?:[a-z_$][\w$]*\s*=|\/[/*]|(?:module|function)\b|(?:place|holds|piece|opens|slides|turns|for|if|let|translate|rotate|scale|mirror|multmatrix|resize|color|union|difference|intersection|hull|minkowski|group|render)\s*\()/im;
-/** The program in what it wrote, without the fence or the chat round it. Null when there's no drawing in it. */
+/** What the first line of a program can be, in small letters as they're written there: "Color (walnut) is up to you" is chat. A program may start with a part of its own, which it only says how to draw further down. Any other call that ends as code does is code too: a slip in it gets named, where cutting it off would lose a part without a word. */
+const FIRST = "place|holds|piece|opens|slides|turns|for|if|let|translate|rotate|scale|mirror|multmatrix|resize|color|union|difference|intersection|hull|minkowski|group|render|cube|sphere|cylinder|polyhedron|linear_extrude|rotate_extrude|sweep|loft|row|ring|grid|both", begins = (t: string) => new RegExp(`^(?:[A-Za-z_$][\\w$]*\\s*=(?!=)|/[/*]|(?:module|function)\\s+\\w+\\s*\\(|\\{\\s*$|[{#%!]?[ \\t]*(?:${[FIRST, ...[...t.matchAll(/\bmodule\s+([A-Za-z_]\w*)/g)].map((m) => m[1])].join("|")})\\s*\\(|[{#%!]?[ \\t]*[A-Za-z_]\\w*[ \\t]*\\([^\\n]*[;{}][ \\t]*(?://[^\\n]*)?$)`, "m");
+/** The program in what it wrote, without the fence or the chat round it. Null when there's no drawing in it. Nothing is cut off one that can be read as it is. */
 export function programIn(text: string): string | null {
-  const said = text.replace(/<think>[\s\S]*?<\/think>/g, ""), fence = said.match(/```[a-z]*\s*\n([\s\S]*?)(?:```|$)/i), t = (fence ? fence[1] : said).trim(), from = fence ? 0 : t.search(BEGINS); return /\bpiece\s*\(/.test(t) ? t.slice(Math.max(0, from)).trim() : null;
+  const said = text.replace(/<think>[\s\S]*?<\/think>/g, ""), fence = said.match(/```[a-z]*\s*\n([\s\S]*?)(?:```|$)/i), t = (fence ? fence[1] : said).trim(); if (!/\bpiece\s*\(/.test(t)) return null; if (fence) return t;
+  try { draw(t); return t; } catch { return t.slice(Math.max(0, t.search(begins(t)))).trim(); }
 }
 
 // ---- what it's told, word for word as it was measured ----

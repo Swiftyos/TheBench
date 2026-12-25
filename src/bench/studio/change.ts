@@ -48,6 +48,8 @@ const stuck = (p: Plan, k: Knob): string => {
   for (const o of knobs(p)) if ("pick" in o && o.key !== k.key) for (const [id, label] of Object.entries(o.pick)) { if (id === o.now) continue; const then = knobs(turn(p, { [o.key]: id })).find((x) => x.key === k.key), more = then && "pick" in then ? Object.entries(then.pick).filter(([x]) => x !== k.now).map(([, s]) => small(s)) : []; if (more.length) return `${only} With the ${o.name.toLowerCase()} "${small(label)}" it could also be ${more.length < 2 ? more[0] : `${more.slice(0, -1).join(", ")} or ${more.at(-1)}`}.`; }
   return only;
 };
+/** What a setting can be, for somebody who asked for something else. */
+const offers = (p: Plan, k: Knob & { pick: Record<string, string> }): string => { const brief = (id: string) => (k.pick[id] ?? id).split(",")[0], l = Object.keys(k.pick).map(brief); return l.length < 2 ? stuck(p, k) : `${k.name} can only be ${l.slice(0, -1).join(", ")} or ${l.at(-1)} on this one, and it's ${brief(String(k.now))} now.`; };
 const askPart = (p: Plan, open: Extra[], words: string): Question => ({ id: "part", messages: [{ role: "user", content: `${p.name}: ${p.works || p.blurb}\nThe person says: "${words}"\n\nWhich part is that?\n${open.map((x) => `- ${x}: ${EXTRAS[x]}`).join("\n")}\n- none: it isn't here\n\nReply with JSON: {"because": "a few words", "pick": "one of the names above"}` }], schema: { type: "object", additionalProperties: false, required: ["because", "pick"], properties: { because: { type: "string", maxLength: 90 }, pick: { type: "string", enum: [...open, "none"] } } } });
 
 export async function* change(b: Bench, was: Plan, whole: string, /** The piece or the part they're pointing at. */ piece?: string): AsyncGenerator<Event, Plan | null> {
@@ -67,18 +69,20 @@ export async function* change(b: Bench, was: Plan, whole: string, /** The piece 
   const can = partsFor(plan), cant: Extra[] = [], barred: { name: string; why: string }[] = [];
   for (const { c, off } of clauses(t)) { const said = plan.sort === "aircraft" ? flown(c, partsIn(c)) : partsIn(c); for (const x of off ? [...new Set([...ruledOut(c), ...said])] : said) { if (plan.way === "work arm" && ["camera", "ai", "grip"].includes(x)) continue; /* heard below, with where each camera goes */ if (!can.includes(x)) { if (!off && !SEEN.includes(x)) cant.push(x); continue; } const on = hasPart(plan, x); if (off && on) { plan = withPart(plan, x, false); yield put("you", "Taken off", partName(plan, x)); } else if (!off && !on) { const no = whyNot(b.e, plan, x); if (no) { barred.push(no); continue; } plan = withPart(plan, x, true); yield put("you", "Added", partName(plan, x)); } } }
   // ---- numbers, sizes and named choices ----
-  let rest = words; if (plan.sort === "arm" && plan.way === "work arm") {
+  let rest = words; const /** Choices they named that this one doesn't come in. */ wont: string[] = []; if (plan.sort === "arm" && plan.way === "work arm") {
     const told = cobotGoal(again(whole), true); if (Object.keys(told).length) rest = spare(again(whole), told); for (const [id, h] of Object.entries(told)) { const k = knobs(plan).find((y) => y.key === id); if (!k || (k.now === h.v && !["payload", "reach"].includes(id))) continue; plan = { ...turn(plan, { [id]: h.v }), locked: [...new Set([...plan.locked, id])] }; yield put("you", k.name, "pick" in k ? k.pick[String(h.v)] ?? String(h.v) : "yes" in k ? (h.v ? "yes" : "no") : say(Number(h.v), (k as { unit?: string }).unit ?? "")); }
     const held = promised(told); if (held.length) plan = { ...plan, brief: { ...plan.brief, musts: [...plan.brief.musts.filter((m) => !held.some((y) => y.id === m.id)), ...held] } };
   }
   if (plan.sort === "aircraft" && plan.way === "drone") {
     /* A drone's new job can call for another kind of drone, so what followed from the old one is worked out afresh. Only what they asked for stays, and a new load outranks an old frame. Somebody who sets every number keeps the ones they set, whatever the load. */
-    const told = Object.fromEntries(Object.entries(droneGoal(whole)).filter(([id]) => id !== "camera" && id !== "minutes")) as ReturnType<typeof droneGoal>, loaded = !b.only && ("kit" in told || "payload" in told);
-    if (Object.keys(told).length) {
+    const all = Object.fromEntries(Object.entries(droneGoal(whole)).filter(([id]) => id !== "camera" && id !== "minutes")) as ReturnType<typeof droneGoal>, before = plan;
+    /* A choice this drone doesn't offer is left out, and the rest is worked out again without it. So nothing else is changed for it, and it's never said to be done. */
+    for (let told = all; Object.keys(told).length; ) { const loaded = !b.only && ("kit" in told || "payload" in told); plan = before;
       if (jobbed(told) || loaded || "prop" in told) { const goes = (id: string) => (["frame", "prop", "rotors", "sense"].includes(id) && (loaded || !plan.locked.includes(id))) || (["kit", "eye", "limit"].includes(id) && loaded) || (id === "minutes" && !plan.locked.includes(id)); plan = { ...plan, tune: Object.fromEntries(Object.entries(plan.tune).filter(([id]) => !goes(id))), locked: plan.locked.filter((id) => !goes(id)), brief: { ...plan.brief, musts: plan.brief.musts.filter((m) => !(m.id === "kg" && loaded)) } }; }
-      plan = { ...turn(plan, Object.fromEntries(Object.entries(told).map(([id, h]) => [id, h.v]))), locked: [...new Set([...plan.locked, ...Object.keys(told)])] }; for (const [id, h] of Object.entries(told)) { const k = knobs(plan).find((y) => y.key === id); if (k) yield put("you", k.name, "pick" in k ? k.pick[String(h.v)] ?? String(h.v) : say(Number(h.v), (k as { unit?: string }).unit ?? "")); }
-      const held = heldTo(told); if (Object.keys(told).length) rest = leftOver(whole, told); plan = { ...plan, brief: { ...plan.brief, musts: [...plan.brief.musts.filter((m) => !held.some((y) => y.id === m.id)), ...held] } };
+      plan = { ...turn(plan, Object.fromEntries(Object.entries(told).map(([id, h]) => [id, h.v]))), locked: [...new Set([...plan.locked, ...Object.keys(told)])] }; const ks = knobs(plan), not = Object.entries(told).filter(([id, h]) => ks.some((k) => k.key === id && "pick" in k && String(k.now) !== String(h.v))).map(([id]) => id); if (not.length) { wont.push(...not); told = Object.fromEntries(Object.entries(told).filter(([id]) => !not.includes(id))) as typeof told; plan = before; continue; } for (const [id, h] of Object.entries(told)) { const k = knobs(plan).find((y) => y.key === id); if (k) yield put("you", k.name, "pick" in k ? k.pick[String(h.v)] ?? String(h.v) : say(Number(h.v), (k as { unit?: string }).unit ?? "")); }
+      const held = heldTo(told); plan = { ...plan, brief: { ...plan.brief, musts: [...plan.brief.musts.filter((m) => !held.some((y) => y.id === m.id)), ...held] } }; break;
     }
+    if (Object.keys(all).length) rest = leftOver(whole, all);
   }
   yield { kind: "busy", says: "Working out what that changes" }; let made = build(b.kernel, b.e, plan), ms = measures(made);
   const r = yield* numbers(b, plan, ms, rest, (who, what, pick, because) => put(who, what, pick, because)); plan = { ...r, log: plan.log };
@@ -87,6 +91,7 @@ export async function* change(b: Bench, was: Plan, whole: string, /** The piece 
     plan = { ...plan, brief: { ...plan.brief, musts: [...plan.brief.musts.filter((m) => !m.size), { id: ["long", "wide", "tall"][i], label: ["Length", "Width", "Height"][i], op: grow ? ">=" : "<=", value: Math.round(s0[i] * (1 + (SIZES[word] - 1) * 0.4)), unit: "mm", words: word, size: true }] } }; yield put("you", "Size", `${word} than it was`); }
   // Asked for by name and there's no place for it. Everyday things have settings with those words in them, so there it's left to the questions below.
   if (barred.length) { if (!heard) { yield { kind: "refused", says: `${barred[0].name} can't go on this one. ${barred[0].why}` }; return null; } for (const x of barred) yield put("bench", "Left off", x.name.toLowerCase(), x.why); }
+  for (const id of new Set(wont)) { const k = knobs(plan).find((y) => y.key === id); if (!k || !("pick" in k)) continue; const says = offers(plan, k); if (!heard) { yield { kind: "refused", says }; return null; } yield put("bench", "Left off", `another ${k.name.toLowerCase()}`, says); }
   if (cant.length && plan.sort !== "thing") { const what = list([...new Set(cant)].map((x) => partName(plan, x))); if (!heard) { yield { kind: "refused", says: `The Bench can't fit ${what} to ${called(plan.sort, plan.way)} yet.` }; return null; } yield put("bench", "Left off", what, `The Bench can't fit that to ${called(plan.sort, plan.way)} yet`); }
   // ---- wishes: options that code has measured ----
   if (!heard) {
@@ -116,13 +121,19 @@ export async function* change(b: Bench, was: Plan, whole: string, /** The piece 
   if (!heard) { yield { kind: "refused", says: "I couldn't tell which part of it that's about. Try naming a part, a size, a number or a colour." }; return null; }
   /* One setting can move others along with it: a weight limit asks for another frame. What they asked for stands, and somebody who sets every number is told which others went along, and which one wouldn't go where they wanted it. */
   if (b.only) {
-    const had = new Map(knobs(was).map((k) => [k.key, k.now])), said = new Set(plan.log.slice(was.log.length).map((x) => x.what)), every = familyOf(plan)?.slots ?? [];
+    const had = new Map(knobs(was).map((k) => [k.key, k.now])), said = new Set(plan.log.slice(was.log.length).map((x) => x.what)), every = familyOf(plan)?.slots ?? [], wish = (p: Plan, k: Knob): Value | undefined => { const x = k.key as Extra, on = p.extras.includes(x), v = p.tune[x]; return v !== undefined && (v !== was.tune[x] || said.has(k.name)) ? v : on !== was.extras.includes(x) ? on : undefined; };
+    /* The usual size of a shelf with doors isn't the size of one without. But they only asked for the doors, so everything else goes back to where it was, as long as all of it can and nothing gets worse for it. What's put together from blocks has settings that are the new part's own, such as how many drawers. Those stay. */
+    if (plan.way === was.way && [...plan.extras].sort().join() !== [...was.extras].sort().join()) {
+      const now = knobs(plan), moved = now.filter((k) => had.has(k.key) && had.get(k.key) !== k.now && wish(plan, k) === undefined && (every.length || ("min" in k && Number(had.get(k.key)) > 0 && Number(k.now) > 0)));
+      if (moved.length) { const back = turn(plan, Object.fromEntries(moved.map((k) => [k.key, had.get(k.key)!]))), then = new Map(knobs(back).map((k) => [k.key, k.now])), wrong = (p: Plan) => { const m = build(b.kernel, b.e, p); return new Map([...quick(p, m), ...strong(b.e, m, false)].flatMap((c) => (c.state === "stop" ? [[c.id, 2]] : c.state === "warn" ? [[c.id, 1]] : []) as [string, number][])); };
+        if (now.every((k) => then.get(k.key) === (moved.includes(k) ? had.get(k.key) : k.now)) && back.extras.join() === plan.extras.join()) { try { const old = wrong(plan); if ([...wrong(back)].every(([id, n]) => (old.get(id) ?? 0) >= n)) plan = back; } catch { /* It can't be built like that, so it goes with what they asked for. */ } } }
+    }
     for (const k of knobs(plan)) {
-      const x = k.key as Extra, on = plan.extras.includes(x), v = plan.tune[x], want = v !== undefined && (v !== was.tune[x] || said.has(k.name)) ? v : on !== was.extras.includes(x) ? on : undefined;
-      if (want === undefined ? had.has(x) && had.get(x) !== k.now : "min" in k ? Math.abs(Number(k.now) - Number(want)) > k.step : String(k.now) !== String(want)) yield put("bench", k.name, shown({ ...k, ...every.find((s) => s.id === x) } as Knob), want === undefined ? "It goes with what you asked for" : "It can't be what you asked for with the rest as it is");
+      const x = k.key as Extra, want = wish(plan, k);
+      if (want === undefined ? had.has(x) && had.get(x) !== k.now : "min" in k ? Math.abs(Number(k.now) - Number(want)) > k.step : String(k.now) !== String(want)) yield put("bench", k.name, shown({ ...k, ...every.find((s) => s.id === x) } as Knob), want === undefined ? "It goes with what you asked for" : "It can't be what you asked for on this one");
     }
   }
-  made = build(b.kernel, b.e, plan); if (plan.sort === "aircraft" && plan.way === "drone") { const kind = (p: Plan, kg: number) => kindOf(Object.fromEntries(knobs(p).map((k) => [k.key, k.now])), new Set(Object.keys(p.tune)), kg), now = kind(plan, made.kg); if (now && now.pick !== kind(was, made.kg)?.pick) yield put("bench", "Kind of drone", now.pick, now.why); }
+  made = build(b.kernel, b.e, plan); if (plan.sort === "aircraft" && plan.way === "drone") { const kind = (p: Plan, kg: number) => kindOf({ ...Object.fromEntries(knobs(p).map((k) => [k.key, k.now])), ...p.tune }, new Set(Object.keys(p.tune)), kg), now = kind(plan, made.kg); if (now && now.pick !== kind(was, made.kg)?.pick) yield put("bench", "Kind of drone", now.pick, now.why); }
   /* Another kind, or other parts: whether it does what they first asked for is an open question again. */ if (plan.way !== was.way || [...plan.extras].sort().join() !== [...was.extras].sort().join()) plan = await judged(b, plan);
   return yield* settleDown({ ...b, improve: false }, plan, made);
 }
