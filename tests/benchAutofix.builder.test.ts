@@ -229,3 +229,15 @@ it("gives the room for knees it says most people want, and not only enough to hi
   // It stopped at 581 mm, with "most people want 600 mm or more" still true.
   expect(r.made.m.facts.find((f) => f.id === "knees")!.value).toBeGreaterThanOrEqual(wants);
 }, 240000);
+
+it("calls the converter it adds by its own name in the list of wires", async () => {
+  const p = find("rob", "vac-b"),
+    was = caseOf({ ...p, tune: { ...p.tune, minutes: 1440 } }),
+    r = await autofix(was, { only: issuesOf(was).flatMap((i) => (i.id.startsWith("volts:") ? [i.key] : [])), wall: 200000 }),
+    added = r.made.m.comps.find((x) => !was.made.m.comps.some((y) => y.ref === x.ref))!,
+    guide = papersOf(r.made, { kernel: k, engine: e }).guide().md,
+    row = guide.split("\n").find((l) => l.startsWith(`| ${added.ref}, `))!;
+  expect(added.value).toMatch(/11 V 2 A step-down converter/);
+  // It said "U4, 5 V 5 A step-down converter", so somebody would have wired a 12 V fan to the 5 V one.
+  expect(row).toContain("11 V 2 A step-down converter");
+}, 240000);
