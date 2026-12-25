@@ -207,3 +207,15 @@ it("screws all the hooks on if some of them were, and doesn't swap the screws fo
   for (const f of fixes(now)) expect(f).toMatch(/screws/);
   expect(buys(now).join("\n")).not.toMatch(/epoxy/i);
 }, 120000);
+
+it("draws a hole the size it's reamed to", async () => {
+  const { now } = await pressed("house/door", /^fit-shaft/),
+    sheet = papersOf(now.made, { kernel: k, engine: e })
+      .drawings()
+      .find((d) => d.id === "part-clutch-plate")!
+      .draw().svg;
+  expect(steps(now).join("\n")).toMatch(/turn an 8 mm hand reamer through the clutch hub/);
+  // It said 8.2, and nobody can ream that down to 8.
+  expect(sheet).not.toContain("⌀8.2");
+  expect(sheet).toContain("⌀8 ");
+}, 120000);

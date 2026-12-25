@@ -488,7 +488,15 @@ export function reshape(kernel: Kernel, b: Built, list: Reshape[], restOf: (l: L
           done.add(n);
         });
         told.push({ x, i });
-      } else if (items.some((by) => by.type === x.by)) told.push({ x, i });
+      } else if (items.some((by) => by.type === x.by)) {
+        // A hole that's going to be reamed is drawn the size of the reamer, or the drawing says one size and the step another.
+        const to = x.do === "fill" && x.with === "ream" && x.mm ? reamedTo(b, i, x.by, x.mm) : undefined;
+        if (to) {
+          set(to);
+          it.note = `${ended(it.note)}The ${size(x.mm!)} mm hole is finished with a reamer.`;
+        }
+        told.push({ x, i });
+      }
     });
   }
   if (told.length) {
@@ -504,6 +512,18 @@ export function reshape(kernel: Kernel, b: Built, list: Reshape[], restOf: (l: L
     apart(b, done, old, bores, bored, told);
   }
   return [...done];
+}
+/** This part's shape with the hole round `by`'s shaft exactly `mm` across. The part turns with the shaft, so the two are seldom on one link. Nothing if there's no such hole. */
+function reamedTo(b: Built, i: number, by: string, mm: number): Solid | undefined {
+  const { items } = b.m,
+    was = items[i].bits[0].s;
+  for (const way of ["z", "x", "y"] as const) {
+    const walls = items.flatMap((q, n) => (q.type === by && n !== i ? wallsRound(b, i, n, way) : [])),
+      // Moving it by next to nothing tells how wide it is.
+      wide = walls.length ? nudged(was, walls, -0.001).wide?.[0] : undefined;
+    if (wide && Math.abs(wide - mm) < mm * 0.15) return nudged(was, walls, (mm - wide) / 2).s;
+  }
+  return undefined;
 }
 /** An outline with every side `g` further out, or in if it's under nought. For one that's spun round, `spun`, what lies on the middle line stays there. */
 function widened(line: V2[], g: number, spun = false): V2[] {
