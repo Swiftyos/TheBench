@@ -31,7 +31,7 @@ export class Engine {
     const o = this.lend([t], (p) => this.out(this.x.frame_run(p, t.length))); let i = 0; const take = (n: number) => o.subarray(i, (i += n));
     const [nn, nm, kg] = take(3), nodes = Array.from({ length: nn }, () => [...take(3)] as Vec), members = Array.from({ length: nm }, () => { const [a, b, from] = take(3); return { a, b, from }; });
     const cases = f.cases.map(() => { const move = take(nn * 6).slice(), stress = take(nm).slice(), axial = take(nm).slice(), buckle = take(1)[0], count = take(1)[0]; const holds = Array.from({ length: count }, () => { const r = take(7); return { node: r[0], force: [r[1], r[2], r[3]] as Vec, twist: [r[4], r[5], r[6]] as Vec }; }); return { move, stress, axial, buckle, holds }; });
-    const modes = Array.from({ length: take(1)[0] }, () => ({ hz: take(1)[0], shape: take(nn * 6).slice() })); return { nodes, members, kg, cases, modes };
+    const found = take(1)[0], modes = Array.from({ length: Math.max(0, found) }, () => ({ hz: take(1)[0], shape: take(nn * 6).slice(), out: 0, soft: 0 })); for (const m of modes) [m.out, m.soft] = take(2); return { nodes, members, kg, cases, modes, ...(found < 0 && { unheard: `How it rings hasn't been checked. ${this.why()}` }) };
   }
   wing(patches: Patch[], wings: number, about: Vec, flights: { alpha: number; beta?: number; spin?: Vec; stick?: Vec }[] = []) {
     const t = [patches.length, ...patches.flatMap((p) => [...p.in, ...p.out, ...p.chord, ...(p.twist ?? [0, 0]), p.across, p.along, p.flap ?? 0, p.channel ?? -1, p.mirror ?? 1, p.tip === false ? 0 : 1]), wings, ...about, flights.length, ...flights.flatMap((f) => [f.alpha, f.beta ?? 0, ...(f.spin ?? [0, 0, 0]), ...(f.stick ?? [0, 0, 0])])];
@@ -86,7 +86,7 @@ export type SheetsAnswer = { r: number[]; kg: number; cases: { solid: number; sh
 export type Prop = { d: number; pitch: number; blades: number; wide?: boolean };
 export type Patch = { in: Vec; out: Vec; chord: [number, number]; twist?: [number, number]; across: number; along: number; flap?: number; channel?: number; mirror?: number; tip?: boolean };
 export type Frame = { nodes: { at: Vec; held?: number; kg?: number; spin?: number }[]; members: { a: number; b: number; kind: "bar" | "tube" | "boxed"; size: number[]; e: number; g: number; rho: number; up?: Vec; pieces?: number }[]; cases: { felt?: Vec; loads: { node: number; force: Vec; twist?: Vec }[] }[]; modes?: number };
-export type FrameAnswer = { nodes: Vec[]; members: { a: number; b: number; from: number }[]; kg: number; cases: { move: Float64Array; stress: Float64Array; axial: Float64Array; buckle: number; holds: { node: number; force: Vec; twist: Vec }[] }[]; modes: { hz: number; shape: Float64Array }[] };
+export type FrameAnswer = { nodes: Vec[]; members: { a: number; b: number; from: number }[]; kg: number; cases: { move: Float64Array; stress: Float64Array; axial: Float64Array; buckle: number; holds: { node: number; force: Vec; twist: Vec }[] }[]; modes: { hz: number; shape: Float64Array; /** How far out `hz` may be because the members are drawn as lines, with firm corners: 0.01 is one part in a hundred. */ out: number; /** How much lower it may be if the corners are only tube welded to tube, with no plate inside. */ soft: number }[]; /** Only there when the notes couldn't be worked out, and says why. No notes then doesn't mean it can't ring. */ unheard?: string };
 
 /** Air blown past a block of cubes, a few steps at a time so the page can watch. */
 export class Tunnel {

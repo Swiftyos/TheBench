@@ -242,6 +242,18 @@ describe.skipIf(!there)("the app itself", () => {
     const got = await js(`const ask = async (what, ...a) => { const r = await fetch('/~/' + what + '?' + a.filter((x) => typeof x === 'number').join(), { method: 'POST', headers: { Bench: '1' }, body: a.find((x) => typeof x === 'object') }); if (!r.ok) throw new Error(await r.text()); return [...new Float64Array(await r.arrayBuffer())]; }; const [id] = await ask('tunnel.new', ${n.join(", ")}, Uint8Array.from('${on.join("")}', Number), 0.08, 2e-5, 0.12, 0, 0); return { a: await ask('tunnel.run', id, 30), b: await ask('tunnel.run', id, 25), wind: await ask('tunnel.wind', id, 2), skin: await ask('tunnel.skin', id) }`), k = 1 / (0.5 * 0.08 ** 2);
     for (const [i, r] of [got.a, got.b].entries()) expect([r[1] * k, r[2] * k, r[3] * k]).toEqual([here[i].drag, here[i].side, here[i].lift]); expect(got.wind).toEqual(wind.map((x) => x || 0)); expect(got.skin).toEqual(skin); expect(skin.length).toBeGreaterThan(100);
   });
+  it("blows a bigger wind on the graphics chip, much as WebAssembly does", async () => {
+    const n = [48, 32, 30], ball = "(x - 16) ** 2 + (y - 15) ** 2 + (z - 16) ** 2 < 30 ? 1 : 0",
+      fill = new Function("n", `const on = new Uint8Array(n[0] * n[1] * n[2]); for (let z = 0, c = 0; z < n[2]; z++) for (let y = 0; y < n[1]; y++) for (let x = 0; x < n[0]; x++, c++) on[c] = ${ball}; return on;`),
+      t = new Tunnel((await kit()).e, { n: n as [number, number, number], h: 1, lo: [0, 0, 0], count: 1, on: fill(n) }, 0.08, 2e-5, 0.12),
+      here = t.run(100, 1),
+      wind = t.wind(2);
+    t.free();
+    const got = await js(`const ask = async (what, a, body) => { const r = await fetch('/~/' + what + '?' + a.join(), { method: 'POST', headers: { Bench: '1' }, body }); if (!r.ok) throw new Error(await r.text()); return [...new Float64Array(await r.arrayBuffer())]; }; const n = [${n}], on = new Uint8Array(n[0] * n[1] * n[2]); for (let z = 0, c = 0; z < n[2]; z++) for (let y = 0; y < n[1]; y++) for (let x = 0; x < n[0]; x++, c++) on[c] = ${ball}; const [id] = await ask('tunnel.new', [...n, 0.08, 2e-5, 0.12, 0, 0], on); const out = { run: await ask('tunnel.run', [id, 100]), wind: await ask('tunnel.wind', [id, 2]) }; await ask('tunnel.free', [id]); return out;`);
+    expect(Math.abs((got.run[1] / (0.5 * 0.08 ** 2)) / here.drag - 1)).toBeLessThan(1e-5);
+    expect(got.wind).toHaveLength(wind.length);
+    expect(Math.max(...got.wind.map((v: number, i: number) => Math.abs(v - wind[i])))).toBeLessThan(1e-4);
+  }, 60000);
   it("starts by itself when an AI app asks, once, and only in the top bar", async () => {
     const v = world(), a = client(v.env), b = client(v.env); tidy.push(() => { try { process.kill(Number(readFileSync(join(v.bench, "lock"), "utf8")), "SIGTERM"); } catch { /* It has gone already. */ } }); const from = performance.now(); await Promise.all([a.hello(), b.hello()]); expect(performance.now() - from).toBeLessThan(5000); expect(await a.leave()).toBe(0); expect(await b.leave()).toBe(0);
     const pid = Number(readFileSync(join(v.bench, "lock"), "utf8")); expect(() => process.kill(pid, 0)).not.toThrow(); expect(existsSync(join(v.bench, "window"))).toBe(false); 

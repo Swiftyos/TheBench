@@ -34,12 +34,12 @@ fn beam(sec: Section, l: f64, n: usize) -> (Frame, Vec<usize>) { let mut f = Fra
 }
 #[test] fn beams_ring() {
     let s = slim(0.02, 0.01); let l = 0.4; let c = (s.e * s.iy / (s.rho * s.a)).sqrt() / (2.0 * PI * l * l);
-    let (mut f, n) = beam(s, l, 10); f.fixed[n[0]] = ALL; let m = f.ring(4); let flat: Vec<f64> = m.iter().map(|x| x.0).collect();
+    let (mut f, n) = beam(s, l, 10); f.fixed[n[0]] = ALL; let m = f.ring(4).unwrap(); let flat: Vec<f64> = m.iter().map(|x| x.hz).collect();
     known("vibration", "first note of a cantilever, Hz", flat[0], 3.51602 * c, 1e-3, "Blevins 3.516"); known("vibration", "same bar on its other edge, Hz", flat[1], 3.51602 * c * 2.0, 1e-3, "Blevins 3.516");
     known("vibration", "second note of a cantilever, Hz", flat[2], 22.0345 * c, 2e-3, "Blevins 22.03");
     f.lumps.push((n[10], 0.3, 0.0)); let mb = s.rho * s.a * l;
-    known("vibration", "drone arm with a motor on the end, Hz", f.ring(1)[0].0, (3.0 * s.e * s.iy / ((0.3 + 0.2427 * mb) * l.powi(3))).sqrt() / (2.0 * PI), 2e-3, "Rayleigh, 0.2427 of the beam");
-    let (f, _) = beam(s, l, 12); known("vibration", "first note of a free bar in the air, Hz", f.ring(1)[0].0, 22.3733 * c, 2e-3, "Blevins 22.37");
+    known("vibration", "drone arm with a motor on the end, Hz", f.ring(1).unwrap()[0].hz, (3.0 * s.e * s.iy / ((0.3 + 0.2427 * mb) * l.powi(3))).sqrt() / (2.0 * PI), 2e-3, "Rayleigh, 0.2427 of the beam");
+    let (f, _) = beam(s, l, 12); known("vibration", "first note of a free bar in the air, Hz", f.ring(1).unwrap()[0].hz, 22.3733 * c, 2e-3, "Blevins 22.37");
 }
 #[test] fn columns_buckle() {
     let s = slim(0.02, 0.01); let l = 0.8; let run = |pin: bool| { let (mut f, n) = beam(s, l, 8); if pin { f.fixed[n[0]] = [true, true, true, true, false, false]; f.fixed[n[8]] = [false, true, true, false, false, false]; } else { f.fixed[n[0]] = ALL; } let k = f.solve().unwrap(); let a = f.load(&k, &Case { loads: vec![(n[8], v3(-1.0, 0.0, 0.0), V3::ZERO)], felt: V3::ZERO }); f.buckle(&k, &a).unwrap().0 };
@@ -50,7 +50,7 @@ fn beam(sec: Section, l: f64, n: usize) -> (Frame, Vec<usize>) { let mut f = Fra
 #[test] fn twisting() {
     let (e, g, r) = al(); let shear = |sec: Section| { let (mut f, ids) = beam(Section { ks: 0.0, ..sec }, 0.3, 3); f.fixed[ids[0]] = [true; 6]; let s = f.solve().unwrap(); let a = f.load(&s, &Case { loads: vec![(ids[3], V3::ZERO, v3(5.0, 0.0, 0.0))], felt: V3::ZERO }); (a.stress[1] / 3f64.sqrt() / 1e6, a.move_[ids[3]][3]) };
     let book = "Timoshenko and Goodier, table for bars of rectangular section"; for (b, h, k, j) in [(0.01, 0.01, 0.208, 0.1406), (0.01, 0.02, 0.246, 0.229), (0.04, 0.01, 0.282, 0.281), (0.1, 0.01, 0.312, 0.312)] { let (l, s): (f64, f64) = (f64::max(b, h), f64::min(b, h)); let (t, w) = shear(Section::bar(b, h, e, g, r)); known("frame", &format!("twisting a {} by {} mm bar, MPa", (l * 1e3).round(), (s * 1e3).round()), t, 5.0 / (k * l * s * s) / 1e6, 0.01, book); known("frame", &format!("how far a {} by {} mm bar twists, radians", (l * 1e3).round(), (s * 1e3).round()), w, 5.0 * 0.3 / (g * j * l * s.powi(3)), 0.01, book); }
-    let (t, _) = shear(Section::boxed(0.03, 0.02, 0.0015, e, g, r)); known("frame", "twisting a 30 by 20 mm box, 1.5 mm wall, MPa", t, 5.0 / (2.0 * 0.0285 * 0.0185 * 0.0015) / 1e6, 0.001, "Bredt's formula for thin closed tubes");
+    let (t, _) = shear(Section::boxed(0.03, 0.02, 0.0015, e, g, r)); known("frame", "twisting a 30 by 20 mm box, 1.5 mm wall, MPa", t, 5.0 / 1405.2765e-9 / 1e6, 1e-4, "worked out over the section; Bredt's formula for thin tubes gives only the middle of the wall, 11 % less");
     let (t, _) = shear(Section::tube(0.02, 0.01, e, g, r)); known("frame", "twisting a 20 mm rod, MPa", t, 16.0 * 5.0 / (std::f64::consts::PI * 0.02f64.powi(3)) / 1e6, 0.001, "16 T / (pi d cubed)");
 }
 
@@ -76,15 +76,15 @@ fn tubes() -> (Section, Section) { let (e, g, r) = al(); (Section::tube(0.025, 0
     for sec in [Section::tube(0.01, 0.005, e, g, 0.0), Section::bar(0.01, 0.01, e, g, 0.0)] { let (mut f, ids) = beam(sec, l, 8); f.fixed[0] = [true; 6]; let s = f.solve().unwrap(); let r = f.load(&s, &Case { loads: vec![(*ids.last().unwrap(), v3(0.0, 3.0, -10.0), V3::ZERO)], felt: V3::ZERO }); assert!(f.buckle(&s, &r).is_none()); }
 }
 #[test] fn nonsense_is_refused() {
-    let (e, g, r) = al(); let good = Section::tube(0.02, 0.002, e, g, r); for sec in [Section::tube(0.0, 0.001, e, g, r), Section::tube(0.02, 0.0, e, g, r), Section::tube(0.02, -0.001, e, g, r), Section::tube(0.02, 0.002, 0.0, g, r), Section::tube(f64::NAN, 0.002, e, g, r), Section::bar(0.0, 0.01, e, g, r)] { let (mut f, _) = beam(sec, 1.0, 2); f.fixed[0] = [true; 6]; assert!(f.solve().is_err()); assert!(f.ring(2).is_empty()); }
+    let (e, g, r) = al(); let good = Section::tube(0.02, 0.002, e, g, r); for sec in [Section::tube(0.0, 0.001, e, g, r), Section::tube(0.02, 0.0, e, g, r), Section::tube(0.02, -0.001, e, g, r), Section::tube(0.02, 0.002, 0.0, g, r), Section::tube(f64::NAN, 0.002, e, g, r), Section::bar(0.0, 0.01, e, g, r)] { let (mut f, _) = beam(sec, 1.0, 2); f.fixed[0] = [true; 6]; assert!(f.solve().is_err()); assert!(f.ring(2).is_err()); }
     let mut f = Frame::default(); let (a, b) = (f.node(V3::ZERO), f.node(V3::ZERO)); f.member(a, b, good, V3::Z); f.fixed[a] = [true; 6]; assert!(f.solve().is_err(), "no length"); let full = Section::boxed(0.02, 0.03, 0.01, e, g, r); assert!((full.a - 0.0006).abs() < 1e-12, "walls that meet make it solid");
 }
 #[test] fn slow_things_still_ring() {
-    let (e, g, r) = al(); for (d, l) in [(0.1, 50.0), (0.001, 3.0), (0.001, 1.0)] { let sec = Section::tube(d, d * 0.5, e, g, r); let (mut f, ids) = beam(sec, l, 12); f.fixed[0] = [true; 6]; let want = 3.51602 / (2.0 * PI) * (e * sec.iy / (r * sec.a)).sqrt() / (l * l); known("vibration", &format!("a rod {d} m thick and {l} m long, Hz"), f.ring(2)[0].0, want, 0.002, "Blevins 3.516");
+    let (e, g, r) = al(); for (d, l) in [(0.1, 50.0), (0.001, 3.0), (0.001, 1.0)] { let sec = Section::tube(d, d * 0.5, e, g, r); let (mut f, ids) = beam(sec, l, 12); f.fixed[0] = [true; 6]; let want = 3.51602 / (2.0 * PI) * (e * sec.iy / (r * sec.a)).sqrt() / (l * l); known("vibration", &format!("a rod {d} m thick and {l} m long, Hz"), f.ring(2).unwrap()[0].hz, want, 0.002, "Blevins 3.516");
         // A stiff stub on the same base mustn't hide it.
-        let top = f.node(v3(0.0, 0.0, 0.05)); f.member(0, top, Section::tube(0.02, 0.01, e, g, r), V3::X); let k = f.ring(2); assert!((k[0].0 / want - 1.0).abs() < 0.002, "{} for {want}", k[0].0); let _ = ids; }
+        let top = f.node(v3(0.0, 0.0, 0.05)); f.member(0, top, Section::tube(0.02, 0.01, e, g, r), V3::X); let k = f.ring(2).unwrap()[0].hz; assert!((k / want - 1.0).abs() < 0.002, "{k} for {want}"); let _ = ids; }
     // Floating: six ways to drift, none of them a note.
-    let sec = Section::tube(0.02, 0.01, e, g, r); let (f, _) = beam(sec, 4.0, 16); let want = 22.3733 / (2.0 * PI) * (e * sec.iy / (r * sec.a)).sqrt() / 16.0; known("vibration", "a long rod floating free, Hz", f.ring(2)[0].0, want, 0.003, "Blevins 22.37");
+    let sec = Section::tube(0.02, 0.01, e, g, r); let (f, _) = beam(sec, 4.0, 16); let want = 22.3733 / (2.0 * PI) * (e * sec.iy / (r * sec.a)).sqrt() / 16.0; known("vibration", "a long rod floating free, Hz", f.ring(2).unwrap()[0].hz, want, 0.003, "Blevins 22.37");
 }
 #[test] fn stress_between_the_ends() {
     let (e, g, r) = al(); let sec = Section::tube(0.02, 0.002, e, g, r); let l = 2.0; let (mut f, ids) = beam(sec, l, 1); f.fixed[ids[0]] = [true, true, true, true, false, false]; f.fixed[ids[1]] = [false, true, true, false, false, false]; let s = f.solve().unwrap(); let a = f.load(&s, &Case { loads: vec![], felt: v3(0.0, 0.0, -9.81) });
@@ -115,10 +115,17 @@ fn screw(a: usize, b: usize, at: V3, k: f64) -> Tie { Tie { a, b, at, turn: M3::
 #[test] fn tied_things_ring_and_buckle() {
     // Two weights in a row on two springs.
     let (m, k) = (0.4, 9e3); let mut f = Frame::default(); let only = [false, true, true, true, true, true]; let wall = f.node(V3::ZERO); f.fixed[wall] = ALL; let ids: Vec<usize> = (1..3).map(|i| { let n = f.node(v3(i as f64 * 0.1, 0.0, 0.0)); f.fixed[n] = only; f.lumps.push((n, m, 0.0)); n }).collect();
-    let on = |a: usize, b: usize, x: f64| Tie { a, b, at: v3(x, 0.0, 0.0), turn: M3::I, k: [k, 0.0, 0.0, 0.0, 0.0, 0.0] }; let r = f.ring_tied(&[on(wall, ids[0], 0.05), on(ids[0], ids[1], 0.15)], 2); let root = 5f64.sqrt();
-    for (i, w) in [(3.0 - root) / 2.0, (3.0 + root) / 2.0].into_iter().enumerate() { known("vibration", &format!("two weights on two springs, note {}, Hz", i + 1), r[i].0, (w * k / m).sqrt() / (2.0 * PI), 1e-6, "k/m (3 -+ root 5) / 2"); }
+    let on = |a: usize, b: usize, x: f64| Tie { a, b, at: v3(x, 0.0, 0.0), turn: M3::I, k: [k, 0.0, 0.0, 0.0, 0.0, 0.0] }; let r = f.ring_tied(&[on(wall, ids[0], 0.05), on(ids[0], ids[1], 0.15)], 2).unwrap(); let root = 5f64.sqrt();
+    for (i, w) in [(3.0 - root) / 2.0, (3.0 + root) / 2.0].into_iter().enumerate() { known("vibration", &format!("two weights on two springs, note {}, Hz", i + 1), r[i].hz, (w * k / m).sqrt() / (2.0 * PI), 1e-6, "k/m (3 -+ root 5) / 2"); }
     // A pole on a springy foot. With c = EI tan(1) / L it gives way at EI / L2.
     let s = slim(0.02, 0.02); let l = 0.7; let (mut f, n) = beam(s, l, 10); let ground = f.node(V3::ZERO); f.fixed[ground] = ALL; f.fixed[n[0]] = [false, false, false, true, false, false]; let c = s.e * s.iy * 1f64.tan() / l; let foot = Tie { a: ground, b: n[0], at: V3::ZERO, turn: M3::I, k: [1e9, 1e9, 1e9, 0.0, c, c] };
     let q = f.solve_tied(&[foot]).unwrap(); let a = f.load(&q, &Case { loads: vec![(n[10], v3(-1.0, 0.0, 0.0), V3::ZERO)], felt: V3::ZERO }); known("buckling", "pole on a foot that gives, gives way at, N", f.buckle(&q, &a).unwrap().0, s.e * s.iy / (l * l), 1e-3, "Timoshenko and Gere: kL tan kL = cL / EI");
 }
 #[test] fn a_bad_tie_is_refused() { let (mut f, n) = beam(slim(0.02, 0.01), 0.5, 2); f.fixed[n[0]] = ALL; let t = screw(n[0], n[1], V3::ZERO, 1e6); for bad in [Tie { b: n[0], ..t }, Tie { b: 99, ..t }, Tie { k: [f64::NAN; 6], ..t }, Tie { k: [-1.0; 6], ..t }] { assert!(f.solve_tied(&[bad]).is_err()); } assert!(f.solve_tied(&[t]).is_ok()); }
+/// When only its notes can't be worked out, the page still gets how strong it is, and a reason to show in place of the notes.
+#[test] fn no_notes_is_not_no_answer() {
+    use engine::abi::*; let ask = |rho: f64, want: f64| { let t = [vec![2.0], vec![0.0, 0.0, 0.0, 63.0, 0.0, 0.0], vec![0.4, 0.0, 0.0, 0.0, 0.0, 0.0], vec![1.0, 0.0, 1.0, 0.0, 0.02, 0.01, 0.0, 69e9, 26e9, rho, 0.0, 0.0, 1.0, 4.0], vec![1.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, -5.0, 0.0, 0.0, 0.0], vec![want]].concat(); let n = frame_run(t.as_ptr(), t.len()); unsafe { (std::slice::from_raw_parts(out(), n).to_vec(), String::from_utf8_lossy(std::slice::from_raw_parts(oops_at(), oops_len())).into_owned()) } };
+    // A bar that weighs nothing can bend and break, and has no notes.
+    let (plain, _) = ask(0.0, 0.0); let (all, why) = ask(0.0, 3.0); println!("{why}"); assert!(plain.len() > 40); assert_eq!(plain[..plain.len() - 1], all[..all.len() - 1]); assert_eq!((plain[plain.len() - 1], all[all.len() - 1]), (0.0, -1.0)); assert!(why.contains("weighs nothing"), "{why}");
+    let (well, _) = ask(2700.0, 3.0); assert_eq!(well[plain.len() - 1], 3.0); assert_eq!(well.len(), plain.len() + 3 * (1 + 5 * 6) + 6);
+}

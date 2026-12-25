@@ -1,4 +1,4 @@
-// The wind tunnel, done by the app on several cores when there's an app, and in WebAssembly when there isn't. The arguments and the answers are the same, to the last bit: desktop/src/tunnel.rs is held to that by its tests.
+// The wind tunnel, done by the app when there's an app, and in WebAssembly when there isn't. The app uses the Mac's graphics chip, and its answers differ a little from WebAssembly's. For a small tunnel, or without a chip it can use, it shares the work between several cores, and then they're the same to the last bit. Tests in desktop/src hold it to both.
 import { Tunnel as Wasm, type Cubes, type Engine, type Vec } from "../sim/engine";
 type Ask = (what: string, ...rest: (number | Uint8Array | undefined)[]) => Uint8Array | number | undefined;
 const EDGE = { open: 0, wrap: 1, road: 2 };

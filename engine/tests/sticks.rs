@@ -100,6 +100,14 @@ fn ball(c: V3, r: f64, n: usize) -> Keep { let p = |i: usize, j: usize| { let (a
     // Pushed gently, all of it goes into the floor, and the floor pushes back under where the block leans.
     let r = v3(0.8, 0.0, 0.0); let (felt, _) = f.back(r, at.cross(r), V3::ZERO, &mut on, &mut share); assert!((felt - v3(0.0, 0.0, -9.81)).norm() < 1e-9); known("sticks", "where the floor pushes back, m", on.iter().zip(&feet).map(|(f, p)| f.z * p.x).sum::<f64>() / w, 0.8 * 0.4 / w, 1e-6, "F h / W");
 }
+#[test] fn pulled_up_off_its_feet_it_never_passes() {
+    // 400 N straight up on 9.7 kg, which weighs 95 N. Wherever its weight is, even a ten-thousandth of a millimetre inside the line of its feet, that takes it off the floor. The search once found such a place, and it passed.
+    let (x, y) = (0.197, 0.056); let feet = [v3(x, y, 0.0), v3(x, -y, 0.0), v3(-x, y, 0.0), v3(-x, -y, 0.0)]; let r = v3(0.0, 0.0, 400.0); let mut least = f64::INFINITY;
+    for i in 0..12 { let hair = 10f64.powi(-i); for (cx, cy) in [(x * (1.0 - hair), 0.0), (-x * (1.0 - hair), -0.000366), (0.0, y * (1.0 - hair)), (x * (1.0 - hair), y * (1.0 - hair))] { for at in [V3::ZERO, v3(0.0, 0.0, 0.2), v3(0.05, -0.02, 0.2)] {
+        let s = Floor::new(Heft { kg: 9.7, at: v3(cx, cy, 0.166), j: M3::I }, &feet, 0.4).steady(r, at.cross(r)); assert!(s.lifted()); least = least.min(1.25 * s.stays / s.tips.max(1e-3)); /* as the check has it */ } } }
+    // At best its weight is right under the pull. Then it takes 1.25 times the pull over the weight, but no more than the floor can hold: 1.25.
+    assert!(least > 1.2, "one passes at {least}");
+}
 /// A post of 89 x 38, 300 mm tall, on the four corners of its end, with a hand on one wide side of it, so high up.
 fn post(high: f64, f: V3, hand_: bool) -> (Ask, Made, f64) {
     let sold = PINE.iter().position(|s| s[0] == 89.0 && s[1] == 38.0).unwrap(); let (x, y) = (0.0445, 0.019); let feet = [v3(x, y, 0.0), v3(x, -y, 0.0), v3(-x, y, 0.0), v3(-x, -y, 0.0)]; let holds = feet.iter().map(|p| Hold { at: *p, kind: Kind::Foot { x: [p.x, p.x], y: [p.y, p.y], mu: 0.4, r: 0.005 } }).chain([hand(v3(0.0, y, high))]).collect();

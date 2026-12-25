@@ -1,4 +1,4 @@
-//! Everything unsafe in the app is in this one file: the Objective-C runtime, AppKit, WebKit, JavaScriptCore and a few calls to the C library. Nothing here decides anything.
+//! Everything unsafe in the app is in this one file: the Objective-C runtime, AppKit, WebKit, Metal, JavaScriptCore and a few calls to the C library. Nothing here decides anything.
 //! What it offers is safe to call. Handles hold bare pointers, so the compiler won't let them leave the thread they were made on, and what comes back is plain Rust.
 use std::{cell::RefCell, collections::HashSet, ffi::{c_char, c_int, c_void, CStr, CString}, os::fd::RawFd, panic::{catch_unwind, AssertUnwindSafe}, path::{Path, PathBuf}, ptr::{null, null_mut}, rc::Rc};
 
@@ -36,6 +36,8 @@ pub fn more_files() { unsafe { let mut l = [0u64; 2]; if getrlimit(8, &mut l) ==
 pub fn random(n: usize) -> Vec<u8> { let mut b = vec![0u8; n]; unsafe { arc4random_buf(b.as_mut_ptr() as P, n) }; b }
 pub fn sha256(d: &[u8]) -> Vec<u8> { let mut out = vec![0u8; 32]; unsafe { CC_SHA256(d.as_ptr() as P, d.len() as u32, out.as_mut_ptr()) }; out }
 pub fn hmac(key: &[u8], d: &[u8]) -> Vec<u8> { let mut out = vec![0u8; 32]; unsafe { CCHmac(2, key.as_ptr() as P, key.len(), d.as_ptr() as P, d.len(), out.as_mut_ptr() as P) }; out }
+/// How many seconds of work this program's cores have done, all together.
+#[cfg(test)] pub fn worked() -> f64 { extern "C" { fn clock() -> u64; } unsafe { clock() as f64 / 1e6 } }
 /// Tells the system that somebody is waiting for this thread, so it isn't put on a slow core.
 pub fn hurry() { unsafe { pthread_set_qos_class_self_np(0x19, 0); } }
 
@@ -110,6 +112,118 @@ fn main_only() { assert!(unsafe { pthread_main_np() } == 1, "windows belong to t
 pub fn later(f: impl FnOnce() + Send + 'static) { extern "C" fn run(c: P) { let f = unsafe { Box::from_raw(c as *mut Box<dyn FnOnce()>) }; f() } let b: Box<Box<dyn FnOnce()>> = Box::new(Box::new(f)); unsafe { dispatch_async_f(&_dispatch_main_q, Box::into_raw(b) as P, run) } }
 /// Does something on the main thread after so many milliseconds. Only the main thread may ask.
 pub fn after(ms: u64, f: impl FnOnce() + 'static) { main_only(); extern "C" fn run(c: P) { let f = unsafe { Box::from_raw(c as *mut Box<dyn FnOnce()>) }; f() } let b: Box<Box<dyn FnOnce()>> = Box::new(Box::new(f)); unsafe { dispatch_after_f(dispatch_time(0, ms as i64 * 1_000_000), &_dispatch_main_q, Box::into_raw(b) as P, run) } }
+
+// ---- Metal ----
+/// The graphics chip. It takes sums written as text, blocks of memory that the chip and the program both see, and a list of what to run on what. When it can't or won't, it says so in words. Only calls that macOS 14 has are used.
+pub mod metal {
+    use super::{get, ns, pool, send, tell, text, Obj, P}; use std::{cell::{Cell, RefCell}, collections::HashMap, marker::PhantomData, ptr::null_mut, rc::Rc};
+
+    #[link(name = "Metal", kind = "framework")] extern "C" { fn MTLCreateSystemDefaultDevice() -> P; }
+    /// How Metal takes three sizes at once.
+    #[repr(C)] #[derive(Clone, Copy)] struct Size([usize; 3]);
+    /// Plain numbers of four bytes, or rows of them. Any pattern of bits is one, so the chip can't hand back something that isn't.
+    pub trait Plain: Copy {} impl Plain for f32 {} impl Plain for u32 {} impl<T: Plain, const N: usize> Plain for [T; N] {}
+
+    /// The chip and the line of work waiting for it. It belongs to the thread that opened it.
+    pub struct Chip { dev: Obj, queue: Obj, /** Pieces of work sent off and not waited for yet. */ busy: Rc<Cell<usize>>, /** Sums that have been made ready, by their text and whether they're quick. */ ready: RefCell<HashMap<(String, bool), Rc<Vec<Sum>>>> }
+    /// One sum, ready to run.
+    pub struct Sum { pipe: Obj, /** How many the chip does together. */ group: [usize; 3] }
+    /// Memory that the chip and the program share.
+    pub struct Block<T> { buf: Obj, n: usize, busy: Rc<Cell<usize>>, kind: PhantomData<T> }
+    /// Anything the chip can be handed, whatever is in it.
+    pub trait Held { fn at(&self) -> P; } impl<T> Held for Block<T> { fn at(&self) -> P { self.buf.0 } }
+    /// A piece of work that has been sent off. Letting go of it waits for it.
+    pub struct Sent { cmd: Obj, busy: Rc<Cell<usize>>, open: bool }
+    /// What `busy` is while the program looks at the memory.
+    const LOOKED_AT: usize = usize::MAX / 2;
+    /// Work being written down. It's done in the order it's written, and each sum sees what the one before it wrote.
+    pub struct List(P);
+
+    /// What went wrong, in the system's words if it has any.
+    fn why(e: P, or: &str) -> String { let t = if e.is_null() { String::new() } else { text(get(e, "localizedDescription")) }; if t.is_empty() { or.into() } else { t } }
+
+    thread_local! { static OPEN: RefCell<Option<Result<Rc<Chip>, String>>> = const { RefCell::new(None) }; }
+    impl Chip {
+        /// This thread's hold on the chip. It's opened once and kept, so sums are only made ready once.
+        pub fn open() -> Result<Rc<Chip>, String> { OPEN.with(|o| o.borrow_mut().get_or_insert_with(|| pool(|| {
+            let dev = Obj::own(unsafe { MTLCreateSystemDefaultDevice() }); if dev.0.is_null() { return Err("There's no graphics chip that Metal can use.".into()) }
+            // A chip with memory of its own would need everything copied across, and nobody has tried one.
+            if !send::<_, bool>(dev.0, "hasUnifiedMemory", ()) { return Err("The graphics chip doesn't share the Mac's memory.".into()) }
+            let queue = Obj::own(get(dev.0, "newCommandQueue")); if queue.0.is_null() { return Err("The graphics chip takes no more work.".into()) } Ok(Rc::new(Chip { dev, queue, busy: Rc::default(), ready: RefCell::default() }))
+        })).clone()) }
+        #[cfg(test)] pub fn name(&self) -> String { pool(|| text(get(self.dev.0, "name"))) }
+        /// How many bytes this program has on the chip now.
+        pub fn used(&self) -> usize { send(self.dev.0, "currentAllocatedSize", ()) }
+        /// Whether blocks of these many bytes would fit, with what's there already.
+        pub fn fits(&self, blocks: &[usize]) -> bool { let (good, most): (u64, usize) = (send(self.dev.0, "recommendedMaxWorkingSetSize", ()), send(self.dev.0, "maxBufferLength", ())); blocks.iter().all(|b| *b <= most) && (self.used() + blocks.iter().sum::<usize>()) as u64 <= good }
+        /// Makes sums ready, by name, from the text they're written in. When that text comes along again they still are. `quick` lets Metal do the arithmetic in whatever order is fastest.
+        pub fn sums(&self, code: &str, names: &[&str], group: [usize; 3], quick: bool) -> Result<Rc<Vec<Sum>>, String> {
+            let key = (code.to_string(), quick); if let Some(s) = self.ready.borrow().get(&key) { return Ok(s.clone()) }
+            let s = pool(|| {
+                let how = Obj::new("MTLCompileOptions"); tell(how.0, "setFastMathEnabled:", (quick,)); let mut e: P = null_mut();
+                let lib = Obj::own(send(self.dev.0, "newLibraryWithSource:options:error:", (ns(code).0, how.0, &mut e as *mut P))); if lib.0.is_null() { return Err(why(e, "Metal can't read the sums.")) }
+                names.iter().map(|name| {
+                    let f = Obj::own(send(lib.0, "newFunctionWithName:", (ns(name).0,))); if f.0.is_null() { return Err(format!("There's no {name} in the sums.")) }
+                    let mut e: P = null_mut(); let pipe = Obj::own(send(self.dev.0, "newComputePipelineStateWithFunction:error:", (f.0, &mut e as *mut P))); if pipe.0.is_null() { return Err(why(e, "Metal can't make the sums ready.")) }
+                    let most: usize = send(pipe.0, "maxTotalThreadsPerThreadgroup", ()); if group.iter().product::<usize>() > most { return Err(format!("The chip can only do {most} of {name} together.")) } Ok(Sum { pipe, group })
+                }).collect::<Result<Vec<_>, _>>().map(Rc::new)
+            })?;
+            let mut all = self.ready.borrow_mut(); if all.len() >= 16 { all.clear() } all.insert(key, s.clone()); Ok(s)
+        }
+        /// Memory for so many of something, all nought.
+        pub fn block<T: Plain>(&self, n: usize) -> Result<Block<T>, String> {
+            let none = || "The graphics chip hasn't enough memory.".to_string(); let bytes = n.max(1).checked_mul(size_of::<T>()).ok_or_else(none)?.next_multiple_of(16); if !self.fits(&[bytes]) { return Err(none()) }
+            let buf = Obj::own(pool(|| send(self.dev.0, "newBufferWithLength:options:", (bytes, 0usize)))); if buf.0.is_null() { return Err(none()) } Ok(Block { buf, n, busy: self.busy.clone(), kind: PhantomData })
+        }
+        pub fn copy<T: Plain>(&self, from: &[T]) -> Result<Block<T>, String> { let b = self.block(from.len())?; b.with(|to| to.copy_from_slice(from)); Ok(b) }
+        /// Writes down a piece of work and sends it off, without waiting for it.
+        pub fn work(&self, f: impl FnOnce(&List)) -> Result<Sent, String> { pool(|| {
+            assert!(self.busy.get() < LOOKED_AT, "somebody is looking at the memory");
+            let no = || "The graphics chip takes no more work.".to_string(); let cmd = get(self.queue.0, "commandBuffer"); if cmd.is_null() { return Err(no()) } let cmd = Obj::of(cmd); let enc = get(cmd.0, "computeCommandEncoder"); if enc.is_null() { return Err(no()) }
+            f(&List(enc)); tell(enc, "endEncoding", ()); tell(cmd.0, "commit", ()); self.busy.set(self.busy.get() + 1); Ok(Sent { cmd, busy: self.busy.clone(), open: true })
+        }) }
+    }
+    impl<T: Plain> Block<T> {
+        /// Looks at the memory or changes it. Everything sent off has to have been waited for.
+        pub fn with<R>(&self, f: impl FnOnce(&mut [T]) -> R) -> R {
+            assert!(self.busy.get() == 0, "the chip may still be using this"); let p: *mut T = send(self.buf.0, "contents", ()); assert!(!p.is_null() && (p as usize).is_multiple_of(align_of::<T>()));
+            // Safe: it's `n` of T long and any bits are a T. While `busy` is up no second look can start, and no work is under way.
+            struct Up<'a>(&'a Cell<usize>); impl Drop for Up<'_> { fn drop(&mut self) { self.0.set(0) } } self.busy.set(LOOKED_AT); let _up = Up(&self.busy); f(unsafe { std::slice::from_raw_parts_mut(p, self.n) })
+        }
+    }
+    impl List {
+        /// Runs a sum on so many groups. The blocks go in the order the sum numbers them.
+        pub fn run(&self, s: &Sum, blocks: &[&dyn Held], groups: [usize; 3]) {
+            if groups.contains(&0) { return } tell(self.0, "setComputePipelineState:", (s.pipe.0,)); for (i, b) in blocks.iter().enumerate() { tell(self.0, "setBuffer:offset:atIndex:", (b.at(), 0usize, i)); }
+            tell(self.0, "dispatchThreadgroups:threadsPerThreadgroup:", (Size(groups), Size(s.group)));
+        }
+    }
+    impl Sent {
+        /// Waits for it, and says how many seconds the chip took.
+        pub fn wait(mut self) -> Result<f64, String> { self.close(); pool(|| if send::<_, usize>(self.cmd.0, "status", ()) != 4 { Err(why(get(self.cmd.0, "error"), "The graphics chip stopped part way.")) } else { Ok(send::<_, f64>(self.cmd.0, "GPUEndTime", ()) - send::<_, f64>(self.cmd.0, "GPUStartTime", ())) }) }
+        fn close(&mut self) { if std::mem::take(&mut self.open) { tell(self.cmd.0, "waitUntilCompleted", ()); self.busy.set(self.busy.get() - 1); } }
+    }
+    impl Drop for Sent { fn drop(&mut self) { self.close() } }
+    /// Metal counts the memory of the whole program, and other tests run beside this one. So a test that measures it starts again by itself, in a program of its own. True in there, where the measuring is done.
+    #[cfg(test)] pub fn alone(name: &str) -> bool { if std::env::var("BENCH_ALONE").is_ok() { return true } let o = std::process::Command::new(std::env::current_exe().unwrap()).args([name, "--exact", "--nocapture"]).env("BENCH_ALONE", "1").output().unwrap(); let t = String::from_utf8_lossy(&o.stdout); println!("{t}"); assert!(o.status.success() && t.contains("1 passed"), "{t}\n{}", String::from_utf8_lossy(&o.stderr)); false }
+    #[cfg(test)] mod tests {
+        use super::*;
+        /// The chip, or nothing on a Mac without one, said in plain words.
+        pub fn chip() -> Option<Rc<Chip>> { Chip::open().map_err(|e| println!("  passed over: {e}")).ok() }
+        const TRY: &str = "#include <metal_stdlib>\nusing namespace metal;\nkernel void grow(device float* a [[buffer(0)]], device uint* p [[buffer(1)]], uint i [[thread_position_in_grid]]) { if (i < 1000) { a[i] = a[i] * 2.0f + float(p[0]); } }";
+        #[test] fn does_a_small_sum_in_order() { let Some(c) = chip() else { return }; println!("  {}", c.name());
+            let s = c.sums(TRY, &["grow"], [64, 1, 1], false).unwrap(); assert!(Rc::ptr_eq(&s, &c.sums(TRY, &["grow"], [64, 1, 1], false).unwrap()), "made ready twice");
+            let b = c.copy(&(0..1000).map(|x| x as f32).collect::<Vec<_>>()).unwrap(); let add: Vec<Block<u32>> = (0..6).map(|k| c.copy(&[k]).unwrap()).collect(); let sent: Vec<Sent> = (0..3).map(|k| c.work(|l| for n in &add[2 * k..2 * k + 2] { l.run(&s[0], &[&b, n], [16, 1, 1]); }).unwrap()).collect(); for w in sent { assert!(w.wait().unwrap() >= 0.0); }
+            // Doubling six times and adding 0 to 5 on the way: 64x + 57.
+            b.with(|v| for (x, y) in v.iter().enumerate() { assert_eq!(*y, 64.0 * x as f32 + 57.0) }); }
+        #[test] fn says_what_went_wrong() { let Some(c) = chip() else { return };
+            let e = c.sums("kernel void a( {", &["a"], [1; 3], false).err().unwrap(); assert!(e.contains("error"), "{e}"); assert!(c.sums(TRY, &["shrink"], [1; 3], false).is_err()); assert!(c.sums(TRY, &["grow"], [1 << 20, 1, 1], false).is_err()); assert!(c.block::<f32>(1 << 50).is_err()); assert!(c.block::<f32>(usize::MAX).is_err());
+            // One that never ends is stopped by the system after a few seconds, and that has to come back as an error. It holds up the screen while it lasts, so it isn't tried here.
+        }
+        #[test] fn wont_look_while_the_chip_is_busy() { let Some(c) = chip() else { return }; let (s, b, one) = (c.sums(TRY, &["grow"], [64, 1, 1], false).unwrap(), c.block::<f32>(64).unwrap(), c.copy(&[1u32]).unwrap()); let w = c.work(|l| l.run(&s[0], &[&b, &one], [1, 1, 1])).unwrap(); assert!(std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| b.with(|v| v[0]))).is_err()); w.wait().unwrap(); assert_eq!(b.with(|v| v[63]), 1.0); }
+        #[test] fn gives_its_memory_back() { if !alone("cocoa::metal::tests::gives_its_memory_back") { return } let Some(c) = chip() else { return }; let one = c.copy(&[1u32]).unwrap(); let was = c.used(); for _ in 0..100 { let b = c.block::<f32>(4_000_000).unwrap(); let s = c.sums(TRY, &["grow"], [64, 1, 1], false).unwrap(); c.work(|l| l.run(&s[0], &[&b, &one], [1, 1, 1])).unwrap().wait().unwrap(); } let now = c.used(); assert!(now <= was + 20_000_000, "{was} grew to {now}"); }
+    }
+}
 
 // ---- blocks: how the system is told what to do afterwards ----
 type Then = RefCell<Option<Box<dyn FnOnce(P, P)>>>;

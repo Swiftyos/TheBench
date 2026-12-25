@@ -1,10 +1,11 @@
 // Sizing one part at a time, each from its own loads, with the engine doing the sums. What comes out is the lightest that holds.
 import type { Engine, Frame } from "../sim/engine";
+import { stands } from "../lab/tips";
 import type { V2 } from "./solid";
 
 /** How many times better than it has to be a frame of bars is, for strength, for how far it bends (mm) and for buckling, which wants twice the load. The same limits as its test. */
 export function spare(e: Engine, f: Frame, ok: number, sag?: number): number {
-  const a = e.frame({ ...f, modes: 0 }); let m = 1e9; for (const c of a.cases) { for (const s of c.stress) m = Math.min(m, ok / Math.max(1, Math.abs(s))); if (sag) for (let n = 0; n < a.nodes.length; n++) m = Math.min(m, sag / Math.max(1e-6, Math.hypot(c.move[n * 6], c.move[n * 6 + 1], c.move[n * 6 + 2]) * 1000)); if (c.buckle > 0) m = Math.min(m, c.buckle / 2); } return m;
+  const a = e.frame({ ...f, modes: 0 }); let m = 1e9; for (const c of a.cases) { for (const s of c.stress) m = Math.min(m, ok / Math.max(1, Math.abs(s))); if (sag) for (let n = 0; n < a.nodes.length; n++) m = Math.min(m, sag / Math.max(1e-6, Math.hypot(c.move[n * 6], c.move[n * 6 + 1], c.move[n * 6 + 2]) * 1000)); if (c.buckle > 0) m = Math.min(m, stands(f, c.buckle) / 2); } return m;
 }
 /** Carbon tubes a shop keeps, outside and wall, mm. */
 export const TUBES: V2[] = [12, 14, 16, 18, 20, 25, 30, 35, 40, 45, 50, 60].flatMap((d) => [1, 1.5, 2, 2.5, 3].filter((w) => w <= d * 0.12 && w >= d * 0.035).map((w): V2 => [d, w]));

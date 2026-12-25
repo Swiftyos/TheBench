@@ -1,15 +1,40 @@
 //! Strength, stiffness, buckling and vibration of anything made of long members: arms, legs, spars, rails, shelves, tubes.
-use crate::{math::*, sym::*};
+use crate::{hum::Note, math::*, sym::*};
 
 #[derive(Clone, Copy, Debug)]
 pub struct Section { pub a: f64, pub iy: f64, pub iz: f64, pub j: f64, /** Twist over this is the shear at its worst spot. */ pub wt: f64, pub cy: f64, pub cz: f64, pub ks: f64, /** Peak shear from a sideways push over its average. */ pub sh: f64, /** Round: two bends at once add up like the sides of a right angle, not end to end. */ pub round: bool, pub e: f64, pub g: f64, pub rho: f64 }
+/// How much a stuff gets thinner when it's pulled, from how stiff it is and how stiff to twist. Wood and the like are far softer to twist than any even stuff: for those this can't be told, and counts as nothing.
+pub(crate) fn thins(e: f64, g: f64) -> f64 { let v = e / (2.0 * g) - 1.0; if v > 0.0 && v < 0.6 { v.min(0.5) } else { 0.0 } }
+/// How evenly a solid rectangle shares a sideways push when it's bent along `h`: 1 would be all the same, 5/6 is the usual figure. This is the one that makes a line swing the way the solid does (Hutchinson, Shear coefficients for Timoshenko beam theory, 2001). A wide flat one curls across as it bends, which makes it stiffer; past some width no figure does that justice, so it stops at 5.
+fn slides(b: f64, h: f64, v: f64) -> f64 {
+    let (a, w) = (h / 2.0, b / 2.0); if v == 0.0 { return 5.0 / 6.0; } let pi = std::f64::consts::PI; /* Stops at the first term that's too small to change the sum: the ones after it are smaller still. */ let mut late = 0.0; for n in 1..=40 { let n = n as f64; let was = late; late += (1.0 - (n * pi * a / w).tanh()) / n.powi(5); if late == was { break; } } let sum = 16.0 * v * v * w.powi(5) / (1.0 + v) * (a / 90.0 - w / pi.powi(5) * (1.03692775514337 - late));
+    let c = 4.0 / 45.0 * a.powi(3) * w * (-12.0 * a * a - 15.0 * v * a * a + 5.0 * v * w * w) + sum; 1.0 / (-(9.0 / (4.0 * a.powi(5) * w) * c + v * (1.0 - w * w / a / a)) / (2.0 * (1.0 + v))).max(0.2)
+}
 impl Section {
-    /// Solid rectangle, `b` across local y and `h` along local z.
-    pub fn bar(b: f64, h: f64, e: f64, g: f64, rho: f64) -> Section { let (s, l) = (b.min(h), b.max(h)); let j = l * s.powi(3) * (1.0 / 3.0 - 0.21 * s / l * (1.0 - (s / l).powi(4) / 12.0)); let r = s / l; /* The middle of the wide face works hardest (Roark, table 10.7). */ let wt = l * s * s / (3.0 * (1.0 + 0.6095 * r + 0.8865 * r * r - 1.8023 * r.powi(3) + 0.91 * r.powi(4))); Section { a: b * h, iy: b * h.powi(3) / 12.0, iz: h * b.powi(3) / 12.0, j, wt, cy: b / 2.0, cz: h / 2.0, ks: 5.0 / 6.0, sh: 1.5, round: false, e, g, rho } }
+    /// A solid rectangle by the handbook's short sums for how stiff it is to twist and how well it bears twisting (Roark, tables 10.1 and 10.7), and 5/6 for how evenly it shares a sideways push. For twisting they're within half a percent of `bar`. The searches in struts.rs and sticks.rs ask for this at every step. Any other figures, even ones a thousandth away, can lead them somewhere else. What they find is proved with the exact sums, or on cubes.
+    pub fn quick(b: f64, h: f64, e: f64, g: f64, rho: f64) -> Section {
+        let (s, l) = (b.min(h), b.max(h)); let j = l * s.powi(3) * (1.0 / 3.0 - 0.21 * s / l * (1.0 - (s / l).powi(4) / 12.0)); let r = s / l; let wt = l * s * s / (3.0 * (1.0 + 0.6095 * r + 0.8865 * r * r - 1.8023 * r.powi(3) + 0.91 * r.powi(4)));
+        Section { a: b * h, iy: b * h.powi(3) / 12.0, iz: h * b.powi(3) / 12.0, j, wt, cy: b / 2.0, cz: h / 2.0, ks: 5.0 / 6.0, sh: 1.5, round: false, e, g, rho }
+    }
+    /// Solid rectangle, `b` across local y and `h` along local z. Twisting is Saint-Venant's exact sum (Timoshenko and Goodier, Theory of Elasticity, article 109).
+    pub fn bar(b: f64, h: f64, e: f64, g: f64, rho: f64) -> Section {
+        let (s, l) = (b.min(h), b.max(h)); let pi = std::f64::consts::PI; let (mut stiff, mut hard) = (31.0 / 32.0 * 1.03692775514337, 0.0); for n in (1..40).step_by(2) { let n = n as f64; let x = n * pi * l / (2.0 * s); let was = (stiff, hard); stiff -= (1.0 - x.tanh()) / n.powi(5); hard += 1.0 / (n * n * x.cosh()); if was == (stiff, hard) { break; } }
+        let j = l * s.powi(3) * (1.0 / 3.0 - 64.0 / pi.powi(5) * s / l * stiff); /* The middle of the wide face works hardest. */ let wt = j / (s * (1.0 - 8.0 / (pi * pi) * hard)); Section { a: b * h, iy: b * h.powi(3) / 12.0, iz: h * b.powi(3) / 12.0, j, wt, cy: b / 2.0, cz: h / 2.0, ks: slides(b, h, thins(e, g)), sh: 1.5, round: false, e, g, rho }
+    }
     /// Round tube, or a rod when `wall` reaches the middle.
-    pub fn tube(d: f64, wall: f64, e: f64, g: f64, rho: f64) -> Section { let di = (d - 2.0 * wall).max(0.0); let pi = std::f64::consts::PI; let i = pi * (d.powi(4) - di.powi(4)) / 64.0; Section { a: pi * (d * d - di * di) / 4.0, iy: i, iz: i, j: 2.0 * i, wt: 4.0 * i / d, cy: d / 2.0, cz: d / 2.0, ks: if di > 0.0 { 0.5 } else { 0.9 }, sh: 4.0 / 3.0 * (d * d + d * di + di * di) / (d * d + di * di), round: true, e, g, rho } }
-    /// Rectangular tube.
-    pub fn boxed(b: f64, h: f64, t: f64, e: f64, g: f64, rho: f64) -> Section { let (bi, hi) = (b - 2.0 * t, h - 2.0 * t); if bi <= 0.0 || hi <= 0.0 { return Section::bar(b, h, e, g, rho); } let peak = |b: f64, h: f64, bi: f64, hi: f64| { let i = (b * h.powi(3) - bi * hi.powi(3)) / 12.0; (b * h * h - bi * hi * hi) / 8.0 / (i * 2.0 * t) * (b * h - bi * hi) }; let sh = peak(b, h, bi, hi).max(peak(h, b, hi, bi)); let (bm, hm) = (b - t, h - t); Section { a: b * h - bi * hi, iy: (b * h.powi(3) - bi * hi.powi(3)) / 12.0, iz: (h * b.powi(3) - hi * bi.powi(3)) / 12.0, j: 2.0 * t * (bm * hm).powi(2) / (bm + hm), wt: 2.0 * bm * hm * t, cy: b / 2.0, cz: h / 2.0, ks: 0.44, sh, round: false, e, g, rho } }
+    pub fn tube(d: f64, wall: f64, e: f64, g: f64, rho: f64) -> Section { let di = (d - 2.0 * wall).max(0.0); let pi = std::f64::consts::PI; let i = pi * (d.powi(4) - di.powi(4)) / 64.0; let (v, p, q) = (thins(e, g), d * d, di * di); /* Hutchinson 2001, as for the rectangle. */ let ks = 6.0 * ((p + q) * (1.0 + v)).powi(2) / (7.0 * p * p + 34.0 * p * q + 7.0 * q * q + v * (12.0 * p * p + 48.0 * p * q + 12.0 * q * q) + v * v * (4.0 * p * p + 16.0 * p * q + 4.0 * q * q)); Section { a: pi * (d * d - di * di) / 4.0, iy: i, iz: i, j: 2.0 * i, wt: 4.0 * i / d, cy: d / 2.0, cz: d / 2.0, ks, sh: 4.0 / 3.0 * (d * d + d * di + di * di) / (d * d + di * di), round: true, e, g, rho } }
+    /// Rectangular tube with square corners. Along its walls the twist runs as it would in a long flat strip, and each corner adds the same small amount however big the box is: 0.558729, 0.144834 and 0.202912, for walls one thick (the first is 1 - 2 ln 2 / pi). Once the hole is less than two walls wide the corners feel each other, and it's worked out over the whole section (hollow.rs).
+    pub fn boxed(b: f64, h: f64, t: f64, e: f64, g: f64, rho: f64) -> Section {
+        let (bi, hi) = (b - 2.0 * t, h - 2.0 * t); if bi <= 0.0 || hi <= 0.0 { return Section::bar(b, h, e, g, rho); } let peak = |b: f64, h: f64, bi: f64, hi: f64| { let i = (b * h.powi(3) - bi * hi.powi(3)) / 12.0; (b * h * h - bi * hi * hi) / 8.0 / (i * 2.0 * t) * (b * h - bi * hi) }; let sh = peak(b, h, bi, hi).max(peak(h, b, hi, bi)); let long = 2.0 * (bi + hi);
+        let (flow, hole) = (long / t + 4.0 * 0.5587287996947, bi * hi + long * t / 2.0 + 4.0 * 0.14483391 * t * t); let j = if bi.min(hi) < 2.0 * t { crate::hollow::twist(b, h, t) } else { 4.0 * hole * hole / flow + 2.0 * (long * t.powi(3) / 6.0 + 4.0 * 0.20291198 * t.powi(4)) }; /* The outside of a wall works a little harder than its middle. */ let wt = j / (2.0 * hole / flow / t + t); Section { a: b * h - bi * hi, iy: (b * h.powi(3) - bi * hi.powi(3)) / 12.0, iz: (h * b.powi(3) - hi * bi.powi(3)) / 12.0, j, wt, cy: b / 2.0, cz: h / 2.0, ks: 1.0 / crate::hollow::slide(b, h, t, thins(e, g)).max(0.2), sh, round: false, e, g, rho }
+    }
+    /// `ks` is for bending along local z. Bent the other way, a rectangle shares the push differently: this works that out from its sizes. One that was given a `ks` of its own keeps it both ways. Gives local y's, then local z's.
+    pub fn shares(&self) -> (f64, f64) {
+        if self.round || !(self.ks > 0.0) || self.cy == self.cz { return (self.ks, self.ks); } let (b, h) = (2.0 * self.cy, 2.0 * self.cz); let v = thins(self.e, self.g); let t = self.wall();
+        let of = |b: f64, h: f64| match t { None => slides(b, h, v), Some(t) => 1.0 / crate::hollow::slide(b, h, t, v).max(0.2) }; if (of(b, h) / self.ks - 1.0).abs() < 1e-9 { (of(h, b), self.ks) } else { (self.ks, self.ks) }
+    }
+    /// How thick its walls are, if it's a rectangular tube.
+    pub(crate) fn wall(&self) -> Option<f64> { let (b, h) = (2.0 * self.cy, 2.0 * self.cz); if self.round || self.a > b * h * (1.0 - 1e-9) { None } else { Some((b + h - ((b + h).powi(2) - 4.0 * self.a).max(0.0).sqrt()) / 4.0) } }
     /// What's wrong with it, if anything is.
     fn odd(&self) -> bool { ![self.a, self.iy, self.iz, self.j, self.wt, self.e, self.g].iter().all(|x| *x > 0.0 && x.is_finite()) || !(self.rho >= 0.0 && self.rho.is_finite()) }
 }
@@ -38,28 +63,20 @@ pub struct Case { pub loads: Vec<(usize, V3, V3)>, pub felt: V3 }
 #[derive(Clone, Debug, Default)]
 pub struct Answer { pub move_: Vec<[f64; 6]>, pub stress: Vec<f64>, pub axial: Vec<f64>, /** Bending in each member, start and end: the pull on its fibres times how far up they are, then how far across. */ pub bend: Vec<[f64; 4]>, pub reaction: Vec<(usize, V3, V3)>, /** What goes through each tie. */ pub tied: Vec<[f64; 6]> }
 
-type K12 = [[f64; 12]; 12];
-fn axes(m: &Member, nodes: &[V3]) -> (M3, f64) {
+pub(crate) type K12 = [[f64; 12]; 12];
+pub(crate) fn axes(m: &Member, nodes: &[V3]) -> (M3, f64) {
     let d = nodes[m.b] - nodes[m.a]; let l = d.norm(); let x = d * (1.0 / l);
     let z = m.up - x * m.up.dot(x); let z = if z.norm() > 1e-6 { z.unit() } else { x.side() }; (M3(x, z.cross(x), z), l)
 }
-fn stiff(s: &Section, l: f64) -> K12 {
+pub(crate) fn stiff(s: &Section, l: f64) -> K12 {
     let mut k = [[0.0; 12]; 12]; let mut set = |i: usize, j: usize, x: f64| { k[i][j] = x; k[j][i] = x; };
     let ea = s.e * s.a / l; let gj = s.g * s.j / l;
     set(0, 0, ea); set(6, 6, ea); set(0, 6, -ea); set(3, 3, gj); set(9, 9, gj); set(3, 9, -gj);
-    for (i, v, t, w, u, f) in [(s.iz, 1, 5, 7, 11, 1.0), (s.iy, 2, 4, 8, 10, -1.0)] {
-        let p = if s.ks > 0.0 { 12.0 * s.e * i / (s.g * s.a * s.ks * l * l) } else { 0.0 }; let q = s.e * i / (1.0 + p);
+    let (ky, kz) = s.shares(); for (i, ks, v, t, w, u, f) in [(s.iz, ky, 1, 5, 7, 11, 1.0), (s.iy, kz, 2, 4, 8, 10, -1.0)] {
+        let p = if ks > 0.0 { 12.0 * s.e * i / (s.g * s.a * ks * l * l) } else { 0.0 }; let q = s.e * i / (1.0 + p);
         let (a, b, c, d) = (12.0 * q / l.powi(3), f * 6.0 * q / (l * l), (4.0 + p) * q / l, (2.0 - p) * q / l);
         set(v, v, a); set(v, t, b); set(v, w, -a); set(v, u, b); set(t, t, c); set(t, w, -b); set(t, u, d); set(w, w, a); set(w, u, -b); set(u, u, c);
     }
-    k
-}
-fn mass(s: &Section, l: f64) -> K12 {
-    let mut k = [[0.0; 12]; 12]; let mut set = |i: usize, j: usize, x: f64| { k[i][j] = x; k[j][i] = x; };
-    let m = s.rho * s.a * l; let p = s.rho * (s.iy + s.iz) * l;
-    set(0, 0, m / 3.0); set(6, 6, m / 3.0); set(0, 6, m / 6.0); set(3, 3, p / 3.0); set(9, 9, p / 3.0); set(3, 9, p / 6.0);
-    let c = m / 420.0;
-    for (v, t, w, u, f) in [(1, 5, 7, 11, 1.0), (2, 4, 8, 10, -1.0)] { set(v, v, 156.0 * c); set(v, t, f * 22.0 * l * c); set(v, w, 54.0 * c); set(v, u, f * -13.0 * l * c); set(t, t, 4.0 * l * l * c); set(t, w, f * 13.0 * l * c); set(t, u, -3.0 * l * l * c); set(w, w, 156.0 * c); set(w, u, f * -22.0 * l * c); set(u, u, 4.0 * l * l * c); }
     k
 }
 /// Extra stiffness from pulling on a member. Pushing on it takes the same amount away, which is what buckling is.
@@ -80,7 +97,7 @@ fn roll(s: &Section, n: f64, b: &[f64; 4], l: f64) -> K12 {
     }
     let p = n * (s.iy + s.iz) / s.a / l; k[3][3] += p; k[9][9] += p; k[3][9] -= p; k[9][3] -= p; k
 }
-fn turned(k: &K12, r: M3) -> K12 {
+pub(crate) fn turned(k: &K12, r: M3) -> K12 {
     let t = [[r.0.x, r.0.y, r.0.z], [r.1.x, r.1.y, r.1.z], [r.2.x, r.2.y, r.2.z]]; let mut a = [[0.0; 12]; 12]; let mut o = [[0.0; 12]; 12];
     for i in 0..12 { for b in 0..4 { for j in 0..3 { a[i][b * 3 + j] = (0..3).map(|m| k[i][b * 3 + m] * t[m][j]).sum(); } } }
     for b in 0..4 { for i in 0..3 { for j in 0..12 { o[b * 3 + i][j] = (0..3).map(|m| t[m][i] * a[b * 3 + m][j]).sum(); } } }
@@ -94,7 +111,7 @@ impl Frame {
     /// Splits a straight member into `n` pieces and returns all its nodes, ends included.
     pub fn run(&mut self, a: usize, b: usize, sec: Section, up: V3, n: usize) -> Vec<usize> { let (pa, pb) = (self.nodes[a], self.nodes[b]); let mut out = vec![a]; for i in 1..n { let p = pa + (pb - pa) * (i as f64 / n as f64); let k = self.node(p); out.push(k); } out.push(b); for w in out.windows(2) { self.member(w[0], w[1], sec, up); } out }
 
-    fn number(&self, ties: &[Tie]) -> (Vec<i32>, Vec<usize>) {
+    pub(crate) fn number(&self, ties: &[Tie]) -> (Vec<i32>, Vec<usize>) {
         // Neighbours get nearby numbers, so the matrix stays thin.
         let n = self.nodes.len(); let mut near = vec![vec![]; n]; for m in &self.members { near[m.a].push(m.b); near[m.b].push(m.a); } for t in ties { near[t.a].push(t.b); near[t.b].push(t.a); }
         let mut seen = vec![false; n]; let mut order = vec![]; let mut by: Vec<usize> = (0..n).collect(); by.sort_by_key(|&i| near[i].len());
@@ -110,7 +127,7 @@ impl Frame {
         for (i, m) in self.members.iter().enumerate() { let (r, l) = axes(m, &self.nodes); let g = turned(&f(i, m, l), r); let d: Vec<i32> = (0..12).map(|c| eq[if c < 6 { m.a * 6 + c } else { m.b * 6 + c - 6 }]).collect(); for a in 0..12 { for b in 0..=a { if d[a] >= 0 && d[b] >= 0 { k.add(d[a] as usize, d[b] as usize, g[a][b]); } } } }
         k
     }
-    fn rest(&self, eq: &[i32], k: &mut Sky, ties: &[Tie]) {
+    pub(crate) fn rest(&self, eq: &[i32], k: &mut Sky, ties: &[Tie]) {
         for (n, s) in &self.rests { for d in 0..6 { let e = eq[n * 6 + d]; if e >= 0 && s[d] > 0.0 { k.add(e as usize, e as usize, s[d]); } } }
         for t in ties { let g = t.stiff(&self.nodes); let d: [i32; 12] = std::array::from_fn(|c| eq[if c < 6 { t.a * 6 + c } else { t.b * 6 + c - 6 }]); for a in 0..12 { for b in 0..=a { if d[a] >= 0 && d[b] >= 0 { k.add(d[a] as usize, d[b] as usize, g[a][b]); } } } }
     }
@@ -154,22 +171,10 @@ impl Frame {
         for n in 0..self.nodes.len() { if self.fixed[n].iter().any(|x| *x) || self.rests.iter().any(|r| r.0 == n) { a.reaction.push((n, V3::from(&back[n * 6..]), V3::from(&back[n * 6 + 3..]))); } }
         a
     }
-    /// Natural frequencies in Hz with their shapes. Works for things that fly too: rigid motions are left out.
-    pub fn ring(&self, want: usize) -> Vec<(f64, Vec<[f64; 6]>)> { self.ring_tied(&[], want) }
+    /// Natural frequencies in Hz with their shapes, and how far out each may be. Works for things that fly too: moving without bending is left out. The sums are in hum.rs, and are the same however many pieces a member comes in.
+    pub fn ring(&self, want: usize) -> Result<Vec<Note>, String> { self.ring_tied(&[], want) }
     /// The same with some of its places tied to each other by things that give.
-    pub fn ring_tied(&self, ties: &[Tie], want: usize) -> Vec<(f64, Vec<[f64; 6]>)> {
-        if self.sound().is_err() { return vec![]; } let (eq, start) = self.number(ties); let mut k = self.gather(&eq, &start, |_, m, l| stiff(&m.sec, l)); self.rest(&eq, &mut k, ties); let mut m = self.gather(&eq, &start, |_, m, l| mass(&m.sec, l));
-        for &(n, kg, i) in &self.lumps { for d in 0..6 { let e = eq[n * 6 + d]; if e >= 0 { m.add(e as usize, e as usize, if d < 3 { kg } else { i }); } } }
-        let free = self.rests.is_empty() && !self.fixed.iter().any(|f| f.iter().any(|x| *x)); let n = k.n; let ones = vec![1.0; n]; let (tk, tm): (f64, f64) = { let a = k.mul(&ones); let b = m.mul(&ones); (a.iter().map(|x| x.abs()).sum(), b.iter().map(|x| x.abs()).sum()) };
-        let shift = if free { (tk / tm).max(1.0) * 1e-3 + 100.0 } else { 0.0 }; let mut f = k.plus(&m, shift); if f.factor().is_err() { f = k.plus(&m, shift + 1000.0); if f.factor().is_err() { return vec![]; } let s = shift + 1000.0; let ks = k.plus(&m, s); return self.shapes(&eq, modes(n, want + 6, |x| f.solve(x), |x| ks.mul(x), |x| m.mul(x)), &k, &m, want); }
-        let ks = k.plus(&m, shift); let found = modes(n, if free { want + 6 } else { want }, |x| f.solve(x), |x| ks.mul(x), |x| m.mul(x));
-        self.shapes(&eq, found, &k, &m, want)
-    }
-    fn shapes(&self, eq: &[i32], found: Vec<(f64, Vec<f64>)>, k: &Sky, m: &Sky, want: usize) -> Vec<(f64, Vec<[f64; 6]>)> {
-        // Moving without bending stores nothing: its energy is only what's lost to rounding. However slowly a thing swings, it stores more than that.
-        let (dot, all) = (|a: &[f64], b: &[f64]| a.iter().zip(b).map(|(x, y)| x * y).sum::<f64>(), k.sizes()); let mut l: Vec<(f64, Vec<f64>)> = found.into_iter().filter_map(|(_, x)| { let e = dot(&x, &k.mul(&x)); let y: Vec<f64> = x.iter().map(|v| v.abs()).collect(); if e > 1e-12 * dot(&y, &all.mul(&y)) { Some((e / dot(&x, &m.mul(&x)), x)) } else { None } }).collect(); l.sort_by(|a, b| a.0.total_cmp(&b.0));
-        l.into_iter().take(want).map(|(w, x)| { let big = x.iter().fold(0.0f64, |m, a| m.max(a.abs())).max(1e-300); (w.sqrt() / std::f64::consts::TAU, (0..self.nodes.len()).map(|n| { let mut o = [0.0; 6]; for d in 0..6 { let e = eq[n * 6 + d]; if e >= 0 { o[d] = x[e as usize] / big; } } o }).collect()) }).collect()
-    }
+    pub fn ring_tied(&self, ties: &[Tie], want: usize) -> Result<Vec<Note>, String> { self.sound()?; crate::hum::ring(self, ties, want) }
     /// How many times over this load could grow before something buckles or rolls over sideways. None if it could grow a million times.
     pub fn buckle(&self, s: &Solved, a: &Answer) -> Option<(f64, Vec<[f64; 6]>)> {
         let g = self.gather(&s.eq, &s.start, |i, m, l| { let (mut k, r) = (string(-a.axial[i], l), roll(&m.sec, a.axial[i], &a.bend[i], l)); for x in 0..12 { for y in 0..12 { k[x][y] -= r[x][y]; } } k });

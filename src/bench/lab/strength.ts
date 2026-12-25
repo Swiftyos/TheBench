@@ -8,21 +8,25 @@ import type { Engine, Room, Vec } from "../sim/engine";
 import { finding, type Finding } from "./finding";
 import { bondOf, cubed, laid, madeOf, okFor, pressed, type Cubed, type Loads } from "./pressed";
 import { spotOf } from "./spot";
+import { angled, stands } from "./tips";
 
 export type Block = { /** The cubes it was cut into, in the part's own frame, mm. */ cubes: Room; /** Pa at every corner of them, x first, one more each way than there are cubes. Nothing where there's no part. A print's layers are counted in. */ stress: Float32Array; item: number };
 export const mpa = (pa: number) => (pa / 1e6 >= 10 ? String(Math.round(pa / 1e6)) : (pa / 1e6).toFixed(1));
 const times = (m: number) => (m >= 10 ? String(Math.round(m)) : m.toFixed(1));
 /** One frame test: worst stress, sag, buckling and shaking, whichever is closest to its limit. */
 export function frame(e: Engine, t: Test & { kind: "frame" }): Finding {
-  const a = e.frame(t.frame), worst: { m: number; says: string; v: number; lim: number; unit: string; better: "less" | "more" }[] = [], sums: [string, string][] = [["Bars and tubes", String(t.frame.members.length)], ["Weight of the frame", `${(a.kg * 1000).toFixed(0)} g`]];
+  const a = e.frame(t.frame), tips = angled(t.frame), notes: string[] = [], worst: { m: number; says: string; v: number; lim: number; unit: string; better: "less" | "more" }[] = [], sums: [string, string][] = [["Bars and tubes", String(t.frame.members.length)], ["Weight of the frame", `${(a.kg * 1000).toFixed(0)} g`]];
   a.cases.forEach((c, i) => {
     let m = 1e9, pa = 0, ok = 1; c.stress.forEach((s, j) => { const lim = t.ok[a.members[j].from] ?? t.ok[0], q = Number.isFinite(s) ? lim / Math.max(1, Math.abs(s)) : 0; if (q < m) { m = q; pa = Math.abs(s); ok = lim; } }); const name = t.cases[i] ?? `Case ${i + 1}`; worst.push({ m, v: pa / 1e6, lim: ok / 1e6, unit: "MPa", better: "less", says: `${name}: ${mpa(pa)} MPa where it may have ${mpa(ok)}, so ${times(m)} times stronger than it has to be.` }); sums.push([`${name}, hardest worked`, `${mpa(pa)} of ${mpa(ok)} MPa`]);
     let far = 0; for (let n = 0; n < a.nodes.length; n++) far = Math.max(far, Math.hypot(c.move[n * 6], c.move[n * 6 + 1], c.move[n * 6 + 2]) * 1000); sums.push([`${name}, bends by`, `${far.toFixed(1)} mm`]); if (t.sag) worst.push({ m: t.sag / Math.max(1e-6, far), v: far, lim: t.sag, unit: "mm", better: "less", says: `${name}: it bends ${far.toFixed(1)} mm and may bend ${t.sag.toFixed(1)}.` });
-    if (c.buckle > 0 && c.buckle < 1e6) { sums.push([`${name}, would buckle at`, `${times(c.buckle)} times the load`]); worst.push({ m: c.buckle / 2, v: c.buckle, lim: 2, unit: "times the load", better: "more", says: `${name}: it would buckle at ${times(c.buckle)} times this load. Two is the least to accept.` }); }
+    if (c.buckle > 0 && c.buckle < 1e6) { const most = stands(t.frame, c.buckle); sums.push([`${name}, would buckle at`, `${times(most)} times the load`]); worst.push({ m: most / 2, v: most, lim: 2, unit: "times the load", better: "more", says: `${name}: it would buckle at ${times(most)} times this load. Two is the least to accept.` }); }
   });
   if (t.shakes?.length && a.modes.length) for (const s of t.shakes) { const near = a.modes.reduce((p, q) => (Math.abs(q.hz - s.hz) < Math.abs(p.hz - s.hz) ? q : p)), gap = Math.abs(near.hz - s.hz) / s.hz; sums.push([`Rings at ${Math.round(near.hz)} Hz`, `${s.from} shake it at ${Math.round(s.hz)} Hz`]); worst.push({ m: gap / 0.2, v: gap * 100, lim: 20, unit: "%", better: "more", says: gap < 0.2 ? `It rings at ${Math.round(near.hz)} Hz, too close to ${s.from} at ${Math.round(s.hz)} Hz. It would hum and shake.` : `It rings at ${Math.round(near.hz)} Hz, clear of ${s.from} at ${Math.round(s.hz)} Hz.` }); }
   else if (a.modes.length) sums.push(["Rings at", `${Math.round(a.modes[0].hz)} Hz`]);
-  const w = worst.reduce((p, q) => (q.m < p.m ? q : p)); return finding({ id: `strength-${t.id}`, name: t.name, value: w.v, limit: w.lim, unit: w.unit, better: w.better, says: w.says, how: `${t.says}. Beam finite elements, ${t.frame.members.reduce((n, m) => n + (m.pieces ?? 4), 0)} of them`, sums, limits: "Joints are taken as firm. Bolts, glue and dents aren't in this one." });
+  if (a.unheard) sums.push(["Rings at", a.unheard]);
+  if (tips && a.cases.some((c) => c.buckle > 0 && c.buckle < 1e6)) notes.push("Bars that meet at an angle can roll over sideways sooner than this sum says, so we've taken about a third off how much it stands before it buckles. In one test a frame gave way at two thirds of the plain figure.");
+  if (a.modes.some((m) => m.soft > 0.01)) notes.push("If its corners are only welded tube, with no plate inside, it may ring lower than this.");
+  const w = worst.reduce((p, q) => (q.m < p.m ? q : p)); return finding({ id: `strength-${t.id}`, name: t.name, value: w.v, limit: w.lim, unit: w.unit, better: w.better, says: w.says, how: `${t.says}. Beam finite elements, ${t.frame.members.reduce((n, m) => n + (m.pieces ?? 4), 0)} of them`, sums, limits: ["Joints are taken as firm. Bolts, glue and dents aren't in this one.", ...notes].join(" ") });
 }
 /** Shapes that have been cut into cubes, for as many loads as they get. */
 const cut = new WeakMap<Shape, Map<string, Cubed>>();
