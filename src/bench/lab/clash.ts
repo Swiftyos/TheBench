@@ -27,7 +27,7 @@ const spin = (u: Vec, a: number): Mat => { const [x, y, z] = u, c = Math.cos(a),
 const mat4 = (R: Mat, t: Vec) => [R[0], R[3], R[6], 0, R[1], R[4], R[7], 0, R[2], R[5], R[8], 0, t[0], t[1], t[2], 1];
 const SIDES: [RegExp, string][] = [[/-?(fl)$/, "front left "], [/-?(fr)$/, "front right "], [/-?(bl)$/, "back left "], [/-?(br)$/, "back right "], [/-?(ml)$/, "middle left "], [/-?(mr)$/, "middle right "], [/-?(al)$/, "left arm's "], [/-?(ar)$/, "right arm's "], [/-l$/, "left "], [/-r$/, "right "]];
 /** "hip-swing-fl" is the front left hip swing. */
-export const jointName = (n: string) => { for (const [re, say] of SIDES) if (re.test(n)) return `${say}${n.replace(re, "").replace(/-/g, " ").trim()}`; return n.replace(/-/g, " "); };
+export const jointName = (n: string) => { /* a drawn one has a number and no name */ if (/^m\d+$/.test(n)) return "joint"; for (const [re, say] of SIDES) if (re.test(n)) return `${say}${n.replace(re, "").replace(/-/g, " ").trim()}`; return n.replace(/-/g, " "); };
 const base = (n: string) => { for (const [re] of SIDES) if (re.test(n)) return n.replace(re, ""); return n; };
 
 /** A part as these checks see it: its skins, where it sits, a ball round it, and the solid itself, which is only made if something has to be cut. */
