@@ -19,6 +19,14 @@ export function agesIn(words: string): number[] {
     all = [...AGES, IS].flatMap((re) => [...t.matchAll(re)].flatMap((m) => m.slice(1).filter(Boolean).map(years)));
   return [...new Set(all.length ? all : SOME.test(t) && !/\bbig kids?\b|\bkids? at heart\b/.test(t) ? [UNSAID] : [])].filter((x) => x < 18).sort((a, b) => a - b);
 }
+/** A son or a niece can be any age, so when nobody said, this is what they called them. It's for asking, and never for guessing. */
+const ANY_AGE = /\b(?:for|by|fits?) (?:[\w']+ ){0,2}((?:grand)?(?:sons?|daughters?)|nephews?|nieces?|brothers?|sisters?|boys?|girls?)\b/,
+  /** "My 25 year old son", or "he's 30". */ GROWN_UP = /\b(?:1[89]|[2-9]\d)[- ]?(?:years?|yrs?)\b|\b(?:he|she|they)(?:'s| is|'re| are) (?:1[89]|[2-9]\d)\b(?! ?(?:kg|cm|mm|m|lb|st)\b)|\b(?:adults?|grown[- ]?(?:ups?|man|men|woman|women)|grown)\b/;
+export const grownIn = (words: string) => GROWN_UP.test(words.toLowerCase().replace(/’/g, "'"));
+export function unagedIn(words: string): string | null {
+  const t = words.toLowerCase().replace(/’/g, "'");
+  return agesIn(t).length || grownIn(t) ? null : (ANY_AGE.exec(t)?.[1] ?? null);
+}
 export const agesOf = (p: Plan) => p.brief.ages ?? agesIn(p.ask);
 /** Height in the middle, and a weight that 95 in 100 stay under: boys' figures from the CDC's growth tables, statage.csv and wtage.csv, at each birthday. */
 const GROWN: [age: number, mm: number, kg: number][] = [
@@ -70,8 +78,23 @@ export function fitTo(p: Plan, ages: number[]): { key: string; to: number; name:
 /** What has to be true before a child gets on it. */
 export function youngCheck(p: Plan, ms: Measure[]): Check[] {
   const ages = agesOf(p),
-    r = ages.length ? rideOf(p) : null;
+    unaged = p.brief.ages ? null : unagedIn(p.ask),
+    r = ages.length || unaged ? rideOf(p) : null;
   if (!r) return [];
+  if (unaged) {
+    const many = /s$/.test(unaged),
+      top = Math.round(ms.find((m) => m.id === "speed")?.value ?? Number(r.speed.now));
+    return [
+      {
+        group: "rules",
+        id: "young-ask",
+        name: `How old ${many ? "are" : "is"} your ${unaged}?`,
+        state: "warn",
+        over: 0,
+        says: `This one is for somebody grown up: ${r.rider.now} kg, and ${top} km/h. For a child it has to be smaller and slower. Tell the Bench “my ${unaged} ${many ? "are" : "is"} 12”, or whatever the age is, and it's made to fit.`,
+      },
+    ];
+  }
   const [young] = ages,
     most = mostAt(young),
     fast = ms.find((m) => m.id === "speed")?.value ?? Number(r.speed.now),

@@ -100,6 +100,24 @@ describe("what they ride", () => {
     expect(grown?.plan.brief.ages).toEqual([]);
     expect(grown?.ids).not.toContain("young-fast");
   }, 400000);
+  it("asks how old a son or a niece is, and fits it to them once it's told", async () => {
+    const asked = (words: string) => made(ride("skateboard", words)).checks.find((c) => c.id === "young-ask");
+    expect(asked("a skateboard for my son")?.name).toBe("How old is your son?");
+    expect(asked("a skateboard for my nieces")?.name).toBe("How old are your nieces?");
+    for (const words of ["a skateboard for my 25 year old son", "a skateboard for my grown-up daughter", "a skateboard for my 12 year old son", "a skateboard for me"]) expect(asked(words), words).toBeUndefined();
+    const hear = async (words: string) => {
+      for await (const x of change({ kernel: k, e, improve: false, mind: { name: "none", ask: async () => ({}) } } as never, ride("kart", "a go-kart for my son"), words)) if (x.kind === "done") return x;
+    };
+    for (const words of ["my son is 9", "he's 9"]) {
+      const now = await hear(words);
+      expect(now?.plan.brief.ages, words).toEqual([9]);
+      expect(rideOf(now!.plan)!.speed.now).toBe(16);
+      expect(now!.checks.map((c) => c.id)).not.toContain("young-ask");
+    }
+    const grown = await hear("he's 25");
+    expect(grown?.plan.brief.ages).toEqual([]);
+    expect(grown?.checks.map((c) => c.id)).not.toContain("young-ask");
+  }, 400000);
   it("remembers who it's for in a link", () => {
     const p = fitted(ride("kart", "a go-kart"), [9]);
     const back = decodePlan(encodePlan(p));
